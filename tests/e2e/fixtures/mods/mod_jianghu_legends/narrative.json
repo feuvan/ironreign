@@ -1,0 +1,8 @@
+{
+  "templates": {
+    "mod.epic.welcome": "山门晨钟三响，{actor}持剑立于松风亭下，遥望九州风云正起。",
+    "mod.epic.choice.train": "入阁参悟松风剑诀",
+    "mod.epic.choice.patrol": "下山巡查云台官道",
+    "mod.epic.rumor": "【模组传闻】青风剑派少主林逍遥出山历练，江湖耳目为之一振。"
+  }
+}

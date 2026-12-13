@@ -1,0 +1,2296 @@
+{
+  "events": [
+    {
+      "id": "evt_gov_hidden_fields",
+      "title": "清丈隐田 · 世家反弹",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 150,
+      "priority": 70,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "court"
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "magistrate": {
+          "target": "character",
+          "sameLocationAs": "player",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "politics",
+                "value": 60
+              }
+            ]
+          },
+          "sortBy": "politics",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$magistrate",
+          "templateKey": "gov.hidden_fields.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "公堂之上，地方大族代表垂手待命。",
+          "options": [
+            {
+              "id": "opt_force_measure",
+              "textKey": "gov.hidden_fields.choice.measure",
+              "effects": [
+                {
+                  "op": "modify_location",
+                  "target": "player_location",
+                  "treasuryDelta": 900,
+                  "granaryDelta": 800,
+                  "orderDelta": -12
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$magistrate",
+                  "delta": -10
+                }
+              ]
+            },
+            {
+              "id": "opt_gentle_compromise",
+              "textKey": "gov.hidden_fields.choice.compromise",
+              "effects": [
+                {
+                  "op": "modify_location",
+                  "target": "player_location",
+                  "treasuryDelta": 300,
+                  "orderDelta": 8,
+                  "prosperityDelta": 4
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$magistrate",
+                  "delta": 10
+                }
+              ]
+            },
+            {
+              "id": "opt_debate_gentry",
+              "textKey": "gov.hidden_fields.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$magistrate",
+                  "topicKey": "gov_hidden_fields",
+                  "stakes": "清丈隐田",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.hidden_fields.debate_win"
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "player_location",
+                      "treasuryDelta": 1100,
+                      "granaryDelta": 900,
+                      "orderDelta": 5
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.hidden_fields.debate_lose"
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "player_location",
+                      "orderDelta": -5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_autumn_harvest",
+      "title": "秋熟大稔 · 诸侯动兵",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 330,
+      "priority": 50,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "season_in",
+            "seasons": [
+              "autumn"
+            ]
+          },
+          {
+            "op": "month_eq",
+            "month": 8
+          }
+        ]
+      },
+      "scopes": {
+        "granaryCity": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "walled_city"
+          },
+          "sortBy": "granary",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "templateKey": "gov.autumn_harvest.line1"
+        },
+        {
+          "op": "modify_location",
+          "target": "$granaryCity",
+          "granaryDelta": 600,
+          "prosperityDelta": 2
+        },
+        {
+          "op": "emit_rumor",
+          "category": "economy",
+          "templateKey": "gov.rumor.harvest",
+          "locationRef": "$granaryCity"
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_spring_drought",
+      "title": "春旱米贵 · 开仓赈灾",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 300,
+      "priority": 55,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "season_in",
+            "seasons": [
+              "spring"
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "templateKey": "gov.spring_drought.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "米价日涨，府衙前饥民渐聚，如何决断？",
+          "options": [
+            {
+              "id": "opt_relief",
+              "textKey": "gov.spring_drought.choice.relief",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -300
+                },
+                {
+                  "op": "modify_location",
+                  "target": "player_location",
+                  "orderDelta": 12,
+                  "prosperityDelta": 3
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 2
+                }
+              ]
+            },
+            {
+              "id": "opt_levy",
+              "textKey": "gov.spring_drought.choice.levy",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 500
+                },
+                {
+                  "op": "modify_location",
+                  "target": "player_location",
+                  "orderDelta": -15
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "disaster",
+                  "templateKey": "gov.rumor.famine"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_granary_war_reserve",
+      "title": "开仓赈灾 · 囤粮备战",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 68,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "court"
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "season_in",
+            "seasons": [
+              "summer",
+              "autumn"
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "hawkGeneral": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "famineCity": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "walled_city"
+          },
+          "sortBy": "order",
+          "sortOrder": "asc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$hawkGeneral",
+          "templateKey": "gov.granary_war.line1",
+          "params": {
+            "location": "$famineCity"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "军仓余粮有限，前线征伐与城内流民孰轻孰重？",
+          "options": [
+            {
+              "id": "opt_open_granary",
+              "textKey": "gov.granary_war.choice.relief",
+              "effects": [
+                {
+                  "op": "modify_location",
+                  "target": "$famineCity",
+                  "granaryDelta": -800,
+                  "orderDelta": 14,
+                  "populationDelta": 1200
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$hawkGeneral",
+                  "delta": -8
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "gov.rumor.granary_relief",
+                  "locationRef": "$famineCity"
+                }
+              ]
+            },
+            {
+              "id": "opt_hoard_for_war",
+              "textKey": "gov.granary_war.choice.hoard",
+              "effects": [
+                {
+                  "op": "modify_location",
+                  "target": "$famineCity",
+                  "granaryDelta": 900,
+                  "orderDelta": -14
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "command",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$hawkGeneral",
+                  "delta": 12
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "war",
+                  "templateKey": "gov.rumor.granary_war",
+                  "locationRef": "$famineCity"
+                }
+              ]
+            },
+            {
+              "id": "opt_debate_reserve",
+              "textKey": "gov.granary_war.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$hawkGeneral",
+                  "topicKey": "gov_granary_war_reserve",
+                  "stakes": "军粮与民食",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.granary_war.debate_win",
+                      "params": {
+                        "location": "$famineCity"
+                      }
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$famineCity",
+                      "granaryDelta": 400,
+                      "orderDelta": 10
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$hawkGeneral",
+                      "delta": 10
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.granary_war.debate_lose"
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$famineCity",
+                      "orderDelta": -6
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_salt_iron_monopoly",
+      "title": "盐铁官营 · 商帮抗税",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 66,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "merchant"
+              }
+            ]
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.32
+          }
+        ]
+      },
+      "scopes": {
+        "merchantGuildHead": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "merchant"
+              },
+              {
+                "op": "art_gte",
+                "art": "commerce",
+                "value": 2
+              }
+            ]
+          },
+          "sortBy": "wealth",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "saltPort": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "port"
+              },
+              {
+                "op": "location_tag",
+                "tag": "trade_hub"
+              },
+              {
+                "op": "location_tag",
+                "tag": "merchant_hub"
+              }
+            ]
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$merchantGuildHead",
+          "templateKey": "gov.salt_iron.line1",
+          "params": {
+            "location": "$saltPort"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "盐场灶户停煎，商船滞泊港外，当如何措置？",
+          "options": [
+            {
+              "id": "opt_enforce_monopoly",
+              "textKey": "gov.salt_iron.choice.monopoly",
+              "effects": [
+                {
+                  "op": "modify_location",
+                  "target": "$saltPort",
+                  "treasuryDelta": 1200,
+                  "prosperityDelta": -6,
+                  "orderDelta": -10
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$merchantGuildHead",
+                  "delta": -15
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$merchantGuildHead",
+                  "to": "player",
+                  "type": "betrayal",
+                  "weight": 30,
+                  "noteKey": "mem.salt_monopoly_feud"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "gov.rumor.salt_monopoly",
+                  "locationRef": "$saltPort"
+                }
+              ]
+            },
+            {
+              "id": "opt_tax_charter",
+              "textKey": "gov.salt_iron.choice.charter",
+              "effects": [
+                {
+                  "op": "modify_location",
+                  "target": "$saltPort",
+                  "treasuryDelta": 450,
+                  "prosperityDelta": 6,
+                  "orderDelta": 5
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 350
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$merchantGuildHead",
+                  "delta": 14
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$merchantGuildHead",
+                  "to": "player",
+                  "type": "generous_gift",
+                  "weight": 28,
+                  "noteKey": "mem.salt_tax_accord"
+                }
+              ]
+            },
+            {
+              "id": "opt_debate_guild",
+              "textKey": "gov.salt_iron.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$merchantGuildHead",
+                  "topicKey": "gov_salt_iron_monopoly",
+                  "stakes": "盐铁榷酤",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.salt_iron.debate_win",
+                      "params": {
+                        "location": "$saltPort"
+                      }
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$saltPort",
+                      "treasuryDelta": 900,
+                      "prosperityDelta": 5
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 500
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.salt_iron.debate_lose"
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$saltPort",
+                      "treasuryDelta": -300,
+                      "orderDelta": -8
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_outlaw_amnesty",
+      "title": "朝廷招安 · 授爵改编",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 210,
+      "priority": 72,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              },
+              {
+                "op": "all",
+                "clauses": [
+                  {
+                    "op": "track_is",
+                    "target": "player",
+                    "track": "court"
+                  },
+                  {
+                    "op": "rank_gte",
+                    "target": "player",
+                    "rank": 2
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "courtEnvoy": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "rank_gte",
+                "rank": 2
+              }
+            ]
+          },
+          "sortBy": "politics",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "courtOrg": {
+          "target": "org",
+          "filter": {
+            "op": "track_is",
+            "track": "court"
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "outlawChief": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              },
+              {
+                "op": "rank_gte",
+                "rank": 1
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "if",
+          "condition": {
+            "op": "track_is",
+            "target": "player",
+            "track": "outlaw"
+          },
+          "then": [
+            {
+              "op": "dialogue",
+              "speakerRef": "$courtEnvoy",
+              "templateKey": "gov.outlaw_amnesty.envoy_line",
+              "params": {
+                "org": "$courtOrg"
+              }
+            },
+            {
+              "op": "choice",
+              "prompt": "招安使节手捧敕书银印，山寨众头领目光齐聚。",
+              "options": [
+                {
+                  "id": "opt_accept_amnesty",
+                  "textKey": "gov.outlaw_amnesty.choice.accept",
+                  "effects": [
+                    {
+                      "op": "change_track",
+                      "target": "player",
+                      "track": "court",
+                      "orgRef": "$courtEnvoy",
+                      "mode": "recruit"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 3
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$courtEnvoy",
+                      "delta": 20
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$courtEnvoy",
+                      "to": "player",
+                      "type": "mentored",
+                      "weight": 35,
+                      "noteKey": "mem.amnesty_commission"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "gov.rumor.outlaw_amnesty",
+                      "params": {
+                        "actor": "$hero",
+                        "org": "$courtOrg"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "opt_debate_terms",
+                  "textKey": "gov.outlaw_amnesty.choice.debate",
+                  "condition": {
+                    "op": "art_gte",
+                    "target": "player",
+                    "art": "rhetoric",
+                    "value": 2
+                  },
+                  "effects": [
+                    {
+                      "op": "start_debate",
+                      "targetRef": "$courtEnvoy",
+                      "topicKey": "gov_amnesty_terms",
+                      "stakes": "招安官爵",
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "gov.outlaw_amnesty.debate_win"
+                        },
+                        {
+                          "op": "change_track",
+                          "target": "player",
+                          "track": "court",
+                          "orgRef": "$courtEnvoy",
+                          "mode": "recruit"
+                        },
+                        {
+                          "op": "promote_rank",
+                          "target": "player",
+                          "delta": 1
+                        },
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": 600
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "gov.outlaw_amnesty.debate_lose"
+                        },
+                        {
+                          "op": "modify_affinity",
+                          "target": "$courtEnvoy",
+                          "delta": -15
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "opt_refuse_amnesty",
+                  "textKey": "gov.outlaw_amnesty.choice.refuse",
+                  "effects": [
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 2
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$courtEnvoy",
+                      "delta": -12
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "op": "dialogue",
+              "speakerRef": "$outlawChief",
+              "templateKey": "gov.outlaw_amnesty.chief_line"
+            },
+            {
+              "op": "choice",
+              "prompt": "义军啸聚关外，招安抑或进剿？",
+              "options": [
+                {
+                  "id": "opt_pacify_by_debate",
+                  "textKey": "gov.outlaw_amnesty.choice.pacify_debate",
+                  "effects": [
+                    {
+                      "op": "start_debate",
+                      "targetRef": "$outlawChief",
+                      "topicKey": "gov_pacify_outlaw",
+                      "stakes": "招降义军",
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "speakerRef": "$outlawChief",
+                          "templateKey": "gov.outlaw_amnesty.pacify_win"
+                        },
+                        {
+                          "op": "change_track",
+                          "target": "$outlawChief",
+                          "track": "court",
+                          "orgRef": "player_org",
+                          "mode": "recruit"
+                        },
+                        {
+                          "op": "modify_affinity",
+                          "target": "$outlawChief",
+                          "delta": 25
+                        },
+                        {
+                          "op": "add_memory",
+                          "from": "$outlawChief",
+                          "to": "player",
+                          "type": "saved_life",
+                          "weight": 40,
+                          "noteKey": "mem.amnesty_commission"
+                        },
+                        {
+                          "op": "emit_rumor",
+                          "category": "politics",
+                          "templateKey": "gov.rumor.outlaw_pacified",
+                          "params": {
+                            "actor": "$outlawChief"
+                          }
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "speakerRef": "$outlawChief",
+                          "templateKey": "gov.outlaw_amnesty.pacify_lose"
+                        },
+                        {
+                          "op": "modify_affinity",
+                          "target": "$outlawChief",
+                          "delta": -15
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "opt_suppress_outlaws",
+                  "textKey": "gov.outlaw_amnesty.choice.suppress",
+                  "effects": [
+                    {
+                      "op": "start_duel",
+                      "enemyRef": "$outlawChief",
+                      "mode": "brawl",
+                      "onWin": [
+                        {
+                          "op": "modify_location",
+                          "target": "player_location",
+                          "orderDelta": 12
+                        },
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": 400
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "modify_health",
+                          "target": "player",
+                          "delta": -15
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_court_retainer",
+      "title": "礼聘宗师 · 供奉客卿",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 200,
+      "priority": 70,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "sect"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              }
+            ]
+          },
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "martial",
+            "value": 65
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "flag_is",
+              "flag": "title_gongfeng_keqing",
+              "value": true
+            }
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "lordEnvoy": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "rank_gte",
+                "rank": 2
+              }
+            ]
+          },
+          "sortBy": "charm",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "courtOrg": {
+          "target": "org",
+          "filter": {
+            "op": "track_is",
+            "track": "court"
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$lordEnvoy",
+          "templateKey": "gov.court_retainer.line1",
+          "params": {
+            "org": "$courtOrg"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "朝廷使者捧玉帛相邀，欲聘阁下为供奉客卿。",
+          "options": [
+            {
+              "id": "opt_accept_retainer",
+              "textKey": "gov.court_retainer.choice.accept",
+              "effects": [
+                {
+                  "op": "set_flag",
+                  "flag": "title_gongfeng_keqing",
+                  "value": true
+                },
+                {
+                  "op": "set_var",
+                  "name": "retainer_stipend",
+                  "value": 180
+                },
+                {
+                  "op": "add_trait",
+                  "target": "player",
+                  "trait": "iron_will"
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 500
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 3
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$lordEnvoy",
+                  "delta": 20
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$lordEnvoy",
+                  "to": "player",
+                  "type": "mentored",
+                  "weight": 35,
+                  "noteKey": "mem.court_retainer"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "gov.rumor.court_retainer",
+                  "params": {
+                    "actor": "$hero",
+                    "org": "$courtOrg"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_negotiate_stipend",
+              "textKey": "gov.court_retainer.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$lordEnvoy",
+                  "topicKey": "gov_retainer_stipend",
+                  "stakes": "客卿俸禄与礼遇",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.court_retainer.debate_win"
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "title_gongfeng_keqing",
+                      "value": true
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "retainer_stipend",
+                      "value": 280
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 950
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_pao_yunjin"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "gov.rumor.court_retainer",
+                      "params": {
+                        "actor": "$hero",
+                        "org": "$courtOrg"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.court_retainer.debate_lose"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$lordEnvoy",
+                      "delta": -8
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_decline_retainer",
+              "textKey": "gov.court_retainer.choice.decline",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "martial",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$lordEnvoy",
+                  "delta": -10
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_merchant_donate_office",
+      "title": "纳银捐官 · 红顶皇商",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 200,
+      "priority": 70,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "merchant"
+          },
+          {
+            "op": "art_gte",
+            "target": "player",
+            "art": "commerce",
+            "value": 2
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "flag_is",
+              "flag": "title_juanguan_huangshang",
+              "value": true
+            }
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "treasuryMinister": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "politics",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "politics",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "courtOrg": {
+          "target": "org",
+          "filter": {
+            "op": "track_is",
+            "track": "court"
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$treasuryMinister",
+          "templateKey": "gov.donate_office.line1",
+          "params": {
+            "org": "$courtOrg"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "户部官员开出红顶虚衔与盐茶采买文牒价码，是否纳银捐官？",
+          "options": [
+            {
+              "id": "opt_pay_full_donation",
+              "textKey": "gov.donate_office.choice.donate",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -600
+                },
+                {
+                  "op": "set_flag",
+                  "flag": "title_juanguan_huangshang",
+                  "value": true
+                },
+                {
+                  "op": "add_trait",
+                  "target": "player",
+                  "trait": "salt_tycoon"
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 4
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$treasuryMinister",
+                  "delta": 18
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$treasuryMinister",
+                  "to": "player",
+                  "type": "generous_gift",
+                  "weight": 35,
+                  "noteKey": "mem.merchant_patronage"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "gov.rumor.donate_office",
+                  "params": {
+                    "actor": "$hero",
+                    "org": "$courtOrg"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_bargain_charter",
+              "textKey": "gov.donate_office.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$treasuryMinister",
+                  "topicKey": "gov_donate_office",
+                  "stakes": "皇商专营文牒",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.donate_office.debate_win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -250
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "title_juanguan_huangshang",
+                      "value": true
+                    },
+                    {
+                      "op": "add_trait",
+                      "target": "player",
+                      "trait": "salt_tycoon"
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "commerce",
+                      "delta": 1
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "economy",
+                      "templateKey": "gov.rumor.donate_office",
+                      "params": {
+                        "actor": "$hero",
+                        "org": "$courtOrg"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.donate_office.debate_lose"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$treasuryMinister",
+                      "delta": -10
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_refuse_donation",
+              "textKey": "gov.donate_office.choice.decline",
+              "effects": [
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "commerce",
+                  "delta": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_checkpoint_smuggling",
+      "title": "雄关盘查 · 盐茶走私",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 140,
+      "priority": 64,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "merchant"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.28
+          }
+        ]
+      },
+      "scopes": {
+        "passWarden": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 60
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "chokepointPass": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "pass"
+              },
+              {
+                "op": "location_tag",
+                "tag": "ferry"
+              },
+              {
+                "op": "location_tag",
+                "tag": "port"
+              }
+            ]
+          },
+          "sortBy": "order",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$passWarden",
+          "templateKey": "gov.checkpoint_smuggling.line1",
+          "params": {
+            "location": "$chokepointPass"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "夜色中货车十余辆停于关门前，守军刀戟映火。",
+          "options": [
+            {
+              "id": "opt_strict_seize",
+              "textKey": "gov.checkpoint_smuggling.choice.seize",
+              "effects": [
+                {
+                  "op": "modify_location",
+                  "target": "$chokepointPass",
+                  "treasuryDelta": 650,
+                  "orderDelta": 10
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$passWarden",
+                  "delta": 10
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "gov.rumor.smuggling_seized",
+                  "locationRef": "$chokepointPass"
+                }
+              ]
+            },
+            {
+              "id": "opt_quiet_bribe",
+              "textKey": "gov.checkpoint_smuggling.choice.bribe",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 480
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$chokepointPass",
+                  "orderDelta": -10
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$passWarden",
+                  "delta": -10
+                }
+              ]
+            },
+            {
+              "id": "opt_debate_pass",
+              "textKey": "gov.checkpoint_smuggling.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$passWarden",
+                  "topicKey": "gov_checkpoint_smuggling",
+                  "stakes": "关津验牒通商",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.checkpoint_smuggling.debate_win",
+                      "params": {
+                        "location": "$chokepointPass"
+                      }
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 420
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$chokepointPass",
+                      "prosperityDelta": 4
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.checkpoint_smuggling.debate_lose"
+                    },
+                    {
+                      "op": "start_duel",
+                      "enemyRef": "$passWarden",
+                      "mode": "escort_vip",
+                      "onWin": [
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": 300
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": -250
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_council_policy_clash",
+      "title": "月朔评定 · 强兵富民之争",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 75,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "warHawk": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 68
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "civilOfficial": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "politics",
+                "value": 68
+              }
+            ]
+          },
+          "sortBy": "politics",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$warHawk",
+          "templateKey": "gov.council_clash.hawk_line"
+        },
+        {
+          "op": "dialogue",
+          "speakerRef": "$civilOfficial",
+          "templateKey": "gov.council_clash.civil_line"
+        },
+        {
+          "op": "choice",
+          "prompt": "评定大堂文武相争不下，全凭阁下一言定夺。",
+          "options": [
+            {
+              "id": "opt_council_military",
+              "textKey": "gov.council_clash.choice.military",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "command",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_location",
+                  "target": "player_location",
+                  "treasuryDelta": -450,
+                  "orderDelta": 6
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$warHawk",
+                  "delta": 14
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$civilOfficial",
+                  "delta": -8
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "gov.rumor.council_policy",
+                  "locationRef": "player_location"
+                }
+              ]
+            },
+            {
+              "id": "opt_council_civil",
+              "textKey": "gov.council_clash.choice.civil",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_location",
+                  "target": "player_location",
+                  "prosperityDelta": 6,
+                  "treasuryDelta": 350,
+                  "granaryDelta": 450
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$civilOfficial",
+                  "delta": 14
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$warHawk",
+                  "delta": -8
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "gov.rumor.council_policy",
+                  "locationRef": "player_location"
+                }
+              ]
+            },
+            {
+              "id": "opt_council_mediate",
+              "textKey": "gov.council_clash.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$warHawk",
+                  "topicKey": "gov_council_mediation",
+                  "stakes": "评定方略折中",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.council_clash.debate_win"
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "player_location",
+                      "prosperityDelta": 4,
+                      "granaryDelta": 400,
+                      "orderDelta": 8
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$warHawk",
+                      "delta": 10
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$civilOfficial",
+                      "delta": 10
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.council_clash.debate_lose"
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "player_location",
+                      "orderDelta": -4
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_rhetoric_defection",
+      "title": "舌战调略 · 策反名士",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 69,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "art_gte",
+            "target": "player",
+            "art": "rhetoric",
+            "value": 2
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "targetStrategist": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "rank_gte",
+                "rank": 1
+              },
+              {
+                "op": "stat_gte",
+                "stat": "intellect",
+                "value": 68
+              }
+            ]
+          },
+          "sortBy": "intellect",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$targetStrategist",
+          "templateKey": "gov.rhetoric_defection.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "对方虽居别阵而心怀顾虑，正宜把握时机游说。",
+          "options": [
+            {
+              "id": "opt_launch_persuasion",
+              "textKey": "gov.rhetoric_defection.choice.debate",
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$targetStrategist",
+                  "topicKey": "gov_rhetoric_defection",
+                  "stakes": "弃暗投明",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$targetStrategist",
+                      "templateKey": "gov.rhetoric_defection.win"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$targetStrategist",
+                      "delta": 30
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 3
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$targetStrategist",
+                      "to": "player",
+                      "type": "mentored",
+                      "weight": 45,
+                      "noteKey": "mem.rhetoric_accord"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "gov.rumor.defection_accord",
+                      "params": {
+                        "actor": "$targetStrategist"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$targetStrategist",
+                      "templateKey": "gov.rhetoric_defection.lose"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$targetStrategist",
+                      "delta": -18
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$targetStrategist",
+                      "to": "player",
+                      "type": "betrayal",
+                      "weight": 25,
+                      "noteKey": "mem.rhetoric_rupture"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_gift_and_withdraw",
+              "textKey": "gov.rhetoric_defection.choice.gift",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -150
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$targetStrategist",
+                  "delta": 12
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_gov_caravan_venture",
+      "title": "九州商队 · 奇货利市",
+      "category": "governance",
+      "once": false,
+      "cooldownDays": 140,
+      "priority": 62,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "merchant"
+              },
+              {
+                "op": "art_gte",
+                "target": "player",
+                "art": "commerce",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "tradePartner": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "art_gte",
+                "art": "commerce",
+                "value": 1
+              }
+            ]
+          },
+          "sortBy": "wealth",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "banditRaider": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 55
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "tradeDest": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "trade_hub"
+              },
+              {
+                "op": "location_tag",
+                "tag": "port"
+              },
+              {
+                "op": "location_tag",
+                "tag": "walled_city"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$tradePartner",
+          "templateKey": "gov.caravan_venture.line1",
+          "params": {
+            "location": "$tradeDest"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "各地盐茶丝锦市价悬殊，然沿途山道亦颇多响马窥伺。",
+          "options": [
+            {
+              "id": "opt_dispatch_caravan",
+              "textKey": "gov.caravan_venture.choice.dispatch",
+              "effects": [
+                {
+                  "op": "spawn_squad",
+                  "ownerRef": "player",
+                  "kind": "caravan",
+                  "mode": "regular",
+                  "fromRef": "player_location",
+                  "toRef": "$tradeDest",
+                  "intent": "trade"
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 520
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$tradeDest",
+                  "prosperityDelta": 4
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$tradePartner",
+                  "delta": 12
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "gov.rumor.caravan_profit",
+                  "locationRef": "$tradeDest",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_escort_through_pass",
+              "textKey": "gov.caravan_venture.choice.escort",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$banditRaider",
+                  "mode": "escort_vip",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.caravan_venture.escort_win",
+                      "params": {
+                        "location": "$tradeDest"
+                      }
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 750
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 2
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "economy",
+                      "templateKey": "gov.rumor.caravan_profit",
+                      "locationRef": "$tradeDest",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "gov.caravan_venture.escort_lose"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -220
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "disaster",
+                      "templateKey": "gov.rumor.caravan_raided",
+                      "locationRef": "$tradeDest"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

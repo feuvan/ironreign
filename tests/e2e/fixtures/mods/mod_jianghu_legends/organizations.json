@@ -1,0 +1,124 @@
+{
+  "tracks": [
+    {
+      "id": "court",
+      "name": "庙堂官军",
+      "description": "州府官军脉络",
+      "ranks": [
+        { "rank": 0, "title": "队率", "stipend": 40, "authority": ["patrol"] },
+        { "rank": 1, "title": "部将", "stipend": 90, "authority": ["council"] },
+        { "rank": 2, "title": "太守", "stipend": 180, "authority": ["council", "delegate_policy"] },
+        { "rank": 3, "title": "都督", "stipend": 320, "authority": ["council", "command_army"] },
+        { "rank": 4, "title": "诸侯", "stipend": 550, "authority": ["council", "declare_war"] }
+      ]
+    },
+    {
+      "id": "sect",
+      "name": "武林门派",
+      "description": "名山剑派脉络",
+      "ranks": [
+        { "rank": 0, "title": "外门弟子", "stipend": 25, "authority": ["train"] },
+        { "rank": 1, "title": "内门弟子", "stipend": 60, "authority": ["council"] },
+        { "rank": 2, "title": "真传弟子", "stipend": 130, "authority": ["council", "delegate_policy"] },
+        { "rank": 3, "title": "长老", "stipend": 240, "authority": ["council"] },
+        { "rank": 4, "title": "掌门", "stipend": 420, "authority": ["council", "call_alliance"] }
+      ]
+    },
+    {
+      "id": "merchant",
+      "name": "天下商帮",
+      "description": "商帮会馆脉络",
+      "ranks": [
+        { "rank": 0, "title": "伙计", "stipend": 30, "authority": ["trade"] },
+        { "rank": 1, "title": "管事", "stipend": 80, "authority": ["council"] },
+        { "rank": 2, "title": "掌柜", "stipend": 160, "authority": ["council", "delegate_policy"] },
+        { "rank": 3, "title": "总号", "stipend": 280, "authority": ["council"] },
+        { "rank": 4, "title": "盟首", "stipend": 480, "authority": ["council"] }
+      ]
+    },
+    {
+      "id": "outlaw",
+      "name": "绿林暗影",
+      "description": "绿林水寨脉络",
+      "ranks": [
+        { "rank": 0, "title": "游侠", "stipend": 25, "authority": ["raid"] },
+        { "rank": 1, "title": "头目", "stipend": 65, "authority": ["council"] },
+        { "rank": 2, "title": "分舵主", "stipend": 140, "authority": ["council", "delegate_policy"] },
+        { "rank": 3, "title": "护法", "stipend": 250, "authority": ["council"] },
+        { "rank": 4, "title": "总寨主", "stipend": 440, "authority": ["council"] }
+      ]
+    }
+  ],
+  "crossTrackRules": [
+    {
+      "id": "mod_keqing",
+      "name": "客卿兼职",
+      "fromTracks": ["sect", "outlaw"],
+      "toTrack": "court",
+      "isConcurrent": true,
+      "description": "江湖名宿兼任州府客卿。"
+    }
+  ],
+  "organizations": [
+    {
+      "id": "mod_org_qingfeng",
+      "name": "青风剑派",
+      "track": "sect",
+      "leaderId": "mod_char_lin_xiaoyao",
+      "hqLocationId": "mod_loc_qingfeng_sect",
+      "color": "#4B6D5B",
+      "bannerSymbol": "剑",
+      "description": "巴蜀剑宗新锐。",
+      "treasury": 2400,
+      "granary": 3200,
+      "relations": { "mod_org_yuntai_pref": 20, "mod_org_heifeng": -45 },
+      "atWarWith": ["mod_org_heifeng"],
+      "allies": []
+    },
+    {
+      "id": "mod_org_yuntai_pref",
+      "name": "云台节度府",
+      "track": "court",
+      "leaderId": "mod_char_zhao_zhun",
+      "hqLocationId": "mod_loc_yuntai_city",
+      "color": "#2E5B88",
+      "bannerSymbol": "云",
+      "description": "镇守蜀道要冲之节度使府。",
+      "treasury": 4500,
+      "granary": 6000,
+      "relations": { "mod_org_qingfeng": 20, "mod_org_heifeng": -60 },
+      "atWarWith": ["mod_org_heifeng"],
+      "allies": []
+    },
+    {
+      "id": "mod_org_nanpu_guild",
+      "name": "南浦盐茶会",
+      "track": "merchant",
+      "leaderId": "mod_char_shen_wansan",
+      "hqLocationId": "mod_loc_nanpu_port",
+      "color": "#C49A3E",
+      "bannerSymbol": "商",
+      "description": "通联江海之商盟。",
+      "treasury": 6200,
+      "granary": 4800,
+      "relations": { "mod_org_qingfeng": 30 },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "mod_org_heifeng",
+      "name": "黑风盟",
+      "track": "outlaw",
+      "leaderId": "mod_char_ye_ying",
+      "hqLocationId": "mod_loc_hei_stronghold",
+      "color": "#8E4B32",
+      "bannerSymbol": "风",
+      "description": "盘踞密林险寨的绿林豪强。",
+      "treasury": 2100,
+      "granary": 2600,
+      "relations": { "mod_org_qingfeng": -45, "mod_org_yuntai_pref": -60 },
+      "atWarWith": ["mod_org_qingfeng", "mod_org_yuntai_pref"],
+      "allies": []
+    }
+  ]
+}

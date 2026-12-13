@@ -1,0 +1,88 @@
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/egoist/mygo"
+)
+
+//go:embed all:packs
+var embeddedPacks embed.FS
+
+const appVersion = "0.1.0"
+
+func main() {
+	mygo.App.SetName("IronReign")
+
+	mygo.Bind(
+		&SaveService{},
+		&PackService{},
+		&AppService{},
+	)
+
+	mygo.App.WhenReady(func() {
+		smokeTest := os.Getenv("IRONREIGN_SMOKE_TEST") == "1"
+
+		win := mygo.NewWindow(mygo.WindowOptions{
+			Title:     "Iron Reign · 铁血之治",
+			URL:       "/",
+			Width:     1440,
+			Height:    900,
+			MinWidth:  1100,
+			MinHeight: 720,
+			Page: mygo.PageOptions{
+				// Prevent WKWebView from throttling requestAnimationFrame and timers
+				// when occluded or launched in non-foreground macOS sessions.
+				BackgroundThrottling: mygo.ThrottlingOff,
+			},
+		})
+
+		if smokeTest {
+			if pg := win.Page(); pg != nil {
+				pg.OnDidFailLoad(func(loadErr *mygo.LoadError) {
+					payload, _ := json.Marshal(map[string]any{
+						"smokeTest": true,
+						"ok":        false,
+						"detail":    loadErr.Error(),
+					})
+					fmt.Println(string(payload))
+					_ = os.Stdout.Sync()
+					mygo.App.Exit(1)
+				})
+				pg.OnRenderProcessGone(func(reason string) {
+					payload, _ := json.Marshal(map[string]any{
+						"smokeTest": true,
+						"ok":        false,
+						"detail":    "web render process gone: " + reason,
+					})
+					fmt.Println(string(payload))
+					_ = os.Stdout.Sync()
+					mygo.App.Exit(1)
+				})
+			}
+
+			go func() {
+				timer := time.NewTimer(15 * time.Second)
+				defer timer.Stop()
+				<-timer.C
+				payload, _ := json.Marshal(map[string]any{
+					"smokeTest": true,
+					"ok":        false,
+					"detail":    "smoke test watchdog timeout after 15s",
+				})
+				fmt.Println(string(payload))
+				_ = os.Stdout.Sync()
+				mygo.App.Exit(1)
+			}()
+		}
+	})
+
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

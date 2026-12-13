@@ -1,0 +1,883 @@
+// Regional market pricing, specialty trade, caravan dispatch/settlement,
+// domestic governance actions (with IronScript dilemma triggers), and monthly equilibrium sinks.
+// Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
+// Zero hardcoded pack/character/city/sect IDs or names.
+
+import { addCharacterMerit, getTotalStipend, hasTradePermit } from "./career";
+import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
+import { defaultNarrativeProvider } from "./narrative";
+import { DeterministicRNG } from "./rng";
+import {
+  getArmyUpkeepMultiplier,
+  getCharacterPassAccessOrgIds,
+  pathfind,
+  type PathfindResult,
+} from "./timeEngine";
+import type {
+  ItemDef,
+  Location,
+  NarrativeProvider,
+  SimHooks,
+  Squad,
+  TroopType,
+  WorldState,
+} from "./types";
+
+export const MAX_POPULATION_CAP = 500_000;
+export const MAX_TREASURY_CAP = 10_000_000;
+export const MAX_GRANARY_CAP = 5_000_000;
+export const MAX_TROOPS_CAP = 200_000;
+
+export const SOFT_LOCATION_TREASURY_CAP = 50_000;
+export const SOFT_LOCATION_GRANARY_CAP = 60_000;
+export const SOFT_ORG_TREASURY_CAP = 150_000;
+export const SOFT_ORG_GRANARY_CAP = 180_000;
+
+export type DomesticActionKind =
+  | "reclaim_land"
+  | "promote_commerce"
+  | "fortify_wall"
+  | "patrol_order";
+
+export interface TradeProfitEstimate {
+  itemId: string;
+  quantity: number;
+  buyUnitPrice: number;
+  sellUnitPrice: number;
+  totalCost: number;
+  grossRevenue: number;
+  netProfit: number;
+  routeExists: boolean;
+  distance: number;
+}
+
+export interface CaravanDispatchResult {
+  ok: boolean;
+  squad?: Squad;
+  pathResult?: PathfindResult | null;
+  expectedProfit: number;
+  message: string;
+}
+
+export interface CaravanSettlementResult {
+  ok: boolean;
+  squadId: string;
+  destinationId: string;
+  grossRevenue: number;
+  netProfit: number;
+  message: string;
+}
+
+export interface DomesticActionResult {
+  ok: boolean;
+  action: DomesticActionKind;
+  locationId: string;
+  cost: number;
+  triggeredEventId: string | null;
+  message: string;
+}
+
+export interface MonthlyEconomySummary {
+  totalTaxCollected: number;
+  totalGrainHarvested: number;
+  totalTroopSilverUpkeep: number;
+  totalTroopGrainUpkeep: number;
+  totalOfficialStipends: number;
+  totalDecaySunk: number;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
+  return Math.max(min, Math.min(max, v));
+}
+
+function safeInt(v: number, min: number, max: number): number {
+  return Math.round(clamp(v, min, max));
+}
+
+function getSeasonPriceMod(state: WorldState, item: ItemDef): number {
+  switch (state.season) {
+    case "winter":
+      if (item.kind === "specialty" || item.kind === "gift") return 1.18;
+      return 1.06;
+    case "summer":
+      if (item.kind === "specialty") return 1.1;
+      return 1.0;
+    case "autumn":
+      if (item.kind === "specialty") return 0.9;
+      return 0.96;
+    case "spring":
+      if (item.kind === "weapon" || item.kind === "steed") return 1.1;
+      return 1.02;
+  }
+}
+
+export function recalculateMarketPrices(
+  state: WorldState,
+  rng?: DeterministicRNG
+): void {
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const locIds = Object.keys(state.locations).sort();
+  const tradableItems = Object.values(state.items)
+    .filter(
+      (it) =>
+        it.kind === "specialty" ||
+        it.kind === "gift" ||
+        it.kind === "weapon" ||
+        it.kind === "armor" ||
+        it.kind === "steed"
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  for (const locId of locIds) {
+    const loc = state.locations[locId]!;
+    const region = state.regions[loc.regionId];
+    const ownerOrg = loc.ownerOrgId
+      ? state.organizations[loc.ownerOrgId]
+      : undefined;
+    const isAtWar = Boolean(ownerOrg && ownerOrg.atWarWith.length > 0);
+    const lowOrder = loc.order < 40;
+
+    // Disaster or war spike: turmoil / war pushes up regional prices
+    const warSpike = isAtWar ? 1.18 : 1.0;
+    const disorderSpike = lowOrder ? 1.15 + (40 - loc.order) * 0.006 : 1.0;
+    const disasterOrWarSpike = clamp(warSpike * disorderSpike, 0.9, 1.55);
+
+    const itemIds = new Set<string>([
+      ...Object.keys(loc.marketPrices),
+      ...loc.specialtyGoods,
+      ...tradableItems.slice(0, 8).map((i) => i.id),
+    ]);
+
+    for (const itemId of Array.from(itemIds).sort()) {
+      const item = state.items[itemId];
+      if (!item) continue;
+
+      let regionSupplyMod = 1.12 + (55 - loc.prosperity) * 0.002;
+      if (loc.specialtyGoods.includes(itemId)) {
+        regionSupplyMod = 0.72;
+      } else if (region?.specialties.includes(itemId)) {
+        regionSupplyMod = 0.86;
+      }
+
+      // Replenish stock gently toward regional equilibrium
+      const targetStock = loc.specialtyGoods.includes(itemId) ? 45 : 14;
+      const curStock = loc.marketStock[itemId] ?? targetStock;
+      const stockDelta = Math.round((targetStock - curStock) * 0.25);
+      const nextStock = clamp(curStock + stockDelta, 2, 120);
+      loc.marketStock[itemId] = nextStock;
+
+      const stockPressure =
+        nextStock < 8 ? 1.12 : nextStock > 38 ? 0.92 : 1.0;
+      const seasonMod = getSeasonPriceMod(state, item);
+      const jitter = 0.96 + activeRng.next() * 0.08;
+
+      const rawPrice =
+        item.basePrice *
+        regionSupplyMod *
+        disasterOrWarSpike *
+        seasonMod *
+        stockPressure *
+        jitter;
+
+      loc.marketPrices[itemId] = safeInt(
+        rawPrice,
+        Math.max(5, Math.round(item.basePrice * 0.45)),
+        Math.round(item.basePrice * 3.2)
+      );
+    }
+  }
+
+  state.rngState = activeRng.getState();
+}
+
+export function calculateTradeProfit(
+  state: WorldState,
+  fromLocId: string,
+  toLocId: string,
+  itemId: string,
+  quantity: number,
+  traderCharId?: string
+): TradeProfitEstimate {
+  const fromLoc = state.locations[fromLocId];
+  const toLoc = state.locations[toLocId];
+  const item = state.items[itemId];
+  const qty = Math.max(0, Math.floor(quantity));
+
+  if (!fromLoc || !toLoc || !item || qty <= 0) {
+    return {
+      itemId,
+      quantity: qty,
+      buyUnitPrice: 0,
+      sellUnitPrice: 0,
+      totalCost: 0,
+      grossRevenue: 0,
+      netProfit: 0,
+      routeExists: false,
+      distance: 0,
+    };
+  }
+
+  const trader = traderCharId ? state.characters[traderCharId] : undefined;
+  const commerceLvl = trader ? trader.arts.commerce : 2;
+  const permitBonus =
+    trader && hasTradePermit(state, trader.id) ? 1.08 : 1.0;
+  const commerceBonus = (1 + Math.max(0, commerceLvl - 1) * 0.05) * permitBonus;
+
+  const buyUnitPrice = Math.max(
+    5,
+    fromLoc.marketPrices[itemId] ?? item.basePrice
+  );
+  const baseDestPrice = toLoc.marketPrices[itemId] ?? item.basePrice;
+  const sellUnitPrice = Math.max(
+    5,
+    Math.round(baseDestPrice * 0.95 * commerceBonus)
+  );
+  const totalCost = buyUnitPrice * qty;
+  const grossRevenue = sellUnitPrice * qty;
+  const netProfit = grossRevenue - totalCost;
+
+  const pathRes = pathfind(
+    state,
+    fromLocId,
+    toLocId,
+    "regular",
+    state.season,
+    trader?.orgId,
+    getCharacterPassAccessOrgIds(state, trader?.id)
+  );
+
+  return {
+    itemId,
+    quantity: qty,
+    buyUnitPrice,
+    sellUnitPrice,
+    totalCost,
+    grossRevenue,
+    netProfit,
+    routeExists: pathRes !== null,
+    distance: pathRes?.totalDistance ?? 0,
+  };
+}
+
+export function dispatchCaravanSquad(
+  state: WorldState,
+  ownerCharId: string,
+  fromLocId: string,
+  toLocId: string,
+  goods: Record<string, number>,
+  options: { silverReserve?: number; grain?: number; usePlayerWealth?: boolean } = {}
+): CaravanDispatchResult {
+  const owner = state.characters[ownerCharId];
+  const fromLoc = state.locations[fromLocId];
+  const toLoc = state.locations[toLocId];
+
+  if (!owner || !owner.alive || !fromLoc || !toLoc || fromLocId === toLocId) {
+    return { ok: false, expectedProfit: 0, message: "商队出发地或目的地无效。" };
+  }
+
+  const pathRes = pathfind(
+    state,
+    fromLocId,
+    toLocId,
+    "regular",
+    state.season,
+    owner.orgId,
+    getCharacterPassAccessOrgIds(state, owner.id)
+  );
+  if (!pathRes || pathRes.path.length < 2) {
+    return {
+      ok: false,
+      pathResult: null,
+      expectedProfit: 0,
+      message: `官道受阻，暂无法从${fromLoc.name}通商至${toLoc.name}。`,
+    };
+  }
+
+  let totalCost = 0;
+  let expectedProfit = 0;
+  const cleanGoods: Record<string, number> = {};
+
+  for (const [itemId, rawQty] of Object.entries(goods)) {
+    const qty = Math.max(0, Math.floor(rawQty));
+    if (qty <= 0) continue;
+    const avail = fromLoc.marketStock[itemId] ?? 0;
+    const actualQty = Math.min(qty, avail);
+    if (actualQty <= 0) continue;
+
+    const est = calculateTradeProfit(
+      state,
+      fromLocId,
+      toLocId,
+      itemId,
+      actualQty,
+      ownerCharId
+    );
+    totalCost += est.totalCost;
+    expectedProfit += est.netProfit;
+    cleanGoods[itemId] = actualQty;
+  }
+
+  if (Object.keys(cleanGoods).length === 0) {
+    return {
+      ok: false,
+      pathResult: pathRes,
+      expectedProfit: 0,
+      message: "所选货物在当地存货不足，未能成行。",
+    };
+  }
+
+  const silverReserve = Math.max(0, Math.round(options.silverReserve ?? 80));
+  const usePlayerWealth =
+    options.usePlayerWealth ?? ownerCharId === state.playerCharId;
+  const org = owner.orgId ? state.organizations[owner.orgId] : undefined;
+
+  if (usePlayerWealth) {
+    if (owner.wealth < totalCost) {
+      return {
+        ok: false,
+        pathResult: pathRes,
+        expectedProfit,
+        message: `私财不足（需纹银 ${totalCost} 两）。`,
+      };
+    }
+    owner.wealth = clamp(owner.wealth - totalCost, 0, MAX_TREASURY_CAP);
+  } else if (org) {
+    if (org.treasury < totalCost) {
+      return {
+        ok: false,
+        pathResult: pathRes,
+        expectedProfit,
+        message: `势力商本不足（需纹银 ${totalCost} 两）。`,
+      };
+    }
+    org.treasury = clamp(org.treasury - totalCost, 0, MAX_TREASURY_CAP);
+  }
+
+  for (const [itemId, qty] of Object.entries(cleanGoods)) {
+    fromLoc.marketStock[itemId] = Math.max(
+      0,
+      (fromLoc.marketStock[itemId] ?? 0) - qty
+    );
+  }
+
+  const squadId = `sq_caravan_${state.totalDays}_${Object.keys(state.squads).length + 1}`;
+  const squad: Squad = {
+    id: squadId,
+    name: `${owner.name}商队`,
+    ownerCharId: owner.id,
+    orgId: owner.orgId,
+    kind: "caravan",
+    mode: "regular",
+    path: pathRes.path.slice(),
+    edgeIndex: 0,
+    edgeProgress: 0,
+    pos: { x: fromLoc.x, y: fromLoc.y },
+    destinationId: toLocId,
+    cargo: {
+      grain: Math.max(0, Math.round(options.grain ?? 40)),
+      goods: cleanGoods,
+      silver: silverReserve,
+    },
+    intent: "trade",
+  };
+  state.squads[squadId] = squad;
+  state.vars[`sq_target_${squadId}`] = toLocId;
+
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: `${owner.name}自${fromLoc.name}发遣商队赴${toLoc.name}行商（本银 ${totalCost} 两）。`,
+  });
+
+  return {
+    ok: true,
+    squad,
+    pathResult: pathRes,
+    expectedProfit,
+    message: `商队已启程前往${toLoc.name}，预计净利约 ${expectedProfit} 两。`,
+  };
+}
+
+export function settleCaravan(
+  state: WorldState,
+  squadId: string,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  options: { destinationIdOverride?: string; countStat?: boolean } = {}
+): CaravanSettlementResult {
+  const squad = state.squads[squadId];
+  if (!squad || squad.kind !== "caravan") {
+    return {
+      ok: false,
+      squadId,
+      destinationId: "",
+      grossRevenue: 0,
+      netProfit: 0,
+      message: "商队不存在或非商旅编队。",
+    };
+  }
+
+  const trackedTarget = state.vars[`sq_target_${squadId}`];
+  const targetLocId =
+    options.destinationIdOverride ??
+    (typeof trackedTarget === "string" ? trackedTarget : squad.destinationId);
+  const destLoc = state.locations[targetLocId];
+  const owner = state.characters[squad.ownerCharId];
+  if (!destLoc) {
+    delete state.squads[squadId];
+    delete state.vars[`sq_target_${squadId}`];
+    return {
+      ok: false,
+      squadId,
+      destinationId: targetLocId,
+      grossRevenue: 0,
+      netProfit: 0,
+      message: "商队目的据点失效。",
+    };
+  }
+
+  const commerceLvl = owner ? owner.arts.commerce : 2;
+  const permitBonus =
+    owner && hasTradePermit(state, owner.id) ? 1.08 : 1.0;
+  const sellBonus = (1 + Math.max(0, commerceLvl - 1) * 0.05) * permitBonus;
+
+  let goodsRevenue = 0;
+  let baseCost = 0;
+  const goods = squad.cargo?.goods ?? {};
+  for (const [itemId, qty] of Object.entries(goods)) {
+    if (qty <= 0) continue;
+    const item = state.items[itemId];
+    const marketPrice = destLoc.marketPrices[itemId] ?? item?.basePrice ?? 50;
+    const unitSell = Math.max(5, Math.round(marketPrice * 0.95 * sellBonus));
+    goodsRevenue += unitSell * qty;
+    baseCost += (item?.basePrice ?? 50) * qty;
+    destLoc.marketStock[itemId] = clamp(
+      (destLoc.marketStock[itemId] ?? 0) + qty,
+      0,
+      150
+    );
+  }
+
+  const carriedSilver = squad.cargo?.silver ?? 0;
+  const grossRevenue = goodsRevenue + carriedSilver;
+  const netProfit = goodsRevenue - baseCost;
+
+  if (owner) {
+    owner.wealth = clamp(owner.wealth + grossRevenue, 0, MAX_TREASURY_CAP);
+    owner.artXp = owner.artXp ?? {};
+    let nextXp = (owner.artXp.commerce ?? 0) + 25;
+    if (nextXp >= 100 && owner.arts.commerce < 5) {
+      nextXp -= 100;
+      owner.arts.commerce = clamp(owner.arts.commerce + 1, 1, 5);
+    }
+    owner.artXp.commerce = nextXp;
+    addCharacterMerit(state, owner.id, Math.max(15, Math.round(Math.max(0, netProfit) / 20)));
+  }
+  if (squad.orgId && state.organizations[squad.orgId]) {
+    const org = state.organizations[squad.orgId]!;
+    org.treasury = clamp(
+      org.treasury + Math.round(goodsRevenue * 0.25),
+      0,
+      MAX_TREASURY_CAP
+    );
+  }
+
+  // Destination gains commercial tax & prosperity
+  const marketTax = Math.round(goodsRevenue * 0.08);
+  destLoc.treasury = clamp(destLoc.treasury + marketTax, 0, MAX_TREASURY_CAP);
+  destLoc.prosperity = clamp(destLoc.prosperity + 1, 0, 100);
+  if (options.countStat !== false) {
+    state.statsCounters.caravansCompleted += 1;
+  }
+
+  if (goodsRevenue >= 250) {
+    const text = narrative.renderRumor(
+      "rumor.caravan_arrived",
+      { location: destLoc.name },
+      { state, location: destLoc, speaker: owner }
+    );
+    state.gazette.push({
+      id: `gaz_caravan_${state.totalDays}_${state.gazette.length + 1}`,
+      year: state.year,
+      month: state.month,
+      day: state.day,
+      regionId: destLoc.regionId,
+      locationId: destLoc.id,
+      category: "economy",
+      templateKey: "rumor.caravan_arrived",
+      params: { location: destLoc.name },
+      text,
+    });
+  }
+
+  delete state.squads[squadId];
+  delete state.vars[`sq_target_${squadId}`];
+
+  return {
+    ok: true,
+    squadId,
+    destinationId: destLoc.id,
+    grossRevenue,
+    netProfit,
+    message: `商队安抵${destLoc.name}结账，入账纹银 ${grossRevenue} 两（净利 ${netProfit} 两）。`,
+  };
+}
+
+export function executeDomesticAction(
+  state: WorldState,
+  action: DomesticActionKind,
+  locationId?: string,
+  actorCharId: string = state.playerCharId,
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  rng?: DeterministicRNG
+): DomesticActionResult {
+  const actor = state.characters[actorCharId];
+  const locId = locationId ?? actor?.locationId ?? "";
+  const loc = state.locations[locId];
+
+  if (!actor || !actor.alive || !loc) {
+    return {
+      ok: false,
+      action,
+      locationId: locId,
+      cost: 0,
+      triggeredEventId: null,
+      message: "政务目标据点或执行者无效。",
+    };
+  }
+
+  const costByAction: Record<DomesticActionKind, number> = {
+    reclaim_land: 200,
+    promote_commerce: 240,
+    fortify_wall: 280,
+    patrol_order: 150,
+  };
+  const cost = costByAction[action];
+
+  // Deduct from location treasury first, falling back to actor personal wealth
+  if (loc.treasury >= cost) {
+    loc.treasury -= cost;
+  } else if (actor.wealth >= cost) {
+    actor.wealth -= cost;
+  } else {
+    return {
+      ok: false,
+      action,
+      locationId: loc.id,
+      cost,
+      triggeredEventId: null,
+      message: `${loc.name}府库与个人盘缠皆不足 ${cost} 两，难以兴办此政。`,
+    };
+  }
+
+  const govBonus = 1 + (actor.arts.governance - 1) * 0.15 + actor.stats.politics * 0.004;
+  let detailText = "";
+
+  switch (action) {
+    case "reclaim_land": {
+      const grainGain = Math.round(450 * govBonus);
+      const popGain = Math.round(400 * govBonus);
+      const maxPop = Math.min(
+        MAX_POPULATION_CAP,
+        Math.round(loc.basePopulationCap * (1 + loc.prosperity / 200))
+      );
+      loc.granary = clamp(loc.granary + grainGain, 0, MAX_GRANARY_CAP);
+      loc.population = clamp(loc.population + popGain, 100, Math.max(loc.population, maxPop));
+      loc.prosperity = clamp(loc.prosperity + 2, 0, 100);
+      detailText = `${actor.name}于${loc.name}主持开垦屯田，仓粮 +${grainGain}、编户 +${popGain}。`;
+      break;
+    }
+    case "promote_commerce": {
+      const taxBoost = Math.round(320 * govBonus);
+      loc.prosperity = clamp(loc.prosperity + 4, 0, 100);
+      loc.treasury = clamp(loc.treasury + taxBoost, 0, MAX_TREASURY_CAP);
+      detailText = `${actor.name}于${loc.name}兴办商市，繁荣度升至 ${loc.prosperity}，商税 +${taxBoost}。`;
+      break;
+    }
+    case "fortify_wall": {
+      const maxGarrison = Math.min(
+        MAX_TROOPS_CAP,
+        Math.floor(loc.population * 0.25)
+      );
+      const addGarrison = Math.min(
+        Math.max(0, maxGarrison - loc.totalGarrison),
+        Math.round(140 * govBonus)
+      );
+      loc.order = clamp(loc.order + 3, 0, 100);
+      if (addGarrison > 0) {
+        loc.garrisonTroops.sword_shield =
+          (loc.garrisonTroops.sword_shield ?? 0) + addGarrison;
+        loc.totalGarrison = Math.min(maxGarrison, loc.totalGarrison + addGarrison);
+      }
+      detailText = `${actor.name}于${loc.name}修筑城垣守备，治安升至 ${loc.order}${addGarrison > 0 ? `，增编守卒 ${addGarrison}` : ""}。`;
+      break;
+    }
+    case "patrol_order": {
+      loc.order = clamp(loc.order + Math.round(6 * govBonus), 0, 100);
+      actor.fame = clamp(actor.fame + 10, 0, 10_000);
+      detailText = `${actor.name}率队巡查${loc.name}坊市四境，地方治安大振至 ${loc.order}。`;
+      break;
+    }
+  }
+
+  addCharacterMerit(state, actor.id, 30);
+  actor.artXp = actor.artXp ?? {};
+  let nextGovXp = (actor.artXp.governance ?? 0) + 25;
+  if (nextGovXp >= 100 && actor.arts.governance < 5) {
+    nextGovXp -= 100;
+    actor.arts.governance = clamp(actor.arts.governance + 1, 1, 5);
+  }
+  actor.artXp.governance = nextGovXp;
+
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: detailText,
+  });
+
+  // Roll governance dilemma IronScript triggers if no event is currently pending
+  let triggeredEventId: string | null = null;
+  if (!state.pendingEvent && !state.pendingDebate && !state.pendingDuel && !state.pendingBattle) {
+    const activeRng = rng ?? new DeterministicRNG(state.rngState);
+    const eligible = evaluateEligibleEvents(state, activeRng).filter(
+      (m) => m.event.category === "governance"
+    );
+    if (eligible.length > 0) {
+      const chosen = eligible[0]!;
+      triggeredEventId = chosen.event.id;
+      startEvent(
+        state,
+        chosen.event,
+        chosen.scopeBindings,
+        hooks,
+        narrative,
+        activeRng
+      );
+    }
+    state.rngState = activeRng.getState();
+  }
+
+  return {
+    ok: true,
+    action,
+    locationId: loc.id,
+    cost,
+    triggeredEventId,
+    message: detailText,
+  };
+}
+
+function applyProgressiveCapDecay(
+  value: number,
+  softCap: number,
+  hardCap: number
+): { next: number; decayed: number } {
+  const finite = clamp(value, 0, hardCap);
+  if (finite <= softCap) {
+    return { next: Math.round(finite), decayed: 0 };
+  }
+  const excess = finite - softCap;
+  const excessRatio = excess / Math.max(1, softCap);
+  const decayRate = clamp(0.12 + Math.min(0.28, excessRatio * 0.08), 0.12, 0.4);
+  const decayAmount = Math.max(1, Math.round(excess * decayRate));
+  const next = clamp(Math.round(finite - decayAmount), 0, hardCap);
+  return { next, decayed: Math.max(0, Math.round(finite - next)) };
+}
+
+function computeLocationTroopSilverUpkeep(
+  state: WorldState,
+  loc: Location,
+  upkeepMult: number
+): number {
+  let raw = 0;
+  let sumTroops = 0;
+  for (const [troopKey, rawCount] of Object.entries(loc.garrisonTroops)) {
+    const count = Math.max(0, Math.round(rawCount ?? 0));
+    if (count <= 0) continue;
+    sumTroops += count;
+    const def = state.troopTypes[troopKey as TroopType];
+    const unitUpkeep = def?.upkeep ?? 2;
+    raw += count * unitUpkeep * 0.012;
+  }
+  if (sumTroops === 0 && loc.totalGarrison > 0) {
+    raw = loc.totalGarrison * 2 * 0.012;
+  }
+  return Math.round(raw * upkeepMult);
+}
+
+export function applyMonthlyEconomyAndUpkeep(
+  state: WorldState,
+  _rng?: DeterministicRNG
+): MonthlyEconomySummary {
+  const upkeepMult = getArmyUpkeepMultiplier(state);
+  let totalTaxCollected = 0;
+  let totalGrainHarvested = 0;
+  let totalTroopSilverUpkeep = 0;
+  let totalTroopGrainUpkeep = 0;
+  let totalOfficialStipends = 0;
+  let totalDecaySunk = 0;
+
+  // 1. Location-level tax, seasonal harvest, garrison upkeep, and progressive decay
+  const locIds = Object.keys(state.locations).sort();
+  for (const locId of locIds) {
+    const loc = state.locations[locId]!;
+    const region = state.regions[loc.regionId];
+    loc.population = safeInt(loc.population, 100, MAX_POPULATION_CAP);
+    loc.prosperity = safeInt(loc.prosperity, 0, 100);
+    loc.order = safeInt(loc.order, 0, 100);
+
+    // Clamp garrison against carrying capacity (<= 25% of population & <= 200,000)
+    const maxGarrison = Math.min(
+      MAX_TROOPS_CAP,
+      Math.floor(loc.population * 0.25)
+    );
+    let garrisonSum = 0;
+    for (const key of Object.keys(loc.garrisonTroops) as TroopType[]) {
+      const c = Math.max(0, Math.round(loc.garrisonTroops[key] ?? 0));
+      loc.garrisonTroops[key] = c;
+      garrisonSum += c;
+    }
+    if (garrisonSum > maxGarrison && garrisonSum > 0) {
+      const scale = maxGarrison / garrisonSum;
+      let scaledSum = 0;
+      for (const key of Object.keys(loc.garrisonTroops) as TroopType[]) {
+        const nextC = Math.floor((loc.garrisonTroops[key] ?? 0) * scale);
+        loc.garrisonTroops[key] = nextC;
+        scaledSum += nextC;
+      }
+      loc.totalGarrison = scaledSum;
+    } else if (garrisonSum > 0) {
+      loc.totalGarrison = Math.min(maxGarrison, garrisonSum);
+    } else {
+      loc.totalGarrison = safeInt(loc.totalGarrison, 0, maxGarrison);
+    }
+
+    // Monthly tax income (commerce/land tax, boosted in autumn)
+    const baseTaxRate = region?.baseTaxRate ?? 0.15;
+    const seasonTaxMult = state.season === "autumn" ? 1.45 : 1.0;
+    const orderFactor = 0.5 + (loc.order / 100) * 0.5;
+    const taxIncome = Math.round(
+      loc.population *
+        baseTaxRate *
+        0.014 *
+        (0.6 + loc.prosperity / 150) *
+        orderFactor *
+        seasonTaxMult
+    );
+
+    // Seasonal grain harvest (primary in autumn respecting spring conscription penalty)
+    let grainIncome = 0;
+    if (state.season === "autumn") {
+      const regMod = state.autumnHarvestModByRegion[loc.regionId] ?? 1.0;
+      const harvestMult =
+        state.seasonalParams.autumn.harvestMultiplier * regMod;
+      grainIncome = Math.round(
+        loc.population *
+          0.085 *
+          (0.6 + loc.prosperity / 150) *
+          harvestMult
+      );
+    }
+
+    // Garrison upkeep (2x in winter via getArmyUpkeepMultiplier)
+    const troopSilverCost = computeLocationTroopSilverUpkeep(
+      state,
+      loc,
+      upkeepMult
+    );
+    const troopGrainCost = Math.round(loc.totalGarrison * 0.12 * upkeepMult);
+
+    loc.treasury = clamp(
+      loc.treasury + taxIncome - troopSilverCost,
+      0,
+      MAX_TREASURY_CAP
+    );
+    loc.granary = clamp(
+      loc.granary + grainIncome - troopGrainCost,
+      0,
+      MAX_GRANARY_CAP
+    );
+
+    // Send a 20% tribute slice of monthly tax to owning org treasury
+    if (loc.ownerOrgId && state.organizations[loc.ownerOrgId]) {
+      const org = state.organizations[loc.ownerOrgId]!;
+      const tribute = Math.round(taxIncome * 0.25);
+      org.treasury = clamp(org.treasury + tribute, 0, MAX_TREASURY_CAP);
+    }
+
+    // Progressive decay above soft caps so resources never runaway
+    const trDecay = applyProgressiveCapDecay(
+      loc.treasury,
+      SOFT_LOCATION_TREASURY_CAP,
+      MAX_TREASURY_CAP
+    );
+    const grDecay = applyProgressiveCapDecay(
+      loc.granary,
+      SOFT_LOCATION_GRANARY_CAP,
+      MAX_GRANARY_CAP
+    );
+    loc.treasury = trDecay.next;
+    loc.granary = grDecay.next;
+
+    totalTaxCollected += taxIncome;
+    totalGrainHarvested += grainIncome;
+    totalTroopSilverUpkeep += troopSilverCost;
+    totalTroopGrainUpkeep += troopGrainCost;
+    totalDecaySunk += trDecay.decayed + grDecay.decayed;
+  }
+
+  // 2. Official stipends per org (rankCount * stipend) + org treasury/granary progressive decay
+  const stipendsByOrg: Record<string, number> = {};
+  for (const ch of Object.values(state.characters)) {
+    if (!ch.alive) continue;
+    ch.wealth = safeInt(ch.wealth, 0, MAX_TREASURY_CAP);
+    const stipend = getTotalStipend(state, ch.id);
+    if (stipend > 0 && ch.orgId && state.organizations[ch.orgId]) {
+      stipendsByOrg[ch.orgId] = (stipendsByOrg[ch.orgId] ?? 0) + stipend;
+      // Pay character stipend (capped gently for personal wealth equilibrium)
+      const org = state.organizations[ch.orgId]!;
+      const paid = Math.min(stipend, Math.max(0, org.treasury));
+      org.treasury = Math.max(0, org.treasury - paid);
+      ch.wealth = clamp(ch.wealth + paid, 0, MAX_TREASURY_CAP);
+      totalOfficialStipends += paid;
+    }
+
+    // Personal wealth soft-cap luxury/retainer upkeep sink
+    const personalDecay = applyProgressiveCapDecay(
+      ch.wealth,
+      120_000,
+      MAX_TREASURY_CAP
+    );
+    ch.wealth = personalDecay.next;
+    totalDecaySunk += personalDecay.decayed;
+  }
+
+  for (const orgId of Object.keys(state.organizations).sort()) {
+    const org = state.organizations[orgId]!;
+    const orgTrDecay = applyProgressiveCapDecay(
+      org.treasury,
+      SOFT_ORG_TREASURY_CAP,
+      MAX_TREASURY_CAP
+    );
+    const orgGrDecay = applyProgressiveCapDecay(
+      org.granary,
+      SOFT_ORG_GRANARY_CAP,
+      MAX_GRANARY_CAP
+    );
+    org.treasury = orgTrDecay.next;
+    org.granary = orgGrDecay.next;
+    totalDecaySunk += orgTrDecay.decayed + orgGrDecay.decayed;
+  }
+
+  return {
+    totalTaxCollected,
+    totalGrainHarvested,
+    totalTroopSilverUpkeep,
+    totalTroopGrainUpkeep,
+    totalOfficialStipends,
+    totalDecaySunk,
+  };
+}

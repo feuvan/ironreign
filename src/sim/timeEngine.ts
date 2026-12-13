@@ -1,0 +1,1095 @@
+// Semi-realtime tick engine, seasonal rules, dual pathfinding, Squad spatial movement &
+// proximity interception, and M1 City Scroll actions.
+// Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
+
+import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
+import { defaultNarrativeProvider } from "./narrative";
+import { resolveSeasonForMonth } from "./packLoader";
+import { DeterministicRNG } from "./rng";
+import type {
+  Character,
+  GazetteEntry,
+  Location,
+  MovementMode,
+  NarrativeProvider,
+  Organization,
+  RoadEdge,
+  Season,
+  SimHooks,
+  Squad,
+  TrailEdge,
+  WorldState,
+} from "./types";
+
+export interface PathGraph {
+  locations: Record<string, Location>;
+  roads: RoadEdge[];
+  trails: TrailEdge[];
+  organizations?: Record<string, Organization>;
+}
+
+export interface PathfindResult {
+  path: string[];
+  totalDistance: number;
+  usedWinterIce: boolean;
+  usedTrail: boolean;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export function getDaysPerSecond(speed: WorldState["speed"]): number {
+  switch (speed) {
+    case "paused":
+      return 0;
+    case "1x":
+      return 1;
+    case "2x":
+      return 2;
+    case "4x":
+      return 4;
+  }
+}
+
+export function getMovementSpeedMultiplier(state: WorldState): number {
+  if (state.season === "summer") {
+    return state.seasonalParams.summer.movementMultiplier;
+  }
+  return 1.0;
+}
+
+export function getFireSpreadMultiplier(state: WorldState): number {
+  if (state.season === "summer") {
+    return state.seasonalParams.summer.fireSpreadMultiplier;
+  }
+  return 1.0;
+}
+
+export function getArmyUpkeepMultiplier(state: WorldState): number {
+  if (state.season === "winter") {
+    return state.seasonalParams.winter.upkeepMultiplier;
+  }
+  return 1.0;
+}
+
+export function getAiExpeditionWeight(state: WorldState): number {
+  if (state.season === "autumn") {
+    return state.seasonalParams.autumn.aiExpeditionWeight;
+  }
+  return 1.0;
+}
+
+export function getCharacterPassAccessOrgIds(
+  state: WorldState,
+  charId: string | undefined
+): string[] {
+  const ch = charId ? state.characters[charId] : undefined;
+  if (!ch) return [];
+  const ids = new Set<string>();
+  if (ch.orgId) ids.add(ch.orgId);
+  for (const title of ch.concurrentTitles) {
+    if (
+      title.orgId &&
+      (!title.permits || title.permits.length === 0 || title.permits.includes("pass_access"))
+    ) {
+      ids.add(title.orgId);
+    }
+  }
+  return Array.from(ids);
+}
+
+function isOrgAllowedForPass(
+  graph: PathGraph,
+  passOwnerOrgId: string,
+  orgId: string,
+  allowUnalliedPass: boolean
+): boolean {
+  if (passOwnerOrgId === orgId) return true;
+  const orgs = graph.organizations;
+  if (!orgs) {
+    return allowUnalliedPass;
+  }
+  const actorOrg = orgs[orgId];
+  const passOrg = orgs[passOwnerOrgId];
+  if (!actorOrg || !passOrg) {
+    return false;
+  }
+  if (
+    actorOrg.allies.includes(passOwnerOrgId) ||
+    passOrg.allies.includes(orgId) ||
+    (actorOrg.relations[passOwnerOrgId] ?? 0) >= 50
+  ) {
+    return true;
+  }
+  if (
+    actorOrg.atWarWith.includes(passOwnerOrgId) ||
+    passOrg.atWarWith.includes(orgId) ||
+    (actorOrg.relations[passOwnerOrgId] ?? 0) < 0 ||
+    (passOrg.relations[orgId] ?? 0) < 0
+  ) {
+    return false;
+  }
+  return allowUnalliedPass;
+}
+
+function isPassOrFerryBlocked(
+  graph: PathGraph,
+  loc: Location,
+  actorOrgId: string | null | undefined,
+  allowUnalliedPass = false,
+  extraAllowedOrgIds?: Iterable<string>
+): boolean {
+  if (loc.type !== "pass" && loc.type !== "ferry") return false;
+  if (!loc.ownerOrgId) return false;
+
+  const candidateOrgIds = new Set<string>();
+  if (actorOrgId) candidateOrgIds.add(actorOrgId);
+  if (extraAllowedOrgIds) {
+    for (const id of extraAllowedOrgIds) {
+      if (id) candidateOrgIds.add(id);
+    }
+  }
+
+  if (candidateOrgIds.size === 0) {
+    return !allowUnalliedPass;
+  }
+
+  for (const orgId of candidateOrgIds) {
+    if (isOrgAllowedForPass(graph, loc.ownerOrgId, orgId, allowUnalliedPass)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Dual pathfinding:
+ * - mode === "regular": roads only; winterIceOnly roads only in winter; blocked by hostile pass/ferry.
+ * - mode === "martial": roads + trails; bypasses hostile pass/ferry nodes.
+ */
+export function pathfind(
+  graph: PathGraph,
+  fromId: string,
+  toId: string,
+  mode: MovementMode,
+  season: Season,
+  actorOrgId?: string | null,
+  extraAllowedOrgIds?: ReadonlySet<string> | string[]
+): PathfindResult | null {
+  if (!graph.locations[fromId] || !graph.locations[toId]) return null;
+  if (fromId === toId) {
+    return { path: [fromId], totalDistance: 0, usedWinterIce: false, usedTrail: false };
+  }
+
+  interface AdjEdge {
+    to: string;
+    distance: number;
+    isWinterIce: boolean;
+    isTrail: boolean;
+  }
+
+  const adj = new Map<string, AdjEdge[]>();
+  const addEdge = (from: string, edge: AdjEdge) => {
+    const arr = adj.get(from) ?? [];
+    arr.push(edge);
+    adj.set(from, arr);
+  };
+
+  for (const r of graph.roads) {
+    if (r.winterIceOnly && season !== "winter") continue;
+    addEdge(r.from, {
+      to: r.to,
+      distance: r.distance,
+      isWinterIce: Boolean(r.winterIceOnly),
+      isTrail: false,
+    });
+    addEdge(r.to, {
+      to: r.from,
+      distance: r.distance,
+      isWinterIce: Boolean(r.winterIceOnly),
+      isTrail: false,
+    });
+  }
+
+  if (mode === "martial") {
+    for (const t of graph.trails) {
+      addEdge(t.from, {
+        to: t.to,
+        distance: t.distance,
+        isWinterIce: false,
+        isTrail: true,
+      });
+      addEdge(t.to, {
+        to: t.from,
+        distance: t.distance,
+        isWinterIce: false,
+        isTrail: true,
+      });
+    }
+  }
+
+  // Deterministic Dijkstra
+  const dist = new Map<string, number>();
+  const prev = new Map<string, { node: string; isWinterIce: boolean; isTrail: boolean }>();
+  const visited = new Set<string>();
+  const queue: string[] = [fromId];
+  dist.set(fromId, 0);
+
+  while (queue.length > 0) {
+    queue.sort((a, b) => {
+      const da = dist.get(a) ?? Infinity;
+      const db = dist.get(b) ?? Infinity;
+      if (da !== db) return da - db;
+      return a.localeCompare(b);
+    });
+    const cur = queue.shift()!;
+    if (visited.has(cur)) continue;
+    visited.add(cur);
+    if (cur === toId) break;
+
+    const curDist = dist.get(cur) ?? Infinity;
+    const neighbors = (adj.get(cur) ?? []).slice().sort((a, b) => a.to.localeCompare(b.to));
+    for (const edge of neighbors) {
+      if (visited.has(edge.to)) continue;
+      const nextLoc = graph.locations[edge.to];
+      if (!nextLoc) continue;
+
+      if (mode === "regular" && edge.to !== fromId && edge.to !== toId) {
+        if (
+          isPassOrFerryBlocked(
+            graph,
+            nextLoc,
+            actorOrgId,
+            false,
+            extraAllowedOrgIds
+          )
+        ) {
+          continue;
+        }
+      }
+
+      const alt = curDist + edge.distance;
+      if (alt < (dist.get(edge.to) ?? Infinity)) {
+        dist.set(edge.to, alt);
+        prev.set(edge.to, {
+          node: cur,
+          isWinterIce: edge.isWinterIce,
+          isTrail: edge.isTrail,
+        });
+        queue.push(edge.to);
+      }
+    }
+  }
+
+  if (!dist.has(toId)) return null;
+
+  const path: string[] = [];
+  let usedWinterIce = false;
+  let usedTrail = false;
+  let step: string | undefined = toId;
+  while (step !== undefined) {
+    path.unshift(step);
+    const p = prev.get(step);
+    if (p) {
+      if (p.isWinterIce) usedWinterIce = true;
+      if (p.isTrail) usedTrail = true;
+      step = p.node;
+    } else {
+      step = undefined;
+    }
+  }
+
+  return {
+    path,
+    totalDistance: dist.get(toId)!,
+    usedWinterIce,
+    usedTrail,
+  };
+}
+
+function getEdgeDistance(state: WorldState, aId: string, bId: string, mode: MovementMode): number {
+  const road = state.roads.find(
+    (r) =>
+      ((r.from === aId && r.to === bId) || (r.from === bId && r.to === aId)) &&
+      (!r.winterIceOnly || state.season === "winter")
+  );
+  if (road) return road.distance;
+  if (mode === "martial") {
+    const trail = state.trails.find(
+      (t) => (t.from === aId && t.to === bId) || (t.from === bId && t.to === aId)
+    );
+    if (trail) return trail.distance;
+  }
+  const la = state.locations[aId];
+  const lb = state.locations[bId];
+  if (!la || !lb) return 50;
+  return Math.max(10, Math.hypot(lb.x - la.x, lb.y - la.y));
+}
+
+function isOnTrailEdge(state: WorldState, squad: Squad): boolean {
+  if (squad.path.length < 2 || squad.edgeIndex >= squad.path.length - 1) return false;
+  const aId = squad.path[squad.edgeIndex]!;
+  const bId = squad.path[squad.edgeIndex + 1]!;
+  const onRoad = state.roads.some(
+    (r) => (r.from === aId && r.to === bId) || (r.from === bId && r.to === aId)
+  );
+  if (onRoad) return false;
+  return state.trails.some(
+    (t) => (t.from === aId && t.to === bId) || (t.from === bId && t.to === aId)
+  );
+}
+
+export function startPlayerTravel(
+  state: WorldState,
+  destinationId: string,
+  mode?: MovementMode
+): PathfindResult | null {
+  const player = state.characters[state.playerCharId];
+  const squad = state.squads[state.playerSquadId];
+  if (!player || !squad) return null;
+
+  const chosenMode: MovementMode =
+    mode ?? (player.track === "sect" || player.track === "outlaw" ? "martial" : squad.mode);
+
+  const res = pathfind(
+    state,
+    player.locationId,
+    destinationId,
+    chosenMode,
+    state.season,
+    player.orgId,
+    getCharacterPassAccessOrgIds(state, player.id)
+  );
+  if (!res) return null;
+
+  const startLoc = state.locations[player.locationId];
+  squad.mode = chosenMode;
+  squad.path = res.path.slice();
+  squad.edgeIndex = 0;
+  squad.edgeProgress = 0;
+  squad.destinationId = destinationId;
+  if (startLoc) {
+    squad.pos = { x: startLoc.x, y: startLoc.y };
+  }
+  state.autoPauseReason = null;
+  return res;
+}
+
+function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
+  const seasonMult = getMovementSpeedMultiplier(state);
+  const squadIds = Object.keys(state.squads).sort();
+
+  for (const id of squadIds) {
+    const sq = state.squads[id]!;
+    if (sq.path.length < 2 || sq.edgeIndex >= sq.path.length - 1) continue;
+
+    const baseSpeed =
+      sq.kind === "martial" || sq.kind === "assassin"
+        ? 45
+        : sq.kind === "caravan"
+        ? 34
+        : 28;
+    let remainingMove = baseSpeed * seasonMult * (sq.speedMultiplier ?? 1);
+
+    while (remainingMove > 0 && sq.edgeIndex < sq.path.length - 1) {
+      const aId = sq.path[sq.edgeIndex]!;
+      const bId = sq.path[sq.edgeIndex + 1]!;
+      const la = state.locations[aId];
+      const lb = state.locations[bId];
+      if (!la || !lb) break;
+
+      const edgeDist = Math.max(1, getEdgeDistance(state, aId, bId, sq.mode));
+      const remEdgeDist = (1 - sq.edgeProgress) * edgeDist;
+
+      if (remainingMove >= remEdgeDist) {
+        remainingMove -= remEdgeDist;
+        sq.edgeIndex += 1;
+        sq.edgeProgress = 0;
+        sq.pos = { x: lb.x, y: lb.y };
+        const owner = state.characters[sq.ownerCharId];
+        if (owner) owner.locationId = lb.id;
+      } else {
+        sq.edgeProgress += remainingMove / edgeDist;
+        remainingMove = 0;
+        sq.pos = {
+          x: la.x + (lb.x - la.x) * sq.edgeProgress,
+          y: la.y + (lb.y - la.y) * sq.edgeProgress,
+        };
+      }
+    }
+
+    if (sq.edgeIndex >= sq.path.length - 1) {
+      const destLoc = state.locations[sq.destinationId];
+      if (destLoc) {
+        sq.pos = { x: destLoc.x, y: destLoc.y };
+        const owner = state.characters[sq.ownerCharId];
+        if (owner) owner.locationId = destLoc.id;
+      }
+      if (sq.id === state.playerSquadId) {
+        sq.path = [sq.destinationId];
+        sq.edgeIndex = 0;
+        sq.edgeProgress = 0;
+        state.speed = "paused";
+        state.autoPauseReason = "arrived_location";
+      } else {
+        if (sq.kind === "caravan") {
+          state.statsCounters.caravansCompleted += 1;
+        }
+        // Reverse patrol/trade loop for ambient squads so the map stays alive
+        const origin = sq.path[0];
+        if (origin && origin !== sq.destinationId) {
+          sq.path = [sq.destinationId, origin];
+          sq.destinationId = origin;
+          sq.edgeIndex = 0;
+          sq.edgeProgress = rng.next() * 0.05;
+        } else {
+          sq.path = [sq.destinationId];
+          sq.edgeIndex = 0;
+          sq.edgeProgress = 0;
+        }
+      }
+    }
+  }
+}
+
+export function checkSquadProximity(
+  state: WorldState,
+  interceptRadius = 28,
+  rng?: DeterministicRNG
+): WorldState["pendingInterception"] {
+  if (state.pendingInterception) return state.pendingInterception;
+  const pSquad = state.squads[state.playerSquadId];
+  const player = state.characters[state.playerCharId];
+  if (!pSquad || !player) return null;
+  // Only intercept when player squad is actively traveling along an edge
+  if (pSquad.path.length < 2 || pSquad.edgeIndex >= pSquad.path.length - 1) return null;
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const candidateIds = Object.keys(state.squads).sort();
+
+  for (const id of candidateIds) {
+    if (id === pSquad.id) continue;
+    const target = state.squads[id]!;
+    if (target.path.length < 2) continue;
+
+    const d = Math.hypot(pSquad.pos.x - target.pos.x, pSquad.pos.y - target.pos.y);
+    if (d <= interceptRadius) {
+      const playerOrg = player.orgId ? state.organizations[player.orgId] : undefined;
+      const isAllied =
+        Boolean(player.orgId && target.orgId && player.orgId === target.orgId) ||
+        Boolean(
+          playerOrg &&
+            target.orgId &&
+            (playerOrg.allies.includes(target.orgId) ||
+              (playerOrg.relations[target.orgId] ?? 0) >= 50)
+        );
+
+      let kind: NonNullable<WorldState["pendingInterception"]>["kind"] = "duel_encounter";
+      let stealthSuccess: boolean | undefined;
+
+      if (isAllied) {
+        kind = "reinforce_ally";
+      } else if (pSquad.mode === "martial" && (isOnTrailEdge(state, pSquad) || player.arts.stealth >= 3)) {
+        kind = "ambush_squad";
+        const roll = activeRng.next();
+        stealthSuccess = roll < 0.35 + player.arts.stealth * 0.12;
+      } else if (target.kind === "caravan") {
+        kind = "raid_caravan";
+      } else {
+        kind = "duel_encounter";
+      }
+
+      const interception: NonNullable<WorldState["pendingInterception"]> = {
+        id: `int_${state.totalDays}_${target.id}`,
+        kind,
+        playerSquadId: pSquad.id,
+        targetSquadId: target.id,
+        targetCharId: target.ownerCharId,
+        pos: { x: pSquad.pos.x, y: pSquad.pos.y },
+        stealthSuccess,
+        summaryKey: `interception.${kind}`,
+      };
+      state.pendingInterception = interception;
+      state.speed = "paused";
+      state.autoPauseReason = "interception";
+      state.rngState = activeRng.getState();
+      return interception;
+    }
+  }
+
+  return null;
+}
+
+export function resolveInterception(
+  state: WorldState,
+  action: "engage" | "avoid" | "assist",
+  hooks?: SimHooks,
+  rng?: DeterministicRNG
+): { resolved: boolean; outcome: "win" | "lose" | "avoided" | "assisted" | "duel_started"; detail: string } {
+  const pending = state.pendingInterception;
+  if (!pending) {
+    return { resolved: false, outcome: "avoided", detail: "无拦截事件。" };
+  }
+  const player = state.characters[state.playerCharId];
+  const targetChar = state.characters[pending.targetCharId];
+  const targetSquad = state.squads[pending.targetSquadId];
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+
+  if (action === "avoid") {
+    state.pendingInterception = null;
+    state.autoPauseReason = null;
+    return { resolved: true, outcome: "avoided", detail: "避其锋芒，各自绕道而行。" };
+  }
+
+  if (action === "assist" && pending.kind === "reinforce_ally") {
+    if (player && targetChar && player.id !== targetChar.id) {
+      targetChar.affinityToPlayer = clamp(targetChar.affinityToPlayer + 15, -100, 100);
+      state.memoryGraph.push({
+        id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+        fromCharId: targetChar.id,
+        toCharId: player.id,
+        type: "saved_life",
+        weight: 35,
+        noteKey: "memory.reinforce_ally",
+        createdYear: state.year,
+        createdMonth: state.month,
+        createdDay: state.day,
+      });
+      state.statsCounters.memoryEdgesCreated += 1;
+    }
+    state.pendingInterception = null;
+    state.autoPauseReason = null;
+    return { resolved: true, outcome: "assisted", detail: "驰援友军解围，获其深恩。" };
+  }
+
+  if (hooks?.onStartDuel && targetChar) {
+    state.pendingInterception = null;
+    state.autoPauseReason = "duel";
+    state.rngState = activeRng.getState();
+    hooks.onStartDuel(
+      state,
+      {
+        enemyCharIds: [targetChar.id],
+        mode: "brawl",
+      },
+      {
+        eventId: pending.id,
+        stepIndex: 0,
+        scopeBindings: { target: targetChar.id },
+      }
+    );
+    return { resolved: true, outcome: "duel_started", detail: "刀兵相见，切入武斗！" };
+  }
+
+  // M1 deterministic skirmish resolution when duel hook is unmounted
+  const playerPower =
+    (player ? player.stats.martial + player.arts.combat * 8 : 50) +
+    (pending.stealthSuccess ? 25 : 0) +
+    activeRng.int(0, 20);
+  const targetPower =
+    (targetChar ? targetChar.stats.martial + targetChar.arts.combat * 8 : 50) +
+    activeRng.int(0, 20);
+
+  state.pendingInterception = null;
+  state.autoPauseReason = null;
+  state.rngState = activeRng.getState();
+
+  if (playerPower >= targetPower) {
+    let silverLoot = 0;
+    if (targetSquad?.cargo && player) {
+      silverLoot = targetSquad.cargo.silver;
+      player.wealth += silverLoot;
+      targetSquad.cargo.silver = 0;
+    }
+    if (player && targetChar) {
+      targetChar.affinityToPlayer = clamp(targetChar.affinityToPlayer - 25, -100, 100);
+      state.memoryGraph.push({
+        id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+        fromCharId: targetChar.id,
+        toCharId: player.id,
+        type: "betrayal",
+        weight: 30,
+        noteKey: "memory.intercept_raid",
+        createdYear: state.year,
+        createdMonth: state.month,
+        createdDay: state.day,
+      });
+      state.statsCounters.memoryEdgesCreated += 1;
+    }
+    if (targetSquad) {
+      delete state.squads[targetSquad.id];
+    }
+    return {
+      resolved: true,
+      outcome: "win",
+      detail: silverLoot > 0 ? `截击大胜，缴获银两 ${silverLoot}！` : "截击得手，击退敌部！",
+    };
+  } else {
+    if (player) {
+      player.health = clamp(player.health - 12, 1, player.maxHealth);
+    }
+    return {
+      resolved: true,
+      outcome: "lose",
+      detail: "遭遇顽抗，负伤退避。",
+    };
+  }
+}
+
+export function conscriptTroops(
+  state: WorldState,
+  locationId: string,
+  amount: number
+): number {
+  const loc = state.locations[locationId];
+  if (!loc || amount <= 0) return 0;
+  const maxAllowed = Math.floor(loc.population * 0.25);
+  const availableRoom = Math.max(0, maxAllowed - loc.totalGarrison);
+  const actual = Math.min(amount, availableRoom, Math.floor(loc.population * 0.1));
+  if (actual <= 0) return 0;
+
+  loc.garrisonTroops.sword_shield = (loc.garrisonTroops.sword_shield ?? 0) + actual;
+  loc.totalGarrison += actual;
+  loc.population = Math.max(100, loc.population - actual);
+
+  if (state.season === "spring") {
+    const prev = state.springConscriptionByRegion[loc.regionId] ?? 0;
+    const total = prev + actual;
+    state.springConscriptionByRegion[loc.regionId] = total;
+
+    const threshold = state.seasonalParams.spring.conscriptionThreshold;
+    if (total > threshold) {
+      const excessRatio = (total - threshold) / Math.max(1, threshold);
+      const minMult = state.seasonalParams.spring.minHarvestMultiplier;
+      state.autumnHarvestModByRegion[loc.regionId] = clamp(
+        1.0 - excessRatio * 0.25,
+        minMult,
+        1.0
+      );
+    }
+  }
+  return actual;
+}
+
+function handleMonthBoundary(
+  state: WorldState,
+  hooks: SimHooks | undefined,
+  narrative: NarrativeProvider,
+  rng: DeterministicRNG
+): void {
+  const prevSeason = state.season;
+  state.season = resolveSeasonForMonth(state.month, state.seasonalParams);
+
+  // Reset spring conscription counters at start of spring
+  if (state.season === "spring" && prevSeason !== "spring") {
+    state.springConscriptionByRegion = {};
+    state.autumnHarvestModByRegion = {};
+  }
+
+  // Autumn harvest & tax yields
+  if (state.season === "autumn") {
+    for (const loc of Object.values(state.locations)) {
+      const region = state.regions[loc.regionId];
+      const regMod = state.autumnHarvestModByRegion[loc.regionId] ?? 1.0;
+      const harvestMult = state.seasonalParams.autumn.harvestMultiplier * regMod;
+      const grainYield = Math.round(
+        (loc.population * 0.04 * (0.6 + loc.prosperity / 150)) * harvestMult
+      );
+      const taxYield = Math.round(
+        loc.population * (region?.baseTaxRate ?? 0.08) * 0.02 * (0.7 + loc.prosperity / 200)
+      );
+      loc.granary = clamp(loc.granary + grainYield, 0, 5_000_000);
+      loc.treasury = clamp(loc.treasury + taxYield, 0, 10_000_000);
+    }
+  }
+
+  // Winter army upkeep (2x consumption)
+  const upkeepMult = getArmyUpkeepMultiplier(state);
+  for (const loc of Object.values(state.locations)) {
+    const grainCost = Math.round(loc.totalGarrison * 0.25 * upkeepMult);
+    loc.granary = Math.max(0, loc.granary - grainCost);
+  }
+
+  // New year aging
+  if (state.month === 1) {
+    for (const ch of Object.values(state.characters)) {
+      if (ch.alive) ch.age += 1;
+    }
+  }
+
+  // Monthly Gazette entry if none emitted recently
+  const hasThisMonth = state.gazette.some(
+    (g) => g.year === state.year && g.month === state.month
+  );
+  if (!hasThisMonth) {
+    const locs = Object.values(state.locations).sort((a, b) => a.id.localeCompare(b.id));
+    const sampleLoc = rng.pick(locs);
+    const text = narrative.renderRumor(
+      "monthly_overview",
+      {
+        location: sampleLoc?.name ?? "九州",
+        year: state.year,
+        month: state.month,
+      },
+      { state, location: sampleLoc }
+    );
+    const entry: GazetteEntry = {
+      id: `gaz_${state.year}_${state.month}`,
+      year: state.year,
+      month: state.month,
+      day: state.day,
+      regionId: sampleLoc?.regionId,
+      locationId: sampleLoc?.id,
+      category: "rumor",
+      templateKey: "monthly_overview",
+      params: { year: state.year, month: state.month },
+      text,
+    };
+    state.gazette.push(entry);
+  }
+
+  // Monthly Council auto-pause if player holds rank >= 1 or leads an org
+  const player = state.characters[state.playerCharId];
+  const isLeader =
+    player &&
+    Object.values(state.organizations).some((o) => o.leaderId === player.id);
+  if (player && (player.rank >= 1 || isLeader)) {
+    state.pendingCouncil = true;
+    state.speed = "paused";
+    state.autoPauseReason = "council";
+  }
+
+  state.rngState = rng.getState();
+  hooks?.onMonthTick?.(state, hooks);
+  rng.setState(state.rngState);
+}
+
+export function tickDay(
+  state: WorldState,
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): boolean {
+  if (
+    state.pendingEvent ||
+    state.pendingInterception ||
+    state.pendingDebate ||
+    state.pendingDuel ||
+    state.pendingBattle ||
+    state.pendingInheritance ||
+    state.endgameResult
+  ) {
+    state.speed = "paused";
+    return false;
+  }
+
+  const rng = new DeterministicRNG(state.rngState);
+
+  state.totalDays += 1;
+  state.day += 1;
+  let monthChanged = false;
+  if (state.day > 30) {
+    state.day = 1;
+    state.month += 1;
+    monthChanged = true;
+    if (state.month > 12) {
+      state.month = 1;
+      state.year += 1;
+    }
+  }
+
+  // Squad spatial movement & proximity check
+  advanceSquadMovement(state, rng);
+  checkSquadProximity(state, 28, rng);
+
+  if (monthChanged) {
+    handleMonthBoundary(state, hooks, narrative, rng);
+  }
+
+  // Evaluate eligible IronScript events (only if no modal is already pending)
+  if (!state.pendingEvent && !state.pendingInterception && !state.pendingCouncil) {
+    state.rngState = rng.getState();
+    const eligible = evaluateEligibleEvents(state, rng);
+    if (eligible.length > 0) {
+      const top = eligible[0]!;
+      state.rngState = rng.getState();
+      startEvent(state, top.event, top.scopeBindings, hooks, narrative, rng);
+      rng.setState(state.rngState);
+    }
+  }
+
+  state.rngState = rng.getState();
+  hooks?.onDayTick?.(state, hooks);
+  rng.setState(state.rngState);
+  return true;
+}
+
+export function advanceDays(
+  state: WorldState,
+  days: number,
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): number {
+  let advanced = 0;
+  for (let i = 0; i < days; i++) {
+    const ok = tickDay(state, hooks, narrative);
+    if (!ok) break;
+    advanced += 1;
+    if (state.speed === "paused" && state.autoPauseReason) {
+      break;
+    }
+  }
+  return advanced;
+}
+
+// --- M1 City / Sect Horizontal Scroll Actions ---
+
+export function restAtHome(state: WorldState): { healed: number; health: number } {
+  const player = state.characters[state.playerCharId];
+  if (!player) return { healed: 0, health: 0 };
+  const before = player.health;
+  player.health = clamp(player.health + 25, 0, player.maxHealth);
+  const healed = player.health - before;
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: `${player.name}于居所休养生息，体力恢复 ${healed} 点。`,
+  });
+  return { healed, health: player.health };
+}
+
+export function talkToResident(
+  state: WorldState,
+  targetCharId: string,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): { text: string; affinity: number } {
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[targetCharId];
+  if (!player || !target) {
+    return { text: "此人已不在城中。", affinity: 0 };
+  }
+  const loc = state.locations[target.locationId];
+  target.affinityToPlayer = clamp(target.affinityToPlayer + 2, -100, 100);
+  const text = narrative.renderDialogue(
+    "city.talk_greeting",
+    { listener: player.name, topic: "九州近况" },
+    { state, speaker: target, listener: player, location: loc }
+  );
+  return { text, affinity: target.affinityToPlayer };
+}
+
+export function giftResident(
+  state: WorldState,
+  targetCharId: string,
+  gift: { itemId?: string; silver?: number }
+): { ok: boolean; affinityDelta: number; message: string } {
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[targetCharId];
+  if (!player || !target || !target.alive) {
+    return { ok: false, affinityDelta: 0, message: "赠礼对象无效。" };
+  }
+
+  let affinityDelta = 0;
+  let giftLabel = "";
+
+  if (gift.itemId) {
+    const idx = player.treasures.indexOf(gift.itemId);
+    if (idx < 0) {
+      return { ok: false, affinityDelta: 0, message: "行囊中并无此物。" };
+    }
+    player.treasures.splice(idx, 1);
+    target.treasures.push(gift.itemId);
+    const itemDef = state.items[gift.itemId];
+    affinityDelta = itemDef?.affinityValue ?? (itemDef ? Math.max(8, itemDef.tier * 6) : 12);
+    giftLabel = itemDef?.name ?? gift.itemId;
+  } else if (gift.silver && gift.silver > 0) {
+    if (player.wealth < gift.silver) {
+      return { ok: false, affinityDelta: 0, message: "私财不足。" };
+    }
+    player.wealth -= gift.silver;
+    target.wealth += gift.silver;
+    affinityDelta = clamp(Math.round(gift.silver / 25), 4, 25);
+    giftLabel = `${gift.silver}两纹银`;
+  } else {
+    return { ok: false, affinityDelta: 0, message: "请择一礼相赠。" };
+  }
+
+  target.affinityToPlayer = clamp(target.affinityToPlayer + affinityDelta, -100, 100);
+  state.memoryGraph.push({
+    id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+    fromCharId: target.id,
+    toCharId: player.id,
+    type: "generous_gift",
+    weight: affinityDelta,
+    noteKey: "memory.generous_gift",
+    params: { gift: giftLabel },
+    createdYear: state.year,
+    createdMonth: state.month,
+    createdDay: state.day,
+  });
+  state.statsCounters.memoryEdgesCreated += 1;
+
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: `${player.name}向${target.name}敬赠${giftLabel}，交情大增。`,
+  });
+
+  return {
+    ok: true,
+    affinityDelta,
+    message: `赠予${target.name}${giftLabel}，好感提升 +${affinityDelta}。`,
+  };
+}
+
+export function trainCombat(state: WorldState): {
+  ok: boolean;
+  xpGained: number;
+  combatRank: number;
+  martialStat: number;
+} {
+  const player = state.characters[state.playerCharId];
+  if (!player) return { ok: false, xpGained: 0, combatRank: 1, martialStat: 1 };
+
+  player.artXp = player.artXp ?? {};
+  const prevXp = player.artXp.combat ?? 0;
+  const gained = 35;
+  let nextXp = prevXp + gained;
+
+  if (nextXp >= 100 && player.arts.combat < 5) {
+    nextXp -= 100;
+    player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
+  }
+  player.artXp.combat = nextXp;
+  player.stats.martial = clamp(player.stats.martial + 1, 1, 100);
+
+  return {
+    ok: true,
+    xpGained: gained,
+    combatRank: player.arts.combat,
+    martialStat: player.stats.martial,
+  };
+}
+
+export function visitBlacksmith(
+  state: WorldState,
+  action: "buy" | "equip",
+  itemId: string
+): { ok: boolean; message: string } {
+  const player = state.characters[state.playerCharId];
+  const item = state.items[itemId];
+  if (!player || !item) return { ok: false, message: "器物不存在。" };
+
+  if (action === "buy") {
+    if (player.wealth < item.basePrice) {
+      return { ok: false, message: "银两不足。" };
+    }
+    player.wealth -= item.basePrice;
+    player.treasures.push(item.id);
+    return { ok: true, message: `购得${item.name}。` };
+  }
+
+  if (!player.treasures.includes(item.id)) {
+    return { ok: false, message: "行囊中未持有此物。" };
+  }
+  if (item.kind === "weapon") {
+    player.equippedWeaponId = item.id;
+  } else if (item.kind === "armor") {
+    player.equippedArmorId = item.id;
+  } else if (item.kind === "steed") {
+    player.equippedSteedId = item.id;
+  } else {
+    return { ok: false, message: "此物非兵甲鞍马，无需穿戴。" };
+  }
+  return { ok: true, message: `已佩挂${item.name}。` };
+}
+
+export function buyMarketItem(
+  state: WorldState,
+  itemId: string,
+  quantity = 1
+): { ok: boolean; totalCost: number; message: string } {
+  const player = state.characters[state.playerCharId];
+  if (!player || quantity <= 0) return { ok: false, totalCost: 0, message: "数量无效。" };
+  const loc = state.locations[player.locationId];
+  if (!loc) return { ok: false, totalCost: 0, message: "所在据点无效。" };
+
+  const stock = loc.marketStock[itemId] ?? 0;
+  if (stock < quantity) {
+    return { ok: false, totalCost: 0, message: "市集存货不足。" };
+  }
+  const unitPrice = loc.marketPrices[itemId] ?? state.items[itemId]?.basePrice ?? 50;
+  const totalCost = unitPrice * quantity;
+  if (player.wealth < totalCost) {
+    return { ok: false, totalCost: 0, message: "盘缠不足。" };
+  }
+
+  player.wealth -= totalCost;
+  loc.marketStock[itemId] = stock - quantity;
+  for (let i = 0; i < quantity; i++) {
+    player.treasures.push(itemId);
+  }
+  const name = state.items[itemId]?.name ?? itemId;
+  return { ok: true, totalCost, message: `购入 ${name} ×${quantity}，耗银 ${totalCost} 两。` };
+}
+
+export function sellMarketItem(
+  state: WorldState,
+  itemId: string,
+  quantity = 1
+): { ok: boolean; revenue: number; message: string } {
+  const player = state.characters[state.playerCharId];
+  if (!player || quantity <= 0) return { ok: false, revenue: 0, message: "数量无效。" };
+  const loc = state.locations[player.locationId];
+  if (!loc) return { ok: false, revenue: 0, message: "所在据点无效。" };
+
+  let ownedCount = 0;
+  for (const t of player.treasures) {
+    if (t === itemId) ownedCount += 1;
+  }
+  if (ownedCount < quantity) {
+    return { ok: false, revenue: 0, message: "行囊存货不足。" };
+  }
+
+  let removed = 0;
+  player.treasures = player.treasures.filter((t) => {
+    if (t === itemId && removed < quantity) {
+      removed += 1;
+      return false;
+    }
+    return true;
+  });
+
+  const unitPrice = Math.max(
+    5,
+    Math.round((loc.marketPrices[itemId] ?? state.items[itemId]?.basePrice ?? 50) * 0.9)
+  );
+  const revenue = unitPrice * quantity;
+  player.wealth += revenue;
+  loc.marketStock[itemId] = (loc.marketStock[itemId] ?? 0) + quantity;
+  const name = state.items[itemId]?.name ?? itemId;
+  return { ok: true, revenue, message: `售出 ${name} ×${quantity}，得银 ${revenue} 两。` };
+}
+
+export function getLocationGazette(state: WorldState, locationId?: string): GazetteEntry[] {
+  const loc = locationId ? state.locations[locationId] : undefined;
+  const entries = state.gazette.slice().reverse();
+  if (!loc) return entries.slice(0, 20);
+  const regional = entries.filter(
+    (g) => g.locationId === loc.id || g.regionId === loc.regionId || !g.regionId
+  );
+  return (regional.length > 0 ? regional : entries).slice(0, 20);
+}
+
+export function getResidentsAtLocation(state: WorldState, locationId: string): Character[] {
+  return Object.values(state.characters)
+    .filter((c) => c.alive && c.locationId === locationId)
+    .sort((a, b) => {
+      if (a.id === state.playerCharId) return -1;
+      if (b.id === state.playerCharId) return 1;
+      if (b.rank !== a.rank) return b.rank - a.rank;
+      return a.id.localeCompare(b.id);
+    });
+}

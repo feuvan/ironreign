@@ -1,0 +1,166 @@
+{
+  "regions": [
+    {
+      "id": "mod_reg_bashu",
+      "name": "青城幽蜀",
+      "description": "云岭苍松掩映古刹，剑客侠士聚散之境。",
+      "climateZone": "mountain_basin",
+      "pigmentTheme": {
+        "primary": "#4B6D5B",
+        "secondary": "#8FA893",
+        "accent": "#B8312A"
+      },
+      "specialties": ["mod_item_tea", "mod_item_silk"],
+      "baseTaxRate": 0.14,
+      "troopAffinity": ["crossbow", "dead_squad"]
+    },
+    {
+      "id": "mod_reg_wuyue",
+      "name": "烟波吴越",
+      "description": "百川汇海，画舫商舶穿梭水乡古镇。",
+      "climateZone": "subtropical_river",
+      "pigmentTheme": {
+        "primary": "#2E5B88",
+        "secondary": "#7FA9A4",
+        "accent": "#C49A3E"
+      },
+      "specialties": ["mod_item_silk", "mod_item_wine"],
+      "baseTaxRate": 0.18,
+      "troopAffinity": ["sword_shield", "halberd"]
+    }
+  ],
+  "locations": [
+    {
+      "id": "mod_loc_qingfeng_sect",
+      "name": "青风剑阁",
+      "regionId": "mod_reg_bashu",
+      "type": "sect",
+      "x": 420,
+      "y": 480,
+      "description": "悬崖飞瀑旁的名山剑派山门。",
+      "ownerOrgId": "mod_org_qingfeng",
+      "rulerCharId": "mod_char_lin_xiaoyao",
+      "population": 18000,
+      "basePopulationCap": 40000,
+      "prosperity": 72,
+      "order": 85,
+      "granary": 3200,
+      "treasury": 2400,
+      "garrisonTroops": { "sword_shield": 400, "crossbow": 250 },
+      "totalGarrison": 650,
+      "specialtyGoods": ["mod_item_tea"],
+      "marketPrices": {},
+      "marketStock": {},
+      "sectManuals": ["mod_item_manual"],
+      "tags": ["sect", "martial_hub"]
+    },
+    {
+      "id": "mod_loc_yuntai_city",
+      "name": "云台州城",
+      "regionId": "mod_reg_bashu",
+      "type": "city",
+      "x": 760,
+      "y": 460,
+      "description": "蜀道要冲之重镇，商旅官兵云集。",
+      "ownerOrgId": "mod_org_yuntai_pref",
+      "rulerCharId": "mod_char_zhao_zhun",
+      "population": 52000,
+      "basePopulationCap": 110000,
+      "prosperity": 76,
+      "order": 74,
+      "granary": 6400,
+      "treasury": 4200,
+      "garrisonTroops": { "sword_shield": 700, "halberd": 450 },
+      "totalGarrison": 1150,
+      "specialtyGoods": ["mod_item_wine"],
+      "marketPrices": {},
+      "marketStock": {},
+      "tags": ["walled_city", "central"]
+    },
+    {
+      "id": "mod_loc_nanpu_port",
+      "name": "南浦商埠",
+      "regionId": "mod_reg_wuyue",
+      "type": "port",
+      "x": 1140,
+      "y": 540,
+      "description": "烟波浩渺的江南水港，盐茶丝绸汇集。",
+      "ownerOrgId": "mod_org_nanpu_guild",
+      "rulerCharId": "mod_char_shen_wansan",
+      "population": 41000,
+      "basePopulationCap": 90000,
+      "prosperity": 84,
+      "order": 78,
+      "granary": 4800,
+      "treasury": 5800,
+      "garrisonTroops": { "halberd": 350, "crossbow": 250 },
+      "totalGarrison": 600,
+      "specialtyGoods": ["mod_item_silk"],
+      "marketPrices": {},
+      "marketStock": {},
+      "tags": ["merchant_hub", "trade_hub"]
+    },
+    {
+      "id": "mod_loc_hei_stronghold",
+      "name": "黑风寨",
+      "regionId": "mod_reg_wuyue",
+      "type": "stronghold",
+      "x": 960,
+      "y": 310,
+      "description": "依险而筑的绿林水寨，亦是江湖暗桩所在。",
+      "ownerOrgId": "mod_org_heifeng",
+      "rulerCharId": "mod_char_ye_ying",
+      "population": 16000,
+      "basePopulationCap": 35000,
+      "prosperity": 54,
+      "order": 62,
+      "granary": 2600,
+      "treasury": 2100,
+      "garrisonTroops": { "dead_squad": 300, "halberd": 300 },
+      "totalGarrison": 600,
+      "specialtyGoods": ["mod_item_wine"],
+      "marketPrices": {},
+      "marketStock": {},
+      "tags": ["outlaw", "shadow_hub"]
+    }
+  ],
+  "roads": [
+    {
+      "id": "mod_road_1",
+      "from": "mod_loc_qingfeng_sect",
+      "to": "mod_loc_yuntai_city",
+      "distance": 120,
+      "terrain": "mountain"
+    },
+    {
+      "id": "mod_road_2",
+      "from": "mod_loc_yuntai_city",
+      "to": "mod_loc_nanpu_port",
+      "distance": 160,
+      "terrain": "plain"
+    },
+    {
+      "id": "mod_road_3",
+      "from": "mod_loc_yuntai_city",
+      "to": "mod_loc_hei_stronghold",
+      "distance": 110,
+      "terrain": "forest"
+    }
+  ],
+  "trails": [
+    {
+      "id": "mod_trail_1",
+      "from": "mod_loc_qingfeng_sect",
+      "to": "mod_loc_hei_stronghold",
+      "distance": 95,
+      "terrain": "cliff"
+    },
+    {
+      "id": "mod_trail_2",
+      "from": "mod_loc_hei_stronghold",
+      "to": "mod_loc_nanpu_port",
+      "distance": 100,
+      "terrain": "forest"
+    }
+  ]
+}

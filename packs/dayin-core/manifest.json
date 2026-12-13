@@ -1,0 +1,91 @@
+{
+  "id": "dayin-core",
+  "name": "大胤末年·九州割据",
+  "version": "1.0.0",
+  "author": "Iron Reign Studio",
+  "description": "大胤靖康元载（1126年），朝纲倾颓，胡尘暗动，天下九州群雄并起。庙堂、宗门、商帮、绿林四轨交错，百余豪杰共谱乱世长卷。",
+  "startYear": 1126,
+  "startMonth": 1,
+  "startDay": 1,
+  "mapWidth": 1600,
+  "mapHeight": 1000,
+  "scenarios": [
+    {
+      "id": "epic_crack",
+      "name": "苍天既裂",
+      "subtitle": "史诗剧本 · 九州鼎沸",
+      "description": "大胤王畿权臣擅政，朔方重兵压境，西蜀宗室自立，江东士族割据，六大门派与天下商帮绿林暗流汹涌。各方恩怨羁绊依史诗初态展开。",
+      "mode": "canonical",
+      "defaultPlayerCharId": "char_shen_qingqiu",
+      "initialFlags": {
+        "scenario_canonical": true,
+        "dayin_mandate_shaken": true
+      },
+      "initialVars": {
+        "imperial_authority": 35,
+        "chaos_index": 20
+      }
+    },
+    {
+      "id": "shuffled_chaos",
+      "name": "乱世变局",
+      "subtitle": "高重玩洗牌 · 群雄易主",
+      "description": "保留九州三十四处山川险关与官道小径拓扑，随机洗牌诸侯疆域、宗门商帮舵主、秘籍藏地与初始恩怨图谱，每局皆为全新棋局。",
+      "mode": "shuffled",
+      "defaultPlayerCharId": "char_shen_qingqiu",
+      "initialFlags": {
+        "scenario_shuffled": true,
+        "dayin_mandate_shaken": true
+      },
+      "initialVars": {
+        "imperial_authority": 25,
+        "chaos_index": 40
+      }
+    }
+  ],
+  "seasonalParams": {
+    "spring": {
+      "months": [
+        1,
+        2,
+        3
+      ],
+      "conscriptionThreshold": 500,
+      "minHarvestMultiplier": 0.65
+    },
+    "summer": {
+      "months": [
+        4,
+        5,
+        6
+      ],
+      "movementMultiplier": 0.75,
+      "fireSpreadMultiplier": 0.25
+    },
+    "autumn": {
+      "months": [
+        7,
+        8,
+        9
+      ],
+      "harvestMultiplier": 1.25,
+      "aiExpeditionWeight": 1.5
+    },
+    "winter": {
+      "months": [
+        10,
+        11,
+        12
+      ],
+      "upkeepMultiplier": 2,
+      "iceCrossable": true
+    }
+  },
+  "eventFiles": [
+    "events/epic.json",
+    "events/jianghu.json",
+    "events/governance.json",
+    "events/endgame.json"
+  ],
+  "narrativeFile": "narrative.json"
+}

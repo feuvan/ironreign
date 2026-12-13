@@ -1,0 +1,45 @@
+{
+  "events": [
+    {
+      "id": "mod_evt_sword_awakening",
+      "title": "松风问剑 · 模组初章",
+      "category": "epic",
+      "once": true,
+      "priority": 90,
+      "trigger": {
+        "op": "flag_is",
+        "flag": "mod_legends_active",
+        "value": true
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "player",
+          "templateKey": "mod.epic.welcome"
+        },
+        {
+          "op": "choice",
+          "prompt": "晨雾散尽，少侠欲往何处扬名？",
+          "options": [
+            {
+              "id": "opt_mod_train",
+              "textKey": "mod.epic.choice.train",
+              "effects": [
+                { "op": "modify_stat", "target": "player", "stat": "martial", "delta": 3 },
+                { "op": "emit_rumor", "category": "jianghu", "templateKey": "mod.epic.rumor" }
+              ]
+            },
+            {
+              "id": "opt_mod_patrol",
+              "textKey": "mod.epic.choice.patrol",
+              "effects": [
+                { "op": "modify_wealth", "target": "player", "delta": 200 },
+                { "op": "emit_rumor", "category": "jianghu", "templateKey": "mod.epic.rumor" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2550 @@
+{
+  "regions": [
+    {
+      "id": "shuofang",
+      "name": "朔方北境",
+      "description": "苍茫边塞，胡尘朔风，大河古渡与雁门雄关锁钥北方；冬日河水冰封可踏冰奇袭。",
+      "climateZone": "cold_steppe",
+      "pigmentTheme": {
+        "primary": "#6E5A4F",
+        "secondary": "#A89179",
+        "accent": "#9E3B2B"
+      },
+      "specialties": [
+        "item_horse_beijia",
+        "item_iron_shuofang",
+        "item_fur_saiwai"
+      ],
+      "baseTaxRate": 0.12,
+      "troopAffinity": [
+        "heavy_cavalry",
+        "halberd"
+      ]
+    },
+    {
+      "id": "zhongzhou",
+      "name": "中州王畿",
+      "description": "洛都皇城所在，函谷潼关扼险，千里平原官道四通八达，乃九州礼乐与逐鹿之中枢。",
+      "climateZone": "temperate_plain",
+      "pigmentTheme": {
+        "primary": "#B2863C",
+        "secondary": "#D8BE83",
+        "accent": "#B83B2A"
+      },
+      "specialties": [
+        "item_book_songyang",
+        "item_wine_luoyang",
+        "item_salt_huai"
+      ],
+      "baseTaxRate": 0.18,
+      "troopAffinity": [
+        "sword_shield",
+        "crossbow"
+      ]
+    },
+    {
+      "id": "xishu",
+      "name": "西蜀剑阁",
+      "description": "秦岭栈道悬绝，剑门一夫当关，成都沃野千里；宗门医谷隐于幽壑，擅长弩阵机关。",
+      "climateZone": "mountain_basin",
+      "pigmentTheme": {
+        "primary": "#4B6D5B",
+        "secondary": "#8FA893",
+        "accent": "#C68B3A"
+      },
+      "specialties": [
+        "item_brocade_shu",
+        "item_elixir_yaowang",
+        "item_tea_longjing"
+      ],
+      "baseTaxRate": 0.15,
+      "troopAffinity": [
+        "crossbow",
+        "dead_squad"
+      ]
+    },
+    {
+      "id": "jiangnan",
+      "name": "江南烟雨",
+      "description": "长江天堑横亘，太湖水网密布，临安建康繁华冠绝一时；漕帮暗影交错其间。",
+      "climateZone": "subtropical_river",
+      "pigmentTheme": {
+        "primary": "#3D6E70",
+        "secondary": "#7FA9A4",
+        "accent": "#2E5B88"
+      },
+      "specialties": [
+        "item_tea_longjing",
+        "item_silk_jiangnan",
+        "item_salt_huai"
+      ],
+      "baseTaxRate": 0.2,
+      "troopAffinity": [
+        "halberd",
+        "dead_squad"
+      ]
+    },
+    {
+      "id": "donghai",
+      "name": "东海齐鲁",
+      "description": "泰岳巍峨入云，登莱海港巨舶往来，盐铁豪商盟会云集，商税与百炼精钢闻名九州。",
+      "climateZone": "coastal_hill",
+      "pigmentTheme": {
+        "primary": "#3A5F85",
+        "secondary": "#7E9AB4",
+        "accent": "#C49A3E"
+      },
+      "specialties": [
+        "item_steel_donghai",
+        "item_curio_haiwai",
+        "item_salt_huai"
+      ],
+      "baseTaxRate": 0.19,
+      "troopAffinity": [
+        "sword_shield",
+        "halberd"
+      ]
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_shuofang_city",
+      "name": "朔方镇",
+      "regionId": "shuofang",
+      "type": "city",
+      "x": 290,
+      "y": 140,
+      "description": "北境西陲重镇，边贸马市兴盛，铁骑云集。",
+      "ownerOrgId": "org_shuofang_zhen",
+      "rulerCharId": "char_han_juba",
+      "population": 68000,
+      "basePopulationCap": 120000,
+      "prosperity": 56,
+      "order": 68,
+      "granary": 3200,
+      "treasury": 2400,
+      "garrisonTroops": {
+        "heavy_cavalry": 1800,
+        "sword_shield": 1200
+      },
+      "totalGarrison": 3000,
+      "specialtyGoods": [
+        "item_horse_beijia",
+        "item_fur_saiwai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 94,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 66
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 45,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 45
+      },
+      "tags": [
+        "north",
+        "frontier",
+        "horse_market"
+      ]
+    },
+    {
+      "id": "loc_sect_kuangdao",
+      "name": "塞外狂刀门",
+      "regionId": "shuofang",
+      "type": "sect",
+      "x": 160,
+      "y": 235,
+      "description": "立于朔风黑石崖上的豪迈刀宗，门人皆使厚背重刀，性如烈火。",
+      "ownerOrgId": "org_sect_kuangdao",
+      "rulerCharId": "char_ba_daokui",
+      "population": 4800,
+      "basePopulationCap": 15000,
+      "prosperity": 48,
+      "order": 82,
+      "granary": 900,
+      "treasury": 1100,
+      "garrisonTroops": {
+        "dead_squad": 320,
+        "sword_shield": 240
+      },
+      "totalGarrison": 560,
+      "specialtyGoods": [
+        "item_iron_shuofang",
+        "item_fur_saiwai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 74,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 66
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 45,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 45
+      },
+      "tags": [
+        "sect",
+        "north",
+        "martial_hub"
+      ],
+      "sectManuals": [
+        "item_pu_kuangdao"
+      ]
+    },
+    {
+      "id": "loc_yanmen",
+      "name": "雁门关",
+      "regionId": "shuofang",
+      "type": "pass",
+      "x": 630,
+      "y": 135,
+      "description": "天下九塞之首，绝壁千仞，守将韩霜率铁甲拒守要冲。",
+      "ownerOrgId": "org_shuofang_zhen",
+      "rulerCharId": "char_han_shuang",
+      "population": 22000,
+      "basePopulationCap": 50000,
+      "prosperity": 42,
+      "order": 84,
+      "granary": 2600,
+      "treasury": 1500,
+      "garrisonTroops": {
+        "halberd": 2200,
+        "crossbow": 1400,
+        "heavy_cavalry": 900
+      },
+      "totalGarrison": 4500,
+      "specialtyGoods": [
+        "item_iron_shuofang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 74,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 45,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "pass",
+        "chokepoint",
+        "north"
+      ]
+    },
+    {
+      "id": "loc_youzhou",
+      "name": "幽州城",
+      "regionId": "shuofang",
+      "type": "city",
+      "x": 970,
+      "y": 145,
+      "description": "燕云雄城，控扼东北商路与草原要津，民风剽悍尚武。",
+      "ownerOrgId": "org_shuofang_zhen",
+      "rulerCharId": "char_shuofang_youzhou_guard",
+      "population": 95000,
+      "basePopulationCap": 165000,
+      "prosperity": 62,
+      "order": 65,
+      "granary": 4200,
+      "treasury": 3100,
+      "garrisonTroops": {
+        "heavy_cavalry": 2100,
+        "sword_shield": 1800
+      },
+      "totalGarrison": 3900,
+      "specialtyGoods": [
+        "item_horse_beijia",
+        "item_fur_saiwai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 94,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 66
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 45,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 45
+      },
+      "tags": [
+        "north",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_taiyuan",
+      "name": "太原府",
+      "regionId": "shuofang",
+      "type": "city",
+      "x": 640,
+      "y": 255,
+      "description": "朔方节度府幕府所在，三晋表里山河，冶铁铸甲冠绝北境。",
+      "ownerOrgId": "org_shuofang_zhen",
+      "rulerCharId": "char_han_tieyi",
+      "population": 118000,
+      "basePopulationCap": 200000,
+      "prosperity": 70,
+      "order": 76,
+      "granary": 5600,
+      "treasury": 4800,
+      "garrisonTroops": {
+        "heavy_cavalry": 2400,
+        "halberd": 2000,
+        "sword_shield": 1800
+      },
+      "totalGarrison": 6200,
+      "specialtyGoods": [
+        "item_iron_shuofang",
+        "item_horse_beijia"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 74,
+        "item_horse_beijia": 94,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 45,
+        "item_horse_beijia": 45,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "north",
+        "capital_tier",
+        "smithy"
+      ]
+    },
+    {
+      "id": "loc_huanghe_ferry",
+      "name": "黄河古渡",
+      "regionId": "shuofang",
+      "type": "ferry",
+      "x": 455,
+      "y": 315,
+      "description": "大河九曲扼喉渡口，浊浪滔天，唯冬日严寒封冻可纵马直渡。",
+      "ownerOrgId": "org_shuofang_zhen",
+      "rulerCharId": "char_shuofang_ferry_cmd",
+      "population": 18500,
+      "basePopulationCap": 45000,
+      "prosperity": 52,
+      "order": 70,
+      "granary": 1800,
+      "treasury": 1300,
+      "garrisonTroops": {
+        "halberd": 1200,
+        "crossbow": 800
+      },
+      "totalGarrison": 2000,
+      "specialtyGoods": [
+        "item_iron_shuofang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 74,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 45,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "ferry",
+        "river",
+        "north"
+      ]
+    },
+    {
+      "id": "loc_fengling_ferry",
+      "name": "风陵渡",
+      "regionId": "zhongzhou",
+      "type": "ferry",
+      "x": 575,
+      "y": 350,
+      "description": "河潼交界古渡，舟楫云集，乃关中与河东兵马必争之水津。",
+      "ownerOrgId": "org_guanzhong_jun",
+      "rulerCharId": "char_guanzhong_ferry_cmd",
+      "population": 21000,
+      "basePopulationCap": 48000,
+      "prosperity": 55,
+      "order": 68,
+      "granary": 2000,
+      "treasury": 1450,
+      "garrisonTroops": {
+        "sword_shield": 1300,
+        "crossbow": 900
+      },
+      "totalGarrison": 2200,
+      "specialtyGoods": [
+        "item_wine_luoyang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 27,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 45,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "ferry",
+        "river",
+        "central"
+      ]
+    },
+    {
+      "id": "loc_changan",
+      "name": "长安故城",
+      "regionId": "zhongzhou",
+      "type": "city",
+      "x": 380,
+      "y": 440,
+      "description": "盛唐遗都，巍峨城垣犹存，今为慕容烈关中铁骑营大本营。",
+      "ownerOrgId": "org_guanzhong_jun",
+      "rulerCharId": "char_murong_lie",
+      "population": 142000,
+      "basePopulationCap": 260000,
+      "prosperity": 71,
+      "order": 72,
+      "granary": 6400,
+      "treasury": 5100,
+      "garrisonTroops": {
+        "heavy_cavalry": 2200,
+        "sword_shield": 2400,
+        "crossbow": 1500
+      },
+      "totalGarrison": 6100,
+      "specialtyGoods": [
+        "item_book_songyang",
+        "item_horse_beijia"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 55,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 94,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 45,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 45,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "central",
+        "ancient_capital",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_tongguan",
+      "name": "潼关",
+      "regionId": "zhongzhou",
+      "type": "pass",
+      "x": 505,
+      "y": 455,
+      "description": "南依秦岭、北临大河，城楼如铁壁锁关中门户。",
+      "ownerOrgId": "org_guanzhong_jun",
+      "rulerCharId": "char_murong_yan",
+      "population": 24000,
+      "basePopulationCap": 55000,
+      "prosperity": 49,
+      "order": 85,
+      "granary": 2900,
+      "treasury": 1700,
+      "garrisonTroops": {
+        "halberd": 1800,
+        "crossbow": 1600,
+        "sword_shield": 1200
+      },
+      "totalGarrison": 4600,
+      "specialtyGoods": [
+        "item_wine_luoyang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 27,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 45,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "pass",
+        "chokepoint",
+        "central"
+      ]
+    },
+    {
+      "id": "loc_hangu",
+      "name": "函谷关",
+      "regionId": "zhongzhou",
+      "type": "pass",
+      "x": 630,
+      "y": 465,
+      "description": "古称一丸泥可封之雄关，护卫洛都西陲，峭壁深谷。",
+      "ownerOrgId": "org_dayin_court",
+      "rulerCharId": "char_dayin_hangu_cmd",
+      "population": 23000,
+      "basePopulationCap": 52000,
+      "prosperity": 50,
+      "order": 82,
+      "granary": 3000,
+      "treasury": 1600,
+      "garrisonTroops": {
+        "sword_shield": 1900,
+        "crossbow": 1400
+      },
+      "totalGarrison": 3300,
+      "specialtyGoods": [
+        "item_wine_luoyang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 27,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 45,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "pass",
+        "chokepoint",
+        "central"
+      ]
+    },
+    {
+      "id": "loc_luodu",
+      "name": "洛都皇城",
+      "regionId": "zhongzhou",
+      "type": "city",
+      "x": 760,
+      "y": 440,
+      "description": "大胤帝都所在，紫宸殿宇连绵，权臣萧敬轩挟天子以令诸侯，暗流涌动。",
+      "ownerOrgId": "org_dayin_court",
+      "rulerCharId": "char_xiao_jingxuan",
+      "population": 225000,
+      "basePopulationCap": 380000,
+      "prosperity": 84,
+      "order": 74,
+      "granary": 9800,
+      "treasury": 9500,
+      "garrisonTroops": {
+        "sword_shield": 3600,
+        "halberd": 2200,
+        "crossbow": 2000,
+        "heavy_cavalry": 1200
+      },
+      "totalGarrison": 9000,
+      "specialtyGoods": [
+        "item_wine_luoyang",
+        "item_book_songyang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 27,
+        "item_book_songyang": 55,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 45,
+        "item_book_songyang": 45,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "imperial_capital",
+        "central",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_bianjing",
+      "name": "汴京府",
+      "regionId": "zhongzhou",
+      "type": "city",
+      "x": 955,
+      "y": 430,
+      "description": "汴水通津，州桥夜市繁华如梦，乃天下漕运与钱庄集散重地。",
+      "ownerOrgId": "org_dayin_court",
+      "rulerCharId": "char_lin_shuwen",
+      "population": 210000,
+      "basePopulationCap": 360000,
+      "prosperity": 88,
+      "order": 71,
+      "granary": 8500,
+      "treasury": 8800,
+      "garrisonTroops": {
+        "sword_shield": 2800,
+        "crossbow": 1800,
+        "halberd": 1400
+      },
+      "totalGarrison": 6000,
+      "specialtyGoods": [
+        "item_wine_luoyang",
+        "item_salt_huai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 27,
+        "item_book_songyang": 81,
+        "item_salt_huai": 31,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 45,
+        "item_book_songyang": 12,
+        "item_salt_huai": 45,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "central",
+        "trade_hub",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_sect_songyang",
+      "name": "嵩阳书院",
+      "regionId": "zhongzhou",
+      "type": "sect",
+      "x": 845,
+      "y": 525,
+      "description": "嵩山南麓千年儒侠书院，文风与剑气并重，世家子弟多负笈求学于此。",
+      "ownerOrgId": "org_sect_songyang",
+      "rulerCharId": "char_cheng_haoran",
+      "population": 6200,
+      "basePopulationCap": 18000,
+      "prosperity": 75,
+      "order": 88,
+      "granary": 1200,
+      "treasury": 1800,
+      "garrisonTroops": {
+        "sword_shield": 400,
+        "crossbow": 260
+      },
+      "totalGarrison": 660,
+      "specialtyGoods": [
+        "item_book_songyang",
+        "item_tea_longjing"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 55,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 45,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "sect",
+        "central",
+        "scholar_hub"
+      ],
+      "sectManuals": [
+        "item_pu_yijin"
+      ]
+    },
+    {
+      "id": "loc_stronghold_funiu",
+      "name": "伏牛水寨",
+      "regionId": "zhongzhou",
+      "type": "stronghold",
+      "x": 665,
+      "y": 565,
+      "description": "伏牛深山湖泊之间的义军大寨，芦苇障目，官军屡剿难破。",
+      "ownerOrgId": "org_outlaw_funiu",
+      "rulerCharId": "char_yan_potian",
+      "population": 14500,
+      "basePopulationCap": 35000,
+      "prosperity": 44,
+      "order": 60,
+      "granary": 2200,
+      "treasury": 1900,
+      "garrisonTroops": {
+        "dead_squad": 900,
+        "halberd": 800,
+        "crossbow": 600
+      },
+      "totalGarrison": 2300,
+      "specialtyGoods": [
+        "item_wine_luoyang",
+        "item_fur_saiwai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 27,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 66
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 45,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 45
+      },
+      "tags": [
+        "stronghold",
+        "outlaw",
+        "central"
+      ]
+    },
+    {
+      "id": "loc_xiangyang",
+      "name": "襄阳重镇",
+      "regionId": "zhongzhou",
+      "type": "city",
+      "x": 755,
+      "y": 645,
+      "description": "汉水南屏，名将岳云飞筑高城深池死守于此，号称铁打襄阳。",
+      "ownerOrgId": "org_dayin_court",
+      "rulerCharId": "char_yue_yunfei",
+      "population": 132000,
+      "basePopulationCap": 230000,
+      "prosperity": 73,
+      "order": 86,
+      "granary": 6800,
+      "treasury": 4600,
+      "garrisonTroops": {
+        "sword_shield": 2600,
+        "halberd": 2100,
+        "crossbow": 1800
+      },
+      "totalGarrison": 6500,
+      "specialtyGoods": [
+        "item_steel_donghai",
+        "item_tea_longjing"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 70,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 45,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "central",
+        "fortress",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_hanzhong",
+      "name": "汉中府",
+      "regionId": "xishu",
+      "type": "city",
+      "x": 370,
+      "y": 555,
+      "description": "巴蜀北门户，秦岭巴山环抱，屯粮积草进可攻关中退可守剑阁。",
+      "ownerOrgId": "org_xishu_wang",
+      "rulerCharId": "char_xishu_hanzhong_cmd",
+      "population": 82000,
+      "basePopulationCap": 145000,
+      "prosperity": 63,
+      "order": 73,
+      "granary": 4900,
+      "treasury": 2900,
+      "garrisonTroops": {
+        "crossbow": 1900,
+        "sword_shield": 1700
+      },
+      "totalGarrison": 3600,
+      "specialtyGoods": [
+        "item_brocade_shu",
+        "item_elixir_yaowang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 62,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 86,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 45,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 45,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "west",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_jianmen",
+      "name": "剑门关",
+      "regionId": "xishu",
+      "type": "pass",
+      "x": 245,
+      "y": 625,
+      "description": "双剑峭壁夹峙，栈道凌空，名将孟知周坐镇，万夫莫开。",
+      "ownerOrgId": "org_xishu_wang",
+      "rulerCharId": "char_meng_zhizhou",
+      "population": 19000,
+      "basePopulationCap": 42000,
+      "prosperity": 46,
+      "order": 89,
+      "granary": 2800,
+      "treasury": 1400,
+      "garrisonTroops": {
+        "crossbow": 2200,
+        "halberd": 1500
+      },
+      "totalGarrison": 3700,
+      "specialtyGoods": [
+        "item_brocade_shu"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 62,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 45,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "pass",
+        "chokepoint",
+        "west"
+      ]
+    },
+    {
+      "id": "loc_sect_qingcheng",
+      "name": "青城剑宗",
+      "regionId": "xishu",
+      "type": "sect",
+      "x": 120,
+      "y": 710,
+      "description": "青城天下幽，古观苍翠云雾缭绕，门下剑法飘逸灵秀，兼修道家炼气。",
+      "ownerOrgId": "org_sect_qingcheng",
+      "rulerCharId": "char_qingyun_zi",
+      "population": 5200,
+      "basePopulationCap": 16000,
+      "prosperity": 66,
+      "order": 90,
+      "granary": 1100,
+      "treasury": 1500,
+      "garrisonTroops": {
+        "dead_squad": 260,
+        "crossbow": 320
+      },
+      "totalGarrison": 580,
+      "specialtyGoods": [
+        "item_tea_longjing",
+        "item_elixir_yaowang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 86,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 45,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "sect",
+        "west",
+        "martial_hub"
+      ],
+      "sectManuals": [
+        "item_pu_qingcheng"
+      ]
+    },
+    {
+      "id": "loc_chengdu",
+      "name": "成都府",
+      "regionId": "xishu",
+      "type": "city",
+      "x": 230,
+      "y": 760,
+      "description": "天府锦官城，蜀锦铺陈十里，蜀王赵玄策偏安沃野，自成气象。",
+      "ownerOrgId": "org_xishu_wang",
+      "rulerCharId": "char_zhao_xuance",
+      "population": 165000,
+      "basePopulationCap": 290000,
+      "prosperity": 82,
+      "order": 77,
+      "granary": 8200,
+      "treasury": 6400,
+      "garrisonTroops": {
+        "crossbow": 2400,
+        "sword_shield": 2200,
+        "halberd": 1400
+      },
+      "totalGarrison": 6000,
+      "specialtyGoods": [
+        "item_brocade_shu",
+        "item_elixir_yaowang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 62,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 86,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 45,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 45,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "west",
+        "capital_tier",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_sect_yaowang",
+      "name": "药王幽谷",
+      "regionId": "xishu",
+      "type": "sect",
+      "x": 280,
+      "y": 890,
+      "description": "深藏滇蜀瘴林之间的医毒圣地，善炼神丹妙药，亦藏绝世寒毒。",
+      "ownerOrgId": "org_sect_yaowang",
+      "rulerCharId": "char_su_wanchun",
+      "population": 3900,
+      "basePopulationCap": 14000,
+      "prosperity": 64,
+      "order": 86,
+      "granary": 950,
+      "treasury": 2200,
+      "garrisonTroops": {
+        "dead_squad": 280,
+        "crossbow": 260
+      },
+      "totalGarrison": 540,
+      "specialtyGoods": [
+        "item_elixir_yaowang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 86,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 45,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "sect",
+        "west",
+        "apothecary"
+      ],
+      "sectManuals": [
+        "item_pu_xuanming"
+      ]
+    },
+    {
+      "id": "loc_yuzhou_shu",
+      "name": "渝州城",
+      "regionId": "xishu",
+      "type": "city",
+      "x": 410,
+      "y": 790,
+      "description": "嘉陵与大江交汇水城，蜀锦东运出峡之商埠枢纽。",
+      "ownerOrgId": "org_xishu_wang",
+      "rulerCharId": "char_tang_jingzhi",
+      "population": 92000,
+      "basePopulationCap": 160000,
+      "prosperity": 74,
+      "order": 70,
+      "granary": 4100,
+      "treasury": 3800,
+      "garrisonTroops": {
+        "crossbow": 1500,
+        "halberd": 1400
+      },
+      "totalGarrison": 2900,
+      "specialtyGoods": [
+        "item_brocade_shu",
+        "item_salt_huai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 62,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 31,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 45,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 45,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "west",
+        "river_port",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_baidi",
+      "name": "白帝城",
+      "regionId": "xishu",
+      "type": "pass",
+      "x": 540,
+      "y": 730,
+      "description": "踞瞿塘峡口绝崖之上，锁巴蜀东出三峡水路，云雾锁江。",
+      "ownerOrgId": "org_xishu_wang",
+      "rulerCharId": "char_duan_cangshan",
+      "population": 26000,
+      "basePopulationCap": 56000,
+      "prosperity": 53,
+      "order": 80,
+      "granary": 2400,
+      "treasury": 1650,
+      "garrisonTroops": {
+        "crossbow": 1700,
+        "halberd": 1300
+      },
+      "totalGarrison": 3000,
+      "specialtyGoods": [
+        "item_elixir_yaowang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 86,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 45,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "pass",
+        "chokepoint",
+        "west"
+      ]
+    },
+    {
+      "id": "loc_jiangling",
+      "name": "江陵府",
+      "regionId": "jiangnan",
+      "type": "city",
+      "x": 685,
+      "y": 755,
+      "description": "荆襄水陆枢纽，北接襄阳、西通三峡，向为兵家必争之地。",
+      "ownerOrgId": "org_jiangdong_meng",
+      "rulerCharId": "char_jiangdong_jiangling_cmd",
+      "population": 108000,
+      "basePopulationCap": 190000,
+      "prosperity": 71,
+      "order": 69,
+      "granary": 5200,
+      "treasury": 3700,
+      "garrisonTroops": {
+        "halberd": 1800,
+        "sword_shield": 1600,
+        "crossbow": 1100
+      },
+      "totalGarrison": 4500,
+      "specialtyGoods": [
+        "item_tea_longjing",
+        "item_silk_jiangnan"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 51,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 45,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "south",
+        "river",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_changsha",
+      "name": "长沙城",
+      "regionId": "jiangnan",
+      "type": "city",
+      "x": 765,
+      "y": 880,
+      "description": "湘楚名城，稻米鱼茶丰饶，书院文风鼎盛。",
+      "ownerOrgId": "org_jiangdong_meng",
+      "rulerCharId": "char_jiangdong_changsha_cmd",
+      "population": 98000,
+      "basePopulationCap": 175000,
+      "prosperity": 72,
+      "order": 74,
+      "granary": 5900,
+      "treasury": 3500,
+      "garrisonTroops": {
+        "halberd": 1600,
+        "crossbow": 1200
+      },
+      "totalGarrison": 2800,
+      "specialtyGoods": [
+        "item_tea_longjing",
+        "item_book_songyang"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 55,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 45,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "south",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_caishi_ferry",
+      "name": "采石渡",
+      "regionId": "jiangnan",
+      "type": "ferry",
+      "x": 1030,
+      "y": 660,
+      "description": "长江南岸扼险渡口，水师名将周瑾陈列楼船战舰护卫江东。",
+      "ownerOrgId": "org_jiangdong_meng",
+      "rulerCharId": "char_zhou_jin",
+      "population": 28000,
+      "basePopulationCap": 60000,
+      "prosperity": 60,
+      "order": 81,
+      "granary": 2700,
+      "treasury": 2100,
+      "garrisonTroops": {
+        "halberd": 1700,
+        "crossbow": 1400
+      },
+      "totalGarrison": 3100,
+      "specialtyGoods": [
+        "item_salt_huai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 31,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 45,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "ferry",
+        "river",
+        "south"
+      ]
+    },
+    {
+      "id": "loc_yangzhou_city",
+      "name": "扬州城",
+      "regionId": "jiangnan",
+      "type": "city",
+      "x": 1110,
+      "y": 550,
+      "description": "淮左名都，运河贯城而过，十里春风之下盐商豪客云集。",
+      "ownerOrgId": "org_qilu_du",
+      "rulerCharId": "char_qilu_yangzhou_cmd",
+      "population": 148000,
+      "basePopulationCap": 250000,
+      "prosperity": 86,
+      "order": 68,
+      "granary": 5400,
+      "treasury": 6900,
+      "garrisonTroops": {
+        "sword_shield": 2100,
+        "halberd": 1600
+      },
+      "totalGarrison": 3700,
+      "specialtyGoods": [
+        "item_salt_huai",
+        "item_silk_jiangnan"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 31,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 51,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 45,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 45,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "south",
+        "trade_hub",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_port_yangzhou",
+      "name": "扬州盐埠",
+      "regionId": "jiangnan",
+      "type": "port",
+      "x": 1245,
+      "y": 540,
+      "description": "淮扬盐茶帮总舵码头，百艘盐船昼夜装卸，金银流转九州。",
+      "ownerOrgId": "org_merchant_huaiyang",
+      "rulerCharId": "char_gu_yunxi",
+      "population": 42000,
+      "basePopulationCap": 95000,
+      "prosperity": 89,
+      "order": 73,
+      "granary": 3200,
+      "treasury": 7800,
+      "garrisonTroops": {
+        "halberd": 900,
+        "crossbow": 700
+      },
+      "totalGarrison": 1600,
+      "specialtyGoods": [
+        "item_salt_huai",
+        "item_tea_longjing"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 31,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 45,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "port",
+        "merchant_hub",
+        "south"
+      ]
+    },
+    {
+      "id": "loc_jiankang",
+      "name": "建康府",
+      "regionId": "jiangnan",
+      "type": "city",
+      "x": 1160,
+      "y": 660,
+      "description": "六朝金粉故都，虎踞龙盘，江东士族盟总枢所在。",
+      "ownerOrgId": "org_jiangdong_meng",
+      "rulerCharId": "char_xie_qingyan",
+      "population": 185000,
+      "basePopulationCap": 320000,
+      "prosperity": 87,
+      "order": 78,
+      "granary": 7600,
+      "treasury": 8200,
+      "garrisonTroops": {
+        "halberd": 2600,
+        "sword_shield": 2200,
+        "crossbow": 1600
+      },
+      "totalGarrison": 6400,
+      "specialtyGoods": [
+        "item_silk_jiangnan",
+        "item_tea_longjing"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 51,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 45,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "south",
+        "capital_tier",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_sect_taihu",
+      "name": "太湖剑庐",
+      "regionId": "jiangnan",
+      "type": "sect",
+      "x": 1295,
+      "y": 720,
+      "description": "隐于太湖烟波孤岛之上的百年铸剑剑宗，剑风清冽奇绝。",
+      "ownerOrgId": "org_sect_taihu",
+      "rulerCharId": "char_lu_canghai",
+      "population": 5600,
+      "basePopulationCap": 16000,
+      "prosperity": 72,
+      "order": 89,
+      "granary": 1100,
+      "treasury": 1900,
+      "garrisonTroops": {
+        "dead_squad": 340,
+        "sword_shield": 280
+      },
+      "totalGarrison": 620,
+      "specialtyGoods": [
+        "item_tea_longjing",
+        "item_steel_donghai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 70,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 45,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "sect",
+        "south",
+        "martial_hub"
+      ],
+      "sectManuals": [
+        "item_pu_beiming"
+      ]
+    },
+    {
+      "id": "loc_stronghold_taihu",
+      "name": "太湖漕帮水寨",
+      "regionId": "jiangnan",
+      "type": "stronghold",
+      "x": 1180,
+      "y": 835,
+      "description": "纵横太湖芦荡的水师寨栅，裴浪统领数千漕工健儿，劫富济贫。",
+      "ownerOrgId": "org_outlaw_caobang",
+      "rulerCharId": "char_pei_lang",
+      "population": 16800,
+      "basePopulationCap": 40000,
+      "prosperity": 58,
+      "order": 64,
+      "granary": 2600,
+      "treasury": 3400,
+      "garrisonTroops": {
+        "dead_squad": 850,
+        "halberd": 950
+      },
+      "totalGarrison": 1800,
+      "specialtyGoods": [
+        "item_salt_huai",
+        "item_silk_jiangnan"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 31,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 51,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 45,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 45,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "stronghold",
+        "outlaw",
+        "south"
+      ]
+    },
+    {
+      "id": "loc_linan",
+      "name": "临安府",
+      "regionId": "jiangnan",
+      "type": "city",
+      "x": 1380,
+      "y": 830,
+      "description": "西子湖畔锦绣都会，丝绸名茶甲天下，暗夜烟雨之中影阁潜藏。",
+      "ownerOrgId": "org_jiangdong_meng",
+      "rulerCharId": "char_ye_wuying",
+      "population": 196000,
+      "basePopulationCap": 340000,
+      "prosperity": 91,
+      "order": 75,
+      "granary": 7900,
+      "treasury": 8600,
+      "garrisonTroops": {
+        "halberd": 2200,
+        "crossbow": 1600,
+        "dead_squad": 600
+      },
+      "totalGarrison": 4400,
+      "specialtyGoods": [
+        "item_silk_jiangnan",
+        "item_tea_longjing"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 35,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 51,
+        "item_steel_donghai": 103,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 45,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 45,
+        "item_steel_donghai": 12,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "south",
+        "trade_hub",
+        "shadow_hub"
+      ]
+    },
+    {
+      "id": "loc_sect_taiyue",
+      "name": "泰岳正宗",
+      "regionId": "donghai",
+      "type": "sect",
+      "x": 1110,
+      "y": 360,
+      "description": "五岳独尊泰山绝顶之正道大派，门规森严，掌门长孙衡望重武林。",
+      "ownerOrgId": "org_sect_taiyue",
+      "rulerCharId": "char_zhangsun_heng",
+      "population": 6800,
+      "basePopulationCap": 20000,
+      "prosperity": 74,
+      "order": 92,
+      "granary": 1400,
+      "treasury": 2100,
+      "garrisonTroops": {
+        "sword_shield": 450,
+        "halberd": 350
+      },
+      "totalGarrison": 800,
+      "specialtyGoods": [
+        "item_book_songyang",
+        "item_steel_donghai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 55,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 70,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 45,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 45,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "sect",
+        "east",
+        "martial_hub"
+      ],
+      "sectManuals": [
+        "item_pu_jiuyang"
+      ]
+    },
+    {
+      "id": "loc_qingzhou",
+      "name": "青州府",
+      "regionId": "donghai",
+      "type": "city",
+      "x": 1250,
+      "y": 295,
+      "description": "齐鲁镇抚司节镇大城，兼督海盐矿冶，雄峙东方。",
+      "ownerOrgId": "org_qilu_du",
+      "rulerCharId": "char_gao_canglan",
+      "population": 138000,
+      "basePopulationCap": 240000,
+      "prosperity": 78,
+      "order": 76,
+      "granary": 6100,
+      "treasury": 5900,
+      "garrisonTroops": {
+        "sword_shield": 2400,
+        "halberd": 1800,
+        "crossbow": 1300
+      },
+      "totalGarrison": 5500,
+      "specialtyGoods": [
+        "item_steel_donghai",
+        "item_salt_huai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 31,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 70,
+        "item_curio_haiwai": 173,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 45,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 45,
+        "item_curio_haiwai": 12,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "east",
+        "capital_tier",
+        "walled_city"
+      ]
+    },
+    {
+      "id": "loc_port_denglai",
+      "name": "登莱海港",
+      "regionId": "donghai",
+      "type": "port",
+      "x": 1440,
+      "y": 255,
+      "description": "东海第一巨港，海舶远航东瀛南洋，齐鲁盐铁会聚天下珍奇于此。",
+      "ownerOrgId": "org_merchant_qilu",
+      "rulerCharId": "char_shen_wanjin",
+      "population": 52000,
+      "basePopulationCap": 110000,
+      "prosperity": 90,
+      "order": 74,
+      "granary": 3100,
+      "treasury": 8900,
+      "garrisonTroops": {
+        "sword_shield": 1100,
+        "crossbow": 800
+      },
+      "totalGarrison": 1900,
+      "specialtyGoods": [
+        "item_curio_haiwai",
+        "item_steel_donghai"
+      ],
+      "marketPrices": {
+        "item_tea_longjing": 52,
+        "item_brocade_shu": 92,
+        "item_wine_luoyang": 40,
+        "item_book_songyang": 81,
+        "item_salt_huai": 46,
+        "item_iron_shuofang": 109,
+        "item_horse_beijia": 138,
+        "item_elixir_yaowang": 126,
+        "item_silk_jiangnan": 75,
+        "item_steel_donghai": 70,
+        "item_curio_haiwai": 117,
+        "item_fur_saiwai": 98
+      },
+      "marketStock": {
+        "item_tea_longjing": 12,
+        "item_brocade_shu": 12,
+        "item_wine_luoyang": 12,
+        "item_book_songyang": 12,
+        "item_salt_huai": 12,
+        "item_iron_shuofang": 12,
+        "item_horse_beijia": 12,
+        "item_elixir_yaowang": 12,
+        "item_silk_jiangnan": 12,
+        "item_steel_donghai": 45,
+        "item_curio_haiwai": 45,
+        "item_fur_saiwai": 12
+      },
+      "tags": [
+        "port",
+        "merchant_hub",
+        "east"
+      ]
+    }
+  ],
+  "roads": [
+    {
+      "id": "road_1",
+      "from": "loc_sect_kuangdao",
+      "to": "loc_shuofang_city",
+      "distance": 161,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_2",
+      "from": "loc_shuofang_city",
+      "to": "loc_huanghe_ferry",
+      "distance": 241,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_3",
+      "from": "loc_shuofang_city",
+      "to": "loc_yanmen",
+      "distance": 340,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_4",
+      "from": "loc_yanmen",
+      "to": "loc_taiyuan",
+      "distance": 120,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_5",
+      "from": "loc_yanmen",
+      "to": "loc_youzhou",
+      "distance": 340,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_6",
+      "from": "loc_taiyuan",
+      "to": "loc_huanghe_ferry",
+      "distance": 194,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_7",
+      "from": "loc_taiyuan",
+      "to": "loc_fengling_ferry",
+      "distance": 115,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_8",
+      "from": "loc_huanghe_ferry",
+      "to": "loc_fengling_ferry",
+      "distance": 125,
+      "terrain": "river"
+    },
+    {
+      "id": "road_9",
+      "from": "loc_fengling_ferry",
+      "to": "loc_tongguan",
+      "distance": 126,
+      "terrain": "river"
+    },
+    {
+      "id": "road_10",
+      "from": "loc_huanghe_ferry",
+      "to": "loc_changan",
+      "distance": 146,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_11",
+      "from": "loc_changan",
+      "to": "loc_tongguan",
+      "distance": 126,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_12",
+      "from": "loc_tongguan",
+      "to": "loc_hangu",
+      "distance": 125,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_13",
+      "from": "loc_hangu",
+      "to": "loc_luodu",
+      "distance": 132,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_14",
+      "from": "loc_luodu",
+      "to": "loc_bianjing",
+      "distance": 195,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_15",
+      "from": "loc_luodu",
+      "to": "loc_sect_songyang",
+      "distance": 120,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_16",
+      "from": "loc_luodu",
+      "to": "loc_stronghold_funiu",
+      "distance": 157,
+      "terrain": "forest"
+    },
+    {
+      "id": "road_17",
+      "from": "loc_sect_songyang",
+      "to": "loc_bianjing",
+      "distance": 145,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_18",
+      "from": "loc_sect_songyang",
+      "to": "loc_xiangyang",
+      "distance": 150,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_19",
+      "from": "loc_stronghold_funiu",
+      "to": "loc_xiangyang",
+      "distance": 120,
+      "terrain": "forest"
+    },
+    {
+      "id": "road_20",
+      "from": "loc_bianjing",
+      "to": "loc_yangzhou_city",
+      "distance": 196,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_21",
+      "from": "loc_bianjing",
+      "to": "loc_sect_taiyue",
+      "distance": 170,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_22",
+      "from": "loc_changan",
+      "to": "loc_hanzhong",
+      "distance": 115,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_23",
+      "from": "loc_hanzhong",
+      "to": "loc_jianmen",
+      "distance": 143,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_24",
+      "from": "loc_jianmen",
+      "to": "loc_chengdu",
+      "distance": 136,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_25",
+      "from": "loc_chengdu",
+      "to": "loc_sect_qingcheng",
+      "distance": 121,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_26",
+      "from": "loc_chengdu",
+      "to": "loc_sect_yaowang",
+      "distance": 139,
+      "terrain": "forest"
+    },
+    {
+      "id": "road_27",
+      "from": "loc_chengdu",
+      "to": "loc_yuzhou_shu",
+      "distance": 182,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_28",
+      "from": "loc_yuzhou_shu",
+      "to": "loc_baidi",
+      "distance": 143,
+      "terrain": "river"
+    },
+    {
+      "id": "road_29",
+      "from": "loc_baidi",
+      "to": "loc_jiangling",
+      "distance": 147,
+      "terrain": "river"
+    },
+    {
+      "id": "road_30",
+      "from": "loc_xiangyang",
+      "to": "loc_jiangling",
+      "distance": 130,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_31",
+      "from": "loc_jiangling",
+      "to": "loc_changsha",
+      "distance": 148,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_32",
+      "from": "loc_jiangling",
+      "to": "loc_caishi_ferry",
+      "distance": 358,
+      "terrain": "river"
+    },
+    {
+      "id": "road_33",
+      "from": "loc_caishi_ferry",
+      "to": "loc_yangzhou_city",
+      "distance": 136,
+      "terrain": "river"
+    },
+    {
+      "id": "road_34",
+      "from": "loc_caishi_ferry",
+      "to": "loc_jiankang",
+      "distance": 130,
+      "terrain": "river"
+    },
+    {
+      "id": "road_35",
+      "from": "loc_yangzhou_city",
+      "to": "loc_port_yangzhou",
+      "distance": 135,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_36",
+      "from": "loc_jiankang",
+      "to": "loc_sect_taihu",
+      "distance": 148,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_37",
+      "from": "loc_sect_taihu",
+      "to": "loc_stronghold_taihu",
+      "distance": 163,
+      "terrain": "river"
+    },
+    {
+      "id": "road_38",
+      "from": "loc_sect_taihu",
+      "to": "loc_linan",
+      "distance": 139,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_39",
+      "from": "loc_stronghold_taihu",
+      "to": "loc_linan",
+      "distance": 200,
+      "terrain": "river"
+    },
+    {
+      "id": "road_40",
+      "from": "loc_sect_taiyue",
+      "to": "loc_qingzhou",
+      "distance": 154,
+      "terrain": "mountain"
+    },
+    {
+      "id": "road_41",
+      "from": "loc_qingzhou",
+      "to": "loc_port_denglai",
+      "distance": 194,
+      "terrain": "coast"
+    },
+    {
+      "id": "road_42",
+      "from": "loc_qingzhou",
+      "to": "loc_yangzhou_city",
+      "distance": 291,
+      "terrain": "plain"
+    },
+    {
+      "id": "road_43",
+      "from": "loc_youzhou",
+      "to": "loc_qingzhou",
+      "distance": 318,
+      "terrain": "coast"
+    },
+    {
+      "id": "road_44",
+      "from": "loc_shuofang_city",
+      "to": "loc_changan",
+      "distance": 313,
+      "terrain": "river",
+      "winterIceOnly": true
+    },
+    {
+      "id": "road_45",
+      "from": "loc_taiyuan",
+      "to": "loc_luodu",
+      "distance": 221,
+      "terrain": "river",
+      "winterIceOnly": true
+    },
+    {
+      "id": "road_46",
+      "from": "loc_youzhou",
+      "to": "loc_sect_taiyue",
+      "distance": 257,
+      "terrain": "river",
+      "winterIceOnly": true
+    }
+  ],
+  "trails": [
+    {
+      "id": "trail_1",
+      "from": "loc_sect_kuangdao",
+      "to": "loc_changan",
+      "distance": 271,
+      "terrain": "mountain"
+    },
+    {
+      "id": "trail_2",
+      "from": "loc_taiyuan",
+      "to": "loc_hangu",
+      "distance": 189,
+      "terrain": "mountain"
+    },
+    {
+      "id": "trail_3",
+      "from": "loc_tongguan",
+      "to": "loc_hanzhong",
+      "distance": 151,
+      "terrain": "cliff"
+    },
+    {
+      "id": "trail_4",
+      "from": "loc_hanzhong",
+      "to": "loc_stronghold_funiu",
+      "distance": 266,
+      "terrain": "forest"
+    },
+    {
+      "id": "trail_5",
+      "from": "loc_jianmen",
+      "to": "loc_sect_qingcheng",
+      "distance": 136,
+      "terrain": "mountain"
+    },
+    {
+      "id": "trail_6",
+      "from": "loc_sect_qingcheng",
+      "to": "loc_sect_yaowang",
+      "distance": 217,
+      "terrain": "forest"
+    },
+    {
+      "id": "trail_7",
+      "from": "loc_sect_yaowang",
+      "to": "loc_yuzhou_shu",
+      "distance": 148,
+      "terrain": "mountain"
+    },
+    {
+      "id": "trail_8",
+      "from": "loc_baidi",
+      "to": "loc_xiangyang",
+      "distance": 208,
+      "terrain": "mountain"
+    },
+    {
+      "id": "trail_9",
+      "from": "loc_changsha",
+      "to": "loc_stronghold_taihu",
+      "distance": 375,
+      "terrain": "forest"
+    },
+    {
+      "id": "trail_10",
+      "from": "loc_sect_songyang",
+      "to": "loc_sect_taiyue",
+      "distance": 281,
+      "terrain": "mountain"
+    },
+    {
+      "id": "trail_11",
+      "from": "loc_port_yangzhou",
+      "to": "loc_port_denglai",
+      "distance": 311,
+      "terrain": "forest"
+    },
+    {
+      "id": "trail_12",
+      "from": "loc_stronghold_funiu",
+      "to": "loc_jiangling",
+      "distance": 172,
+      "terrain": "forest"
+    }
+  ]
+}

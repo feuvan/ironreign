@@ -1,32 +1,34 @@
-# Iron Reign
+# Iron Reign（铁血之治）
 
-Iron Reign 是一款使用 Unreal Engine 5.8 开发、面向 PC 和 macOS 的单机武侠/武将类 RPG。
+**《Iron Reign（铁血之治）》** 是一款以宋代水墨与矿物颜料画风为基调的 2D 开放世界 SLG × RPG 桌面单机游戏，受《太阁立志传5》《三国志10/13》《信长之野望》启发，基于 **Go + MyGo (`v1.0.0-beta.12`)** 原生桌面宿主与 **TypeScript + React + Vite + Canvas 2D + Web Audio** 前端构建，并采用零硬编码的 **IronScript** 数据驱动引擎。
 
-第一阶段目标是完成一个小型垂直切片，包含一个城镇、一个野外区域、一个势力、一个门派、一个可招募角色、一个数据驱动事件、一次战术战斗，以及存档/读档功能。
+An offline-first, 2D Song-dynasty ink-wash open-world SLG × RPG desktop game powered by **MyGo (`v1.0.0-beta.12`)**, **React + TypeScript + Vite**, and the schema-validated, zero-hardcode **IronScript** engine.
 
-## 开始使用
+## 技术架构 / Architecture
 
-1. 安装 Unreal Engine 5.8，并为目标平台安装 C++ 开发工具链。
-2. 使用 Unreal Editor 打开 `IronReign.uproject`。如果编辑器提示生成项目文件，请允许生成。
-3. 在编辑器中创建 `/Game/Maps/L_Main` 地图，或者临时修改 `Config/DefaultEngine.ini` 中的默认地图配置。
-4. 启用项目使用的 Enhanced Input、Gameplay Tags、Gameplay Ability System 和 Gameplay Tasks 插件。
+- **原生宿主 / Native Host (`main.go`, `services.go`)**: 纯 Go (`CGO_ENABLED=0`) + `github.com/egoist/mygo v1.0.0-beta.12` (`WKWebView` via `purego`)，通过 `mygo.Bind` 提供原子存档 (`SaveService`)、内置包与外部 `mods/` 扫描 (`PackService`) 与运行环境服务 (`AppService`)。
+- **前端桥接 / Platform Bridge (`src/platform/bridge.ts`)**: 自动识别 `isMyGo()`，在桌面端走 `src/mygo.ts` 原生 IPC，在浏览器与 Playwright 测试中回退至 `/packs/`、`/mods/` 与按 Pack 隔离的 `localStorage`。
+- **纯确定性模拟层 / Pure Simulation (`src/sim/`)**: 零 React/DOM/Canvas/WebGL/Audio/MyGo 依赖，支持 Vitest 无头仿真与 120 个月压力测试。
+- **数据剧本包 / Official Scenario Pack (`packs/dayin-core/`)**: 「大胤末年·九州割据」官方剧本包（5 大州域、34 座据点、132 名同构角色、「苍天既裂」与「乱世变局」双剧本），与外部 `mods/` 使用完全一致的 Schema 与 `IronScript` VM。
 
-如果使用源码构建，请通过 `IronReign.uproject` 的右键菜单生成项目文件，然后为目标平台构建 `IronReignEditor`。Windows 和 macOS 共用当前 Target 文件；平台专用的打包配置会在第一个可玩版本完成后补充。
+## 常用命令 / Build & Test Commands
 
-仓库初始状态不会包含 Unreal 自动生成的 `Binaries`、`Intermediate`、`DerivedDataCache` 和 `Saved` 目录。
+```sh
+# 1. 初始化依赖与生成 MyGo TypeScript 绑定 (src/mygo.ts)
+npm install
+go tool mygo generate
 
-## 项目目标
+# 2. 类型检查、仿真测试与前端构建
+npm run typecheck                  # tsc --noEmit
+npm test                           # vitest run
+npm run build:web                  # tsc --noEmit && vite build -> dist/
 
-- 平台：PC 和 macOS
-- 游戏类型：单机、系统驱动的 RPG
-- 初期战斗方向：小规模战术战斗
+# 3. Go 宿主静态检查与单元测试
+CGO_ENABLED=0 go vet ./...
+CGO_ENABLED=0 go test ./...
 
-## 项目结构
-
-```text
-Source/IronReign/
-  Characters/                  角色和后续成长系统使用的数据资产
-  IronReignGameMode.*           默认运行时游戏模式
-  IronReignWorldStateSubsystem.*
-                               世界时间和模拟系统的入口
+# 4. 浏览器 E2E 与桌面端打包
+npx playwright test
+go tool mygo build -skip-dmg       # 输出 build/darwin-arm64/IronReign.app
+IRONREIGN_SMOKE_TEST=1 ./build/darwin-arm64/IronReign.app/Contents/MacOS/IronReign
 ```

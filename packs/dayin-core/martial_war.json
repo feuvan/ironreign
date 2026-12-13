@@ -1,0 +1,929 @@
+{
+  "innerArts": [
+    {
+      "id": "ia_jiuyang",
+      "name": "九阳神功",
+      "qiRegen": 3,
+      "maxQiBonus": 4,
+      "passive": "bati",
+      "description": "至阳至刚内功心法，周身真气如烈日护体，免疫击退并大幅提升真气上限。",
+      "tier": 3
+    },
+    {
+      "id": "ia_xuanming",
+      "name": "玄冥寒诀",
+      "qiRegen": 2,
+      "maxQiBonus": 3,
+      "passive": "frost_slow",
+      "description": "至阴寒煞内力，掌剑所及透骨奇寒，命中后令敌军行动滞缓。",
+      "tier": 3
+    },
+    {
+      "id": "ia_beiming",
+      "name": "北冥吸星",
+      "qiRegen": 2,
+      "maxQiBonus": 5,
+      "passive": "qi_leech",
+      "description": "化功纳气之奇学，每击命中皆可汲取敌手真气反哺己身。",
+      "tier": 3
+    },
+    {
+      "id": "ia_yijin",
+      "name": "易筋洗髓",
+      "qiRegen": 3,
+      "maxQiBonus": 3,
+      "passive": "regen_hp",
+      "description": "禅武合一之至高内功，吐纳间自愈外创内伤，每回合稳固回气回血。",
+      "tier": 3
+    },
+    {
+      "id": "ia_zixia",
+      "name": "紫霞心法",
+      "qiRegen": 2,
+      "maxQiBonus": 3,
+      "passive": "stance_master",
+      "description": "名门正宗养气剑诀，架势相克时真气贯注倍增其威。",
+      "tier": 2
+    },
+    {
+      "id": "ia_kuangdao_xin",
+      "name": "狂沙血气诀",
+      "qiRegen": 2,
+      "maxQiBonus": 2,
+      "passive": "berserk_low_hp",
+      "description": "塞外苦寒磨砺出的烈性内功，伤势愈重，刀势愈发凶悍。",
+      "tier": 2
+    },
+    {
+      "id": "ia_taiji_tu",
+      "name": "太虚吐纳术",
+      "qiRegen": 2,
+      "maxQiBonus": 2,
+      "passive": "counter_guard",
+      "description": "江湖流传最广的调息根基，立玄武卸力势时震伤来犯之敌。",
+      "tier": 1
+    },
+    {
+      "id": "ia_duanbi_jue",
+      "name": "独臂残阳功",
+      "qiRegen": 3,
+      "maxQiBonus": 3,
+      "passive": "crippled_surge",
+      "description": "断臂绝境中悟出的孤注一掷心法，单手运劲刚猛无匹。",
+      "tier": 2
+    }
+  ],
+  "martialCards": [
+    {
+      "id": "mc_pifeng_zhan",
+      "name": "披风斩",
+      "apCost": 1,
+      "qiCost": 0,
+      "stance": "pojun",
+      "range": 1,
+      "damage": 18,
+      "knockback": 0,
+      "effect": "none",
+      "description": "大开大合的军旅基础刀法，直劈敌锋。",
+      "tier": 1
+    },
+    {
+      "id": "mc_tujin_ci",
+      "name": "长驱突进",
+      "apCost": 1,
+      "qiCost": 1,
+      "stance": "pojun",
+      "range": 2,
+      "damage": 22,
+      "knockback": 0,
+      "effect": "dash",
+      "description": "踏步急掠二格，枪锋如电直取敌胸。",
+      "tier": 1
+    },
+    {
+      "id": "mc_zhentui_zhang",
+      "name": "震岳推山掌",
+      "apCost": 1,
+      "qiCost": 1,
+      "stance": "pojun",
+      "range": 1,
+      "damage": 20,
+      "knockback": 1,
+      "effect": "knockback",
+      "description": "浑厚掌力震退敌手一格，若背后为悬崖女墙可致坠落。",
+      "tier": 2
+    },
+    {
+      "id": "mc_kuangdao_liuduan",
+      "name": "狂风绝刃",
+      "apCost": 2,
+      "qiCost": 2,
+      "stance": "pojun",
+      "range": 1,
+      "damage": 36,
+      "knockback": 1,
+      "effect": "bleed",
+      "description": "塞外狂刀绝技，烈风卷刃令敌手气血撕裂。",
+      "tier": 3
+    },
+    {
+      "id": "mc_duanliang_chui",
+      "name": "撼柱裂石",
+      "apCost": 2,
+      "qiCost": 2,
+      "stance": "pojun",
+      "range": 1,
+      "damage": 32,
+      "knockback": 1,
+      "effect": "stun",
+      "description": "刚猛重击，可震塌厅堂梁柱并使敌晕眩。",
+      "tier": 2
+    },
+    {
+      "id": "mc_duanbi_canyang",
+      "name": "断臂残阳斩",
+      "apCost": 1,
+      "qiCost": 2,
+      "stance": "pojun",
+      "range": 2,
+      "damage": 34,
+      "knockback": 1,
+      "effect": "dash_bleed",
+      "description": "残躯奇侠独创快剑，以舍命一击换取绝地反杀。",
+      "tier": 3
+    },
+    {
+      "id": "mc_potian_qiang",
+      "name": "破阵霸王枪",
+      "apCost": 2,
+      "qiCost": 3,
+      "stance": "pojun",
+      "range": 2,
+      "damage": 42,
+      "knockback": 1,
+      "effect": "pierce_guard",
+      "description": "万军从中取上将首级之刚猛枪法，无视寻常护体格挡。",
+      "tier": 3
+    },
+    {
+      "id": "mc_feibiao_anqi",
+      "name": "袖箭飞蝗",
+      "apCost": 1,
+      "qiCost": 0,
+      "stance": "lingshe",
+      "range": 3,
+      "damage": 14,
+      "knockback": 0,
+      "effect": "ranged",
+      "description": "远程暗器牵制，若隔桌案则可被掀桌挡下。",
+      "tier": 1
+    },
+    {
+      "id": "mc_huima_qiang",
+      "name": "回马流星刺",
+      "apCost": 1,
+      "qiCost": 1,
+      "stance": "lingshe",
+      "range": 2,
+      "damage": 20,
+      "knockback": 0,
+      "effect": "retreat",
+      "description": "佯败诱敌回身一刺，随即轻功后撤拉开身位。",
+      "tier": 2
+    },
+    {
+      "id": "mc_qinna_fengxue",
+      "name": "分筋错骨手",
+      "apCost": 1,
+      "qiCost": 2,
+      "stance": "lingshe",
+      "range": 1,
+      "damage": 18,
+      "knockback": 0,
+      "effect": "stun",
+      "description": "专攻周身大穴的阴柔擒拿术，封穴定身一回合。",
+      "tier": 2
+    },
+    {
+      "id": "mc_lingshe_chan",
+      "name": "灵蛇缠丝步",
+      "apCost": 1,
+      "qiCost": 0,
+      "stance": "lingshe",
+      "range": 2,
+      "damage": 12,
+      "knockback": 0,
+      "effect": "gain_qi_2",
+      "description": "游走蓄气身法，近身掠击并恢复两点真气。",
+      "tier": 1
+    },
+    {
+      "id": "mc_dupo_zhen",
+      "name": "幽谷毒蒺藜",
+      "apCost": 1,
+      "qiCost": 2,
+      "stance": "lingshe",
+      "range": 3,
+      "damage": 18,
+      "knockback": 0,
+      "effect": "poison_bleed",
+      "description": "药王幽谷秘制暗器，中者经脉受蚀持续损血。",
+      "tier": 2
+    },
+    {
+      "id": "mc_yuyin_jian",
+      "name": "太湖游龙剑",
+      "apCost": 2,
+      "qiCost": 2,
+      "stance": "lingshe",
+      "range": 2,
+      "damage": 32,
+      "knockback": 0,
+      "effect": "dash_crit",
+      "description": "太湖剑庐绝学，剑意如烟波浩渺，灵动之中藏杀机。",
+      "tier": 3
+    },
+    {
+      "id": "mc_yingge_cisha",
+      "name": "影阁无影刺",
+      "apCost": 2,
+      "qiCost": 3,
+      "stance": "lingshe",
+      "range": 2,
+      "damage": 38,
+      "knockback": 0,
+      "effect": "backstab_bleed",
+      "description": "烟雨暗影阁死士绝杀技，悄无声息直刺要害。",
+      "tier": 3
+    },
+    {
+      "id": "mc_xuanwu_dun",
+      "name": "铁壁卸力式",
+      "apCost": 1,
+      "qiCost": 0,
+      "stance": "xuanwu",
+      "range": 1,
+      "damage": 10,
+      "knockback": 0,
+      "effect": "guard_15",
+      "description": "沉肩坠肘稳守门户，立十五点护体真气。",
+      "tier": 1
+    },
+    {
+      "id": "mc_jinchuang_zhixue",
+      "name": "金创止血诀",
+      "apCost": 1,
+      "qiCost": 1,
+      "stance": "xuanwu",
+      "range": 0,
+      "damage": 0,
+      "knockback": 0,
+      "effect": "heal_22",
+      "description": "运功点穴止血，迅速回复自身二十二点气血。",
+      "tier": 1
+    },
+    {
+      "id": "mc_jiehua_fanda",
+      "name": "借力打力",
+      "apCost": 1,
+      "qiCost": 1,
+      "stance": "xuanwu",
+      "range": 1,
+      "damage": 22,
+      "knockback": 1,
+      "effect": "counter_guard",
+      "description": "以柔克刚牵引敌劲，反震敌手退后并护身。",
+      "tier": 2
+    },
+    {
+      "id": "mc_qingcheng_huajian",
+      "name": "青城云水剑",
+      "apCost": 1,
+      "qiCost": 2,
+      "stance": "xuanwu",
+      "range": 2,
+      "damage": 24,
+      "knockback": 0,
+      "effect": "guard_10_heal_8",
+      "description": "攻守兼备之道门剑诀，剑光如云水相生。",
+      "tier": 2
+    },
+    {
+      "id": "mc_songyang_haoran",
+      "name": "嵩阳浩然剑",
+      "apCost": 2,
+      "qiCost": 2,
+      "stance": "xuanwu",
+      "range": 1,
+      "damage": 30,
+      "knockback": 1,
+      "effect": "guard_20",
+      "description": "儒侠浩然正气所聚，一剑挥出如泰山屹立。",
+      "tier": 3
+    },
+    {
+      "id": "mc_taiyue_zhenshan",
+      "name": "泰岳镇山印",
+      "apCost": 2,
+      "qiCost": 3,
+      "stance": "xuanwu",
+      "range": 1,
+      "damage": 34,
+      "knockback": 2,
+      "effect": "stun_guard",
+      "description": "泰岳正宗镇派绝学，重印落下震退敌手二格并使其失神。",
+      "tier": 3
+    },
+    {
+      "id": "mc_fan_zhuo",
+      "name": "掀案借势",
+      "apCost": 1,
+      "qiCost": 0,
+      "stance": "xuanwu",
+      "range": 1,
+      "damage": 14,
+      "knockback": 1,
+      "effect": "flip_prop",
+      "description": "借身旁桌案火盆为掩体，掀翻重物阻箭推敌。",
+      "tier": 1
+    }
+  ],
+  "troopTypes": [
+    {
+      "id": "sword_shield",
+      "name": "刀盾步兵",
+      "attack": 24,
+      "defense": 36,
+      "speed": 2,
+      "range": 1,
+      "upkeep": 2,
+      "strongAgainst": [
+        "crossbow"
+      ],
+      "weakAgainst": [
+        "heavy_cavalry"
+      ],
+      "canScaleWalls": false,
+      "canOperateRam": true,
+      "canDeployLadder": false,
+      "description": "中州与齐鲁精锐步卒，持厚盾抗矢石，攻城时可稳推冲车撞击城门。"
+    },
+    {
+      "id": "halberd",
+      "name": "钩镰长枪",
+      "attack": 28,
+      "defense": 28,
+      "speed": 2,
+      "range": 1,
+      "upkeep": 2,
+      "strongAgainst": [
+        "heavy_cavalry",
+        "dead_squad"
+      ],
+      "weakAgainst": [
+        "crossbow"
+      ],
+      "canScaleWalls": false,
+      "canOperateRam": false,
+      "canDeployLadder": true,
+      "description": "长枪钩镰结阵，专克朔方重骑冲阵与江湖死士突袭，攻城可架设云梯。"
+    },
+    {
+      "id": "crossbow",
+      "name": "劲弩营",
+      "attack": 32,
+      "defense": 14,
+      "speed": 2,
+      "range": 3,
+      "upkeep": 3,
+      "strongAgainst": [
+        "halberd",
+        "dead_squad"
+      ],
+      "weakAgainst": [
+        "sword_shield",
+        "heavy_cavalry"
+      ],
+      "canScaleWalls": false,
+      "canOperateRam": false,
+      "canDeployLadder": false,
+      "description": "远程强弩齐射部队，占据高地或城垛时压制力极强，惧铁骑近身。"
+    },
+    {
+      "id": "heavy_cavalry",
+      "name": "朔方重骑",
+      "attack": 40,
+      "defense": 26,
+      "speed": 4,
+      "range": 1,
+      "upkeep": 5,
+      "strongAgainst": [
+        "sword_shield",
+        "crossbow"
+      ],
+      "weakAgainst": [
+        "halberd"
+      ],
+      "canScaleWalls": false,
+      "canOperateRam": false,
+      "canDeployLadder": false,
+      "description": "披甲铁骑，平野千里冲锋势不可挡，然受困密林渡河且不能登城。"
+    },
+    {
+      "id": "dead_squad",
+      "name": "江湖死士营",
+      "attack": 34,
+      "defense": 16,
+      "speed": 3,
+      "range": 1,
+      "upkeep": 4,
+      "strongAgainst": [
+        "crossbow"
+      ],
+      "weakAgainst": [
+        "halberd",
+        "sword_shield"
+      ],
+      "canScaleWalls": true,
+      "canOperateRam": false,
+      "canDeployLadder": false,
+      "description": "轻功好手编成的奇兵死士，可密林潜伏、飞檐攀越城墙并从内斩开城门。"
+    }
+  ],
+  "stratagems": [
+    {
+      "id": "strat_fire_attack",
+      "name": "顺风火攻",
+      "cost": 20,
+      "effect": "ignite_wind",
+      "description": "借风向纵火连营，夏霖暴雨时火势受制。"
+    },
+    {
+      "id": "strat_forest_ambush",
+      "name": "密林设伏",
+      "cost": 15,
+      "effect": "ambush_confuse",
+      "description": "于林野伏兵突击，令敌阵陷入混乱减半防御。"
+    },
+    {
+      "id": "strat_half_ford",
+      "name": "半渡而击",
+      "cost": 18,
+      "effect": "ford_strike",
+      "description": "趁敌军渡水未稳之际骤起突袭。"
+    },
+    {
+      "id": "strat_cut_supply",
+      "name": "夜袭断粮",
+      "cost": 25,
+      "effect": "cut_supply",
+      "description": "奇兵绕后焚毁敌营粮草，动摇全军士气。"
+    },
+    {
+      "id": "strat_duel_taunt",
+      "name": "阵前叫阵",
+      "cost": 10,
+      "effect": "challenge_duel",
+      "description": "猛将拍马出阵单挑敌帅，斩将夺旗可令敌全军崩溃。"
+    },
+    {
+      "id": "strat_stealth_gate",
+      "name": "夜登斩关",
+      "cost": 30,
+      "effect": "stealth_open_gate",
+      "description": "死士轻功登城潜入瓮城，斩断门闩放友军入城。"
+    }
+  ],
+  "items": [
+    {
+      "id": "item_jian_qingfeng",
+      "name": "青锋剑",
+      "kind": "weapon",
+      "basePrice": 180,
+      "tier": 1,
+      "statBonus": {
+        "martial": 4
+      },
+      "artBonus": {
+        "combat": 1
+      },
+      "description": "百炼精钢所铸长剑，剑身泛青，轻灵趁手。"
+    },
+    {
+      "id": "item_dao_hanxue",
+      "name": "寒铁狂刀",
+      "kind": "weapon",
+      "basePrice": 680,
+      "tier": 3,
+      "statBonus": {
+        "martial": 9,
+        "command": 2
+      },
+      "artBonus": {
+        "combat": 1
+      },
+      "description": "朔方千年寒铁锻造的重背厚刃狂刀，挥舞间煞气逼人。"
+    },
+    {
+      "id": "item_qiang_pojun",
+      "name": "银龙破军枪",
+      "kind": "weapon",
+      "basePrice": 620,
+      "tier": 3,
+      "statBonus": {
+        "martial": 8,
+        "command": 5
+      },
+      "description": "沙场名将佩枪，丈二寒芒可破重甲。"
+    },
+    {
+      "id": "item_jian_longyuan",
+      "name": "龙渊古剑",
+      "kind": "weapon",
+      "basePrice": 750,
+      "tier": 3,
+      "statBonus": {
+        "martial": 10,
+        "charm": 4
+      },
+      "artBonus": {
+        "combat": 1
+      },
+      "description": "太湖剑庐镇派传世名剑，霜刃含光，剑气纵横。"
+    },
+    {
+      "id": "item_bishou_yanyu",
+      "name": "烟雨淬影匕",
+      "kind": "weapon",
+      "basePrice": 480,
+      "tier": 2,
+      "statBonus": {
+        "martial": 5
+      },
+      "artBonus": {
+        "stealth": 1
+      },
+      "description": "暗影阁制式短匕，刃面乌黑不反光，极利于夜袭。"
+    },
+    {
+      "id": "item_jia_mingguang",
+      "name": "明光重铠",
+      "kind": "armor",
+      "basePrice": 550,
+      "tier": 3,
+      "statBonus": {
+        "command": 6,
+        "martial": 3
+      },
+      "description": "大胤军器监上等鱼鳞铁甲，胸前护心镜耀若日光。"
+    },
+    {
+      "id": "item_pao_yunjin",
+      "name": "青城云锦道袍",
+      "kind": "armor",
+      "basePrice": 320,
+      "tier": 2,
+      "statBonus": {
+        "charm": 4,
+        "intellect": 3
+      },
+      "description": "内衬天蚕金丝的蜀锦道袍，水火难侵且尽显名士风度。"
+    },
+    {
+      "id": "item_yi_yexing",
+      "name": "玄绸夜行衣",
+      "kind": "armor",
+      "basePrice": 280,
+      "tier": 2,
+      "artBonus": {
+        "stealth": 1
+      },
+      "description": "轻薄如蝉翼的黑绸劲装，翻墙越脊毫无声息。"
+    },
+    {
+      "id": "item_ma_shuofang",
+      "name": "朔方追风马",
+      "kind": "steed",
+      "basePrice": 420,
+      "tier": 2,
+      "statBonus": {
+        "command": 4,
+        "martial": 3
+      },
+      "description": "北境良驹，日行五百里而不喘，冲阵极稳。"
+    },
+    {
+      "id": "item_ma_zhaoyebai",
+      "name": "照夜玉狮子",
+      "kind": "steed",
+      "basePrice": 820,
+      "tier": 3,
+      "statBonus": {
+        "command": 6,
+        "charm": 5
+      },
+      "description": "通体雪白的神骏名驹，纵跃山涧如履平地。"
+    },
+    {
+      "id": "item_yin_hufu",
+      "name": "大胤调兵虎符",
+      "kind": "treasure",
+      "basePrice": 900,
+      "tier": 3,
+      "statBonus": {
+        "command": 8,
+        "politics": 5
+      },
+      "description": "朝廷重器，持之可令诸道兵马肃然听令。"
+    },
+    {
+      "id": "item_pai_yandao",
+      "name": "江南盐道金令",
+      "kind": "treasure",
+      "basePrice": 650,
+      "tier": 3,
+      "statBonus": {
+        "charm": 5,
+        "politics": 4
+      },
+      "artBonus": {
+        "commerce": 1
+      },
+      "description": "各大盐场漕帮共认的金令，见令如见商盟会首。"
+    },
+    {
+      "id": "item_yu_ding",
+      "name": "传国残玉玺",
+      "kind": "treasure",
+      "basePrice": 1200,
+      "tier": 3,
+      "statBonus": {
+        "charm": 10,
+        "politics": 8
+      },
+      "description": "乱世散落的一角螭纽古玉玺，受命于天之象征。"
+    },
+    {
+      "id": "item_pu_jiuyang",
+      "name": "九阳真经残卷",
+      "kind": "manual",
+      "basePrice": 800,
+      "tier": 3,
+      "grantsInnerArtId": "ia_jiuyang",
+      "description": "泰岳古刹秘藏神功秘籍，研读可悟九阳至刚真气。"
+    },
+    {
+      "id": "item_pu_xuanming",
+      "name": "玄冥毒谱",
+      "kind": "manual",
+      "basePrice": 720,
+      "tier": 3,
+      "grantsInnerArtId": "ia_xuanming",
+      "description": "药王幽谷密藏寒毒真解，可修玄冥寒诀。"
+    },
+    {
+      "id": "item_pu_beiming",
+      "name": "北冥秘录",
+      "kind": "manual",
+      "basePrice": 780,
+      "tier": 3,
+      "grantsInnerArtId": "ia_beiming",
+      "description": "吸纳他人内力的神秘帛书。"
+    },
+    {
+      "id": "item_pu_yijin",
+      "name": "洗髓古经",
+      "kind": "manual",
+      "basePrice": 760,
+      "tier": 3,
+      "grantsInnerArtId": "ia_yijin",
+      "description": "易筋洗髓无上法门，练成后百病不侵。"
+    },
+    {
+      "id": "item_pu_qingcheng",
+      "name": "青城剑诀",
+      "kind": "manual",
+      "basePrice": 400,
+      "tier": 2,
+      "grantsCardId": "mc_qingcheng_huajian",
+      "description": "载有青城云水剑精要的线装剑谱。"
+    },
+    {
+      "id": "item_pu_kuangdao",
+      "name": "狂刀八斩谱",
+      "kind": "manual",
+      "basePrice": 520,
+      "tier": 2,
+      "grantsCardId": "mc_kuangdao_liuduan",
+      "description": "塞外狂刀门秘传刀谱，招式大开大合。"
+    },
+    {
+      "id": "item_tea_longjing",
+      "name": "江南名茶",
+      "kind": "specialty",
+      "basePrice": 45,
+      "tier": 1,
+      "affinityValue": 12,
+      "description": "太湖春前新茶，清香幽远，士大夫最爱。"
+    },
+    {
+      "id": "item_brocade_shu",
+      "name": "锦官蜀锦",
+      "kind": "specialty",
+      "basePrice": 80,
+      "tier": 2,
+      "affinityValue": 18,
+      "description": "西蜀织造的上品云纹锦缎，寸锦寸金。"
+    },
+    {
+      "id": "item_wine_luoyang",
+      "name": "洛都杜康",
+      "kind": "gift",
+      "basePrice": 35,
+      "tier": 1,
+      "affinityValue": 10,
+      "description": "中州陈酿烈酒，江湖豪客对饮结交之佳品。"
+    },
+    {
+      "id": "item_book_songyang",
+      "name": "嵩阳古籍",
+      "kind": "specialty",
+      "basePrice": 70,
+      "tier": 2,
+      "affinityValue": 16,
+      "description": "宋刻孤本经史典籍，文臣名士珍若拱璧。"
+    },
+    {
+      "id": "item_salt_huai",
+      "name": "淮扬精盐",
+      "kind": "specialty",
+      "basePrice": 40,
+      "tier": 1,
+      "affinityValue": 8,
+      "description": "九州民生军需之命脉，战时奇货可居。"
+    },
+    {
+      "id": "item_iron_shuofang",
+      "name": "朔方寒铁",
+      "kind": "specialty",
+      "basePrice": 95,
+      "tier": 2,
+      "affinityValue": 14,
+      "description": "北境开采的高纯铁矿，铸造甲胄兵刃之良材。"
+    },
+    {
+      "id": "item_horse_beijia",
+      "name": "北境良驹",
+      "kind": "specialty",
+      "basePrice": 120,
+      "tier": 2,
+      "affinityValue": 22,
+      "description": "耐寒善奔的塞外战马，诸侯军镇竞相求购。"
+    },
+    {
+      "id": "item_elixir_yaowang",
+      "name": "药王还魂丹",
+      "kind": "specialty",
+      "basePrice": 110,
+      "tier": 2,
+      "affinityValue": 25,
+      "description": "药王幽谷秘制伤药，江湖人视若第二条性命。"
+    },
+    {
+      "id": "item_silk_jiangnan",
+      "name": "姑苏素绫",
+      "kind": "specialty",
+      "basePrice": 65,
+      "tier": 1,
+      "affinityValue": 15,
+      "description": "轻柔莹润的江南丝绸，行销海内。"
+    },
+    {
+      "id": "item_steel_donghai",
+      "name": "齐鲁百炼钢",
+      "kind": "specialty",
+      "basePrice": 90,
+      "tier": 2,
+      "affinityValue": 14,
+      "description": "东海冶铁炉百炼而成的精钢。"
+    },
+    {
+      "id": "item_curio_haiwai",
+      "name": "登莱海外奇珍",
+      "kind": "specialty",
+      "basePrice": 150,
+      "tier": 3,
+      "affinityValue": 28,
+      "description": "自登莱海港远渡重洋而来的珊瑚琉璃珍玩。"
+    },
+    {
+      "id": "item_fur_saiwai",
+      "name": "塞外紫貂裘",
+      "kind": "specialty",
+      "basePrice": 85,
+      "tier": 2,
+      "affinityValue": 18,
+      "description": "极寒之地猎得的厚实皮裘，冬日御寒至宝。"
+    }
+  ],
+  "traits": [
+    {
+      "id": "scar_face",
+      "name": "刀疤威慑",
+      "category": "scar",
+      "statMods": {
+        "martial": 3,
+        "charm": -4
+      },
+      "description": "面上留有百战刀痕，令宵小闻风丧胆。"
+    },
+    {
+      "id": "scar_cheek",
+      "name": "剑痕凛冽",
+      "category": "scar",
+      "statMods": {
+        "martial": 2
+      },
+      "description": "颊边浅浅剑伤，反添几分江湖英气。"
+    },
+    {
+      "id": "broken_arm",
+      "name": "独臂奇侠",
+      "category": "impairment",
+      "statMods": {
+        "martial": -8,
+        "command": 4
+      },
+      "description": "早年断去一臂，然心志愈坚，行事老辣。"
+    },
+    {
+      "id": "broken_arm_master",
+      "name": "残躯悟剑",
+      "category": "blessing",
+      "statMods": {
+        "martial": 12
+      },
+      "description": "于断臂绝境之中另辟蹊径，剑招凌厉无双。"
+    },
+    {
+      "id": "internal_wound",
+      "name": "内伤宿疾",
+      "category": "impairment",
+      "statMods": {
+        "martial": -6
+      },
+      "description": "曾受重创未愈，运功过猛易气血翻涌。"
+    },
+    {
+      "id": "imperial_heir",
+      "name": "天潢贵胄",
+      "category": "title",
+      "statMods": {
+        "charm": 8,
+        "politics": 5
+      },
+      "description": "身负大胤皇室血脉，号令忠良颇具名分。"
+    },
+    {
+      "id": "sect_prodigy",
+      "name": "宗门麒麟",
+      "category": "blessing",
+      "statMods": {
+        "martial": 5,
+        "intellect": 4
+      },
+      "description": "自幼得名师真传，武学悟性远超常人。"
+    },
+    {
+      "id": "salt_tycoon",
+      "name": "盐铁巨贾",
+      "category": "title",
+      "statMods": {
+        "politics": 6,
+        "charm": 6
+      },
+      "artMods": {
+        "commerce": 1
+      },
+      "description": "执掌九州盐茶命脉，富可敌国。"
+    },
+    {
+      "id": "shadow_blade",
+      "name": "无影死士",
+      "category": "title",
+      "artMods": {
+        "stealth": 1
+      },
+      "description": "精擅夜行潜杀之术，来去如风。"
+    },
+    {
+      "id": "iron_will",
+      "name": "铁血孤忠",
+      "category": "blessing",
+      "statMods": {
+        "command": 6
+      },
+      "description": "临危不乱，守城抗敌绝不言退。"
+    }
+  ]
+}

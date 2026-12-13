@@ -1,0 +1,1882 @@
+{
+  "events": [
+    {
+      "id": "evt_jianghu_tavern_sparring",
+      "title": "酒楼论剑 · 英雄相惜",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 90,
+      "priority": 60,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "art_gte",
+            "target": "player",
+            "art": "combat",
+            "value": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "challenger": {
+          "target": "character",
+          "sameLocationAs": "player",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 68
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$challenger",
+          "templateKey": "jianghu.tavern_challenge.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "酒客四散避让，大堂之中留出空地。",
+          "options": [
+            {
+              "id": "opt_accept_spar",
+              "textKey": "jianghu.tavern_challenge.choice.accept",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$challenger",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$challenger",
+                      "templateKey": "jianghu.tavern_challenge.win"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$challenger",
+                      "delta": 20
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$challenger",
+                      "to": "player",
+                      "type": "generous_gift",
+                      "weight": 40,
+                      "noteKey": "mem.tavern_toast"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "jianghu.rumor.duel_fame",
+                      "params": {
+                        "actor": "$challenger"
+                      },
+                      "locationRef": "player_location"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$challenger",
+                      "templateKey": "jianghu.tavern_challenge.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -10
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_toast_wine",
+              "textKey": "jianghu.tavern_challenge.choice.toast",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -50
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$challenger",
+                  "delta": 12
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_escort_ambush",
+      "title": "古道劫镖 · 护镖突围",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 120,
+      "priority": 55,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "merchant"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "sect"
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "scopes": {
+        "raider": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$raider",
+          "templateKey": "jianghu.escort_ambush.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "密林杀气骤起，如何应对？",
+          "options": [
+            {
+              "id": "opt_fight_raider",
+              "textKey": "jianghu.escort_ambush.choice.fight",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$raider",
+                  "mode": "escort_vip",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.escort_ambush.win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 450
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.escort_ambush.lose"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -200
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_bribe_raider",
+              "textKey": "jianghu.escort_ambush.choice.bribe",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -250
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$raider",
+                  "delta": 8
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_night_raid",
+      "title": "王府夜袭 · 探囊取密",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 150,
+      "priority": 60,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "art_gte",
+            "target": "player",
+            "art": "stealth",
+            "value": 3
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.22
+          }
+        ]
+      },
+      "scopes": {
+        "targetLord": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "rank_gte",
+                "rank": 2
+              }
+            ]
+          },
+          "sortBy": "wealth",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$targetLord",
+          "templateKey": "jianghu.night_raid.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "三更梆子敲过，墙外松影微动。",
+          "options": [
+            {
+              "id": "opt_night_infiltrate",
+              "textKey": "jianghu.night_raid.choice.infiltrate",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$targetLord",
+                  "mode": "night_raid",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.night_raid.win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 600
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "stealth",
+                      "delta": 1
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.night_raid.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -18
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_night_abort",
+              "textKey": "jianghu.night_raid.choice.abort",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_sect_apprenticeship",
+      "title": "名山拜师 · 问道入室",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 68,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "martial",
+            "value": 45
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "sectMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "sect"
+              },
+              {
+                "op": "rank_gte",
+                "rank": 3
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 75
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "sectMountain": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "sect"
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "sectOrg": {
+          "target": "org",
+          "filter": {
+            "op": "track_is",
+            "track": "sect"
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$sectMaster",
+          "templateKey": "jianghu.apprentice.line1",
+          "params": {
+            "location": "$sectMountain",
+            "org": "$sectOrg"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "宗师负手立于试剑坪上，欲观阁下筋骨悟性。",
+          "options": [
+            {
+              "id": "opt_duel_test",
+              "textKey": "jianghu.apprentice.choice.duel",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$sectMaster",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$sectMaster",
+                      "templateKey": "jianghu.apprentice.win"
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_songyang_haoran"
+                    },
+                    {
+                      "op": "grant_inner_art",
+                      "target": "player",
+                      "innerArtId": "ia_zixia"
+                    },
+                    {
+                      "op": "add_trait",
+                      "target": "player",
+                      "trait": "sect_prodigy"
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$sectMaster",
+                      "to": "player",
+                      "type": "mentored",
+                      "weight": 45,
+                      "noteKey": "mem.sect_apprentice"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "jianghu.rumor.apprentice",
+                      "locationRef": "$sectMountain",
+                      "params": {
+                        "actor": "$sectMaster"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$sectMaster",
+                      "templateKey": "jianghu.apprentice.lose"
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_xuanwu_dun"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$sectMaster",
+                      "delta": 12
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$sectMaster",
+                      "to": "player",
+                      "type": "mentored",
+                      "weight": 25,
+                      "noteKey": "mem.sect_apprentice"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_join_sect_humble",
+              "textKey": "jianghu.apprentice.choice.humble",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -200
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "martial",
+                  "delta": 3
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "combat",
+                  "delta": 1
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$sectMaster",
+                  "delta": 20
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_sect_tournament",
+      "title": "宗门大比 · 泰岳论剑",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 240,
+      "priority": 72,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "season_in",
+            "seasons": [
+              "spring",
+              "autumn"
+            ]
+          },
+          {
+            "op": "art_gte",
+            "target": "player",
+            "art": "combat",
+            "value": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.28
+          }
+        ]
+      },
+      "scopes": {
+        "rivalChampion": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "sect"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 78
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "arenaMount": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "martial_hub"
+          },
+          "sortBy": "order",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$rivalChampion",
+          "templateKey": "jianghu.tournament.line1",
+          "params": {
+            "location": "$arenaMount"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "六派弟子环列擂台，钟鸣三响，大比即启。",
+          "options": [
+            {
+              "id": "opt_enter_arena",
+              "textKey": "jianghu.tournament.choice.compete",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$rivalChampion",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$rivalChampion",
+                      "templateKey": "jianghu.tournament.win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 4
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 3
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_pu_jiuyang"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "jianghu.rumor.tournament",
+                      "locationRef": "$arenaMount",
+                      "params": {
+                        "actor": "$rivalChampion"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$rivalChampion",
+                      "templateKey": "jianghu.tournament.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -12
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_observe_matches",
+              "textKey": "jianghu.tournament.choice.observe",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                },
+                {
+                  "op": "grant_card",
+                  "target": "player",
+                  "cardId": "mc_jiehua_fanda"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_inn_brawl",
+      "title": "客栈火并 · 掀案震柱",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 120,
+      "priority": 66,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "martial",
+            "value": 55
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.28
+          }
+        ]
+      },
+      "scopes": {
+        "brawlLeader": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "track_is",
+                    "track": "outlaw"
+                  },
+                  {
+                    "op": "personality_gte",
+                    "trait": "hegemon",
+                    "value": 55
+                  }
+                ]
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 62
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "tavernAlly": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "personality_gte",
+                "trait": "righteous",
+                "value": 60
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 55
+              }
+            ]
+          },
+          "sortBy": "charm",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$brawlLeader",
+          "templateKey": "jianghu.inn_brawl.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "客栈灯火摇曳，桌案横陈，一触即发。",
+          "options": [
+            {
+              "id": "opt_brawl_with_ally",
+              "textKey": "jianghu.inn_brawl.choice.fight",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$brawlLeader",
+                  "mode": "brawl",
+                  "companionRefs": [
+                    "$tavernAlly"
+                  ],
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$tavernAlly",
+                      "templateKey": "jianghu.inn_brawl.win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 380
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_fan_zhuo"
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$tavernAlly",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 35,
+                      "noteKey": "mem.inn_brawl_bond"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.inn_brawl.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -18
+                    },
+                    {
+                      "op": "add_trait",
+                      "target": "player",
+                      "trait": "scar_cheek"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_slip_away",
+              "textKey": "jianghu.inn_brawl.choice.evade",
+              "effects": [
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "stealth",
+                  "delta": 1
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -80
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_vip_escort_mission",
+      "title": "秘镖千里 · 护送密使",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 140,
+      "priority": 64,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "sect"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "merchant"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "court"
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "scopes": {
+        "vipClient": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "politics",
+                "value": 55
+              }
+            ]
+          },
+          "sortBy": "wealth",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "ambushChief": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 64
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$vipClient",
+          "templateKey": "jianghu.vip_escort.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "林间箭雨已至，密使身系机要文书，岂容有失？",
+          "options": [
+            {
+              "id": "opt_escort_breakout",
+              "textKey": "jianghu.vip_escort.choice.breakout",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$ambushChief",
+                  "mode": "escort_vip",
+                  "companionRefs": [
+                    "$vipClient"
+                  ],
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$vipClient",
+                      "templateKey": "jianghu.vip_escort.win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 650
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$vipClient",
+                      "delta": 22
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$vipClient",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 40,
+                      "noteKey": "mem.vip_escort_saved"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "jianghu.rumor.vip_escort",
+                      "params": {
+                        "actor": "$vipClient"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.vip_escort.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -16
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$vipClient",
+                      "delta": -15
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_decoy_route",
+              "textKey": "jianghu.vip_escort.choice.decoy",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 200
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_manor_assassination",
+      "title": "暗影夜潜 · 王府刺探",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 160,
+      "priority": 65,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              },
+              {
+                "op": "art_gte",
+                "target": "player",
+                "art": "stealth",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.24
+          }
+        ]
+      },
+      "scopes": {
+        "shadowHandler": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "track_is",
+                    "track": "outlaw"
+                  },
+                  {
+                    "op": "art_gte",
+                    "art": "stealth",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "stealth",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "targetCommander": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "rank_gte",
+                "rank": 2
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$shadowHandler",
+          "templateKey": "jianghu.manor_raid.line1",
+          "params": {
+            "actor": "$targetCommander"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "深院重门灯火微暗，正是夜行奇袭之机。",
+          "options": [
+            {
+              "id": "opt_execute_night_raid",
+              "textKey": "jianghu.manor_raid.choice.raid",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$targetCommander",
+                  "mode": "night_raid",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.manor_raid.win"
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_yingge_cisha"
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_bishou_yanyu"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 700
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$targetCommander",
+                      "to": "player",
+                      "type": "betrayal",
+                      "weight": 45,
+                      "noteKey": "mem.manor_raid_feud"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "jianghu.rumor.manor_raid",
+                      "params": {
+                        "actor": "$targetCommander"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.manor_raid.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -20
+                    },
+                    {
+                      "op": "add_trait",
+                      "target": "player",
+                      "trait": "internal_wound"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_collect_intel_only",
+              "textKey": "jianghu.manor_raid.choice.recon",
+              "effects": [
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "stealth",
+                  "delta": 1
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 180
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_cliff_duel_enlightenment",
+      "title": "悬崖栈道 · 绝学顿悟",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 69,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "martial",
+            "value": 70
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "scopes": {
+        "hermitMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 82
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "cliffPeak": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "sect"
+              },
+              {
+                "op": "location_tag",
+                "tag": "pass"
+              },
+              {
+                "op": "location_tag",
+                "tag": "west"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "asc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$hermitMaster",
+          "templateKey": "jianghu.cliff_duel.line1",
+          "params": {
+            "location": "$cliffPeak"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "云雾翻涌绝壁之下，半步之差便是万丈深渊。",
+          "options": [
+            {
+              "id": "opt_cliff_fight",
+              "textKey": "jianghu.cliff_duel.choice.duel",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$hermitMaster",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$hermitMaster",
+                      "templateKey": "jianghu.cliff_duel.win"
+                    },
+                    {
+                      "op": "grant_inner_art",
+                      "target": "player",
+                      "innerArtId": "ia_beiming"
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_zhentui_zhang"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 5
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "jianghu.rumor.cliff_duel",
+                      "locationRef": "$cliffPeak",
+                      "params": {
+                        "actor": "$hermitMaster"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$hermitMaster",
+                      "templateKey": "jianghu.cliff_duel.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -15
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_huima_qiang"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_meditate_stone",
+              "textKey": "jianghu.cliff_duel.choice.meditate",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 3
+                },
+                {
+                  "op": "grant_inner_art",
+                  "target": "player",
+                  "innerArtId": "ia_taiji_tu"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_vendetta_ambush",
+      "title": "宿怨追杀 · 血仇伏击",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 150,
+      "priority": 78,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "alive",
+            "target": "player"
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "avenger": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "slain_kin_or_master",
+                    "minWeight": 20
+                  },
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "crippled",
+                    "minWeight": 20
+                  },
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "betrayal",
+                    "minWeight": 20
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$avenger",
+          "templateKey": "jianghu.vendetta_ambush.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "宿敌寻仇而至，刀锋已指眉心，战或和？",
+          "options": [
+            {
+              "id": "opt_face_vendetta",
+              "textKey": "jianghu.vendetta_ambush.choice.fight",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$avenger",
+                  "mode": "brawl",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.vendetta_ambush.win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 3
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 320
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "jianghu.rumor.vendetta_resolved",
+                      "params": {
+                        "actor": "$avenger"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "jianghu.vendetta_ambush.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -20
+                    },
+                    {
+                      "op": "add_trait",
+                      "target": "player",
+                      "trait": "scar_face"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_atone_and_parley",
+              "textKey": "jianghu.vendetta_ambush.choice.parley",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$avenger",
+                  "topicKey": "jianghu_vendetta_parley",
+                  "stakes": "化解宿仇",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$avenger",
+                      "templateKey": "jianghu.vendetta_ambush.parley_win"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$avenger",
+                      "delta": 30
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$avenger",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 30,
+                      "noteKey": "mem.vendetta_forgiven"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$avenger",
+                      "templateKey": "jianghu.vendetta_ambush.parley_lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -12
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_scarred_jail_enlightenment",
+      "title": "残躯破茧 · 狱中传功奇遇",
+      "category": "jianghu",
+      "once": true,
+      "priority": 82,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "has_trait",
+                "target": "player",
+                "trait": "broken_arm"
+              },
+              {
+                "op": "has_trait",
+                "target": "player",
+                "trait": "scar_face"
+              },
+              {
+                "op": "has_trait",
+                "target": "player",
+                "trait": "internal_wound"
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.6
+          }
+        ]
+      },
+      "scopes": {
+        "elderPrisoner": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 75
+              }
+            ]
+          },
+          "sortBy": "age",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$elderPrisoner",
+          "templateKey": "jianghu.jail_legacy.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "铁窗寒夜之中，白发前辈指尖透出一缕惊人内劲。",
+          "options": [
+            {
+              "id": "opt_accept_broken_arm_art",
+              "textKey": "jianghu.jail_legacy.choice.learn",
+              "effects": [
+                {
+                  "op": "grant_inner_art",
+                  "target": "player",
+                  "innerArtId": "ia_duanbi_jue"
+                },
+                {
+                  "op": "grant_card",
+                  "target": "player",
+                  "cardId": "mc_duanbi_canyang"
+                },
+                {
+                  "op": "add_trait",
+                  "target": "player",
+                  "trait": "broken_arm_master"
+                },
+                {
+                  "op": "remove_trait",
+                  "target": "player",
+                  "trait": "internal_wound"
+                },
+                {
+                  "op": "modify_health",
+                  "target": "player",
+                  "delta": 25
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$elderPrisoner",
+                  "to": "player",
+                  "type": "mentored",
+                  "weight": 60,
+                  "noteKey": "mem.jail_legacy_master"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "jianghu.rumor.jail_legacy",
+                  "params": {
+                    "actor": "$elderPrisoner"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_heal_and_breakout",
+              "textKey": "jianghu.jail_legacy.choice.breakout",
+              "effects": [
+                {
+                  "op": "remove_trait",
+                  "target": "player",
+                  "trait": "internal_wound"
+                },
+                {
+                  "op": "modify_health",
+                  "target": "player",
+                  "delta": 35
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "stealth",
+                  "delta": 1
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$elderPrisoner",
+                  "to": "player",
+                  "type": "saved_life",
+                  "weight": 50,
+                  "noteKey": "mem.jail_breakout_ally"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_jianghu_gratitude_aid",
+      "title": "昔恩重报 · 临危相助",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 74,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "alive",
+            "target": "player"
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "gratefulAlly": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "saved_life",
+                    "minWeight": 25
+                  },
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "mentored",
+                    "minWeight": 25
+                  },
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "generous_gift",
+                    "minWeight": 25
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$gratefulAlly",
+          "templateKey": "jianghu.gratitude_aid.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "故人千里相寻，只为报昔年一饭救命之德。",
+          "options": [
+            {
+              "id": "opt_receive_aid",
+              "textKey": "jianghu.gratitude_aid.choice.accept",
+              "effects": [
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_elixir_yaowang"
+                },
+                {
+                  "op": "grant_card",
+                  "target": "player",
+                  "cardId": "mc_jinchuang_zhixue"
+                },
+                {
+                  "op": "modify_health",
+                  "target": "player",
+                  "delta": 20
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$gratefulAlly",
+                  "delta": 15
+                }
+              ]
+            },
+            {
+              "id": "opt_swear_brotherhood",
+              "textKey": "jianghu.gratitude_aid.choice.swear",
+              "effects": [
+                {
+                  "op": "modify_affinity",
+                  "target": "$gratefulAlly",
+                  "delta": 30
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 3
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "jianghu.rumor.sworn_aid",
+                  "params": {
+                    "actor": "$gratefulAlly"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,20 +1,21 @@
-# Unreal Engine generated files
-Binaries/
-DerivedDataCache/
-Intermediate/
-Saved/
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+out/
+.mygo/
+.vite/
+coverage/
+
+# Test Artifacts
+test-results/
+playwright-report/
+playwright/.cache/
+
+# OS & IDE
+.DS_Store
+*.log
 .vs/
 .idea/
-
-# IDE and OS files
-.DS_Store
-*.suo
-*.user
-*.userprefs
-*.xcworkspace
-
-# Build outputs
-Build/
-Plugins/*/Binaries/
-Plugins/*/Intermediate/
-
+*.swp
+*.swo

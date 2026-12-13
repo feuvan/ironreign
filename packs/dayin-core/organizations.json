@@ -1,0 +1,638 @@
+{
+  "tracks": [
+    {
+      "id": "court",
+      "name": "庙堂官军",
+      "description": "效命大胤朝廷或割据藩镇，执掌城池兵马、征伐统御，问鼎天下一统。",
+      "ranks": [
+        {
+          "rank": 0,
+          "title": "队率",
+          "stipend": 40,
+          "authority": [
+            "patrol",
+            "report"
+          ]
+        },
+        {
+          "rank": 1,
+          "title": "部将",
+          "stipend": 90,
+          "authority": [
+            "council",
+            "lead_squad",
+            "domestic"
+          ]
+        },
+        {
+          "rank": 2,
+          "title": "太守",
+          "stipend": 180,
+          "authority": [
+            "council",
+            "govern_city",
+            "delegate_policy"
+          ]
+        },
+        {
+          "rank": 3,
+          "title": "都督",
+          "stipend": 320,
+          "authority": [
+            "council",
+            "command_army",
+            "diplomacy",
+            "delegate_policy"
+          ]
+        },
+        {
+          "rank": 4,
+          "title": "诸侯",
+          "stipend": 550,
+          "authority": [
+            "council",
+            "declare_war",
+            "appoint_rank",
+            "delegate_policy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sect",
+      "name": "武林门派",
+      "description": "拜入名山古刹或剑庐刀门，参悟内功秘籍、切磋论剑，号令武林同道。",
+      "ranks": [
+        {
+          "rank": 0,
+          "title": "外门弟子",
+          "stipend": 25,
+          "authority": [
+            "train",
+            "escort"
+          ]
+        },
+        {
+          "rank": 1,
+          "title": "内门弟子",
+          "stipend": 60,
+          "authority": [
+            "council",
+            "spar",
+            "sect_mission"
+          ]
+        },
+        {
+          "rank": 2,
+          "title": "真传弟子",
+          "stipend": 130,
+          "authority": [
+            "council",
+            "study_manual",
+            "delegate_policy"
+          ]
+        },
+        {
+          "rank": 3,
+          "title": "长老",
+          "stipend": 240,
+          "authority": [
+            "council",
+            "recruit_disciple",
+            "challenge_sect"
+          ]
+        },
+        {
+          "rank": 4,
+          "title": "掌门",
+          "stipend": 420,
+          "authority": [
+            "council",
+            "call_alliance",
+            "grant_manual",
+            "delegate_policy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "merchant",
+      "name": "天下商帮",
+      "description": "往来九州商埠，低买高卖奇货盐铁，资助诸侯或断敌粮道，富可敌国。",
+      "ranks": [
+        {
+          "rank": 0,
+          "title": "学徒行商",
+          "stipend": 35,
+          "authority": [
+            "trade_local"
+          ]
+        },
+        {
+          "rank": 1,
+          "title": "账房管事",
+          "stipend": 85,
+          "authority": [
+            "council",
+            "caravan"
+          ]
+        },
+        {
+          "rank": 2,
+          "title": "掌柜",
+          "stipend": 175,
+          "authority": [
+            "council",
+            "monopoly_bid",
+            "delegate_policy"
+          ]
+        },
+        {
+          "rank": 3,
+          "title": "大掌柜",
+          "stipend": 340,
+          "authority": [
+            "council",
+            "fund_faction",
+            "embargo"
+          ]
+        },
+        {
+          "rank": 4,
+          "title": "会首",
+          "stipend": 600,
+          "authority": [
+            "council",
+            "control_routes",
+            "delegate_policy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outlaw",
+      "name": "绿林暗影",
+      "description": "纵横江湖草莽或隐身烟雨暗影阁，劫镖截粮、刺探暗杀、聚义揭竿。",
+      "ranks": [
+        {
+          "rank": 0,
+          "title": "游侠影卒",
+          "stipend": 30,
+          "authority": [
+            "raid",
+            "scout"
+          ]
+        },
+        {
+          "rank": 1,
+          "title": "堂口头目",
+          "stipend": 75,
+          "authority": [
+            "council",
+            "ambush",
+            "assassinate"
+          ]
+        },
+        {
+          "rank": 2,
+          "title": "分舵主",
+          "stipend": 150,
+          "authority": [
+            "council",
+            "bounty_contract",
+            "delegate_policy"
+          ]
+        },
+        {
+          "rank": 3,
+          "title": "副魁首",
+          "stipend": 280,
+          "authority": [
+            "council",
+            "uprising",
+            "infiltrate"
+          ]
+        },
+        {
+          "rank": 4,
+          "title": "魁首",
+          "stipend": 480,
+          "authority": [
+            "council",
+            "topple_court",
+            "delegate_policy"
+          ]
+        }
+      ]
+    }
+  ],
+  "crossTrackRules": [
+    {
+      "id": "rule_gongfeng_keqing",
+      "name": "供奉客卿",
+      "fromTracks": [
+        "sect",
+        "outlaw"
+      ],
+      "toTrack": "court",
+      "isConcurrent": true,
+      "description": "武林高人或隐士奇侠受诸侯重礼聘为朝廷供奉客卿，不废原宗门名分而享官俸与调兵通关之便。"
+    },
+    {
+      "id": "rule_juanguan_huangshang",
+      "name": "捐官皇商",
+      "fromTracks": [
+        "merchant"
+      ],
+      "toTrack": "court",
+      "isConcurrent": true,
+      "description": "商帮巨贾纳银捐授虚衔红顶，兼领朝廷采买与盐茶专营文牒，游走官商两界。"
+    },
+    {
+      "id": "rule_zhaoan",
+      "name": "招安授爵",
+      "fromTracks": [
+        "outlaw"
+      ],
+      "toTrack": "court",
+      "isConcurrent": false,
+      "description": "绿林豪杰受朝廷招安改编正规军，依原江湖资历折授军职，部曲保留为守军。"
+    },
+    {
+      "id": "rule_qiguan_guiyin",
+      "name": "弃官归隐",
+      "fromTracks": [
+        "court"
+      ],
+      "toTrack": "sect",
+      "isConcurrent": false,
+      "description": "庙堂文武辞去官印归隐山林，保留毕生武学修为与宝物，依武望入列宗门。"
+    },
+    {
+      "id": "rule_luocao_ruying",
+      "name": "落草入影",
+      "fromTracks": [
+        "court",
+        "merchant"
+      ],
+      "toTrack": "outlaw",
+      "isConcurrent": false,
+      "description": "仕途失意或商道破产后遁入绿林暗影，依轻功暗影造诣另起炉灶。"
+    }
+  ],
+  "organizations": [
+    {
+      "id": "org_dayin_court",
+      "name": "大胤朝廷",
+      "track": "court",
+      "leaderId": "char_xiao_jingxuan",
+      "hqLocationId": "loc_luodu",
+      "color": "#B83B2A",
+      "bannerSymbol": "胤",
+      "description": "居洛都皇城之中，权臣萧敬轩执朝柄，仍领中州精兵与天下正统名分。",
+      "treasury": 18000,
+      "granary": 22000,
+      "relations": {
+        "org_shuofang_zhen": -35,
+        "org_guanzhong_jun": -45,
+        "org_xishu_wang": -20,
+        "org_jiangdong_meng": -10,
+        "org_qilu_du": 25,
+        "org_outlaw_funiu": -75
+      },
+      "atWarWith": [
+        "org_outlaw_funiu"
+      ],
+      "allies": [
+        "org_qilu_du"
+      ]
+    },
+    {
+      "id": "org_shuofang_zhen",
+      "name": "朔方节度府",
+      "track": "court",
+      "leaderId": "char_han_tieyi",
+      "hqLocationId": "loc_taiyuan",
+      "color": "#6E5A4F",
+      "bannerSymbol": "韩",
+      "description": "韩铁衣坐镇太原，握重甲铁骑数万，雄视燕云并州，与中州貌合神离。",
+      "treasury": 12000,
+      "granary": 16000,
+      "relations": {
+        "org_dayin_court": -35,
+        "org_guanzhong_jun": -25,
+        "org_sect_kuangdao": 35,
+        "org_merchant_qilu": 20
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_guanzhong_jun",
+      "name": "关中铁骑营",
+      "track": "court",
+      "leaderId": "char_murong_lie",
+      "hqLocationId": "loc_changan",
+      "color": "#7E4B32",
+      "bannerSymbol": "慕",
+      "description": "慕容烈据长安潼关之险，兵锋凌厉，常觊觎洛都天子。",
+      "treasury": 10500,
+      "granary": 14000,
+      "relations": {
+        "org_dayin_court": -45,
+        "org_shuofang_zhen": -25,
+        "org_xishu_wang": -30
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_xishu_wang",
+      "name": "西蜀宗室府",
+      "track": "court",
+      "leaderId": "char_zhao_xuance",
+      "hqLocationId": "loc_chengdu",
+      "color": "#4B6D5B",
+      "bannerSymbol": "蜀",
+      "description": "大胤皇叔赵玄策保境安民于天府之国，剑门白帝固若金汤。",
+      "treasury": 13500,
+      "granary": 19000,
+      "relations": {
+        "org_dayin_court": -20,
+        "org_guanzhong_jun": -30,
+        "org_jiangdong_meng": 30,
+        "org_sect_qingcheng": 45,
+        "org_merchant_shujin": 40
+      },
+      "atWarWith": [],
+      "allies": [
+        "org_jiangdong_meng"
+      ]
+    },
+    {
+      "id": "org_jiangdong_meng",
+      "name": "江东士族盟",
+      "track": "court",
+      "leaderId": "char_xie_qingyan",
+      "hqLocationId": "loc_jiankang",
+      "color": "#2E5B88",
+      "bannerSymbol": "谢",
+      "description": "谢清晏联结江南门阀与水师，据长江天堑，富庶兵精。",
+      "treasury": 16500,
+      "granary": 20000,
+      "relations": {
+        "org_dayin_court": -10,
+        "org_xishu_wang": 30,
+        "org_sect_taihu": 35,
+        "org_merchant_huaiyang": 45
+      },
+      "atWarWith": [],
+      "allies": [
+        "org_xishu_wang"
+      ]
+    },
+    {
+      "id": "org_qilu_du",
+      "name": "齐鲁镇抚司",
+      "track": "court",
+      "leaderId": "char_gao_canglan",
+      "hqLocationId": "loc_qingzhou",
+      "color": "#3A5F85",
+      "bannerSymbol": "齐",
+      "description": "高沧澜镇守东海齐鲁，兼领扬州盐道税课，暂奉洛都正朔。",
+      "treasury": 11500,
+      "granary": 13500,
+      "relations": {
+        "org_dayin_court": 25,
+        "org_merchant_qilu": 50,
+        "org_sect_taiyue": 40
+      },
+      "atWarWith": [],
+      "allies": [
+        "org_dayin_court"
+      ]
+    },
+    {
+      "id": "org_sect_kuangdao",
+      "name": "塞外狂刀门",
+      "track": "sect",
+      "leaderId": "char_ba_daokui",
+      "hqLocationId": "loc_sect_kuangdao",
+      "color": "#8C3A2B",
+      "bannerSymbol": "狂",
+      "description": "朔方第一武林豪门，门人重义嗜武，崇尚以霸烈刀法破尽天下玄虚。",
+      "treasury": 4200,
+      "granary": 3500,
+      "relations": {
+        "org_shuofang_zhen": 35,
+        "org_sect_taiyue": -25
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_sect_songyang",
+      "name": "嵩阳书院",
+      "track": "sect",
+      "leaderId": "char_cheng_haoran",
+      "hqLocationId": "loc_sect_songyang",
+      "color": "#9A7B3E",
+      "bannerSymbol": "嵩",
+      "description": "儒侠合流之千年名宗，门人既入朝堂为清流名臣，亦提三尺青锋卫道。",
+      "treasury": 5500,
+      "granary": 4000,
+      "relations": {
+        "org_dayin_court": 20,
+        "org_sect_taiyue": 50,
+        "org_sect_taihu": 35
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_sect_qingcheng",
+      "name": "青城剑宗",
+      "track": "sect",
+      "leaderId": "char_qingyun_zi",
+      "hqLocationId": "loc_sect_qingcheng",
+      "color": "#3B7A57",
+      "bannerSymbol": "青",
+      "description": "西蜀道家剑脉正宗，与蜀王府相交甚笃，尤重轻灵云水剑意。",
+      "treasury": 4600,
+      "granary": 3800,
+      "relations": {
+        "org_xishu_wang": 45,
+        "org_sect_yaowang": 25,
+        "org_sect_taihu": 20
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_sect_yaowang",
+      "name": "药王幽谷",
+      "track": "sect",
+      "leaderId": "char_su_wanchun",
+      "hqLocationId": "loc_sect_yaowang",
+      "color": "#52796F",
+      "bannerSymbol": "药",
+      "description": "医毒双绝的隐世奇门，一粒还魂丹可救白骨，一缕寒毒可封百里。",
+      "treasury": 6400,
+      "granary": 3200,
+      "relations": {
+        "org_sect_qingcheng": 25,
+        "org_outlaw_yanyuge": -15
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_sect_taihu",
+      "name": "太湖剑庐",
+      "track": "sect",
+      "leaderId": "char_lu_canghai",
+      "hqLocationId": "loc_sect_taihu",
+      "color": "#2C6E75",
+      "bannerSymbol": "庐",
+      "description": "江南百年铸剑宗门，兼蓄游龙灵剑与太湖漕帮旧谊。",
+      "treasury": 5800,
+      "granary": 3900,
+      "relations": {
+        "org_jiangdong_meng": 35,
+        "org_outlaw_caobang": 20,
+        "org_sect_songyang": 35
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_sect_taiyue",
+      "name": "泰岳正宗",
+      "track": "sect",
+      "leaderId": "char_zhangsun_heng",
+      "hqLocationId": "loc_sect_taiyue",
+      "color": "#4A6B82",
+      "bannerSymbol": "岳",
+      "description": "九州武林公认之正道牛耳，门下弟子遍及齐鲁中州。",
+      "treasury": 6200,
+      "granary": 4500,
+      "relations": {
+        "org_qilu_du": 40,
+        "org_sect_songyang": 50,
+        "org_sect_kuangdao": -25,
+        "org_outlaw_yanyuge": -55
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_merchant_qilu",
+      "name": "齐鲁盐铁会",
+      "track": "merchant",
+      "leaderId": "char_shen_wanjin",
+      "hqLocationId": "loc_port_denglai",
+      "color": "#C49A3E",
+      "bannerSymbol": "商",
+      "description": "沈万金统领之北方海贸盐铁大盟，巨舶云集登莱，兼与朔方做边贸。",
+      "treasury": 22000,
+      "granary": 6000,
+      "relations": {
+        "org_qilu_du": 50,
+        "org_shuofang_zhen": 20
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_merchant_huaiyang",
+      "name": "淮扬盐茶帮",
+      "track": "merchant",
+      "leaderId": "char_gu_yunxi",
+      "hqLocationId": "loc_port_yangzhou",
+      "color": "#B5853B",
+      "bannerSymbol": "盐",
+      "description": "掌江南漕运、名茶与淮盐之大商帮，号称『得淮扬者得半壁财赋』。",
+      "treasury": 24000,
+      "granary": 7500,
+      "relations": {
+        "org_jiangdong_meng": 45,
+        "org_dayin_court": 15
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_merchant_shujin",
+      "name": "锦官蜀锦坊",
+      "track": "merchant",
+      "leaderId": "char_tang_jingzhi",
+      "hqLocationId": "loc_yuzhou_shu",
+      "color": "#A67638",
+      "bannerSymbol": "锦",
+      "description": "专营蜀锦与幽谷奇药之西南大商号，沿三峡水路通联江南。",
+      "treasury": 16000,
+      "granary": 5500,
+      "relations": {
+        "org_xishu_wang": 40,
+        "org_merchant_huaiyang": 25
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_outlaw_caobang",
+      "name": "太湖漕帮",
+      "track": "outlaw",
+      "leaderId": "char_pei_lang",
+      "hqLocationId": "loc_stronghold_taihu",
+      "color": "#4E6151",
+      "bannerSymbol": "漕",
+      "description": "虽名绿林水寨，实以义字当先，护持江南水路贫苦舟子。",
+      "treasury": 6800,
+      "granary": 5400,
+      "relations": {
+        "org_sect_taihu": 20,
+        "org_merchant_huaiyang": -10
+      },
+      "atWarWith": [],
+      "allies": []
+    },
+    {
+      "id": "org_outlaw_funiu",
+      "name": "伏牛义军",
+      "track": "outlaw",
+      "leaderId": "char_yan_potian",
+      "hqLocationId": "loc_stronghold_funiu",
+      "color": "#7B3F2D",
+      "bannerSymbol": "义",
+      "description": "燕破天聚中州失地流民于伏牛山寨，屡劫贪官粮车，与朝廷势不两立。",
+      "treasury": 5200,
+      "granary": 6200,
+      "relations": {
+        "org_dayin_court": -75
+      },
+      "atWarWith": [
+        "org_dayin_court"
+      ],
+      "allies": []
+    },
+    {
+      "id": "org_outlaw_yanyuge",
+      "name": "烟雨暗影阁",
+      "track": "outlaw",
+      "leaderId": "char_ye_wuying",
+      "hqLocationId": "loc_linan",
+      "color": "#3A3B45",
+      "bannerSymbol": "影",
+      "description": "隐于天下市井酒肆的刺客谍报秘阁，承接悬赏买凶与密探窃符。",
+      "treasury": 9500,
+      "granary": 3000,
+      "relations": {
+        "org_sect_taiyue": -55,
+        "org_dayin_court": -20
+      },
+      "atWarWith": [],
+      "allies": []
+    }
+  ]
+}

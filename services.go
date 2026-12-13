@@ -1,0 +1,653 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/egoist/mygo"
+)
+
+var validIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,48}$`)
+
+// smokeExitFn is invoked by AppService.ReportSmokeResult to terminate the app.
+// Tests may override this hook to verify structured smoke reporting without exiting.
+var smokeExitFn = func(ok bool) {
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		if ok {
+			mygo.App.Quit()
+			return
+		}
+		mygo.App.Exit(1)
+	}()
+}
+
+func validateID(kind, id string) error {
+	if !validIDPattern.MatchString(id) {
+		return fmt.Errorf("invalid %s %q: must match ^[a-zA-Z0-9_-]{1,48}$", kind, id)
+	}
+	return nil
+}
+
+func atomicWriteFile(destPath string, data []byte) error {
+	dir := filepath.Dir(destPath)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmpName, 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, destPath); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
+
+func userDataSubdir(parts ...string) (string, error) {
+	base, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		return "", err
+	}
+	elems := append([]string{base}, parts...)
+	return filepath.Join(elems...), nil
+}
+
+// SaveSlotMeta summarizes a persisted save file for SaveLoadModal.
+type SaveSlotMeta struct {
+	SlotID          string `json:"slotId"`
+	UpdatedAt       string `json:"updatedAt"`
+	SizeBytes       int64  `json:"sizeBytes"`
+	PackID          string `json:"packId,omitempty"`
+	ScenarioID      string `json:"scenarioId,omitempty"`
+	ProtagonistName string `json:"protagonistName,omitempty"`
+	Year            int    `json:"year,omitempty"`
+	Month           int    `json:"month,omitempty"`
+	Day             int    `json:"day,omitempty"`
+}
+
+type saveHeaderProbe struct {
+	PackID     string `json:"packId"`
+	ScenarioID string `json:"scenarioId"`
+	PlayerName string `json:"playerName"`
+	Year       int    `json:"year"`
+	Month      int    `json:"month"`
+	Day        int    `json:"day"`
+	WorldState struct {
+		Year          int    `json:"year"`
+		Month         int    `json:"month"`
+		Day           int    `json:"day"`
+		PlayerCharID  string `json:"playerCharId"`
+		ProtagonistID string `json:"protagonistId"`
+		Characters    map[string]struct {
+			Name string `json:"name"`
+		} `json:"characters"`
+	} `json:"worldState"`
+}
+
+// SaveService persists multi-slot campaign saves and chronicles under PathUserData.
+type SaveService struct {
+	mu sync.Mutex
+}
+
+// ListSlots returns metadata for all valid save slots in <UserData>/saves.
+func (s *SaveService) ListSlots() ([]SaveSlotMeta, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	savesDir, err := userDataSubdir("saves")
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(savesDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []SaveSlotMeta{}, nil
+		}
+		return nil, err
+	}
+
+	slots := make([]SaveSlotMeta, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		slotID := strings.TrimSuffix(name, ".json")
+		if validateID("slotId", slotID) != nil {
+			continue
+		}
+		fullPath := filepath.Join(savesDir, name)
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		meta := SaveSlotMeta{
+			SlotID:    slotID,
+			UpdatedAt: info.ModTime().UTC().Format(time.RFC3339),
+			SizeBytes: info.Size(),
+		}
+		if raw, err := os.ReadFile(fullPath); err == nil {
+			var probe saveHeaderProbe
+			if json.Unmarshal(raw, &probe) == nil {
+				meta.PackID = probe.PackID
+				meta.ScenarioID = probe.ScenarioID
+				meta.Year = probe.WorldState.Year
+				if meta.Year == 0 {
+					meta.Year = probe.Year
+				}
+				meta.Month = probe.WorldState.Month
+				if meta.Month == 0 {
+					meta.Month = probe.Month
+				}
+				meta.Day = probe.WorldState.Day
+				if meta.Day == 0 {
+					meta.Day = probe.Day
+				}
+				if name := strings.TrimSpace(probe.PlayerName); name != "" {
+					meta.ProtagonistName = name
+				}
+				if meta.ProtagonistName == "" && probe.WorldState.PlayerCharID != "" {
+					if c, ok := probe.WorldState.Characters[probe.WorldState.PlayerCharID]; ok {
+						meta.ProtagonistName = strings.TrimSpace(c.Name)
+					}
+				}
+				if meta.ProtagonistName == "" && probe.WorldState.ProtagonistID != "" {
+					if c, ok := probe.WorldState.Characters[probe.WorldState.ProtagonistID]; ok {
+						meta.ProtagonistName = strings.TrimSpace(c.Name)
+					}
+				}
+			}
+		}
+		slots = append(slots, meta)
+	}
+
+	sort.Slice(slots, func(i, j int) bool {
+		if slots[i].UpdatedAt != slots[j].UpdatedAt {
+			return slots[i].UpdatedAt > slots[j].UpdatedAt
+		}
+		return slots[i].SlotID < slots[j].SlotID
+	})
+	return slots, nil
+}
+
+// SaveSlot atomically saves JSON payload to <UserData>/saves/<slotId>.json.
+func (s *SaveService) SaveSlot(slotId string, payload string) error {
+	if err := validateID("slotId", slotId); err != nil {
+		return err
+	}
+	if strings.TrimSpace(payload) == "" {
+		return errors.New("save payload cannot be empty")
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	savesDir, err := userDataSubdir("saves")
+	if err != nil {
+		return err
+	}
+	return atomicWriteFile(filepath.Join(savesDir, slotId+".json"), []byte(payload))
+}
+
+// LoadSlot reads raw JSON from <UserData>/saves/<slotId>.json.
+func (s *SaveService) LoadSlot(slotId string) (string, error) {
+	if err := validateID("slotId", slotId); err != nil {
+		return "", err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	savesDir, err := userDataSubdir("saves")
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(filepath.Join(savesDir, slotId+".json"))
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
+}
+
+// DeleteSlot removes <UserData>/saves/<slotId>.json if present.
+func (s *SaveService) DeleteSlot(slotId string) error {
+	if err := validateID("slotId", slotId); err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	savesDir, err := userDataSubdir("saves")
+	if err != nil {
+		return err
+	}
+	err = os.Remove(filepath.Join(savesDir, slotId+".json"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
+}
+
+// ExportChronicle opens a native save dialog and writes the life-biography scroll.
+func (s *SaveService) ExportChronicle(ctx context.Context, defaultName string, content string) (string, error) {
+	safeName := filepath.Base(strings.TrimSpace(defaultName))
+	if safeName == "" || safeName == "." || safeName == ".." || safeName == string(filepath.Separator) {
+		safeName = "ironreign-chronicle.md"
+	}
+
+	chosen, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+		Parent:      mygo.CallerWindow(ctx),
+		Title:       "导出人物列传 · Export Chronicle",
+		DefaultPath: safeName,
+		Filters: []mygo.FileFilter{
+			{Name: "Chronicle", Extensions: []string{"md", "txt"}},
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	if chosen == "" {
+		return "", nil
+	}
+	if err := atomicWriteFile(chosen, []byte(content)); err != nil {
+		return "", err
+	}
+	return chosen, nil
+}
+
+// PackSourceInfo describes a discovered official pack or external mod.
+type PackSourceInfo struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Version      string `json:"version"`
+	Source       string `json:"source"` // "builtin" | "mod"
+	ManifestJSON string `json:"manifestJson"`
+}
+
+type manifestProbe struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+type resolvedPack struct {
+	info    PackSourceInfo
+	fsys    fs.FS
+	diskDir string
+}
+
+// PackService discovers and safely reads built-in scenario packs, external mods,
+// and per-pack custom characters.
+type PackService struct {
+	mu sync.Mutex
+}
+
+func readManifestFromFS(fsys fs.FS, fallbackID, source string) (PackSourceInfo, bool) {
+	raw, err := fs.ReadFile(fsys, "manifest.json")
+	if err != nil {
+		return PackSourceInfo{}, false
+	}
+	var probe manifestProbe
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		return PackSourceInfo{}, false
+	}
+	id := strings.TrimSpace(probe.ID)
+	if id == "" {
+		id = fallbackID
+	}
+	if validateID("packId", id) != nil {
+		return PackSourceInfo{}, false
+	}
+	name := strings.TrimSpace(probe.Name)
+	if name == "" {
+		name = id
+	}
+	version := strings.TrimSpace(probe.Version)
+	if version == "" {
+		version = "0.1.0"
+	}
+	return PackSourceInfo{
+		ID:           id,
+		Name:         name,
+		Version:      version,
+		Source:       source,
+		ManifestJSON: string(raw),
+	}, true
+}
+
+func scanDiskPackDir(baseDir, source string, into map[string]resolvedPack, allowOverrideBuiltin bool) {
+	if strings.TrimSpace(baseDir) == "" {
+		return
+	}
+	entries, err := os.ReadDir(baseDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		dirName := entry.Name()
+		if validateID("packId", dirName) != nil {
+			continue
+		}
+		packDir := filepath.Join(baseDir, dirName)
+		fsys := os.DirFS(packDir)
+		info, ok := readManifestFromFS(fsys, dirName, source)
+		if !ok {
+			continue
+		}
+		if existing, exists := into[info.ID]; exists && existing.info.Source == "builtin" && !allowOverrideBuiltin {
+			continue
+		}
+		into[info.ID] = resolvedPack{
+			info:    info,
+			fsys:    fsys,
+			diskDir: packDir,
+		}
+	}
+}
+
+func (p *PackService) discoverPacks() map[string]resolvedPack {
+	packs := make(map[string]resolvedPack)
+
+	// 1. Embedded built-in packs (always available in single-binary builds).
+	if sub, err := fs.Sub(embeddedPacks, "packs"); err == nil {
+		if entries, err := fs.ReadDir(sub, "."); err == nil {
+			for _, entry := range entries {
+				if !entry.IsDir() {
+					continue
+				}
+				dirName := entry.Name()
+				if validateID("packId", dirName) != nil {
+					continue
+				}
+				packFS, err := fs.Sub(sub, dirName)
+				if err != nil {
+					continue
+				}
+				if info, ok := readManifestFromFS(packFS, dirName, "builtin"); ok {
+					packs[info.ID] = resolvedPack{
+						info: info,
+						fsys: packFS,
+					}
+				}
+			}
+		}
+	}
+
+	// 2. Working-directory ./packs overrides embedded built-in packs during local dev.
+	scanDiskPackDir("packs", "builtin", packs, true)
+
+	// 3. External mods directories: ./mods, <UserData>/mods, IRONREIGN_MODS_DIR.
+	scanDiskPackDir("mods", "mod", packs, false)
+	if userModsDir, err := userDataSubdir("mods"); err == nil {
+		scanDiskPackDir(userModsDir, "mod", packs, false)
+	}
+	if envMods := strings.TrimSpace(os.Getenv("IRONREIGN_MODS_DIR")); envMods != "" {
+		scanDiskPackDir(envMods, "mod", packs, false)
+	}
+
+	return packs
+}
+
+// ListPacks enumerates all built-in packs and external mods.
+func (p *PackService) ListPacks() ([]PackSourceInfo, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	discovered := p.discoverPacks()
+	out := make([]PackSourceInfo, 0, len(discovered))
+	for _, rp := range discovered {
+		out = append(out, rp.info)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Source != out[j].Source {
+			return out[i].Source == "builtin"
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+// ListPackFiles lists all relative .json paths within a validated pack or mod.
+func (p *PackService) ListPackFiles(packId string) ([]string, error) {
+	if err := validateID("packId", packId); err != nil {
+		return nil, err
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	discovered := p.discoverPacks()
+	rp, ok := discovered[packId]
+	if !ok {
+		return nil, fmt.Errorf("pack %q not found", packId)
+	}
+
+	files := make([]string, 0)
+	err := fs.WalkDir(rp.fsys, ".", func(filePath string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if strings.HasSuffix(strings.ToLower(filePath), ".json") {
+			files = append(files, path.Clean(filePath))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+func sanitizePackRelPath(relPath string) (string, error) {
+	if relPath == "" {
+		return "", errors.New("relPath cannot be empty")
+	}
+	if strings.Contains(relPath, "\x00") || strings.Contains(relPath, "\\") {
+		return "", fmt.Errorf("invalid pack relative path %q", relPath)
+	}
+	if strings.HasPrefix(relPath, "/") || filepath.IsAbs(relPath) {
+		return "", fmt.Errorf("absolute path not allowed: %q", relPath)
+	}
+	if len(relPath) >= 2 && relPath[1] == ':' {
+		return "", fmt.Errorf("drive path not allowed: %q", relPath)
+	}
+	for _, seg := range strings.Split(relPath, "/") {
+		if seg == ".." {
+			return "", fmt.Errorf("path traversal not allowed: %q", relPath)
+		}
+	}
+	cleaned := path.Clean(relPath)
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || !fs.ValidPath(cleaned) {
+		return "", fmt.Errorf("invalid pack relative path %q", relPath)
+	}
+	return cleaned, nil
+}
+
+// ReadPackFile safely reads a relative file inside the specified pack or mod.
+func (p *PackService) ReadPackFile(packId string, relPath string) (string, error) {
+	if err := validateID("packId", packId); err != nil {
+		return "", err
+	}
+	cleaned, err := sanitizePackRelPath(relPath)
+	if err != nil {
+		return "", err
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	discovered := p.discoverPacks()
+	rp, ok := discovered[packId]
+	if !ok {
+		return "", fmt.Errorf("pack %q not found", packId)
+	}
+
+	if rp.diskDir != "" {
+		rootAbs, err := filepath.EvalSymlinks(rp.diskDir)
+		if err != nil {
+			return "", err
+		}
+		targetPath := filepath.Join(rootAbs, filepath.FromSlash(cleaned))
+		targetReal, err := filepath.EvalSymlinks(targetPath)
+		if err != nil {
+			return "", err
+		}
+		relCheck, err := filepath.Rel(rootAbs, targetReal)
+		if err != nil || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(filepath.Separator)) {
+			return "", fmt.Errorf("path escapes pack root: %q", relPath)
+		}
+	}
+
+	data, err := fs.ReadFile(rp.fsys, cleaned)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
+}
+
+// SaveCustomCharacters persists per-pack custom characters to <UserData>/custom_characters/<packId>.json.
+func (p *PackService) SaveCustomCharacters(packId string, charsJson string) error {
+	if err := validateID("packId", packId); err != nil {
+		return err
+	}
+	if strings.TrimSpace(charsJson) == "" || !json.Valid([]byte(charsJson)) {
+		return errors.New("charsJson must be valid non-empty JSON")
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	dir, err := userDataSubdir("custom_characters")
+	if err != nil {
+		return err
+	}
+	return atomicWriteFile(filepath.Join(dir, packId+".json"), []byte(charsJson))
+}
+
+// LoadCustomCharacters reads per-pack custom characters, returning "[]" if absent.
+func (p *PackService) LoadCustomCharacters(packId string) (string, error) {
+	if err := validateID("packId", packId); err != nil {
+		return "", err
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	dir, err := userDataSubdir("custom_characters")
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(filepath.Join(dir, packId+".json"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "[]", nil
+		}
+		return "", err
+	}
+	return string(data), nil
+}
+
+// AppEnv exposes runtime environment details to the frontend.
+type AppEnv struct {
+	Platform    string `json:"platform"`
+	AppVersion  string `json:"appVersion"`
+	UserDataDir string `json:"userDataDir"`
+	ModsDir     string `json:"modsDir"`
+	SmokeTest   bool   `json:"smokeTest"`
+}
+
+// AppService exposes runtime diagnostics and smoke-test reporting.
+type AppService struct {
+	mu sync.Mutex
+}
+
+// GetEnv returns platform, version, data directories, and smoke-test flags.
+func (a *AppService) GetEnv() (AppEnv, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	userDataDir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		return AppEnv{}, err
+	}
+	modsDir := strings.TrimSpace(os.Getenv("IRONREIGN_MODS_DIR"))
+	if modsDir == "" {
+		modsDir = filepath.Join(userDataDir, "mods")
+	}
+	return AppEnv{
+		Platform:    runtime.GOOS + "/" + runtime.GOARCH,
+		AppVersion:  appVersion,
+		UserDataDir: userDataDir,
+		ModsDir:     modsDir,
+		SmokeTest:   os.Getenv("IRONREIGN_SMOKE_TEST") == "1",
+	}, nil
+}
+
+// ReportSmokeResult logs structured smoke-test JSON and exits when in smoke-test mode.
+func (a *AppService) ReportSmokeResult(ok bool, detail string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	payload, err := json.Marshal(map[string]any{
+		"smokeTest": true,
+		"ok":        ok,
+		"detail":    detail,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(payload))
+	_ = os.Stdout.Sync()
+
+	if os.Getenv("IRONREIGN_SMOKE_TEST") == "1" {
+		smokeExitFn(ok)
+	}
+	return nil
+}

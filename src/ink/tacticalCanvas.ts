@@ -1,0 +1,1426 @@
+// Song-dynasty 2D ink-wash tactical board renderer.
+// Implements 7x5 micro duel/brawl/escort/night-raid rendering, hit-testing,
+// tile/prop inspection, and ink-splash slash/impact VFX.
+// Structured with reusable grid metrics & VFX helpers for M4 14x10 battlefield expansion.
+
+import {
+  BATTLE_GRID_HEIGHT,
+  BATTLE_GRID_WIDTH,
+  type BattleState,
+  type BattleTile,
+  type BattleUnit,
+  type WindDirection,
+} from "../sim/battle";
+import {
+  DUEL_GRID_HEIGHT,
+  DUEL_GRID_WIDTH,
+  type DuelProp,
+  type DuelState,
+  type DuelUnit,
+} from "../sim/duel";
+import type { Season, TroopType, WorldState } from "../sim/types";
+import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, PAPER_SURFACES, SEASON_PALETTES } from "./palette";
+import {
+  drawFeiBaiStroke,
+  drawInkWashBlob,
+  fillRicePaperBackdrop,
+  updateAndDrawWeatherParticles,
+  type WeatherParticle,
+} from "./paperShader";
+
+export interface TacticalBoardMetrics {
+  cols: number;
+  rows: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  originX: number;
+  originY: number;
+  cellWidth: number;
+  cellHeight: number;
+  boardWidth: number;
+  boardHeight: number;
+}
+
+export type InkSplashKind = "slash" | "impact" | "fire" | "stance" | "collapse" | "heal";
+
+export interface InkSplashEffect {
+  id: number;
+  gridX: number;
+  gridY: number;
+  kind: InkSplashKind;
+  colorHex: string;
+  ageSec: number;
+  durationSec: number;
+  angleRad: number;
+  seed: number;
+}
+
+export interface DuelRenderOptions {
+  hoveredCell?: { x: number; y: number } | null;
+  selectedCell?: { x: number; y: number } | null;
+  validMoveCells?: Array<{ x: number; y: number }>;
+  validTargetCells?: Array<{ x: number; y: number }>;
+  activeUnitId?: string | null;
+  seasonOverride?: Season;
+  timeSec: number;
+  dtSec: number;
+  particles?: WeatherParticle[];
+  splashes?: InkSplashEffect[];
+}
+
+export interface DuelCellInspection {
+  x: number;
+  y: number;
+  isExitTile: boolean;
+  isBurnTile: boolean;
+  burnTurnsRemaining: number;
+  isRubbleTile: boolean;
+  prop: DuelProp | null;
+  unit: DuelUnit | null;
+  summary: string;
+}
+
+let nextSplashSeq = 1;
+
+export function computeTacticalGridMetrics(
+  canvasWidth: number,
+  canvasHeight: number,
+  cols: number,
+  rows: number,
+  padding = { top: 26, right: 26, bottom: 26, left: 32 }
+): TacticalBoardMetrics {
+  const safeW = Math.max(240, canvasWidth);
+  const safeH = Math.max(180, canvasHeight);
+  const availW = Math.max(100, safeW - padding.left - padding.right);
+  const availH = Math.max(100, safeH - padding.top - padding.bottom);
+  const cellSize = Math.max(24, Math.floor(Math.min(availW / cols, availH / rows)));
+  const boardWidth = cellSize * cols;
+  const boardHeight = cellSize * rows;
+  const originX = Math.round((safeW - boardWidth) * 0.5);
+  const originY = Math.round((safeH - boardHeight) * 0.5);
+
+  return {
+    cols,
+    rows,
+    canvasWidth: safeW,
+    canvasHeight: safeH,
+    originX,
+    originY,
+    cellWidth: cellSize,
+    cellHeight: cellSize,
+    boardWidth,
+    boardHeight,
+  };
+}
+
+export function hitTestGridCell(
+  metrics: TacticalBoardMetrics,
+  px: number,
+  py: number
+): { x: number; y: number } | null {
+  const rx = px - metrics.originX;
+  const ry = py - metrics.originY;
+  if (rx < 0 || ry < 0 || rx >= metrics.boardWidth || ry >= metrics.boardHeight) {
+    return null;
+  }
+  const gx = Math.floor(rx / metrics.cellWidth);
+  const gy = Math.floor(ry / metrics.cellHeight);
+  if (gx < 0 || gx >= metrics.cols || gy < 0 || gy >= metrics.rows) {
+    return null;
+  }
+  return { x: gx, y: gy };
+}
+
+export function hitTestDuelCell(
+  canvasWidth: number,
+  canvasHeight: number,
+  px: number,
+  py: number
+): { x: number; y: number } | null {
+  const metrics = computeTacticalGridMetrics(
+    canvasWidth,
+    canvasHeight,
+    DUEL_GRID_WIDTH,
+    DUEL_GRID_HEIGHT
+  );
+  return hitTestGridCell(metrics, px, py);
+}
+
+export function cellToCanvasCenter(
+  metrics: TacticalBoardMetrics,
+  gx: number,
+  gy: number
+): { cx: number; cy: number } {
+  return {
+    cx: metrics.originX + (gx + 0.5) * metrics.cellWidth,
+    cy: metrics.originY + (gy + 0.5) * metrics.cellHeight,
+  };
+}
+
+export function spawnInkSplash(
+  splashes: InkSplashEffect[],
+  gridX: number,
+  gridY: number,
+  kind: InkSplashKind = "slash",
+  colorHex?: string
+): InkSplashEffect {
+  const resolvedColor =
+    colorHex ??
+    (kind === "fire"
+      ? MINERAL_PIGMENTS.zhusha
+      : kind === "heal"
+      ? MINERAL_PIGMENTS.shilv
+      : kind === "stance"
+      ? MINERAL_PIGMENTS.tenghuang
+      : kind === "collapse"
+      ? MINERAL_PIGMENTS.zheshi
+      : INK_TONES.jiao);
+
+  const fx: InkSplashEffect = {
+    id: nextSplashSeq++,
+    gridX,
+    gridY,
+    kind,
+    colorHex: resolvedColor,
+    ageSec: 0,
+    durationSec: kind === "collapse" || kind === "stance" ? 0.72 : 0.55,
+    angleRad: ((nextSplashSeq * 1.17) % Math.PI) - Math.PI * 0.5,
+    seed: nextSplashSeq * 37,
+  };
+  splashes.push(fx);
+  if (splashes.length > 36) {
+    splashes.splice(0, splashes.length - 36);
+  }
+  return fx;
+}
+
+export function inspectDuelCell(duel: DuelState, x: number, y: number): DuelCellInspection {
+  const isExitTile = duel.exitTiles.some((e) => e.x === x && e.y === y);
+  const burn = duel.burnTiles.find((b) => b.x === x && b.y === y && b.turnsRemaining > 0);
+  const isRubbleTile = duel.rubbleTiles.some((r) => r.x === x && r.y === y);
+  const prop = duel.props.find((p) => p.x === x && p.y === y) ?? null;
+  const unit = duel.units.find((u) => u.alive && u.x === x && u.y === y) ?? null;
+
+  const parts: string[] = [`坐标 (${x},${y})`];
+  if (unit) {
+    const roleTag = unit.isPlayer
+      ? "己方主将"
+      : unit.isVip
+      ? "护卫要客"
+      : unit.team === "player"
+      ? "同袍"
+      : unit.isTarget
+      ? "刺杀目标"
+      : "敌手";
+    parts.push(`${unit.name}【${roleTag}】 气血 ${unit.hp}/${unit.maxHp} · 真气 ${unit.qi}/${unit.maxQi}`);
+  }
+  if (prop) {
+    if (prop.kind === "table") {
+      parts.push(
+        prop.collapsed
+          ? "碎裂木案（已毁）"
+          : prop.flipped
+          ? "翻覆桌案掩体（阻挡暗器）"
+          : "木制桌案（可掀翻作掩体或击碎）"
+      );
+    } else if (prop.kind === "pillar") {
+      parts.push(
+        prop.collapsed
+          ? "坍塌石柱残垣"
+          : `承重梁柱（耐久 ${prop.hp}/${prop.maxHp}，重击可震塌波及3×3）`
+      );
+    } else if (prop.kind === "brazier") {
+      parts.push(
+        prop.collapsed
+          ? "倾覆火盆余烬"
+          : "炭火铜盆（击翻可引燃周遭五格三回合）"
+      );
+    } else if (prop.kind === "cliff") {
+      parts.push("千仞悬崖（击退至此瞬间坠落陨命）");
+    } else {
+      parts.push("高阁女墙（击退至此跌落秒杀）");
+    }
+  }
+  if (burn) {
+    parts.push(`烈焰火海（余 ${burn.turnsRemaining} 回合，每回合灼伤 ${burn.damage}）`);
+  }
+  if (isRubbleTile) {
+    parts.push("碎石瓦砾之地");
+  }
+  if (isExitTile) {
+    parts.push(duel.mode === "escort_vip" ? "突围安全出口（要客抵此即胜）" : "潜行撤离通道");
+  }
+  if (parts.length === 1) {
+    parts.push("青砖平地（可通行）");
+  }
+
+  return {
+    x,
+    y,
+    isExitTile,
+    isBurnTile: Boolean(burn),
+    burnTurnsRemaining: burn?.turnsRemaining ?? 0,
+    isRubbleTile,
+    prop,
+    unit,
+    summary: parts.join(" · "),
+  };
+}
+
+export function drawTacticalGridBackdrop(
+  ctx: CanvasRenderingContext2D,
+  metrics: TacticalBoardMetrics,
+  season: Season,
+  timeSec: number,
+  dtSec: number,
+  particles?: WeatherParticle[]
+): void {
+  const { canvasWidth, canvasHeight, originX, originY, boardWidth, boardHeight, cols, rows, cellWidth, cellHeight } =
+    metrics;
+
+  fillRicePaperBackdrop(ctx, canvasWidth, canvasHeight, season);
+
+  // Subtle ambient ink wash clouds around corners
+  drawInkWashBlob(ctx, originX + 16, originY + 18, 70, INK_TONES.qing, 0.22, 17);
+  drawInkWashBlob(ctx, originX + boardWidth - 18, originY + boardHeight - 16, 80, INK_TONES.dan, 0.16, 41);
+
+  // Outer Song-woodblock double frame around the grid
+  ctx.save();
+  ctx.fillStyle = hexWithAlpha(PAPER_SURFACES.aged, 0.65);
+  ctx.fillRect(originX, originY, boardWidth, boardHeight);
+
+  // Alternating faint Xuan stone floor checker
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const cx = originX + x * cellWidth;
+      const cy = originY + y * cellHeight;
+      if ((x + y) % 2 === 0) {
+        ctx.fillStyle = "rgba(255, 251, 244, 0.28)";
+        ctx.fillRect(cx, cy, cellWidth, cellHeight);
+      } else {
+        ctx.fillStyle = "rgba(184, 174, 158, 0.14)";
+        ctx.fillRect(cx, cy, cellWidth, cellHeight);
+      }
+    }
+  }
+
+  // Mineral-pigment grid lines
+  ctx.strokeStyle = hexWithAlpha(INK_TONES.zhong, 0.36);
+  ctx.lineWidth = 1;
+  for (let x = 1; x < cols; x++) {
+    const px = originX + x * cellWidth;
+    ctx.beginPath();
+    ctx.moveTo(px, originY);
+    ctx.lineTo(px, originY + boardHeight);
+    ctx.stroke();
+  }
+  for (let y = 1; y < rows; y++) {
+    const py = originY + y * cellHeight;
+    ctx.beginPath();
+    ctx.moveTo(originX, py);
+    ctx.lineTo(originX + boardWidth, py);
+    ctx.stroke();
+  }
+
+  // Outer calligraphy ink frame
+  ctx.strokeStyle = INK_TONES.nong;
+  ctx.lineWidth = 2.4;
+  ctx.strokeRect(originX - 1, originY - 1, boardWidth + 2, boardHeight + 2);
+  ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zheshi, 0.55);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(originX - 5, originY - 5, boardWidth + 10, boardHeight + 10);
+
+  // Column & Row classical coordinate markers
+  ctx.fillStyle = PAPER_SURFACES.mutedText;
+  ctx.font = "600 11px 'Noto Serif SC', 'Songti SC', serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const colNums = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四"];
+  for (let x = 0; x < cols; x++) {
+    ctx.fillText(colNums[x] ?? String(x + 1), originX + (x + 0.5) * cellWidth, originY - 14);
+  }
+  for (let y = 0; y < rows; y++) {
+    ctx.fillText(String(y + 1), originX - 16, originY + (y + 0.5) * cellHeight);
+  }
+
+  if (particles && particles.length > 0) {
+    updateAndDrawWeatherParticles(ctx, particles, canvasWidth, canvasHeight, season, dtSec, timeSec);
+  }
+  ctx.restore();
+}
+
+function drawDuelPropToken(
+  ctx: CanvasRenderingContext2D,
+  prop: DuelProp,
+  cx: number,
+  cy: number,
+  cellSize: number,
+  timeSec: number
+): void {
+  const s = cellSize * 0.38;
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  if (prop.kind === "table") {
+    if (prop.collapsed) {
+      // Splintered wood planks
+      ctx.strokeStyle = hexWithAlpha(PAPER_SURFACES.plaqueWood, 0.72);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.8, -s * 0.3);
+      ctx.lineTo(s * 0.6, s * 0.45);
+      ctx.moveTo(-s * 0.4, s * 0.55);
+      ctx.lineTo(s * 0.85, -s * 0.25);
+      ctx.stroke();
+    } else if (prop.flipped) {
+      // Flipped table barricade with mineral-blue cover arc
+      ctx.fillStyle = PAPER_SURFACES.plaqueWood;
+      ctx.strokeStyle = INK_TONES.jiao;
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(-s * 0.9, -s * 0.35, s * 1.8, s * 0.7);
+      ctx.strokeRect(-s * 0.9, -s * 0.35, s * 1.8, s * 0.7);
+
+      ctx.strokeStyle = MINERAL_PIGMENTS.shiqing;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.95, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+
+      ctx.fillStyle = PAPER_SURFACES.plaqueText;
+      ctx.font = "700 10px 'Noto Serif SC', 'Songti SC', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("掩案", 0, 0);
+    } else {
+      // Upright lacquer table
+      ctx.fillStyle = "#6E4A2D";
+      ctx.strokeStyle = INK_TONES.jiao;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-s * 0.82, -s * 0.52, s * 1.64, s * 1.04);
+      ctx.strokeRect(-s * 0.82, -s * 0.52, s * 1.64, s * 1.04);
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.nijin, 0.65);
+      ctx.strokeRect(-s * 0.64, -s * 0.34, s * 1.28, s * 0.68);
+      ctx.fillStyle = PAPER_SURFACES.plaqueText;
+      ctx.font = "700 11px 'Noto Serif SC', 'Songti SC', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("桌案", 0, 0);
+    }
+  } else if (prop.kind === "pillar") {
+    if (prop.collapsed) {
+      drawInkWashBlob(ctx, 0, 0, s * 0.9, INK_TONES.dan, 0.35, 3);
+      ctx.fillStyle = INK_TONES.zhong;
+      ctx.font = "600 10px 'Noto Serif SC', 'Songti SC', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("断柱", 0, 0);
+    } else {
+      // Heavy architectural pillar
+      drawInkWashBlob(ctx, 2, 3, s * 0.88, INK_TONES.jiao, 0.2, 5);
+      ctx.fillStyle = MINERAL_PIGMENTS.zheshi;
+      ctx.strokeStyle = INK_TONES.jiao;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = MINERAL_PIGMENTS.nijin;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#FFF7E9";
+      ctx.font = "700 11px 'Noto Serif SC', 'Songti SC', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("梁柱", 0, 0);
+    }
+  } else if (prop.kind === "brazier") {
+    if (prop.collapsed) {
+      ctx.fillStyle = hexWithAlpha(INK_TONES.nong, 0.7);
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = MINERAL_PIGMENTS.zhusha;
+      ctx.font = "600 10px 'Noto Serif SC', 'Songti SC', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("烬盆", 0, 0);
+    } else {
+      const flicker = 1 + Math.sin(timeSec * 8 + cx) * 0.1;
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, s * 1.15 * flicker);
+      glow.addColorStop(0, "rgba(220, 88, 42, 0.58)");
+      glow.addColorStop(1, "rgba(220, 88, 42, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 1.15 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#3E3229";
+      ctx.strokeStyle = INK_TONES.jiao;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#F07A32";
+      ctx.beginPath();
+      ctx.arc(0, -1, s * 0.38 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFF7E8";
+      ctx.font = "700 10px 'Noto Serif SC', 'Songti SC', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("火盆", 0, 0);
+    }
+  } else {
+    // cliff or parapet
+    ctx.fillStyle = prop.kind === "cliff" ? hexWithAlpha(INK_TONES.jiao, 0.85) : hexWithAlpha(INK_TONES.zhong, 0.78);
+    ctx.fillRect(-s * 1.08, -s * 1.08, s * 2.16, s * 2.16);
+    ctx.strokeStyle = MINERAL_PIGMENTS.zhusha;
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(-s * 0.92, -s * 0.92, s * 1.84, s * 1.84);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#F7E9D6";
+    ctx.font = "700 11px 'Noto Serif SC', 'Songti SC', serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(prop.kind === "cliff" ? "悬崖" : "女墙", 0, 0);
+  }
+
+  ctx.restore();
+}
+
+function drawDuelUnitToken(
+  ctx: CanvasRenderingContext2D,
+  unit: DuelUnit,
+  cx: number,
+  cy: number,
+  cellSize: number,
+  isActive: boolean,
+  timeSec: number
+): void {
+  const r = cellSize * 0.36;
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Active unit pulsing ink aura
+  if (isActive) {
+    const pulse = 1 + Math.sin(timeSec * 4.5) * 0.08;
+    ctx.strokeStyle = MINERAL_PIGMENTS.tenghuang;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.24 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Soft ink shadow
+  drawInkWashBlob(ctx, 2, 4, r * 1.05, INK_TONES.jiao, 0.22, 9);
+
+  // Medallion base color by team & role
+  const fillCol = unit.isVip
+    ? MINERAL_PIGMENTS.tenghuang
+    : unit.team === "player"
+    ? MINERAL_PIGMENTS.shiqing
+    : MINERAL_PIGMENTS.zhusha;
+
+  ctx.fillStyle = fillCol;
+  ctx.strokeStyle = INK_TONES.jiao;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner gold/ivory ring
+  ctx.strokeStyle = unit.isPlayer || unit.isTarget ? MINERAL_PIGMENTS.nijin : "rgba(255,248,236,0.65)";
+  ctx.lineWidth = unit.isPlayer || unit.isTarget ? 1.8 : 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Character name glyph
+  ctx.fillStyle = "#FFF8EC";
+  ctx.font = `700 ${Math.max(12, Math.round(r * 0.72))}px 'Noto Serif SC', 'Songti SC', serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const label = unit.isVip ? "要" : unit.name.slice(0, 2);
+  ctx.fillText(label, 0, -1);
+
+  // HP Bar (top of token)
+  const barW = cellSize * 0.72;
+  const barH = 5;
+  const barY = -r - 9;
+  const hpRatio = Math.max(0, Math.min(1, unit.hp / Math.max(1, unit.maxHp)));
+  ctx.fillStyle = INK_TONES.jiao;
+  ctx.fillRect(-barW * 0.5 - 1, barY - 1, barW + 2, barH + 2);
+  ctx.fillStyle = "#4A4038";
+  ctx.fillRect(-barW * 0.5, barY, barW, barH);
+  ctx.fillStyle = unit.team === "player" ? "#5A8E6B" : "#C94338";
+  ctx.fillRect(-barW * 0.5, barY, barW * hpRatio, barH);
+
+  // Qi Bar (bottom of token)
+  const qiBarY = r + 4;
+  const qiRatio = Math.max(0, Math.min(1, unit.qi / Math.max(1, unit.maxQi)));
+  ctx.fillStyle = INK_TONES.jiao;
+  ctx.fillRect(-barW * 0.5 - 1, qiBarY - 1, barW + 2, 4);
+  ctx.fillStyle = "#3E3832";
+  ctx.fillRect(-barW * 0.5, qiBarY, barW, 3);
+  ctx.fillStyle = MINERAL_PIGMENTS.nijin;
+  ctx.fillRect(-barW * 0.5, qiBarY, barW * qiRatio, 3);
+
+  // Guard / Status pips
+  const badges: string[] = [];
+  if (unit.guard > 0) badges.push(`盾${unit.guard}`);
+  if (unit.stunnedTurns > 0) badges.push("晕");
+  if (unit.bleedTurns > 0) badges.push("血");
+  if (unit.frostSlowTurns > 0) badges.push("寒");
+  if (badges.length > 0) {
+    const tag = badges.join(" ");
+    ctx.font = "700 9px 'Noto Serif SC', 'Songti SC', serif";
+    const tw = Math.max(20, tag.length * 9 + 6);
+    ctx.fillStyle = "rgba(20, 17, 14, 0.84)";
+    ctx.fillRect(-tw * 0.5, barY - 13, tw, 11);
+    ctx.fillStyle = "#F5EAD4";
+    ctx.fillText(tag, 0, barY - 7);
+  }
+
+  ctx.restore();
+}
+
+export function updateAndDrawInkSplashes(
+  ctx: CanvasRenderingContext2D,
+  metrics: TacticalBoardMetrics,
+  splashes: InkSplashEffect[],
+  dtSec: number
+): void {
+  if (splashes.length === 0) return;
+  const dt = Math.min(0.1, Math.max(0.001, dtSec));
+
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    const fx = splashes[i]!;
+    fx.ageSec += dt;
+    if (fx.ageSec >= fx.durationSec) {
+      splashes.splice(i, 1);
+      continue;
+    }
+
+    const t = fx.ageSec / fx.durationSec;
+    const alpha = Math.max(0, 1 - t);
+    const { cx, cy } = cellToCanvasCenter(metrics, fx.gridX, fx.gridY);
+    const baseR = Math.min(metrics.cellWidth, metrics.cellHeight) * 0.45;
+
+    ctx.save();
+    if (fx.kind === "slash") {
+      // Sweeping feibai brush slash + ink-splash droplets
+      const r = baseR * (0.72 + t * 0.62);
+      const pts = [
+        { x: cx - Math.cos(fx.angleRad) * r, y: cy - Math.sin(fx.angleRad) * r },
+        { x: cx + Math.sin(fx.angleRad) * r * 0.25, y: cy - Math.cos(fx.angleRad) * r * 0.25 },
+        { x: cx + Math.cos(fx.angleRad) * r, y: cy + Math.sin(fx.angleRad) * r },
+      ];
+      drawFeiBaiStroke(ctx, pts, fx.colorHex, 7.2 * (1 - t * 0.45), alpha * 0.95);
+      drawInkWashBlob(ctx, cx, cy, baseR * (0.55 + t * 0.55), MINERAL_PIGMENTS.zhusha, alpha * 0.42, fx.seed);
+      // Ink splatter droplets
+      for (let d = 0; d < 6; d++) {
+        const ang = fx.angleRad + (d - 2.5) * 0.55;
+        const dist = baseR * (0.4 + t * 1.15) * (0.75 + (d % 3) * 0.22);
+        const dx = cx + Math.cos(ang) * dist;
+        const dy = cy + Math.sin(ang) * dist;
+        ctx.fillStyle = hexWithAlpha(d % 2 === 0 ? fx.colorHex : MINERAL_PIGMENTS.zhusha, alpha * 0.8);
+        ctx.beginPath();
+        ctx.arc(dx, dy, Math.max(1.2, 3.4 * (1 - t)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (fx.kind === "impact") {
+      drawInkWashBlob(ctx, cx, cy, baseR * (0.7 + t * 0.9), fx.colorHex, alpha * 0.45, fx.seed);
+      ctx.strokeStyle = hexWithAlpha(INK_TONES.jiao, alpha * 0.72);
+      ctx.lineWidth = 2.4 * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * (0.4 + t * 0.9), 0, Math.PI * 2);
+      ctx.stroke();
+      for (let d = 0; d < 5; d++) {
+        const ang = (d / 5) * Math.PI * 2 + fx.seed;
+        const dist = baseR * (0.35 + t * 0.95);
+        ctx.fillStyle = hexWithAlpha(INK_TONES.nong, alpha * 0.75);
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 2.2 * (1 - t * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (fx.kind === "fire") {
+      drawInkWashBlob(ctx, cx, cy, baseR * (0.7 + t * 0.85), "#E86A2A", alpha * 0.52, fx.seed);
+      for (let e = 0; e < 6; e++) {
+        const ox = Math.sin(fx.seed + e * 2.1) * baseR * 0.6;
+        const oy = -t * baseR * (0.65 + (e % 3) * 0.28);
+        ctx.fillStyle = hexWithAlpha(e % 2 === 0 ? "#F2A83B" : MINERAL_PIGMENTS.zhusha, alpha * 0.88);
+        ctx.beginPath();
+        ctx.arc(cx + ox, cy + oy, Math.max(1.2, 2.8 * (1 - t * 0.5)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (fx.kind === "stance") {
+      ctx.strokeStyle = hexWithAlpha(fx.colorHex, alpha * 0.88);
+      ctx.lineWidth = 3 * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * (0.55 + t * 0.95), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.nijin, alpha * 0.65);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * (0.35 + t * 0.7), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (fx.kind === "collapse") {
+      drawInkWashBlob(ctx, cx, cy, baseR * (0.95 + t * 1.45), INK_TONES.jiao, alpha * 0.48, fx.seed);
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zheshi, alpha * 0.85);
+      ctx.lineWidth = 2.6;
+      ctx.strokeRect(
+        cx - baseR * (1 + t * 1.2),
+        cy - baseR * (1 + t * 1.2),
+        baseR * 2 * (1 + t * 1.2),
+        baseR * 2 * (1 + t * 1.2)
+      );
+    } else {
+      drawInkWashBlob(ctx, cx, cy, baseR * (0.65 + t * 0.85), fx.colorHex, alpha * 0.48, fx.seed);
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.shilv, alpha * 0.72);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * (0.45 + t * 0.7), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+export function renderDuelBoard(
+  ctx: CanvasRenderingContext2D,
+  state: WorldState,
+  duel: DuelState,
+  width: number,
+  height: number,
+  options: DuelRenderOptions
+): TacticalBoardMetrics {
+  const metrics = computeTacticalGridMetrics(width, height, DUEL_GRID_WIDTH, DUEL_GRID_HEIGHT);
+  const season = options.seasonOverride ?? state.season;
+
+  drawTacticalGridBackdrop(
+    ctx,
+    metrics,
+    season,
+    options.timeSec,
+    options.dtSec,
+    options.particles
+  );
+
+  const { originX, originY, cellWidth, cellHeight } = metrics;
+
+  // 1. Exit / Extraction tiles (escort_vip or night_raid)
+  for (const ex of duel.exitTiles) {
+    const tx = originX + ex.x * cellWidth;
+    const ty = originY + ex.y * cellHeight;
+    ctx.save();
+    ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.shilv, 0.22);
+    ctx.fillRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+    ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.shilv, 0.72);
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(tx + 4, ty + 4, cellWidth - 8, cellHeight - 8);
+    ctx.setLineDash([]);
+    ctx.fillStyle = MINERAL_PIGMENTS.shilv;
+    ctx.font = "700 10px 'Noto Serif SC', 'Songti SC', serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(duel.mode === "escort_vip" ? "突围" : "撤离", tx + cellWidth * 0.5, ty + cellHeight - 4);
+    ctx.restore();
+  }
+
+  // 2. Rubble tiles
+  for (const rub of duel.rubbleTiles) {
+    const { cx, cy } = cellToCanvasCenter(metrics, rub.x, rub.y);
+    ctx.save();
+    drawInkWashBlob(ctx, cx, cy, cellWidth * 0.34, INK_TONES.dan, 0.34, rub.x * 11 + rub.y);
+    ctx.fillStyle = INK_TONES.zhong;
+    for (let k = 0; k < 5; k++) {
+      const ox = ((k * 17 + rub.x * 7) % 24) - 12;
+      const oy = ((k * 13 + rub.y * 5) % 20) - 10;
+      ctx.fillRect(cx + ox, cy + oy, 4, 3);
+    }
+    ctx.restore();
+  }
+
+  // 3. Burn fire hazard tiles
+  for (const burn of duel.burnTiles) {
+    if (burn.turnsRemaining <= 0) continue;
+    const tx = originX + burn.x * cellWidth;
+    const ty = originY + burn.y * cellHeight;
+    const { cx, cy } = cellToCanvasCenter(metrics, burn.x, burn.y);
+    const pulse = 0.85 + Math.sin(options.timeSec * 7 + burn.x + burn.y) * 0.15;
+    ctx.save();
+    ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.24 * pulse);
+    ctx.fillRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+    drawInkWashBlob(ctx, cx, cy, cellWidth * 0.32 * pulse, "#E26B2B", 0.4, burn.x * 5 + burn.y);
+    ctx.fillStyle = "#8F221D";
+    ctx.font = "700 10px 'Noto Serif SC', 'Songti SC', serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText(`火·${burn.turnsRemaining}`, cx, ty + 4);
+    ctx.restore();
+  }
+
+  // 4. Valid Move / Target Range Highlights
+  if (options.validMoveCells) {
+    for (const c of options.validMoveCells) {
+      const tx = originX + c.x * cellWidth;
+      const ty = originY + c.y * cellHeight;
+      ctx.save();
+      ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.shiqing, 0.18);
+      ctx.fillRect(tx + 3, ty + 3, cellWidth - 6, cellHeight - 6);
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.shiqing, 0.78);
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(tx + 3, ty + 3, cellWidth - 6, cellHeight - 6);
+      ctx.restore();
+    }
+  }
+  if (options.validTargetCells) {
+    for (const c of options.validTargetCells) {
+      const tx = originX + c.x * cellWidth;
+      const ty = originY + c.y * cellHeight;
+      ctx.save();
+      ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.16);
+      ctx.fillRect(tx + 3, ty + 3, cellWidth - 6, cellHeight - 6);
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.82);
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(tx + 3, ty + 3, cellWidth - 6, cellHeight - 6);
+      ctx.restore();
+    }
+  }
+
+  // 5. Hovered / Selected Cell Ink Frame
+  if (options.hoveredCell) {
+    const tx = originX + options.hoveredCell.x * cellWidth;
+    const ty = originY + options.hoveredCell.y * cellHeight;
+    ctx.save();
+    ctx.strokeStyle = hexWithAlpha(INK_TONES.jiao, 0.55);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+    ctx.restore();
+  }
+  if (options.selectedCell) {
+    const tx = originX + options.selectedCell.x * cellWidth;
+    const ty = originY + options.selectedCell.y * cellHeight;
+    ctx.save();
+    ctx.strokeStyle = MINERAL_PIGMENTS.tenghuang;
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(tx + 1, ty + 1, cellWidth - 2, cellHeight - 2);
+    ctx.restore();
+  }
+
+  // 6. Props
+  for (const prop of duel.props) {
+    const { cx, cy } = cellToCanvasCenter(metrics, prop.x, prop.y);
+    drawDuelPropToken(ctx, prop, cx, cy, Math.min(cellWidth, cellHeight), options.timeSec);
+  }
+
+  // 7. Alive Units
+  for (const unit of duel.units) {
+    if (!unit.alive) continue;
+    const { cx, cy } = cellToCanvasCenter(metrics, unit.x, unit.y);
+    drawDuelUnitToken(
+      ctx,
+      unit,
+      cx,
+      cy,
+      Math.min(cellWidth, cellHeight),
+      options.activeUnitId === unit.id,
+      options.timeSec
+    );
+  }
+
+  // 8. Ink-Splash VFX
+  if (options.splashes) {
+    updateAndDrawInkSplashes(ctx, metrics, options.splashes, options.dtSec);
+  }
+
+  return metrics;
+}
+
+// --- M4: 14x10 Tactical & Siege Battlefield Renderer ---
+
+export interface BattleRenderOptions {
+  hoveredCell?: { x: number; y: number } | null;
+  selectedCell?: { x: number; y: number } | null;
+  validMoveCells?: Array<{ x: number; y: number }>;
+  validTargetCells?: Array<{ x: number; y: number }>;
+  activeUnitId?: string | null;
+  seasonOverride?: Season;
+  timeSec: number;
+  dtSec: number;
+  particles?: WeatherParticle[];
+  splashes?: InkSplashEffect[];
+}
+
+export interface BattleCellInspection {
+  x: number;
+  y: number;
+  tile: BattleTile | null;
+  unit: BattleUnit | null;
+  summary: string;
+}
+
+const TROOP_SHORT_GLYPH: Record<TroopType, string> = {
+  sword_shield: "盾",
+  halberd: "枪",
+  crossbow: "弩",
+  heavy_cavalry: "骑",
+  dead_squad: "死",
+};
+
+const TERRAIN_LABEL_CN: Record<BattleTile["terrain"], string> = {
+  plain: "原野平地",
+  forest: "密林（死士可隐伏，敌入陷入混乱）",
+  river: "深河激流（半渡受创 +35%）",
+  ford: "浅滩渡口（半渡受创 +35%）",
+  high_ground: "高地丘陵（弩营射威 +25%，守御减伤）",
+  wall: "砖石城垣（需云梯或死士登城）",
+  gate: "关城铁门",
+  camp: "大营粮道",
+  scorched: "焦土灰烬（不可再燃）",
+};
+
+const WIND_LABEL_CN: Record<WindDirection, string> = {
+  N: "北风 ↑",
+  E: "东风 →",
+  S: "南风 ↓",
+  W: "西风 ←",
+};
+
+const BATTLE_BOARD_PADDING = {
+  top: 26,
+  right: 26,
+  bottom: 32,
+  left: 32,
+} as const;
+
+export function hitTestBattleCell(
+  canvasWidth: number,
+  canvasHeight: number,
+  px: number,
+  py: number
+): { x: number; y: number } | null {
+  const metrics = computeTacticalGridMetrics(
+    canvasWidth,
+    canvasHeight,
+    BATTLE_GRID_WIDTH,
+    BATTLE_GRID_HEIGHT,
+    BATTLE_BOARD_PADDING
+  );
+  return hitTestGridCell(metrics, px, py);
+}
+
+export function inspectBattleCell(
+  state: WorldState,
+  battle: BattleState,
+  x: number,
+  y: number
+): BattleCellInspection {
+  const tile = battle.grid[y]?.[x] ?? null;
+  const rawUnit = battle.units.find((u) => u.alive && u.x === x && u.y === y) ?? null;
+  // Hide enemy dead_squad concealed in forest
+  const visibleUnit =
+    rawUnit && rawUnit.hidden && !rawUnit.isPlayerTeam ? null : rawUnit;
+
+  const parts: string[] = [`坐标 (${x},${y})`];
+  if (tile) {
+    let terrainDesc = TERRAIN_LABEL_CN[tile.terrain];
+    if (tile.terrain === "gate") {
+      terrainDesc = tile.gateOpen || battle.gateOpen
+        ? "关城大门（已洞开，大军可通）"
+        : `关城铁门（耐久 ${tile.gateHp ?? battle.gateHp}）`;
+    } else if (tile.terrain === "wall") {
+      terrainDesc = tile.ladderDeployed
+        ? "城垣（已架云梯，步卒可攀援登城）"
+        : TERRAIN_LABEL_CN.wall;
+    } else if (tile.terrain === "camp") {
+      const side = tile.campTeam === "attacker" ? "攻方" : "守方";
+      terrainDesc = tile.campCut
+        ? `${side}大营（粮道已断！）`
+        : `${side}大营粮草（夺占可断敌粮道）`;
+    }
+    parts.push(terrainDesc);
+    if (tile.fireTurnsRemaining > 0) {
+      parts.push(`烈火焚烧（余 ${tile.fireTurnsRemaining} 回合）`);
+    }
+  }
+
+  if (visibleUnit) {
+    const troopName = state.troopTypes[visibleUnit.troopType]?.name ?? visibleUnit.troopType;
+    const teamTag = visibleUnit.isPlayerTeam ? "己方" : "敌军";
+    const statusTags: string[] = [];
+    if (visibleUnit.confusedTurns > 0) statusTags.push(`混乱${visibleUnit.confusedTurns}`);
+    if (visibleUnit.hidden) statusTags.push("潜隐");
+    if (visibleUnit.scalingWall) statusTags.push("登梯");
+    if (visibleUnit.onWall) statusTags.push("城头");
+    parts.push(
+      `${visibleUnit.name}【${teamTag}·${troopName}】 兵力 ${visibleUnit.troops}/${visibleUnit.maxTroops}` +
+        (statusTags.length > 0 ? `（${statusTags.join("、")}）` : "")
+    );
+  }
+
+  return {
+    x,
+    y,
+    tile,
+    unit: visibleUnit,
+    summary: parts.join(" · "),
+  };
+}
+
+function drawBattleTerrainTile(
+  ctx: CanvasRenderingContext2D,
+  tile: BattleTile,
+  battle: BattleState,
+  tx: number,
+  ty: number,
+  cw: number,
+  ch: number,
+  season: Season,
+  timeSec: number
+): void {
+  const pal = SEASON_PALETTES[season];
+  const cx = tx + cw * 0.5;
+  const cy = ty + ch * 0.5;
+  const s = Math.min(cw, ch);
+
+  ctx.save();
+  switch (tile.terrain) {
+    case "forest": {
+      ctx.fillStyle = hexWithAlpha(pal.foliagePrimary, 0.2);
+      ctx.fillRect(tx + 1, ty + 1, cw - 2, ch - 2);
+      // Ink pine clusters
+      const trees = [
+        { ox: -s * 0.18, oy: s * 0.08, r: s * 0.19 },
+        { ox: s * 0.16, oy: s * 0.12, r: s * 0.17 },
+        { ox: 0, oy: -s * 0.12, r: s * 0.22 },
+      ];
+      for (const tr of trees) {
+        ctx.fillStyle = hexWithAlpha(pal.foliagePrimary, 0.72);
+        ctx.beginPath();
+        ctx.arc(cx + tr.ox, cy + tr.oy, tr.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = hexWithAlpha(INK_TONES.nong, 0.58);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      break;
+    }
+    case "river": {
+      ctx.fillStyle = hexWithAlpha(pal.waterTint, 0.45);
+      ctx.fillRect(tx, ty, cw, ch);
+      ctx.strokeStyle = hexWithAlpha("#F4F8FA", 0.5);
+      ctx.lineWidth = 1.2;
+      const waveShift = Math.sin(timeSec * 2.2 + tile.y) * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(tx + 4, cy - s * 0.16 + waveShift);
+      ctx.quadraticCurveTo(cx, cy - s * 0.25 + waveShift, tx + cw - 4, cy - s * 0.14 + waveShift);
+      ctx.moveTo(tx + 4, cy + s * 0.16 - waveShift);
+      ctx.quadraticCurveTo(cx, cy + s * 0.07 - waveShift, tx + cw - 4, cy + s * 0.18 - waveShift);
+      ctx.stroke();
+      break;
+    }
+    case "ford": {
+      ctx.fillStyle = hexWithAlpha(pal.waterTint, 0.3);
+      ctx.fillRect(tx, ty, cw, ch);
+      ctx.fillStyle = hexWithAlpha("#D7C39A", 0.78);
+      ctx.fillRect(tx + 3, cy - s * 0.18, cw - 6, s * 0.36);
+      ctx.strokeStyle = hexWithAlpha(INK_TONES.zhong, 0.55);
+      ctx.setLineDash([3, 2]);
+      ctx.strokeRect(tx + 3, cy - s * 0.18, cw - 6, s * 0.36);
+      ctx.setLineDash([]);
+      ctx.fillStyle = INK_TONES.nong;
+      ctx.font = `700 ${Math.max(9, Math.round(s * 0.24))}px 'Noto Serif SC', serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("渡", cx, cy);
+      break;
+    }
+    case "high_ground": {
+      ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.zheshi, 0.18);
+      ctx.fillRect(tx + 1, ty + 1, cw - 2, ch - 2);
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zheshi, 0.68);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, s * 0.36, s * 0.26, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, s * 0.2, s * 0.13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = MINERAL_PIGMENTS.zheshi;
+      ctx.font = `700 ${Math.max(8, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("高", cx, cy);
+      break;
+    }
+    case "wall": {
+      ctx.fillStyle = "#6F685F";
+      ctx.fillRect(tx + 1, ty + 1, cw - 2, ch - 2);
+      ctx.strokeStyle = INK_TONES.jiao;
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(tx + 1, ty + 1, cw - 2, ch - 2);
+      // Crenellations
+      ctx.fillStyle = "#3E3832";
+      const toothW = Math.max(4, cw * 0.22);
+      ctx.fillRect(tx + 2, ty + 2, toothW, 5);
+      ctx.fillRect(tx + cw - toothW - 2, ty + 2, toothW, 5);
+      ctx.fillRect(tx + 2, ty + ch - 7, toothW, 5);
+      ctx.fillRect(tx + cw - toothW - 2, ty + ch - 7, toothW, 5);
+
+      if (tile.ladderDeployed) {
+        // Wooden siege ladder rungs across wall
+        ctx.strokeStyle = MINERAL_PIGMENTS.tenghuang;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tx + 4, cy - 5);
+        ctx.lineTo(tx + cw - 4, cy - 5);
+        ctx.moveTo(tx + 4, cy + 5);
+        ctx.lineTo(tx + cw - 4, cy + 5);
+        for (let r = 0.2; r <= 0.8; r += 0.2) {
+          const rx = tx + cw * r;
+          ctx.moveTo(rx, cy - 6);
+          ctx.lineTo(rx, cy + 6);
+        }
+        ctx.stroke();
+      }
+      break;
+    }
+    case "gate": {
+      const isOpen = Boolean(tile.gateOpen || battle.gateOpen);
+      if (isOpen) {
+        ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.shilv, 0.22);
+        ctx.fillRect(tx + 1, ty + 1, cw - 2, ch - 2);
+        ctx.strokeStyle = MINERAL_PIGMENTS.shilv;
+        ctx.setLineDash([4, 2]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(tx + 2, ty + 2, cw - 4, ch - 4);
+        ctx.setLineDash([]);
+        ctx.fillStyle = MINERAL_PIGMENTS.shilv;
+        ctx.font = `700 ${Math.max(9, Math.round(s * 0.26))}px 'Noto Serif SC', serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("门开", cx, cy);
+      } else {
+        ctx.fillStyle = PAPER_SURFACES.plaqueWood;
+        ctx.fillRect(tx + 2, ty + 2, cw - 4, ch - 4);
+        ctx.strokeStyle = INK_TONES.jiao;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(tx + 2, ty + 2, cw - 4, ch - 4);
+        // Gate HP bar
+        const hp = tile.gateHp ?? battle.gateHp;
+        const ratio = Math.max(0, Math.min(1, hp / 300));
+        ctx.fillStyle = "#2B251F";
+        ctx.fillRect(tx + 4, ty + ch - 8, cw - 8, 4);
+        ctx.fillStyle = MINERAL_PIGMENTS.tenghuang;
+        ctx.fillRect(tx + 4, ty + ch - 8, (cw - 8) * ratio, 4);
+        ctx.fillStyle = PAPER_SURFACES.plaqueText;
+        ctx.font = `700 ${Math.max(9, Math.round(s * 0.26))}px 'Noto Serif SC', serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("关门", cx, cy - 2);
+      }
+      break;
+    }
+    case "camp": {
+      const isAtkCamp = tile.campTeam === "attacker";
+      const baseColor = tile.campCut
+        ? INK_TONES.zhong
+        : isAtkCamp
+        ? MINERAL_PIGMENTS.shiqing
+        : MINERAL_PIGMENTS.zhusha;
+      ctx.fillStyle = hexWithAlpha(baseColor, 0.22);
+      ctx.fillRect(tx + 1, ty + 1, cw - 2, ch - 2);
+      ctx.strokeStyle = baseColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, ty + 4);
+      ctx.lineTo(tx + cw - 3, ty + ch - 4);
+      ctx.lineTo(tx + 3, ty + ch - 4);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = baseColor;
+      ctx.font = `700 ${Math.max(7, Math.round(s * 0.2))}px 'Noto Serif SC', serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tile.campCut ? "断粮" : "粮营", cx, cy + s * 0.14);
+      break;
+    }
+    case "scorched": {
+      drawInkWashBlob(ctx, cx, cy, s * 0.34, INK_TONES.jiao, 0.38, tile.x * 7 + tile.y);
+      ctx.fillStyle = INK_TONES.zhong;
+      ctx.font = `600 ${Math.max(8, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("焦", cx, cy);
+      break;
+    }
+    default:
+      break;
+  }
+
+  // Active Fire Overlay
+  if (tile.fireTurnsRemaining > 0) {
+    const pulse = 0.85 + Math.sin(timeSec * 8 + tile.x + tile.y) * 0.15;
+    ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.28 * pulse);
+    ctx.fillRect(tx + 1, ty + 1, cw - 2, ch - 2);
+    drawInkWashBlob(ctx, cx, cy, s * 0.3 * pulse, "#EA6A28", 0.45, tile.x * 13 + tile.y);
+    ctx.fillStyle = "#8F221D";
+    ctx.font = `700 ${Math.max(8, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText(`火·${tile.fireTurnsRemaining}`, cx, ty + 2);
+  }
+  ctx.restore();
+}
+
+function drawBattleUnitToken(
+  ctx: CanvasRenderingContext2D,
+  unit: BattleUnit,
+  cx: number,
+  cy: number,
+  cellSize: number,
+  isActive: boolean,
+  timeSec: number
+): void {
+  // Conceal enemy hidden units in forest
+  if (unit.hidden && !unit.isPlayerTeam) {
+    return;
+  }
+
+  const r = cellSize * 0.23;
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (unit.hidden && unit.isPlayerTeam) {
+    ctx.globalAlpha = 0.68;
+  }
+
+  if (isActive) {
+    const pulse = 1 + Math.sin(timeSec * 4.5) * 0.08;
+    ctx.strokeStyle = MINERAL_PIGMENTS.tenghuang;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.28 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  drawInkWashBlob(ctx, 1, 2, r * 0.92, INK_TONES.jiao, 0.2, 11);
+
+  const fillCol = unit.isPlayerTeam
+    ? MINERAL_PIGMENTS.shiqing
+    : MINERAL_PIGMENTS.zhusha;
+
+  // Square military banner seal for troop stacks
+  ctx.fillStyle = fillCol;
+  ctx.strokeStyle = unit.acted ? INK_TONES.zhong : INK_TONES.jiao;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(-r, -r, r * 2, r * 2, 3.5);
+  ctx.fill();
+  ctx.stroke();
+
+  if (unit.charId) {
+    ctx.strokeStyle = MINERAL_PIGMENTS.nijin;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-r + 2, -r + 2, r * 2 - 4, r * 2 - 4);
+  }
+
+  // Troop type glyph
+  ctx.fillStyle = "#FFF8EC";
+  ctx.font = `700 ${Math.max(10, Math.round(r * 0.92))}px 'Noto Serif SC', 'Songti SC', serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(TROOP_SHORT_GLYPH[unit.troopType] ?? "兵", 0, 0);
+
+  // Troop strength bar strictly inside [-0.42 * cellSize, -r - 1.5]
+  const barW = cellSize * 0.62;
+  const barH = Math.max(2.5, Math.min(3.5, cellSize * 0.08));
+  const barY = -r - barH - Math.max(1.5, cellSize * 0.035);
+  const ratio = Math.max(0, Math.min(1, unit.troops / Math.max(1, unit.maxTroops)));
+  ctx.fillStyle = INK_TONES.jiao;
+  ctx.fillRect(-barW * 0.5 - 0.8, barY - 0.8, barW + 1.6, barH + 1.6);
+  ctx.fillStyle = "#4A4038";
+  ctx.fillRect(-barW * 0.5, barY, barW, barH);
+  ctx.fillStyle = unit.isPlayerTeam ? "#5A8E6B" : "#C94338";
+  ctx.fillRect(-barW * 0.5, barY, barW * ratio, barH);
+
+  // Troop count pill strictly inside [r + 1.5, +0.46 * cellSize]
+  const troopText = String(unit.troops);
+  const pillFontSize = Math.max(7.5, Math.min(9, Math.round(cellSize * 0.17)));
+  const pillH = Math.max(8, Math.min(10, cellSize * 0.19));
+  const pillY = r + Math.max(1.5, cellSize * 0.03);
+  ctx.font = `700 ${pillFontSize}px 'Noto Serif SC', serif`;
+  const pillW = Math.max(20, troopText.length * (pillFontSize * 0.68) + 5);
+  ctx.fillStyle = "rgba(243, 236, 224, 0.9)";
+  ctx.fillRect(-pillW * 0.5, pillY, pillW, pillH);
+  ctx.fillStyle = INK_TONES.jiao;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(troopText, 0, pillY + pillH * 0.52);
+
+  // Compact status pip tucked onto top-right corner of the unit token
+  const badges: string[] = [];
+  if (unit.confusedTurns > 0) badges.push("乱");
+  if (unit.hidden) badges.push("隐");
+  if (unit.scalingWall) badges.push("梯");
+  if (unit.onWall && !unit.scalingWall) badges.push("墙");
+  if (badges.length > 0) {
+    const tag = badges.join("");
+    ctx.font = "700 8px 'Noto Serif SC', 'Songti SC', serif";
+    const tw = Math.max(12, tag.length * 9 + 3);
+    ctx.fillStyle = "rgba(20, 17, 14, 0.88)";
+    ctx.fillRect(r - tw * 0.45, -r - 2, tw, 9);
+    ctx.fillStyle = MINERAL_PIGMENTS.tenghuang;
+    ctx.textBaseline = "middle";
+    ctx.fillText(tag, r - tw * 0.45 + tw * 0.5, -r + 2.5);
+  }
+
+  ctx.restore();
+}
+
+export function renderBattleBoard(
+  ctx: CanvasRenderingContext2D,
+  state: WorldState,
+  battle: BattleState,
+  width: number,
+  height: number,
+  options: BattleRenderOptions
+): TacticalBoardMetrics {
+  const metrics = computeTacticalGridMetrics(
+    width,
+    height,
+    BATTLE_GRID_WIDTH,
+    BATTLE_GRID_HEIGHT,
+    BATTLE_BOARD_PADDING
+  );
+  const season = options.seasonOverride ?? state.season;
+
+  drawTacticalGridBackdrop(
+    ctx,
+    metrics,
+    season,
+    options.timeSec,
+    options.dtSec,
+    options.particles
+  );
+
+  const { originX, originY, cellWidth, cellHeight } = metrics;
+
+  // 1. Terrain & active fire tiles
+  for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
+    for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+      const tile = battle.grid[y]?.[x];
+      if (!tile) continue;
+      drawBattleTerrainTile(
+        ctx,
+        tile,
+        battle,
+        originX + x * cellWidth,
+        originY + y * cellHeight,
+        cellWidth,
+        cellHeight,
+        season,
+        options.timeSec
+      );
+    }
+  }
+
+  // 2. Move & Target Highlights
+  if (options.validMoveCells) {
+    for (const c of options.validMoveCells) {
+      const tx = originX + c.x * cellWidth;
+      const ty = originY + c.y * cellHeight;
+      ctx.save();
+      ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.shiqing, 0.18);
+      ctx.fillRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.shiqing, 0.78);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+      ctx.restore();
+    }
+  }
+  if (options.validTargetCells) {
+    for (const c of options.validTargetCells) {
+      const tx = originX + c.x * cellWidth;
+      const ty = originY + c.y * cellHeight;
+      ctx.save();
+      ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.18);
+      ctx.fillRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.84);
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+      ctx.restore();
+    }
+  }
+
+  // 3. Hover & Selection Frames
+  if (options.hoveredCell) {
+    const tx = originX + options.hoveredCell.x * cellWidth;
+    const ty = originY + options.hoveredCell.y * cellHeight;
+    ctx.save();
+    ctx.strokeStyle = hexWithAlpha(INK_TONES.jiao, 0.6);
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(tx + 1.5, ty + 1.5, cellWidth - 3, cellHeight - 3);
+    ctx.restore();
+  }
+  if (options.selectedCell) {
+    const tx = originX + options.selectedCell.x * cellWidth;
+    const ty = originY + options.selectedCell.y * cellHeight;
+    ctx.save();
+    ctx.strokeStyle = MINERAL_PIGMENTS.tenghuang;
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(tx + 1, ty + 1, cellWidth - 2, cellHeight - 2);
+    ctx.restore();
+  }
+
+  // 4. Units
+  for (const unit of battle.units) {
+    if (!unit.alive) continue;
+    const { cx, cy } = cellToCanvasCenter(metrics, unit.x, unit.y);
+    drawBattleUnitToken(
+      ctx,
+      unit,
+      cx,
+      cy,
+      Math.min(cellWidth, cellHeight),
+      options.activeUnitId === unit.id,
+      options.timeSec
+    );
+  }
+
+  // 5. Wind Compass Badge in bottom-right margin (clear of top column headers 一..十四)
+  ctx.save();
+  const badgeW = 94;
+  const badgeH = 20;
+  const bx = originX + metrics.boardWidth - badgeW;
+  const by = originY + metrics.boardHeight + 8;
+  ctx.fillStyle = hexWithAlpha(PAPER_SURFACES.base, 0.94);
+  ctx.strokeStyle = INK_TONES.nong;
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(bx, by, badgeW, badgeH);
+  ctx.strokeRect(bx, by, badgeW, badgeH);
+  ctx.fillStyle = MINERAL_PIGMENTS.zheshi;
+  ctx.font = "700 11px 'Noto Serif SC', serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(`风向：${WIND_LABEL_CN[battle.windDir]}`, bx + badgeW * 0.5, by + badgeH * 0.5);
+  ctx.restore();
+
+  // 6. Ink-Splash VFX
+  if (options.splashes) {
+    updateAndDrawInkSplashes(ctx, metrics, options.splashes, options.dtSec);
+  }
+
+  return metrics;
+}

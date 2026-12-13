@@ -1,0 +1,783 @@
+// Deterministic IronScript EventVM: evaluates eligible events, executes atomic effects,
+// suspends/resumes choices and SimHooks continuations.
+// Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
+
+import { defaultNarrativeProvider } from "../narrative";
+import { DeterministicRNG } from "../rng";
+import type {
+  BattleSpec,
+  DebateSpec,
+  DuelSpec,
+  EffectStmt,
+  EventContinuation,
+  EventScript,
+  NarrativeProvider,
+  PendingEventChoice,
+  SimHooks,
+  Squad,
+  WorldState,
+} from "../types";
+import { resolveEventScopes, resolveSelectorFirstId } from "./scope";
+import {
+  evaluateTrigger,
+  resolveChar,
+  resolveCharId,
+  resolveLocation,
+  resolveLocationId,
+  resolveOrgId,
+  type ScopeContext,
+} from "./trigger";
+
+export interface EligibleEventMatch {
+  event: EventScript;
+  scopeBindings: Record<string, string>;
+}
+
+export interface VMRunResult {
+  status: "completed" | "paused_choice" | "suspended_hook" | "endgame";
+  dialogueLines: Array<{ speakerId: string | null; speakerName: string; text: string }>;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function makeCtx(state: WorldState, bindings: Record<string, string>): ScopeContext {
+  const player = state.characters[state.playerCharId];
+  return {
+    actorId: state.playerCharId,
+    locationId: player?.locationId,
+    orgId: player?.orgId ?? null,
+    bindings,
+  };
+}
+
+export function evaluateEligibleEvents(
+  state: WorldState,
+  rng?: DeterministicRNG
+): EligibleEventMatch[] {
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const ctx = makeCtx(state, {});
+
+  const sorted = state.events.slice().sort((a, b) => {
+    const pa = a.priority ?? 0;
+    const pb = b.priority ?? 0;
+    if (pa !== pb) return pb - pa;
+    return a.id.localeCompare(b.id);
+  });
+
+  const matches: EligibleEventMatch[] = [];
+  for (const event of sorted) {
+    const lastFired = state.firedEvents[event.id];
+    if (event.once && lastFired !== undefined) continue;
+    if (
+      event.cooldownDays !== undefined &&
+      lastFired !== undefined &&
+      state.totalDays - lastFired < event.cooldownDays
+    ) {
+      continue;
+    }
+
+    if (!evaluateTrigger(state, event.trigger, ctx, activeRng)) {
+      continue;
+    }
+
+    const scopeBindings = resolveEventScopes(state, event, ctx, activeRng);
+    if (scopeBindings === null) continue;
+
+    matches.push({ event, scopeBindings });
+  }
+
+  state.rngState = activeRng.getState();
+  return matches;
+}
+
+function renderParamsWithBindings(
+  state: WorldState,
+  params: Record<string, string | number> | undefined,
+  ctx: ScopeContext
+): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(ctx.bindings)) {
+    const ch = state.characters[v];
+    if (ch) {
+      out[k] = ch.name;
+      continue;
+    }
+    const loc = state.locations[v];
+    if (loc) {
+      out[k] = loc.name;
+      continue;
+    }
+    const org = state.organizations[v];
+    if (org) {
+      out[k] = org.name;
+      continue;
+    }
+    out[k] = v;
+  }
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      if (typeof v === "string" && v.startsWith("$")) {
+        const refId = ctx.bindings[v.slice(1)];
+        if (refId) {
+          out[k] =
+            state.characters[refId]?.name ??
+            state.locations[refId]?.name ??
+            state.organizations[refId]?.name ??
+            v;
+          continue;
+        }
+      }
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function runStepQueue(
+  state: WorldState,
+  event: EventScript,
+  queue: EffectStmt[],
+  queueIndex: number,
+  topLevelResumeIndex: number,
+  isTopLevel: boolean,
+  ctx: ScopeContext,
+  dialogueLines: Array<{ speakerId: string | null; speakerName: string; text: string }>,
+  hooks: SimHooks | undefined,
+  narrative: NarrativeProvider,
+  rng: DeterministicRNG
+): VMRunResult {
+  let i = queueIndex;
+  while (i < queue.length) {
+    const stmt = queue[i]!;
+    const currentTopIndex = isTopLevel ? i : topLevelResumeIndex;
+
+    switch (stmt.op) {
+      case "set_flag": {
+        state.flags[stmt.flag] = stmt.value;
+        break;
+      }
+      case "set_var": {
+        if (stmt.delta !== undefined) {
+          const prev = Number(state.vars[stmt.name] ?? 0);
+          state.vars[stmt.name] = prev + stmt.delta;
+        } else if (stmt.value !== undefined) {
+          state.vars[stmt.name] = stmt.value;
+        }
+        break;
+      }
+      case "modify_stat": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          ch.stats[stmt.stat] = clamp(ch.stats[stmt.stat] + stmt.delta, 1, 100);
+        }
+        break;
+      }
+      case "modify_art": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          ch.arts[stmt.art] = clamp(ch.arts[stmt.art] + stmt.delta, 1, 5);
+        }
+        break;
+      }
+      case "modify_health": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          ch.health = clamp(ch.health + stmt.delta, 0, ch.maxHealth);
+          if (ch.health <= 0) {
+            ch.alive = false;
+          }
+        }
+        break;
+      }
+      case "modify_wealth": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          ch.wealth = clamp(ch.wealth + stmt.delta, 0, 10_000_000);
+        }
+        break;
+      }
+      case "modify_affinity": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          ch.affinityToPlayer = clamp(ch.affinityToPlayer + stmt.delta, -100, 100);
+        }
+        break;
+      }
+      case "modify_location": {
+        const loc = resolveLocation(state, stmt.target, ctx);
+        if (loc) {
+          if (stmt.populationDelta !== undefined) {
+            loc.population = clamp(loc.population + stmt.populationDelta, 100, 500_000);
+          }
+          if (stmt.prosperityDelta !== undefined) {
+            loc.prosperity = clamp(loc.prosperity + stmt.prosperityDelta, 0, 100);
+          }
+          if (stmt.granaryDelta !== undefined) {
+            loc.granary = clamp(loc.granary + stmt.granaryDelta, 0, 5_000_000);
+          }
+          if (stmt.orderDelta !== undefined) {
+            loc.order = clamp(loc.order + stmt.orderDelta, 0, 100);
+          }
+          if (stmt.treasuryDelta !== undefined) {
+            loc.treasury = clamp(loc.treasury + stmt.treasuryDelta, 0, 10_000_000);
+          }
+          if (stmt.ownerOrgRef !== undefined) {
+            loc.ownerOrgId = resolveOrgId(state, stmt.ownerOrgRef, ctx);
+          } else if (stmt.ownerOrgId !== undefined) {
+            loc.ownerOrgId = stmt.ownerOrgId;
+          }
+        }
+        break;
+      }
+      case "add_trait": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch && !ch.traits.includes(stmt.trait)) {
+          ch.traits.push(stmt.trait);
+        }
+        break;
+      }
+      case "remove_trait": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          ch.traits = ch.traits.filter((t) => t !== stmt.trait);
+        }
+        break;
+      }
+      case "grant_item": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          ch.treasures.push(stmt.itemId);
+        }
+        break;
+      }
+      case "remove_item": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          const idx = ch.treasures.indexOf(stmt.itemId);
+          if (idx >= 0) ch.treasures.splice(idx, 1);
+        }
+        break;
+      }
+      case "grant_card": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch && !ch.martialCards.includes(stmt.cardId)) {
+          ch.martialCards.push(stmt.cardId);
+        }
+        break;
+      }
+      case "grant_inner_art": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch && !ch.innerArts.includes(stmt.innerArtId)) {
+          ch.innerArts.push(stmt.innerArtId);
+        }
+        break;
+      }
+      case "add_memory": {
+        const fromId = resolveCharId(state, stmt.from, ctx);
+        const toId = resolveCharId(state, stmt.to, ctx);
+        if (fromId && toId && fromId !== toId) {
+          state.memoryGraph.push({
+            id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+            fromCharId: fromId,
+            toCharId: toId,
+            type: stmt.type,
+            weight: stmt.weight,
+            noteKey: stmt.noteKey,
+            createdYear: state.year,
+            createdMonth: state.month,
+            createdDay: state.day,
+          });
+          state.statsCounters.memoryEdgesCreated += 1;
+        }
+        break;
+      }
+      case "change_track": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          const prevRank = ch.rank;
+          const nextOrgId =
+            stmt.orgRef !== undefined
+              ? resolveOrgId(state, stmt.orgRef, ctx)
+              : stmt.orgId !== undefined
+              ? stmt.orgId
+              : ch.orgId;
+          if (stmt.mode === "recruit") {
+            ch.track = stmt.track;
+            ch.orgId = nextOrgId;
+            ch.rank = clamp(Math.max(0, prevRank - 1), 0, 4);
+          } else if (stmt.mode === "retire") {
+            ch.track = stmt.track;
+            ch.orgId = nextOrgId;
+            ch.rank = clamp(Math.min(2, Math.floor(ch.stats.martial / 35)), 0, 4);
+          } else if (stmt.mode === "outlaw") {
+            ch.track = stmt.track;
+            ch.orgId = nextOrgId;
+            ch.rank = clamp(
+              Math.floor((ch.arts.stealth + ch.infamy / 25) / 2),
+              0,
+              4
+            );
+          } else {
+            ch.track = stmt.track;
+            ch.orgId = nextOrgId;
+            ch.rank = clamp(stmt.rank ?? 0, 0, 4);
+          }
+        }
+        break;
+      }
+      case "promote_rank": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          ch.rank = clamp(ch.rank + (stmt.delta ?? 1), 0, 4);
+        }
+        break;
+      }
+      case "emit_rumor": {
+        const loc = stmt.locationRef
+          ? resolveLocation(state, stmt.locationRef, ctx)
+          : resolveLocation(state, undefined, ctx);
+        const regionId = stmt.regionRef ?? loc?.regionId;
+        const params = renderParamsWithBindings(state, stmt.params, ctx);
+        const text = narrative.renderRumor(stmt.templateKey, params, {
+          state,
+          location: loc,
+        });
+        state.gazette.push({
+          id: `gaz_${state.totalDays}_${state.gazette.length + 1}`,
+          year: state.year,
+          month: state.month,
+          day: state.day,
+          regionId,
+          locationId: loc?.id,
+          category: stmt.category ?? "rumor",
+          templateKey: stmt.templateKey,
+          params,
+          text,
+        });
+        break;
+      }
+      case "move_actor": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        const destId = stmt.locationRef
+          ? resolveLocationId(state, stmt.locationRef, ctx)
+          : stmt.locationId;
+        if (ch && destId && state.locations[destId]) {
+          ch.locationId = destId;
+          if (ch.id === state.playerCharId) {
+            const pSquad = state.squads[state.playerSquadId];
+            const destLoc = state.locations[destId]!;
+            if (pSquad) {
+              pSquad.path = [destId];
+              pSquad.edgeIndex = 0;
+              pSquad.edgeProgress = 0;
+              pSquad.destinationId = destId;
+              pSquad.pos = { x: destLoc.x, y: destLoc.y };
+            }
+          }
+        }
+        break;
+      }
+      case "spawn_squad": {
+        const owner = resolveChar(state, stmt.ownerRef, ctx);
+        const fromLoc = resolveLocation(state, stmt.fromRef, ctx) ??
+          (owner ? state.locations[owner.locationId] : undefined);
+        const toLoc = resolveLocation(state, stmt.toRef, ctx);
+        if (owner && fromLoc && toLoc) {
+          const squadId = `sq_${state.totalDays}_${Object.keys(state.squads).length + 1}`;
+          const newSquad: Squad = {
+            id: squadId,
+            name: `${owner.name}部`,
+            ownerCharId: owner.id,
+            orgId: owner.orgId,
+            kind: stmt.kind,
+            mode: stmt.mode ?? (stmt.kind === "martial" || stmt.kind === "assassin" ? "martial" : "regular"),
+            path: fromLoc.id === toLoc.id ? [fromLoc.id] : [fromLoc.id, toLoc.id],
+            edgeIndex: 0,
+            edgeProgress: 0,
+            pos: { x: fromLoc.x, y: fromLoc.y },
+            destinationId: toLoc.id,
+            troops: stmt.troops ? stmt.troops.map((t) => ({ ...t })) : undefined,
+            intent: stmt.intent ?? "patrol",
+          };
+          state.squads[squadId] = newSquad;
+        }
+        break;
+      }
+      case "dialogue": {
+        const speaker = stmt.speakerRef
+          ? resolveChar(state, stmt.speakerRef, ctx)
+          : resolveChar(state, undefined, ctx);
+        const params = renderParamsWithBindings(state, stmt.params, ctx);
+        const loc = speaker ? state.locations[speaker.locationId] : undefined;
+        const hasTpl = state.narrativeTemplates[stmt.templateKey] !== undefined;
+        const text =
+          hasTpl || !stmt.text
+            ? narrative.renderDialogue(stmt.templateKey, params, {
+                state,
+                speaker,
+                location: loc,
+              })
+            : stmt.text;
+        dialogueLines.push({
+          speakerId: speaker?.id ?? null,
+          speakerName: speaker?.name ?? "旁白",
+          text,
+        });
+        state.chronicleLog.push({
+          year: state.year,
+          month: state.month,
+          day: state.day,
+          text: speaker ? `${speaker.name}：${text}` : text,
+        });
+        break;
+      }
+      case "choice": {
+        const visibleChoices: PendingEventChoice[] = [];
+        const filteredOptionIndices: number[] = [];
+        for (let idx = 0; idx < stmt.options.length; idx++) {
+          const opt = stmt.options[idx]!;
+          if (opt.condition && !evaluateTrigger(state, opt.condition, ctx, rng)) {
+            continue;
+          }
+          const resolvedText =
+            opt.textKey && state.narrativeTemplates[opt.textKey] !== undefined
+              ? narrative.renderDialogue(
+                  opt.textKey,
+                  renderParamsWithBindings(state, undefined, ctx),
+                  { state }
+                )
+              : opt.text ?? opt.textKey;
+          visibleChoices.push({
+            id: opt.id,
+            textKey: opt.textKey,
+            resolvedText,
+          });
+          filteredOptionIndices.push(idx);
+        }
+
+        const promptText =
+          stmt.promptKey && state.narrativeTemplates[stmt.promptKey] !== undefined
+            ? narrative.renderDialogue(
+                stmt.promptKey,
+                renderParamsWithBindings(state, undefined, ctx),
+                { state }
+              )
+            : stmt.prompt;
+
+        state.pendingEvent = {
+          eventId: event.id,
+          title: event.title,
+          stepIndex: isTopLevel ? i : topLevelResumeIndex,
+          scopeBindings: { ...ctx.bindings },
+          dialogueLines: dialogueLines.slice(),
+          promptText,
+          choices: visibleChoices,
+          filteredOptionIndices,
+          activeBranch: isTopLevel ? undefined : queue.slice(),
+          branchStepIndex: isTopLevel ? undefined : i,
+        };
+        state.speed = "paused";
+        state.autoPauseReason = "event";
+        state.rngState = rng.getState();
+        return { status: "paused_choice", dialogueLines };
+      }
+      case "start_debate": {
+        const targetId = resolveCharId(state, stmt.targetRef, ctx);
+        if (targetId) {
+          const remainingBranch = isTopLevel ? [] : queue.slice(i + 1);
+          const cont: EventContinuation = {
+            eventId: event.id,
+            stepIndex: isTopLevel ? i + 1 : topLevelResumeIndex,
+            scopeBindings: { ...ctx.bindings },
+            onWinBranch: [...(stmt.onWin ?? []), ...remainingBranch],
+            onLoseBranch: [...(stmt.onLose ?? []), ...remainingBranch],
+          };
+          const spec: DebateSpec = {
+            targetCharId: targetId,
+            topicKey: stmt.topicKey,
+            stakes: stmt.stakes,
+          };
+          if (hooks?.onStartDebate) {
+            state.pendingContinuation = cont;
+            state.pendingEvent = null;
+            state.speed = "paused";
+            state.autoPauseReason = "debate";
+            state.rngState = rng.getState();
+            hooks.onStartDebate(state, spec, cont);
+            return { status: "suspended_hook", dialogueLines };
+          }
+          // Unmounted hook safe fallback in M1: resolve cleanly without hanging
+        }
+        break;
+      }
+      case "start_duel": {
+        const enemyId = resolveCharId(state, stmt.enemyRef, ctx);
+        if (enemyId) {
+          const companionCharIds = (stmt.companionRefs ?? [])
+            .map((r) => resolveCharId(state, r, ctx))
+            .filter((x): x is string => Boolean(x));
+          const remainingBranch = isTopLevel ? [] : queue.slice(i + 1);
+          const cont: EventContinuation = {
+            eventId: event.id,
+            stepIndex: isTopLevel ? i + 1 : topLevelResumeIndex,
+            scopeBindings: { ...ctx.bindings },
+            onWinBranch: [...(stmt.onWin ?? []), ...remainingBranch],
+            onLoseBranch: [...(stmt.onLose ?? []), ...remainingBranch],
+          };
+          const spec: DuelSpec = {
+            enemyCharIds: [enemyId],
+            mode: stmt.mode ?? "duel",
+            companionCharIds,
+            locationId: ctx.locationId,
+          };
+          if (hooks?.onStartDuel) {
+            state.pendingContinuation = cont;
+            state.pendingEvent = null;
+            state.speed = "paused";
+            state.autoPauseReason = "duel";
+            state.rngState = rng.getState();
+            hooks.onStartDuel(state, spec, cont);
+            return { status: "suspended_hook", dialogueLines };
+          }
+        }
+        break;
+      }
+      case "start_battle": {
+        const locId =
+          resolveLocationId(state, stmt.locationRef, ctx) ??
+          state.characters[state.playerCharId]?.locationId;
+        const attackerOrgId =
+          resolveOrgId(state, stmt.attackerOrgRef, ctx) ??
+          state.characters[state.playerCharId]?.orgId ??
+          "";
+        const defenderOrgId =
+          resolveOrgId(state, stmt.defenderOrgRef, ctx) ??
+          (locId ? state.locations[locId]?.ownerOrgId ?? "" : "");
+        if (locId) {
+          const remainingBranch = isTopLevel ? [] : queue.slice(i + 1);
+          const cont: EventContinuation = {
+            eventId: event.id,
+            stepIndex: isTopLevel ? i + 1 : topLevelResumeIndex,
+            scopeBindings: { ...ctx.bindings },
+            onWinBranch: [...(stmt.onWin ?? []), ...remainingBranch],
+            onLoseBranch: [...(stmt.onLose ?? []), ...remainingBranch],
+          };
+          const spec: BattleSpec = {
+            attackerOrgId,
+            defenderOrgId,
+            locationId: locId,
+            isSiege: stmt.isSiege ?? false,
+            attackerCharId: state.playerCharId,
+            defenderCharId: state.locations[locId]?.rulerCharId ?? undefined,
+          };
+          if (hooks?.onStartBattle) {
+            state.pendingContinuation = cont;
+            state.pendingEvent = null;
+            state.speed = "paused";
+            state.autoPauseReason = "battle";
+            state.rngState = rng.getState();
+            hooks.onStartBattle(state, spec, cont);
+            return { status: "suspended_hook", dialogueLines };
+          }
+        }
+        break;
+      }
+      case "trigger_endgame": {
+        state.pendingEvent = null;
+        state.speed = "paused";
+        state.autoPauseReason = "endgame";
+        state.rngState = rng.getState();
+        hooks?.onTriggerEndgame?.(state, {
+          track: stmt.track,
+          endingKey: stmt.endingKey,
+          championCharId: state.playerCharId,
+        });
+        return { status: "endgame", dialogueLines };
+      }
+      case "bind_scope": {
+        const boundId = resolveSelectorFirstId(state, stmt.selector, ctx, rng);
+        if (boundId) {
+          ctx.bindings[stmt.as] = boundId;
+        }
+        break;
+      }
+      case "if": {
+        const branch = evaluateTrigger(state, stmt.condition, ctx, rng)
+          ? stmt.then
+          : stmt.else ?? [];
+        if (branch.length > 0) {
+          const rest = isTopLevel ? [] : queue.slice(i + 1);
+          const combined = [...branch, ...rest];
+          const res = runStepQueue(
+            state,
+            event,
+            combined,
+            0,
+            isTopLevel ? i + 1 : currentTopIndex,
+            false,
+            ctx,
+            dialogueLines,
+            hooks,
+            narrative,
+            rng
+          );
+          if (res.status !== "completed") {
+            return res;
+          }
+          if (!isTopLevel) {
+            // `rest` already executed inside combined
+            break;
+          }
+        }
+        break;
+      }
+    }
+
+    i += 1;
+  }
+
+  // If we were inside a sub-branch, resume top-level steps
+  if (!isTopLevel && topLevelResumeIndex < event.steps.length) {
+    return runStepQueue(
+      state,
+      event,
+      event.steps,
+      topLevelResumeIndex,
+      event.steps.length,
+      true,
+      ctx,
+      dialogueLines,
+      hooks,
+      narrative,
+      rng
+    );
+  }
+
+  state.pendingEvent = null;
+  state.rngState = rng.getState();
+  return { status: "completed", dialogueLines };
+}
+
+export function startEvent(
+  state: WorldState,
+  event: EventScript,
+  scopeBindings: Record<string, string> = {},
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  rng?: DeterministicRNG
+): VMRunResult {
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  state.firedEvents[event.id] = state.totalDays;
+  const ctx = makeCtx(state, { ...scopeBindings });
+  const dialogueLines: Array<{ speakerId: string | null; speakerName: string; text: string }> = [];
+
+  return runStepQueue(
+    state,
+    event,
+    event.steps,
+    0,
+    event.steps.length,
+    true,
+    ctx,
+    dialogueLines,
+    hooks,
+    narrative,
+    activeRng
+  );
+}
+
+export function submitChoice(
+  state: WorldState,
+  choiceIndex: number,
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  rng?: DeterministicRNG
+): VMRunResult {
+  const pending = state.pendingEvent;
+  if (!pending) {
+    throw new Error("submitChoice called with no pendingEvent");
+  }
+  const event = state.events.find((e) => e.id === pending.eventId);
+  if (!event) {
+    throw new Error(`Event "${pending.eventId}" not found in WorldState.events`);
+  }
+  const originalIdx = pending.filteredOptionIndices[choiceIndex];
+  if (originalIdx === undefined) {
+    throw new Error(`Invalid choiceIndex ${choiceIndex}`);
+  }
+
+  const choiceStmt =
+    pending.activeBranch && pending.branchStepIndex !== undefined
+      ? pending.activeBranch[pending.branchStepIndex]
+      : event.steps[pending.stepIndex];
+
+  if (!choiceStmt || choiceStmt.op !== "choice") {
+    throw new Error(`Pending step is not a choice node in event "${event.id}"`);
+  }
+  const selectedOpt = choiceStmt.options[originalIdx];
+  if (!selectedOpt) {
+    throw new Error(`Option index ${originalIdx} missing in event "${event.id}"`);
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const ctx = makeCtx(state, { ...pending.scopeBindings });
+
+  let remainingInBranch: EffectStmt[] = [];
+  let topLevelResumeIndex = pending.stepIndex + 1;
+  if (pending.activeBranch && pending.branchStepIndex !== undefined) {
+    remainingInBranch = pending.activeBranch.slice(pending.branchStepIndex + 1);
+    topLevelResumeIndex = pending.stepIndex;
+  }
+
+  const combined = [...selectedOpt.effects, ...remainingInBranch];
+  state.pendingEvent = null;
+
+  return runStepQueue(
+    state,
+    event,
+    combined,
+    0,
+    topLevelResumeIndex,
+    false,
+    ctx,
+    [],
+    hooks,
+    narrative,
+    activeRng
+  );
+}
+
+export function resumeContinuation(
+  state: WorldState,
+  cont: EventContinuation,
+  outcome: "win" | "lose",
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  rng?: DeterministicRNG
+): VMRunResult {
+  const event = state.events.find((e) => e.id === cont.eventId);
+  if (!event) {
+    state.pendingContinuation = null;
+    return { status: "completed", dialogueLines: [] };
+  }
+  state.pendingContinuation = null;
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const ctx = makeCtx(state, { ...cont.scopeBindings });
+  const branch = outcome === "win" ? cont.onWinBranch ?? [] : cont.onLoseBranch ?? [];
+
+  return runStepQueue(
+    state,
+    event,
+    branch,
+    0,
+    cont.stepIndex,
+    false,
+    ctx,
+    [],
+    hooks,
+    narrative,
+    activeRng
+  );
+}

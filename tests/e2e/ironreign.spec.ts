@@ -1,0 +1,576 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { prepareLegacyInheritance } from "../../src/sim/memoryGraph";
+import { deserializeSave, serializeSave } from "../../src/sim/saveLoad";
+
+const SCREENSHOT_DIR =
+  "/Users/feuvan/.gemini/antigravity-cli/brain/59b8c26f-1795-4bfa-b538-c8b0ba5d9ed6/scratch/.agents/teamwork/orchestrator/screenshots";
+
+function ensureScreenshotDir(): void {
+  fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+}
+
+async function assertNoHorizontalOverflowAndBoxVisible(
+  page: Page,
+  locator: Locator,
+  label: string
+): Promise<void> {
+  await expect(locator, `${label} should be visible`).toBeVisible();
+  const box = await locator.boundingBox();
+  expect(box, `${label} should have boundingBox`).not.toBeNull();
+  expect(box!.width, `${label} width > 0`).toBeGreaterThan(0);
+  expect(box!.height, `${label} height > 0`).toBeGreaterThan(0);
+
+  const overflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    clientW: document.documentElement.clientWidth,
+  }));
+  expect(
+    overflow.scrollW,
+    `horizontal overflow on ${label}: scrollW=${overflow.scrollW}, clientW=${overflow.clientW}`
+  ).toBeLessThanOrEqual(overflow.clientW + 2);
+}
+
+async function clickTacticalGridCell(
+  page: Page,
+  canvasLocator: Locator,
+  cols: number,
+  rows: number,
+  gx: number,
+  gy: number,
+  hoverOnly = false
+): Promise<void> {
+  const box = await canvasLocator.boundingBox();
+  if (!box) throw new Error("Tactical canvas boundingBox missing");
+
+  const padTop = 26;
+  const padRight = 26;
+  const padBottom = 26;
+  const padLeft = 32;
+  const safeW = Math.max(240, box.width);
+  const safeH = Math.max(180, box.height);
+  const availW = Math.max(100, safeW - padLeft - padRight);
+  const availH = Math.max(100, safeH - padTop - padBottom);
+  const cellSize = Math.max(24, Math.floor(Math.min(availW / cols, availH / rows)));
+  const boardW = cellSize * cols;
+  const boardH = cellSize * rows;
+  const originX = Math.round((safeW - boardW) * 0.5);
+  const originY = Math.round((safeH - boardH) * 0.5);
+
+  const px = box.x + originX + (gx + 0.5) * cellSize;
+  const py = box.y + originY + (gy + 0.5) * cellSize;
+
+  await page.mouse.move(px, py);
+  if (!hoverOnly) {
+    await page.mouse.click(px, py);
+  }
+}
+
+async function findDuelEnemyCell(
+  page: Page,
+  canvasLocator: Locator
+): Promise<{ x: number; y: number } | null> {
+  const inspect = page.locator('[data-testid="duel-cell-inspect"]');
+  // Common enemy positions in 7x5 duels (starting at 5,2 and walking toward player)
+  const candidates = [
+    { x: 4, y: 2 },
+    { x: 5, y: 2 },
+    { x: 3, y: 2 },
+    { x: 2, y: 2 },
+    { x: 4, y: 1 },
+    { x: 4, y: 3 },
+    { x: 5, y: 1 },
+    { x: 5, y: 3 },
+    { x: 3, y: 1 },
+    { x: 3, y: 3 },
+    { x: 1, y: 2 },
+  ];
+  for (const c of candidates) {
+    await clickTacticalGridCell(page, canvasLocator, 7, 5, c.x, c.y, true);
+    const txt = (await inspect.innerText().catch(() => "")) ?? "";
+    if (txt.includes("敌手")) {
+      return c;
+    }
+  }
+  return null;
+}
+
+async function playDuelUntilDone(
+  page: Page,
+  canvasLocator: Locator,
+  captureScreenshotPath?: string
+): Promise<void> {
+  const stances = ["pojun", "lingshe", "xuanwu"] as const;
+  for (let turn = 0; turn < 24; turn++) {
+    const hasFate = await page
+      .locator('[data-testid="duel-fate-overlay"]')
+      .isVisible()
+      .catch(() => false);
+    const hasLoss = await page
+      .locator('[data-testid="duel-loss-overlay"]')
+      .isVisible()
+      .catch(() => false);
+    if (hasFate || hasLoss) break;
+
+    const stance = stances[turn % stances.length]!;
+    const stanceBtn = page.locator(`[data-testid="duel-stance-${stance}"]`);
+    if (await stanceBtn.isVisible().catch(() => false)) {
+      await stanceBtn.click();
+    }
+
+    if (captureScreenshotPath && turn === 0) {
+      await page.locator('[data-testid="duel-mode-move"]').click();
+      await clickTacticalGridCell(page, canvasLocator, 7, 5, 2, 2);
+      await page.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      );
+      await page.screenshot({ path: captureScreenshotPath });
+    }
+
+    // Move closer toward (3,2) / (4,2) if needed
+    const moveBtn = page.locator('[data-testid="duel-mode-move"]');
+    if (await moveBtn.isEnabled().catch(() => false)) {
+      await moveBtn.click();
+      await clickTacticalGridCell(page, canvasLocator, 7, 5, Math.min(3, 2 + turn), 2);
+    }
+
+    const enemyCell = (await findDuelEnemyCell(page, canvasLocator)) ?? { x: 4, y: 2 };
+
+    // Play up to 2 highest-damage enabled cards per turn
+    for (let act = 0; act < 2; act++) {
+      const hasFateNow = await page
+        .locator('[data-testid="duel-fate-overlay"]')
+        .isVisible()
+        .catch(() => false);
+      const hasLossNow = await page
+        .locator('[data-testid="duel-loss-overlay"]')
+        .isVisible()
+        .catch(() => false);
+      if (hasFateNow || hasLossNow) break;
+
+      const bestCardIdx = await page.evaluate(() => {
+        const btns = Array.from(
+          document.querySelectorAll<HTMLButtonElement>('[data-testid^="duel-card-"]')
+        );
+        let bestIdx = -1;
+        let bestDmg = -1;
+        for (let i = 0; i < btns.length; i++) {
+          const btn = btns[i]!;
+          if (btn.disabled) continue;
+          const label = btn.textContent ?? "";
+          if (label.includes("运功施展")) continue;
+          const cardBox = btn.parentElement?.parentElement;
+          const cardText = cardBox?.textContent ?? "";
+          const m = cardText.match(/伤(\d+)/);
+          const dmg = m ? Number(m[1]) : 0;
+          if (dmg > bestDmg) {
+            bestDmg = dmg;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      });
+
+      if (bestCardIdx < 0) break;
+      const chosenBtn = page.locator('[data-testid^="duel-card-"]').nth(bestCardIdx);
+      await chosenBtn.click();
+      await clickTacticalGridCell(page, canvasLocator, 7, 5, enemyCell.x, enemyCell.y);
+      await page.waitForTimeout(30);
+    }
+
+    const endTurnBtn = page.locator('[data-testid="duel-end-turn-btn"]');
+    if (await endTurnBtn.isEnabled().catch(() => false)) {
+      await endTurnBtn.click();
+    }
+    await page.waitForTimeout(40);
+  }
+
+  if (await page.locator('[data-testid="duel-fate-overlay"]').isVisible().catch(() => false)) {
+    await page.locator('[data-testid="duel-fate-spare"]').click();
+  } else if (
+    await page.locator('[data-testid="duel-loss-overlay"]').isVisible().catch(() => false)
+  ) {
+    await page.locator('[data-testid="duel-conclude-loss-btn"]').click();
+  }
+}
+
+async function dismissAnyBlockingModal(page: Page): Promise<void> {
+  if (await page.locator('[data-testid="event-dialog-modal"]').isVisible().catch(() => false)) {
+    const choices = page.locator('[data-testid^="event-choice-"]');
+    const count = await choices.count();
+    if (count > 0) {
+      await choices.nth(count - 1).click();
+      await page.waitForTimeout(100);
+    }
+  }
+  if (await page.locator('[data-testid="interception-banner"]').isVisible().catch(() => false)) {
+    await page.locator('[data-testid="interception-avoid-btn"]').click();
+    await page.waitForTimeout(100);
+  }
+  if (await page.locator('[data-testid="council-modal"]').isVisible().catch(() => false)) {
+    await page.locator('[data-testid="council-close-btn"]').click();
+    await page.waitForTimeout(100);
+  }
+}
+
+test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", () => {
+  test("verifies Title/Mod/Workshop, Map & 4 Seasons, City Scroll/Council/Market/Rhetoric, 7x5 Duel, 14x10 Battle + Duel Cut-In, Save/Load, Inheritance/Endgame & WebAudio", async ({
+    page,
+  }) => {
+    ensureScreenshotDir();
+
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        consoleErrors.push(msg.text());
+      }
+    });
+
+    // =========================================================================
+    // FLOW 1: Title, Both Scenarios, External Mod Load & Custom Hero Workshop
+    // =========================================================================
+    await page.goto("/");
+    await expect(page.locator('[data-testid="title-workshop"]')).toBeVisible();
+    await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-testid="pack-error-banner"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="start-campaign-btn"]')).toBeEnabled();
+
+    await assertNoHorizontalOverflowAndBoxVisible(
+      page,
+      page.locator('[data-testid="start-campaign-btn"]'),
+      "Title start button"
+    );
+
+    // Verify both canonical and shuffled scenarios in dayin-core
+    await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toBeVisible();
+    await expect(page.locator('[data-testid="scenario-card-shuffled_chaos"]')).toBeVisible();
+    await page.locator('[data-testid="scenario-card-shuffled_chaos"]').click();
+    await expect(page.locator('[data-testid="scenario-card-shuffled_chaos"]')).toHaveClass(/selected/);
+    await page.locator('[data-testid="scenario-card-epic_crack"]').click();
+    await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toHaveClass(/selected/);
+
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01_title_workshop.png") });
+
+    // Verify external mod fixture (mod_jianghu_legends) loads & runs cleanly
+    const packSelect = page.locator('[data-testid="pack-selector"]');
+    await expect(packSelect.locator('option[value="mod_jianghu_legends"]')).toHaveCount(1);
+    await packSelect.selectOption("mod_jianghu_legends");
+    await expect(page.locator('[data-testid="scenario-card-mod_qingfeng_era"]')).toBeVisible();
+    await expect(page.locator('[data-testid="pack-error-banner"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="start-campaign-btn"]')).toBeEnabled();
+    await page.locator('[data-testid="start-campaign-btn"]').click();
+
+    await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+    await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("林逍遥");
+    await page.locator('[data-testid="return-title-btn"]').click();
+    await expect(page.locator('[data-testid="title-workshop"]')).toBeVisible();
+
+    // Switch back to dayin-core & test Custom Character Workshop persistence
+    await page.locator('[data-testid="pack-selector"]').selectOption("dayin-core");
+    await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toBeVisible();
+
+    await page.locator('[data-testid="tab-custom-workshop"]').click();
+    await page.locator('[data-testid="custom-name-input"]').fill("顾北溟");
+    await page.locator('[data-testid="custom-track-select"]').selectOption("court");
+    await page.locator('[data-testid="save-custom-char-btn"]').click();
+
+    const savedCustomRaw = await page.evaluate(() =>
+      localStorage.getItem("ironreign:custom_chars:dayin-core")
+    );
+    expect(savedCustomRaw).toBeTruthy();
+    expect(savedCustomRaw).toContain("顾北溟");
+
+    await expect(page.locator('[data-testid="start-campaign-btn"]')).toBeEnabled();
+    await page.locator('[data-testid="start-campaign-btn"]').click();
+    await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("顾北溟");
+    await page.locator('[data-testid="return-title-btn"]').click();
+    await expect(page.locator('[data-testid="title-workshop"]')).toBeVisible();
+
+    // =========================================================================
+    // FLOW 2: Start Canonical Campaign (Shen Qingqiu at Taihu), Time Controls & 4 Seasons
+    // =========================================================================
+    await page.locator('[data-testid="scenario-card-epic_crack"]').click();
+    await page.locator('[data-testid="roster-search-input"]').fill("沈清秋");
+    await page.locator('[data-testid="char-pick-char_shen_qingqiu"]').click();
+    await page.locator('[data-testid="start-campaign-btn"]').click();
+
+    await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+    await assertNoHorizontalOverflowAndBoxVisible(
+      page,
+      page.locator('[data-testid="map-hud-bar"]'),
+      "Map HUD bar"
+    );
+
+    const initialDate = await page.locator('[data-testid="hud-date"]').innerText();
+    // Space toggles pause <-> 1x
+    await page.keyboard.press("Space");
+    await expect(page.locator('[data-testid="speed-btn-1x"]')).toHaveClass(/active/);
+    await page.keyboard.press("Space");
+    await expect(page.locator('[data-testid="speed-btn-paused"]')).toHaveClass(/active/);
+
+    // 4x speed advances calendar days
+    await page.locator('[data-testid="speed-btn-4x"]').click();
+    await page.waitForFunction(
+      (prev) => {
+        const el = document.querySelector('[data-testid="hud-date"]');
+        return el !== null && el.textContent !== prev;
+      },
+      initialDate,
+      { timeout: 6000 }
+    );
+    await dismissAnyBlockingModal(page);
+    await page.locator('[data-testid="speed-btn-paused"]').click();
+    await dismissAnyBlockingModal(page);
+
+    // Cycle & capture all 4 seasons on Kyushu Map
+    const seasonSelect = page.locator('[data-testid="season-preview-select"]');
+    const seasonShots: Array<{ season: string; badge: string; file: string }> = [
+      { season: "spring", badge: "春", file: "02_map_spring.png" },
+      { season: "summer", badge: "夏", file: "03_map_summer.png" },
+      { season: "autumn", badge: "秋", file: "04_map_autumn.png" },
+      { season: "winter", badge: "冬", file: "05_map_winter.png" },
+    ];
+    for (const s of seasonShots) {
+      await seasonSelect.selectOption(s.season);
+      await expect(page.locator('[data-testid="hud-season-badge"]')).toContainText(s.badge);
+      await page.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      );
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, s.file) });
+    }
+    await seasonSelect.selectOption("");
+
+    // Also capture 07_portraits_age_identity_scar.png via Roster Directory Modal
+    await page.locator('[data-testid="open-roster-btn"]').click();
+    await expect(page.locator('[data-testid="roster-modal"]')).toBeVisible();
+    await page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    );
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "07_portraits_age_identity_scar.png"),
+    });
+    await page.locator('[data-testid="roster-modal"] button:has-text("关闭")').click();
+
+    // =========================================================================
+    // FLOW 3: City Scroll, Gazette, Resident Plaques, Gift, 3-Round Debate, Council & Market
+    // =========================================================================
+    await page.locator('[data-testid="enter-current-location-btn"]').click();
+    await expect(page.locator('[data-testid="city-scroll-view"]')).toBeVisible();
+    await assertNoHorizontalOverflowAndBoxVisible(
+      page,
+      page.locator('[data-testid="city-scroll-canvas"]'),
+      "City scroll canvas"
+    );
+    await page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    );
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "06_city_scroll.png") });
+
+    // Visit hotspots & Gazette
+    await page.locator('[data-testid="hotspot-btn-tavern"]').click();
+    await expect(page.locator('[data-testid="hotspot-panel-tavern"]')).toBeVisible();
+    await page.locator('button:has-text("展开全卷邸报")').click();
+    await expect(page.locator('[data-testid="gazette-modal"]')).toBeVisible();
+    await page.locator('[data-testid="gazette-close-btn"]').click();
+
+    // Visit Market modal from market hotspot
+    await page.locator('[data-testid="hotspot-btn-market"]').click();
+    await expect(page.locator('[data-testid="hotspot-panel-market"]')).toBeVisible();
+    await page.locator('[data-testid="market-open-modal-btn"]').click();
+    await expect(page.locator('[data-testid="market-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="market-price-table"]')).toBeVisible();
+    await page.locator('[data-testid="market-tab-domestic"]').click();
+    await page.locator('[data-testid="market-tab-trade"]').click();
+    await page.locator('[data-testid="market-close-btn"]').click();
+
+    // Visit Council modal from gov hotspot & capture 08_council_or_rhetoric.png
+    await page.locator('[data-testid="hotspot-btn-gov"]').click();
+    await expect(page.locator('[data-testid="hotspot-panel-gov"]')).toBeVisible();
+    await page.locator('[data-testid="gov-open-council-btn"]').click();
+    await expect(page.locator('[data-testid="council-modal"]')).toBeVisible();
+    const firstMissionBtn = page.locator('[data-testid^="accept-mission-"]').first();
+    if ((await firstMissionBtn.count()) > 0) {
+      await firstMissionBtn.click();
+      await expect(page.locator('[data-testid="council-feedback"]')).toBeVisible();
+    }
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "08_council_or_rhetoric.png") });
+    await page.locator('[data-testid="council-close-btn"]').click();
+
+    // Resident wooden plaque -> Talk, Gift, Scout, & 3-Round Persuasion Debate
+    const residentPlaque = page.locator('[data-testid="resident-plaque-char_npc_063"]');
+    await expect(residentPlaque).toBeVisible();
+    await residentPlaque.click();
+    await expect(page.locator('[data-testid="npc-drawer"]')).toBeVisible();
+
+    await page.locator('[data-testid="npc-talk-btn"]').click();
+    await page.locator('[data-testid="npc-gift-silver-btn"]').click();
+    await expect(page.locator('[data-testid="city-feedback-msg"]')).toBeVisible();
+
+    await page.locator('[data-testid="npc-scout-btn"]').click();
+    await page.locator('[data-testid="npc-debate-btn"]').click();
+    await expect(page.locator('[data-testid="rhetoric-modal"]')).toBeVisible();
+
+    // Play up to 3 rounds of debate cards until outcome banner appears
+    for (let round = 0; round < 3; round++) {
+      const outcomeVisible = await page
+        .locator('[data-testid="rhetoric-outcome-banner"]')
+        .isVisible()
+        .catch(() => false);
+      if (outcomeVisible) break;
+      const cards = page.locator('[data-testid^="debate-card-"]:not([disabled])');
+      await expect(cards.first()).toBeVisible();
+      await cards.first().click();
+      await page.waitForTimeout(60);
+    }
+    await expect(page.locator('[data-testid="rhetoric-outcome-banner"]')).toBeVisible();
+    await page.locator('[data-testid="rhetoric-finish-btn"]').click();
+    await expect(page.locator('[data-testid="rhetoric-modal"]')).toHaveCount(0);
+
+    // =========================================================================
+    // FLOW 4: 7x5 Duel & 14x10 Siege/Field Battle with Duel Cut-In
+    // =========================================================================
+    await page.locator('[data-testid="npc-duel-btn"]').click();
+    await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
+    const duelCanvas = page.locator('[data-testid="duel-tactical-canvas"]');
+    await expect(duelCanvas).toBeVisible();
+
+    await playDuelUntilDone(page, duelCanvas, path.join(SCREENSHOT_DIR, "09_duel_7x5.png"));
+    await expect(page.locator('[data-testid="duel-outcome-summary"]')).toBeVisible();
+    await page.locator('[data-testid="duel-dismiss-summary-btn"]').click();
+    await expect(page.locator('[data-testid="duel-view-modal"]')).toHaveCount(0);
+
+    // Launch 14x10 Siege/Field Battle from Gov Hotspot
+    await page.locator('[data-testid="hotspot-btn-gov"]').click();
+    await expect(page.locator('[data-testid="gov-launch-battle-btn"]')).toBeEnabled();
+    await page.locator('[data-testid="gov-launch-battle-btn"]').click();
+
+    await expect(page.locator('[data-testid="battle-view-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="battle-tactical-canvas"]')).toBeVisible();
+    await page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    );
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "10_battle_14x10.png") });
+
+    // Trigger bidirectional 14x10 <-> 7x5 Duel Cut-In
+    await page.locator('[data-testid="battle-duel-cutin-btn"]').click();
+    await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
+
+    const cutInCanvas = page.locator('[data-testid="duel-tactical-canvas"]');
+    await playDuelUntilDone(page, cutInCanvas);
+
+    // Verify synced back to 14x10 battle & complete via Advisor Auto-Resolve
+    await expect(page.locator('[data-testid="battle-view-modal"]')).toBeVisible();
+    if (await page.locator('[data-testid="battle-complete-overlay"]').isVisible().catch(() => false)) {
+      await page.locator('[data-testid="battle-complete-btn"]').click();
+    } else {
+      await page.locator('[data-testid="battle-advisor-btn"]').click();
+      await expect(page.locator('[data-testid="battle-advisor-preview"]')).toBeVisible();
+      await page.locator('[data-testid="battle-auto-resolve-btn"]').click();
+    }
+    await expect(page.locator('[data-testid="battle-outcome-summary"]')).toBeVisible();
+    await page.locator('[data-testid="battle-dismiss-summary-btn"]').click();
+    await expect(page.locator('[data-testid="battle-view-modal"]')).toHaveCount(0);
+
+    // Exit back to Kyushu Map
+    await page.locator('button:has-text("出城")').click();
+    await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+
+    // =========================================================================
+    // FLOW 5: Save/Load Persistence & Legacy Inheritance / Endgame Scroll
+    // =========================================================================
+    const savedDateText = await page.locator('[data-testid="hud-date"]').innerText();
+    await page.locator('[data-testid="open-saveload-btn"]').click();
+    await expect(page.locator('[data-testid="save-load-modal"]')).toBeVisible();
+    await page.locator('[data-testid="save-btn-slot_1"]').click();
+    await expect(page.locator('[data-testid="saveload-status"]')).toBeVisible();
+    await page.locator('[data-testid="saveload-close-btn"]').click();
+
+    // Advance 2 days so date changes
+    await page.locator('[data-testid="step-day-btn"]').click();
+    await dismissAnyBlockingModal(page);
+    await page.locator('[data-testid="step-day-btn"]').click();
+    await dismissAnyBlockingModal(page);
+    const advancedDateText = await page.locator('[data-testid="hud-date"]').innerText();
+    expect(advancedDateText).not.toBe(savedDateText);
+
+    // Prepare a valid checksum-signed save in slot_2 testing InheritanceModal via real SaveLoadModal load path
+    const slot1Raw = await page.evaluate(() => localStorage.getItem("ironreign:save:slot_1"));
+    expect(slot1Raw).toBeTruthy();
+    const parsedSlot1 = deserializeSave(slot1Raw!);
+    const wsCopy = JSON.parse(JSON.stringify(parsedSlot1.worldState));
+    const deceasedId = wsCopy.playerCharId;
+    const heirCandidate = Object.values(wsCopy.characters).find(
+      (c: any) => c.alive && c.id !== deceasedId
+    ) as any;
+    wsCopy.characters[deceasedId].swornSiblings = [heirCandidate.id];
+    wsCopy.characters[deceasedId].alive = false;
+    wsCopy.characters[deceasedId].health = 0;
+    prepareLegacyInheritance(wsCopy, deceasedId);
+    const inheritanceSaveJson = serializeSave(wsCopy);
+
+    await page.evaluate((payload) => {
+      localStorage.setItem("ironreign:save:slot_2", payload);
+      localStorage.setItem("ironreign:save_ts:slot_2", new Date().toISOString());
+    }, inheritanceSaveJson);
+
+    // Reload page and restore slot_1 from Title -> SaveLoadModal -> verify exact date restored
+    await page.reload();
+    await expect(page.locator('[data-testid="title-workshop"]')).toBeVisible();
+    await page.locator('[data-testid="title-open-saveload-btn"]').click();
+    await page.locator('[data-testid="load-btn-slot_1"]').click();
+    await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+    await expect(page.locator('[data-testid="hud-date"]')).toHaveText(savedDateText);
+
+    // Load slot_2 -> triggers real InheritanceModal -> confirm Legacy Inheritance onto successor
+    await page.locator('[data-testid="open-saveload-btn"]').click();
+    await page.locator('[data-testid="load-btn-slot_2"]').click();
+    await expect(page.locator('[data-testid="inheritance-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="inheritance-deceased-summary"]')).toBeVisible();
+    await expect(page.locator('[data-testid="inheritance-preview-box"]')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "11_inheritance_or_endgame.png") });
+    await page.locator('[data-testid="inheritance-confirm-btn"]').click();
+    await expect(page.locator('[data-testid="inheritance-modal"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+
+    // =========================================================================
+    // FLOW 6: Web Audio Pentatonic Verification (OfflineAudioContext)
+    // =========================================================================
+    const audioChecks = await page.evaluate(async () => {
+      const api = (window as unknown as {
+        __ironReignAudio: {
+          renderCueOffline: (cue: string, dur: number) => Promise<{
+            cueName: string;
+            usedOfflineAudioContext: boolean;
+            pentatonicMatch: boolean;
+            peakAmplitude: number;
+          }>;
+          getCueTelemetry: () => unknown[];
+        };
+      }).__ironReignAudio;
+
+      const cues = ["seal_stamp", "blade_clash", "war_drum", "wood_clack"];
+      const results = [];
+      for (const c of cues) {
+        results.push(await api.renderCueOffline(c, 0.5));
+      }
+      return {
+        results,
+        telemetryCount: api.getCueTelemetry().length,
+      };
+    });
+
+    expect(audioChecks.telemetryCount).toBeGreaterThan(0);
+    for (const r of audioChecks.results) {
+      expect(r.usedOfflineAudioContext, `${r.cueName} OfflineAudioContext`).toBe(true);
+      expect(r.pentatonicMatch, `${r.cueName} pentatonicMatch`).toBe(true);
+      expect(r.peakAmplitude, `${r.cueName} peakAmplitude`).toBeGreaterThan(0.01);
+    }
+
+    // Zero runtime errors
+    expect(pageErrors, `Unexpected page errors: ${pageErrors.join(" | ")}`).toEqual([]);
+    expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join(" | ")}`).toEqual([]);
+  });
+});

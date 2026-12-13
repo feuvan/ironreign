@@ -1,0 +1,1109 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pentatonicSynth, playCue } from "../audio/pentatonicSynth";
+import { createWeatherParticles, type WeatherParticle } from "../ink/paperShader";
+import {
+  computeFittedViewport,
+  hitTestWorldMap,
+  renderWorldMap,
+  type MapViewport,
+} from "../ink/worldMapCanvas";
+import { platformBridge, type PackSourceInfo } from "../platform/bridge";
+import { runDailyAiTick, runMonthlyAiTick } from "../sim/agentAi";
+import {
+  getActiveBattle,
+  startBattle,
+  syncBattleDuelCutIn,
+  type BattleOutcome,
+} from "../sim/battle";
+import {
+  evaluateCareerEndgame,
+  openCouncil,
+  triggerCareerEndgame,
+} from "../sim/career";
+import { settleCaravan } from "../sim/economy";
+import { startDuel, type DuelOutcome } from "../sim/duel";
+import { submitChoice } from "../sim/interpreter/vm";
+import { defaultNarrativeProvider } from "../sim/narrative";
+import { buildPackBundleFromRawFiles, createWorldFromPack } from "../sim/packLoader";
+import { startDebate, type DebateOutcomeResult } from "../sim/rhetoric";
+import { deserializeSave, serializeSave } from "../sim/saveLoad";
+import {
+  getDaysPerSecond,
+  resolveInterception,
+  startPlayerTravel,
+  tickDay,
+} from "../sim/timeEngine";
+import type {
+  CustomCharacterInput,
+  GameSpeed,
+  MovementMode,
+  PackBundle,
+  Season,
+  SimHooks,
+  WorldState,
+} from "../sim/types";
+import { BattleView } from "./components/BattleView";
+import { CityScrollView } from "./components/CityScrollView";
+import { CouncilModal } from "./components/CouncilModal";
+import { DuelView } from "./components/DuelView";
+import { EndgameScrollModal } from "./components/EndgameScrollModal";
+import { EventDialogModal } from "./components/EventDialogModal";
+import { GazetteModal } from "./components/GazetteModal";
+import { InheritanceModal } from "./components/InheritanceModal";
+import { MapHUD } from "./components/MapHUD";
+import { MarketModal } from "./components/MarketModal";
+import { MemoryGraphModal } from "./components/MemoryGraphModal";
+import { RhetoricModal } from "./components/RhetoricModal";
+import { SaveLoadModal } from "./components/SaveLoadModal";
+import { TitleWorkshop } from "./components/TitleWorkshop";
+
+function cloneWorld(state: WorldState): WorldState {
+  return JSON.parse(JSON.stringify(state)) as WorldState;
+}
+
+export const App: React.FC = () => {
+  const [packs, setPacks] = useState<PackSourceInfo[]>([]);
+  const [selectedPackId, setSelectedPackId] = useState<string>("dayin-core");
+  const [bundle, setBundle] = useState<PackBundle | null>(null);
+  const [customCharacters, setCustomCharacters] = useState<CustomCharacterInput[]>([]);
+  const [loadingPack, setLoadingPack] = useState<boolean>(true);
+  const [packError, setPackError] = useState<string | null>(null);
+
+  const [worldState, setWorldState] = useState<WorldState | null>(null);
+  const worldStateRef = useRef<WorldState | null>(null);
+  const commitWorldState = useCallback((next: WorldState | null) => {
+    worldStateRef.current = next;
+    setWorldState(next);
+  }, []);
+  const [screenMode, setScreenMode] = useState<"title" | "map" | "city">("title");
+  const [activeCityId, setActiveCityId] = useState<string | null>(null);
+  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
+  const [hoveredLocationId, setHoveredLocationId] = useState<string | null>(null);
+  const [travelMode, setTravelMode] = useState<MovementMode>("regular");
+  const [seasonPreview, setSeasonPreview] = useState<Season | null>(null);
+  const [travelNotice, setTravelNotice] = useState<string | null>(null);
+
+  const [showGazette, setShowGazette] = useState<boolean>(false);
+  const [showSaveLoad, setShowSaveLoad] = useState<boolean>(false);
+  const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
+  const [manualCouncilOpen, setManualCouncilOpen] = useState<boolean>(false);
+  const [marketModalTab, setMarketModalTab] = useState<"trade" | "domestic" | null>(null);
+  const [debateSummary, setDebateSummary] = useState<DebateOutcomeResult | null>(null);
+  const [duelSummary, setDuelSummary] = useState<DuelOutcome | null>(null);
+  const [battleSummary, setBattleSummary] = useState<BattleOutcome | null>(null);
+  const [showEndgameModal, setShowEndgameModal] = useState<boolean>(false);
+  const [memoryGraphCharId, setMemoryGraphCharId] = useState<string | null | undefined>(undefined);
+  const [appReady, setAppReady] = useState<boolean>(false);
+
+  const mapCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const viewportRef = useRef<MapViewport | null>(null);
+  const mapParticlesRef = useRef<WeatherParticle[]>(createWeatherParticles(70, 1400, 900, 4242));
+  const mapDragRef = useRef<{
+    dragging: boolean;
+    startX: number;
+    startY: number;
+    startPanX: number;
+    startPanY: number;
+    moved: boolean;
+  }>({
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    startPanX: 0,
+    startPanY: 0,
+    moved: false,
+  });
+  const smokeRanRef = useRef<boolean>(false);
+
+  // M2 + M3 + M4 SimHooks registration
+  const simHooks: SimHooks = useMemo(
+    () => ({
+      onDayTick: (state, hooks) => {
+        runDailyAiTick(state, undefined, hooks, defaultNarrativeProvider);
+      },
+      onMonthTick: (state, hooks) => {
+        runMonthlyAiTick(state, undefined, hooks, defaultNarrativeProvider);
+        evaluateCareerEndgame(state);
+      },
+      onStartDebate: (state, spec, cont) => {
+        startDebate(state, spec, cont, undefined, defaultNarrativeProvider);
+      },
+      onStartDuel: (state, spec, cont) => {
+        startDuel(state, spec, cont, undefined, defaultNarrativeProvider);
+      },
+      onStartBattle: (state, spec, cont) => {
+        startBattle(state, spec, cont, undefined, defaultNarrativeProvider);
+      },
+      onTriggerEndgame: (state, spec) => {
+        triggerCareerEndgame(state, spec.track, defaultNarrativeProvider, {
+          actorId: spec.championCharId,
+          endingKey: spec.endingKey,
+        });
+      },
+    }),
+    []
+  );
+
+  const runTickDayWithM2Hooks = useCallback(
+    (next: WorldState, prevPendingCouncil: boolean): { ticked: boolean; caravanMsg: string | null } => {
+      const caravanTargets = new Map<string, { destId: string; ownerCharId: string }>();
+      for (const [sqId, sq] of Object.entries(next.squads)) {
+        if (
+          sq.kind === "caravan" &&
+          !sqId.startsWith("sq_init_") &&
+          sq.cargo &&
+          Object.keys(sq.cargo.goods).length > 0
+        ) {
+          caravanTargets.set(sqId, { destId: sq.destinationId, ownerCharId: sq.ownerCharId });
+        }
+      }
+
+      const ticked = tickDay(next, simHooks, defaultNarrativeProvider);
+      if (!ticked) return { ticked: false, caravanMsg: null };
+
+      let caravanMsg: string | null = null;
+      for (const [sqId, info] of caravanTargets.entries()) {
+        const sq = next.squads[sqId];
+        if (sq && sq.destinationId !== info.destId) {
+          sq.destinationId = info.destId;
+          next.statsCounters.caravansCompleted = Math.max(
+            0,
+            next.statsCounters.caravansCompleted - 1
+          );
+          const settled = settleCaravan(next, sqId, defaultNarrativeProvider);
+          if (settled.ok && info.ownerCharId === next.playerCharId) {
+            playCue("abacus");
+            caravanMsg = settled.message;
+          }
+        }
+      }
+
+      if (next.pendingCouncil && !prevPendingCouncil) {
+        openCouncil(next, next.playerCharId, undefined, defaultNarrativeProvider);
+        playCue("seal_stamp");
+      }
+
+      return { ticked: true, caravanMsg };
+    },
+    [simHooks]
+  );
+
+  const loadPackList = useCallback(async () => {
+    const discovered = await platformBridge.listPacks();
+    setPacks(discovered);
+    return discovered;
+  }, []);
+
+  const loadPackContent = useCallback(async (packId: string) => {
+    setLoadingPack(true);
+    setPackError(null);
+    try {
+      const files = await platformBridge.listPackFiles(packId);
+      const rawFiles: Record<string, string> = {};
+      await Promise.all(
+        files.map(async (relPath) => {
+          rawFiles[relPath] = await platformBridge.readPackFile(packId, relPath);
+        })
+      );
+      const parsedBundle = buildPackBundleFromRawFiles(rawFiles);
+      const customRaw = await platformBridge.loadCustomCharacters(packId);
+      let parsedCustom: CustomCharacterInput[] = [];
+      try {
+        const arr = JSON.parse(customRaw) as unknown;
+        if (Array.isArray(arr)) {
+          parsedCustom = arr as CustomCharacterInput[];
+        }
+      } catch {
+        parsedCustom = [];
+      }
+      setBundle(parsedBundle);
+      setCustomCharacters(parsedCustom);
+    } catch (err) {
+      setBundle(null);
+      setPackError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingPack(false);
+    }
+  }, []);
+
+  // Initial bootstrap: discover packs and load default pack
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const discovered = await loadPackList();
+        if (!active) return;
+        const firstId =
+          discovered.find((p) => p.id === "dayin-core")?.id ?? discovered[0]?.id ?? "dayin-core";
+        setSelectedPackId(firstId);
+        await loadPackContent(firstId);
+      } catch (err) {
+        if (active) {
+          setPackError(err instanceof Error ? err.message : String(err));
+          setLoadingPack(false);
+        }
+      } finally {
+        if (active) {
+          setAppReady(true);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [loadPackList, loadPackContent]);
+
+  // IRONREIGN_SMOKE_TEST automated desktop verification round-trip
+  useEffect(() => {
+    if (!appReady || smokeRanRef.current) return;
+    smokeRanRef.current = true;
+
+    (async () => {
+      try {
+        const env = await platformBridge.getEnv();
+        if (!env.smokeTest) return;
+
+        if (!bundle) {
+          await platformBridge.reportSmokeResult(
+            false,
+            packError ?? "pack bundle failed to load"
+          );
+          return;
+        }
+
+        // Ensure UI & canvas render readiness on desktop webview
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+        const smokeWorld = createWorldFromPack(bundle, {
+          scenarioId: bundle.manifest.scenarios[0]?.id,
+          seed: 1126,
+        });
+        const payload = serializeSave(smokeWorld, "2026-12-13T00:00:00.000Z");
+        await platformBridge.saveSlot("smoke_test", payload);
+        const loaded = await platformBridge.loadSlot("smoke_test");
+        const parsed = deserializeSave(loaded);
+        await platformBridge.deleteSlot("smoke_test");
+
+        const ok =
+          parsed.packId === smokeWorld.packId &&
+          parsed.scenarioId === smokeWorld.scenarioId &&
+          Object.keys(parsed.worldState.locations).length ===
+            Object.keys(smokeWorld.locations).length;
+
+        await platformBridge.reportSmokeResult(
+          ok,
+          ok
+            ? `Native WKWebView + SaveService round-trip passed (${Object.keys(parsed.worldState.locations).length} locations)`
+            : "SaveService round-trip mismatch"
+        );
+      } catch (err) {
+        try {
+          await platformBridge.reportSmokeResult(
+            false,
+            err instanceof Error ? err.message : String(err)
+          );
+        } catch {
+          // Ignore secondary IPC failure during shutdown.
+        }
+      }
+    })();
+  }, [appReady, bundle, packError]);
+
+  const handleSelectPack = useCallback(
+    (packId: string) => {
+      setSelectedPackId(packId);
+      void loadPackContent(packId);
+    },
+    [loadPackContent]
+  );
+
+  const handleSaveCustomCharacters = useCallback(
+    async (packId: string, list: CustomCharacterInput[]) => {
+      await platformBridge.saveCustomCharacters(packId, JSON.stringify(list));
+      setCustomCharacters(list);
+    },
+    []
+  );
+
+  const handleStartCampaign = useCallback(
+    (opts: {
+      scenarioId: string;
+      seed: number;
+      playerCharId: string;
+      customCharacters: CustomCharacterInput[];
+    }) => {
+      if (!bundle) return;
+      const ws = createWorldFromPack(bundle, {
+        scenarioId: opts.scenarioId,
+        seed: opts.seed,
+        playerCharId: opts.playerCharId,
+        customCharacters: opts.customCharacters,
+      });
+      const player = ws.characters[ws.playerCharId];
+      setTravelMode(player?.track === "sect" || player?.track === "outlaw" ? "martial" : "regular");
+      commitWorldState(ws);
+      setSelectedLocationId(player?.locationId ?? null);
+      setActiveCityId(null);
+      setSeasonPreview(null);
+      setTravelNotice(null);
+      setManualCouncilOpen(false);
+      setMarketModalTab(null);
+      setDebateSummary(null);
+      setDuelSummary(null);
+      setBattleSummary(null);
+      setShowEndgameModal(false);
+      setShowRosterModal(false);
+      setMemoryGraphCharId(undefined);
+      setScreenMode("map");
+      viewportRef.current = null;
+      pentatonicSynth.startAmbient();
+    },
+    [bundle, commitWorldState]
+  );
+
+  const handleLoadWorld = useCallback(
+    (restored: WorldState) => {
+      commitWorldState(restored);
+      const player = restored.characters[restored.playerCharId];
+      setSelectedLocationId(player?.locationId ?? null);
+      setActiveCityId(null);
+      setManualCouncilOpen(false);
+      setMarketModalTab(null);
+      setDebateSummary(null);
+      setDuelSummary(null);
+      setBattleSummary(null);
+      setShowEndgameModal(Boolean(restored.endgameResult));
+      setShowRosterModal(false);
+      setMemoryGraphCharId(undefined);
+      setScreenMode("map");
+      setShowSaveLoad(false);
+      viewportRef.current = null;
+      pentatonicSynth.startAmbient();
+    },
+    [commitWorldState]
+  );
+
+  // Auto-open EndgameScrollModal when worldState.endgameResult is newly produced
+  const prevEndgameRef = useRef<boolean>(false);
+  useEffect(() => {
+    const hasEndgame = Boolean(worldState?.endgameResult);
+    if (hasEndgame && !prevEndgameRef.current) {
+      playCue("seal_stamp");
+      setShowEndgameModal(true);
+    }
+    prevEndgameRef.current = hasEndgame;
+  }, [worldState?.endgameResult]);
+
+  // Semi-realtime time loop (1x / 2x / 4x)
+  useEffect(() => {
+    if (!worldState || screenMode !== "map") return;
+    const dps = getDaysPerSecond(worldState.speed);
+    if (dps <= 0) return;
+    if (
+      worldState.pendingEvent ||
+      worldState.pendingInterception ||
+      worldState.pendingCouncil ||
+      manualCouncilOpen ||
+      marketModalTab !== null ||
+      worldState.pendingDebate ||
+      debateSummary !== null ||
+      worldState.pendingDuel ||
+      duelSummary !== null ||
+      memoryGraphCharId !== undefined ||
+      worldState.pendingBattle ||
+      battleSummary !== null ||
+      showEndgameModal ||
+      showRosterModal ||
+      worldState.pendingInheritance ||
+      worldState.endgameResult
+    ) {
+      return;
+    }
+
+    const intervalMs = Math.max(180, Math.round(1000 / dps));
+    const timer = setInterval(() => {
+      const cur = worldStateRef.current;
+      if (!cur || cur.speed === "paused") return;
+      const next = cloneWorld(cur);
+      const { ticked, caravanMsg } = runTickDayWithM2Hooks(next, cur.pendingCouncil);
+      if (!ticked) return;
+
+      commitWorldState(next);
+      if (caravanMsg) {
+        setTravelNotice(caravanMsg);
+      }
+      if (next.pendingEvent && !cur.pendingEvent) {
+        playCue("alert");
+      } else if (next.pendingInterception && !cur.pendingInterception) {
+        playCue("alert");
+      } else if (next.pendingDuel && !cur.pendingDuel) {
+        playCue("blade_clash");
+      } else if (next.pendingBattle && !cur.pendingBattle) {
+        playCue("war_drum");
+      } else if (next.autoPauseReason === "arrived_location") {
+        playCue("wood_clack");
+      }
+    }, intervalMs);
+
+    return () => clearInterval(timer);
+  }, [
+    worldState?.speed,
+    worldState?.pendingEvent,
+    worldState?.pendingInterception,
+    worldState?.pendingCouncil,
+    worldState?.pendingDebate,
+    worldState?.pendingDuel,
+    worldState?.pendingBattle,
+    worldState?.pendingInheritance,
+    worldState?.endgameResult,
+    manualCouncilOpen,
+    marketModalTab,
+    debateSummary,
+    duelSummary,
+    battleSummary,
+    showEndgameModal,
+    showRosterModal,
+    memoryGraphCharId,
+    screenMode,
+    runTickDayWithM2Hooks,
+    commitWorldState,
+  ]);
+
+  // Keyboard shortcuts: Space (pause/resume), 1/2/3/4 (speed)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!worldState || screenMode !== "map") return;
+      if (
+        showGazette ||
+        showSaveLoad ||
+        showRosterModal ||
+        manualCouncilOpen ||
+        marketModalTab !== null ||
+        debateSummary !== null ||
+        duelSummary !== null ||
+        battleSummary !== null ||
+        showEndgameModal ||
+        memoryGraphCharId !== undefined ||
+        worldState.pendingCouncil ||
+        worldState.pendingDebate ||
+        worldState.pendingDuel ||
+        worldState.pendingBattle ||
+        worldState.pendingInheritance ||
+        worldState.pendingEvent ||
+        worldState.pendingInterception
+      ) {
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        const cur = worldStateRef.current;
+        if (!cur) return;
+        const nextSpeed: GameSpeed = cur.speed === "paused" ? "1x" : "paused";
+        playCue("wood_clack");
+        commitWorldState({ ...cur, speed: nextSpeed, autoPauseReason: null });
+      } else if (e.key === "1") {
+        const cur = worldStateRef.current;
+        if (!cur) return;
+        playCue("wood_clack");
+        commitWorldState({ ...cur, speed: "1x", autoPauseReason: null });
+      } else if (e.key === "2") {
+        const cur = worldStateRef.current;
+        if (!cur) return;
+        playCue("wood_clack");
+        commitWorldState({ ...cur, speed: "2x", autoPauseReason: null });
+      } else if (e.key === "3" || e.key === "4") {
+        const cur = worldStateRef.current;
+        if (!cur) return;
+        playCue("wood_clack");
+        commitWorldState({ ...cur, speed: "4x", autoPauseReason: null });
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    worldState,
+    screenMode,
+    showGazette,
+    showSaveLoad,
+    showRosterModal,
+    manualCouncilOpen,
+    marketModalTab,
+    debateSummary,
+    duelSummary,
+    battleSummary,
+    showEndgameModal,
+    showRosterModal,
+    memoryGraphCharId,
+    commitWorldState,
+  ]);
+
+  // World Map 2D Canvas render loop
+  useEffect(() => {
+    if (!worldState || screenMode !== "map") return;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const frame = (ts: number) => {
+      const canvas = mapCanvasRef.current;
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(320, Math.floor(rect.width));
+        const h = Math.max(240, Math.floor(rect.height));
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+        }
+        if (!viewportRef.current) {
+          viewportRef.current = computeFittedViewport(
+            worldState.mapWidth,
+            worldState.mapHeight,
+            w,
+            h
+          );
+        }
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const dtSec = (ts - lastTs) / 1000;
+          lastTs = ts;
+          renderWorldMap(ctx, worldState, w, h, {
+            viewport: viewportRef.current,
+            hoveredLocationId,
+            selectedLocationId,
+            seasonOverride: seasonPreview ?? undefined,
+            timeSec: ts / 1000,
+            dtSec,
+            particles: mapParticlesRef.current,
+          });
+        }
+      }
+      rafId = requestAnimationFrame(frame);
+    };
+
+    rafId = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(rafId);
+  }, [worldState, screenMode, hoveredLocationId, selectedLocationId, seasonPreview]);
+
+  const handleMapPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    mapDragRef.current = {
+      dragging: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      startPanX: vp.panX,
+      startPanY: vp.panY,
+      moved: false,
+    };
+  };
+
+  const handleMapPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = mapCanvasRef.current;
+    const vp = viewportRef.current;
+    if (!canvas || !vp || !worldState) return;
+
+    if (mapDragRef.current.dragging) {
+      const dx = e.clientX - mapDragRef.current.startX;
+      const dy = e.clientY - mapDragRef.current.startY;
+      if (Math.hypot(dx, dy) > 5) {
+        mapDragRef.current.moved = true;
+      }
+      viewportRef.current = {
+        ...vp,
+        panX: mapDragRef.current.startPanX + dx,
+        panY: mapDragRef.current.startPanY + dy,
+      };
+      return;
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitTestWorldMap(worldState, vp, e.clientX - rect.left, e.clientY - rect.top);
+    setHoveredLocationId(hit?.kind === "location" ? hit.locationId : null);
+  };
+
+  const handleMapPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const wasMoved = mapDragRef.current.moved;
+    mapDragRef.current.dragging = false;
+    if (wasMoved || !worldState || !viewportRef.current || !mapCanvasRef.current) return;
+
+    const rect = mapCanvasRef.current.getBoundingClientRect();
+    const hit = hitTestWorldMap(
+      worldState,
+      viewportRef.current,
+      e.clientX - rect.left,
+      e.clientY - rect.top
+    );
+    if (hit?.kind === "location") {
+      playCue("wood_clack");
+      setSelectedLocationId(hit.locationId);
+      setTravelNotice(null);
+    } else if (hit?.kind === "squad") {
+      const sq = worldState.squads[hit.squadId];
+      if (sq) {
+        setTravelNotice(`前方行旅：${sq.name ?? sq.id}（目的地：${worldState.locations[sq.destinationId]?.name ?? sq.destinationId}）`);
+      }
+    }
+  };
+
+  const handleMapWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    const canvas = mapCanvasRef.current;
+    const vp = viewportRef.current;
+    if (!canvas || !vp) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.1 : 0.91;
+    const nextZoom = Math.max(0.45, Math.min(2.4, vp.zoom * factor));
+    const ratio = nextZoom / vp.zoom;
+    viewportRef.current = {
+      zoom: nextZoom,
+      panX: mx - (mx - vp.panX) * ratio,
+      panY: my - (my - vp.panY) * ratio,
+    };
+  };
+
+  const handleTravelTo = useCallback(
+    (destId: string) => {
+      const cur = worldStateRef.current;
+      if (!cur) return;
+      const next = cloneWorld(cur);
+      const res = startPlayerTravel(next, destId, travelMode);
+      if (!res) {
+        playCue("alert");
+        setTravelNotice(
+          travelMode === "regular"
+            ? "官道受关津阻隔或河冰未合，暂无法通行！可改切「密径」或待冬日踏冰。"
+            : "暂无可达路径。"
+        );
+        return;
+      }
+      playCue("wood_clack");
+      next.speed = "2x";
+      const destName = next.locations[destId]?.name ?? destId;
+      commitWorldState(next);
+      setTravelNotice(
+        res.usedWinterIce
+          ? `已踏冰渡河启程前往「${destName}」。`
+          : res.usedTrail
+          ? `已循山野密径潜行前往「${destName}」。`
+          : `已沿官道启程前往「${destName}」。`
+      );
+    },
+    [travelMode, commitWorldState]
+  );
+
+  const handleEnterLocation = useCallback(
+    (locationId: string) => {
+      playCue("seal_stamp");
+      const cur = worldStateRef.current;
+      if (cur) {
+        commitWorldState({ ...cur, speed: "paused", autoPauseReason: "entered_location" });
+      }
+      setActiveCityId(locationId);
+      setScreenMode("city");
+    },
+    [commitWorldState]
+  );
+
+  const handleOpenCouncilModal = useCallback(() => {
+    const cur = worldStateRef.current;
+    if (cur) {
+      const next = cloneWorld(cur);
+      const res = openCouncil(next, next.playerCharId, undefined, defaultNarrativeProvider);
+      if (res.ok) {
+        playCue("seal_stamp");
+        commitWorldState(next);
+      }
+    }
+    setManualCouncilOpen(true);
+  }, [commitWorldState]);
+
+  const handleLaunchBattle = useCallback(
+    (locationId: string, isSiege: boolean) => {
+      const cur = worldStateRef.current;
+      if (!cur) return;
+      const next = cloneWorld(cur);
+      const player = next.characters[next.playerCharId];
+      const loc = next.locations[locationId];
+      if (!loc) return;
+      const allOrgIds = Object.keys(next.organizations);
+      const attackerOrgId = player?.orgId ?? allOrgIds[0] ?? "";
+      const defenderOrgId =
+        loc.ownerOrgId ??
+        allOrgIds.find((id) => id !== attackerOrgId) ??
+        attackerOrgId;
+      startBattle(
+        next,
+        {
+          attackerOrgId,
+          defenderOrgId,
+          locationId,
+          isSiege,
+          attackerCharId: next.playerCharId,
+          defenderCharId: loc.rulerCharId ?? undefined,
+        },
+        null,
+        undefined,
+        defaultNarrativeProvider
+      );
+      playCue("war_drum");
+      commitWorldState(next);
+    },
+    [commitWorldState]
+  );
+
+  const handleOpenEndgameScroll = useCallback(() => {
+    const cur = worldStateRef.current;
+    if (cur && !cur.endgameResult) {
+      const next = cloneWorld(cur);
+      const evalRes = evaluateCareerEndgame(next);
+      if (evalRes.achieved && evalRes.bestTrack) {
+        triggerCareerEndgame(next, evalRes.bestTrack, defaultNarrativeProvider, {
+          actorId: evalRes.championCharId,
+          endingKey: evalRes.endingKey ?? undefined,
+          endingTitle: evalRes.endingTitle ?? undefined,
+        });
+        playCue("seal_stamp");
+        commitWorldState(next);
+      }
+    }
+    setShowEndgameModal(true);
+  }, [commitWorldState]);
+
+  const activeCityLocation =
+    worldState && activeCityId ? worldState.locations[activeCityId] : undefined;
+
+  return (
+    <div
+      className="ir-app-shell"
+      data-ready={appReady ? "true" : "false"}
+      data-screen={screenMode}
+    >
+      {screenMode === "title" || !worldState ? (
+        <TitleWorkshop
+          packs={packs}
+          selectedPackId={selectedPackId}
+          bundle={bundle}
+          customCharacters={customCharacters}
+          loadingPack={loadingPack}
+          packError={packError}
+          onSelectPack={handleSelectPack}
+          onRefreshPacks={async () => {
+            await loadPackList();
+            await loadPackContent(selectedPackId);
+          }}
+          onSaveCustomCharacters={handleSaveCustomCharacters}
+          onOpenSaveLoad={() => setShowSaveLoad(true)}
+          onStartCampaign={handleStartCampaign}
+        />
+      ) : screenMode === "city" && activeCityLocation ? (
+        <CityScrollView
+          state={worldState}
+          location={activeCityLocation}
+          simHooks={simHooks}
+          seasonOverride={seasonPreview}
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            const msg = updater(next);
+            commitWorldState(next);
+            if (msg) setTravelNotice(msg);
+          }}
+          onAdvanceOneDay={() => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            const { caravanMsg } = runTickDayWithM2Hooks(next, cur.pendingCouncil);
+            commitWorldState(next);
+            if (caravanMsg) setTravelNotice(caravanMsg);
+          }}
+          onOpenCouncil={handleOpenCouncilModal}
+          onOpenMarketModal={(tab = "trade") => setMarketModalTab(tab)}
+          onOpenMemoryGraph={(charId) => setMemoryGraphCharId(charId ?? null)}
+          onLaunchBattle={handleLaunchBattle}
+          onOpenSaveLoad={() => setShowSaveLoad(true)}
+          onOpenFullGazette={() => setShowGazette(true)}
+          onExitCity={() => {
+            playCue("wood_clack");
+            setScreenMode("map");
+          }}
+        />
+      ) : (
+        <>
+          <MapHUD
+            state={worldState}
+            selectedLocationId={selectedLocationId}
+            travelMode={travelMode}
+            seasonPreview={seasonPreview}
+            travelNotice={travelNotice}
+            onSetSpeed={(sp) => {
+              const cur = worldStateRef.current;
+              if (cur) commitWorldState({ ...cur, speed: sp, autoPauseReason: null });
+            }}
+            onStepDay={() => {
+              const cur = worldStateRef.current;
+              if (!cur) return;
+              const next = cloneWorld(cur);
+              const { caravanMsg } = runTickDayWithM2Hooks(next, cur.pendingCouncil);
+              commitWorldState(next);
+              if (caravanMsg) setTravelNotice(caravanMsg);
+            }}
+            onSetTravelMode={setTravelMode}
+            onSetSeasonPreview={setSeasonPreview}
+            onTravelTo={handleTravelTo}
+            onEnterLocation={handleEnterLocation}
+            onLaunchBattle={handleLaunchBattle}
+            onResolveInterception={(action) => {
+              const cur = worldStateRef.current;
+              if (!cur) return;
+              const next = cloneWorld(cur);
+              const res = resolveInterception(next, action, simHooks);
+              playCue(
+                res.outcome === "win" ||
+                  res.outcome === "assisted" ||
+                  res.outcome === "duel_started"
+                  ? "blade_clash"
+                  : "wood_clack"
+              );
+              commitWorldState(next);
+              setTravelNotice(res.detail);
+            }}
+            onOpenGazette={() => setShowGazette(true)}
+            onOpenCouncil={handleOpenCouncilModal}
+            onOpenMarket={() => setMarketModalTab("trade")}
+            onOpenMemoryGraph={(charId) => setMemoryGraphCharId(charId ?? null)}
+            onOpenEndgameScroll={handleOpenEndgameScroll}
+            onOpenSaveLoad={() => setShowSaveLoad(true)}
+            showRosterModal={showRosterModal}
+            onSetShowRosterModal={setShowRosterModal}
+            onCloseLocationInspector={() => setSelectedLocationId(null)}
+            onReturnTitle={() => {
+              pentatonicSynth.stopAmbient();
+              setShowRosterModal(false);
+              setScreenMode("title");
+            }}
+          />
+
+          <main className="ir-map-stage">
+            <canvas
+              ref={mapCanvasRef}
+              className="ir-map-canvas"
+              onPointerDown={handleMapPointerDown}
+              onPointerMove={handleMapPointerMove}
+              onPointerUp={handleMapPointerUp}
+              onDoubleClick={() => {
+                if (!selectedLocationId || !worldState) return;
+                const pLoc = worldState.characters[worldState.playerCharId]?.locationId;
+                if (pLoc === selectedLocationId) {
+                  handleEnterLocation(selectedLocationId);
+                } else {
+                  handleTravelTo(selectedLocationId);
+                }
+              }}
+              onWheel={handleMapWheel}
+              data-testid="world-map-canvas"
+            />
+          </main>
+        </>
+      )}
+
+      {worldState && (worldState.pendingCouncil || manualCouncilOpen) && (
+        <CouncilModal
+          state={worldState}
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            const msg = updater(next);
+            commitWorldState(next);
+            if (msg) setTravelNotice(msg);
+          }}
+          onClose={() => setManualCouncilOpen(false)}
+        />
+      )}
+
+      {worldState && marketModalTab !== null && (
+        <MarketModal
+          state={worldState}
+          simHooks={simHooks}
+          initialTab={marketModalTab}
+          initialLocationId={
+            screenMode === "city" && activeCityLocation
+              ? activeCityLocation.id
+              : worldState.characters[worldState.playerCharId]?.locationId
+          }
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            const msg = updater(next);
+            commitWorldState(next);
+            if (msg) setTravelNotice(msg);
+          }}
+          onClose={() => setMarketModalTab(null)}
+        />
+      )}
+
+      {worldState && (worldState.pendingDebate || debateSummary) && (
+        <RhetoricModal
+          state={worldState}
+          simHooks={simHooks}
+          outcomeSummary={debateSummary}
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            const { notice, outcome } = updater(next);
+            commitWorldState(next);
+            if (notice) setTravelNotice(notice);
+            if (outcome !== undefined) setDebateSummary(outcome);
+          }}
+          onDismissSummary={() => setDebateSummary(null)}
+        />
+      )}
+
+      {worldState && (worldState.pendingBattle || battleSummary) && (
+        <BattleView
+          state={worldState}
+          simHooks={simHooks}
+          outcomeSummary={battleSummary}
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            const { notice, outcome } = updater(next);
+            if (!next.pendingBattle && !next.endgameResult) {
+              const evalRes = evaluateCareerEndgame(next);
+              if (evalRes.achieved && evalRes.bestTrack) {
+                triggerCareerEndgame(next, evalRes.bestTrack, defaultNarrativeProvider, {
+                  actorId: evalRes.championCharId,
+                  endingKey: evalRes.endingKey ?? undefined,
+                  endingTitle: evalRes.endingTitle ?? undefined,
+                });
+              }
+            }
+            commitWorldState(next);
+            if (notice) setTravelNotice(notice);
+            if (outcome !== undefined) setBattleSummary(outcome);
+          }}
+          onDismissSummary={() => setBattleSummary(null)}
+        />
+      )}
+
+      {worldState && (worldState.pendingDuel || duelSummary) && (
+        <DuelView
+          state={worldState}
+          simHooks={simHooks}
+          outcomeSummary={duelSummary}
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const hadDuel = Boolean(cur.pendingDuel);
+            const next = cloneWorld(cur);
+            const { notice, outcome } = updater(next);
+            let syncMsg: string | null = null;
+            let clearDuelSummary = false;
+            if (hadDuel && !next.pendingDuel && getActiveBattle(next)) {
+              const syncRes = syncBattleDuelCutIn(
+                next,
+                outcome ?? undefined,
+                undefined,
+                defaultNarrativeProvider
+              );
+              syncMsg = syncRes.message;
+              clearDuelSummary = true;
+            }
+            commitWorldState(next);
+            if (clearDuelSummary) {
+              setTravelNotice(syncMsg);
+              setDuelSummary(null);
+            } else {
+              if (notice) setTravelNotice(notice);
+              if (outcome !== undefined) setDuelSummary(outcome);
+            }
+            const pLoc = next.characters[next.playerCharId]?.locationId;
+            if (pLoc && screenMode === "city" && pLoc !== activeCityId) {
+              setActiveCityId(pLoc);
+              setSelectedLocationId(pLoc);
+            }
+          }}
+          onDismissSummary={() => setDuelSummary(null)}
+        />
+      )}
+
+      {worldState && showEndgameModal && worldState.endgameResult && (
+        <EndgameScrollModal
+          state={worldState}
+          onClose={() => setShowEndgameModal(false)}
+          onReturnTitle={() => {
+            setShowEndgameModal(false);
+            pentatonicSynth.stopAmbient();
+            setScreenMode("title");
+          }}
+        />
+      )}
+
+      {worldState && worldState.pendingInheritance && (
+        <InheritanceModal
+          state={worldState}
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            const { notice } = updater(next);
+            commitWorldState(next);
+            if (notice) setTravelNotice(notice);
+            const succLoc = next.characters[next.playerCharId]?.locationId;
+            if (succLoc) {
+              setSelectedLocationId(succLoc);
+              setActiveCityId(null);
+              setScreenMode("map");
+            }
+          }}
+        />
+      )}
+
+      {worldState && memoryGraphCharId !== undefined && (
+        <MemoryGraphModal
+          state={worldState}
+          initialCharId={memoryGraphCharId ?? undefined}
+          onClose={() => setMemoryGraphCharId(undefined)}
+        />
+      )}
+
+      {worldState && worldState.pendingEvent && (
+        <EventDialogModal
+          state={worldState}
+          onSelectChoice={(choiceIdx) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            submitChoice(next, choiceIdx, simHooks, defaultNarrativeProvider);
+            commitWorldState(next);
+          }}
+        />
+      )}
+
+      {worldState && showGazette && (
+        <GazetteModal state={worldState} onClose={() => setShowGazette(false)} />
+      )}
+
+      {showSaveLoad && (
+        <SaveLoadModal
+          state={worldState}
+          availablePacks={packs}
+          onLoadWorld={handleLoadWorld}
+          onClose={() => setShowSaveLoad(false)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default App;

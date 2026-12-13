@@ -1,0 +1,247 @@
+{
+  "innerArts": [
+    {
+      "id": "mod_ia_songfeng",
+      "name": "松风心法",
+      "qiRegen": 2,
+      "maxQiBonus": 3,
+      "passive": "stance_master",
+      "description": "青风剑派入门吐纳心法，灵动清逸。",
+      "tier": 2
+    },
+    {
+      "id": "mod_ia_tiebi",
+      "name": "铁壁固气功",
+      "qiRegen": 2,
+      "maxQiBonus": 2,
+      "passive": "bati",
+      "description": "稳固下盘免疫击退的内家硬功。",
+      "tier": 2
+    }
+  ],
+  "martialCards": [
+    {
+      "id": "mod_mc_slash",
+      "name": "青风直劈",
+      "apCost": 1,
+      "qiCost": 0,
+      "stance": "pojun",
+      "range": 1,
+      "damage": 18,
+      "knockback": 0,
+      "effect": "none",
+      "description": "刚猛直线剑劈。",
+      "tier": 1
+    },
+    {
+      "id": "mod_mc_dash",
+      "name": "踏雪穿云",
+      "apCost": 1,
+      "qiCost": 1,
+      "stance": "lingshe",
+      "range": 2,
+      "damage": 22,
+      "knockback": 0,
+      "effect": "dash",
+      "description": "掠步突进二格出剑。",
+      "tier": 1
+    },
+    {
+      "id": "mod_mc_kick",
+      "name": "震岩掌",
+      "apCost": 1,
+      "qiCost": 1,
+      "stance": "pojun",
+      "range": 1,
+      "damage": 16,
+      "knockback": 1,
+      "effect": "knockback",
+      "description": "震退敌手一格。",
+      "tier": 2
+    },
+    {
+      "id": "mod_mc_ranged",
+      "name": "飞叶袖箭",
+      "apCost": 1,
+      "qiCost": 0,
+      "stance": "lingshe",
+      "range": 3,
+      "damage": 14,
+      "knockback": 0,
+      "effect": "ranged",
+      "description": "远程牵制暗器。",
+      "tier": 1
+    },
+    {
+      "id": "mod_mc_guard",
+      "name": "松涛护体",
+      "apCost": 1,
+      "qiCost": 0,
+      "stance": "xuanwu",
+      "range": 1,
+      "damage": 10,
+      "knockback": 0,
+      "effect": "guard_15",
+      "description": "守势格挡立盾十五。",
+      "tier": 1
+    },
+    {
+      "id": "mod_mc_heal",
+      "name": "回春吐纳",
+      "apCost": 1,
+      "qiCost": 1,
+      "stance": "xuanwu",
+      "range": 0,
+      "damage": 0,
+      "knockback": 0,
+      "effect": "heal_20",
+      "description": "调息止血回复二十点气血。",
+      "tier": 1
+    }
+  ],
+  "troopTypes": [
+    {
+      "id": "sword_shield",
+      "name": "刀盾步兵",
+      "attack": 24,
+      "defense": 34,
+      "speed": 2,
+      "range": 1,
+      "upkeep": 2,
+      "strongAgainst": ["crossbow"],
+      "weakAgainst": ["heavy_cavalry"],
+      "canOperateRam": true,
+      "description": "重盾步兵"
+    },
+    {
+      "id": "halberd",
+      "name": "钩镰长枪",
+      "attack": 28,
+      "defense": 26,
+      "speed": 2,
+      "range": 1,
+      "upkeep": 2,
+      "strongAgainst": ["heavy_cavalry", "dead_squad"],
+      "weakAgainst": ["crossbow"],
+      "canDeployLadder": true,
+      "description": "克制铁骑与死士"
+    },
+    {
+      "id": "crossbow",
+      "name": "劲弩营",
+      "attack": 30,
+      "defense": 14,
+      "speed": 2,
+      "range": 3,
+      "upkeep": 3,
+      "strongAgainst": ["halberd", "dead_squad"],
+      "weakAgainst": ["sword_shield", "heavy_cavalry"],
+      "description": "远程强弩"
+    },
+    {
+      "id": "heavy_cavalry",
+      "name": "重甲铁骑",
+      "attack": 38,
+      "defense": 24,
+      "speed": 4,
+      "range": 1,
+      "upkeep": 5,
+      "strongAgainst": ["sword_shield", "crossbow"],
+      "weakAgainst": ["halberd"],
+      "description": "平原重骑"
+    },
+    {
+      "id": "dead_squad",
+      "name": "夜行死士",
+      "attack": 32,
+      "defense": 16,
+      "speed": 3,
+      "range": 1,
+      "upkeep": 4,
+      "strongAgainst": ["crossbow"],
+      "weakAgainst": ["halberd", "sword_shield"],
+      "canScaleWalls": true,
+      "description": "登城奇兵"
+    }
+  ],
+  "stratagems": [
+    {
+      "id": "mod_strat_fire",
+      "name": "顺风纵火",
+      "cost": 20,
+      "effect": "ignite_wind",
+      "description": "借风火攻"
+    }
+  ],
+  "items": [
+    {
+      "id": "mod_item_sword",
+      "name": "松风青钢剑",
+      "kind": "weapon",
+      "basePrice": 280,
+      "tier": 2,
+      "statBonus": { "martial": 5 },
+      "artBonus": { "combat": 1 },
+      "description": "青风剑阁名剑"
+    },
+    {
+      "id": "mod_item_tea",
+      "name": "蒙顶云雾茶",
+      "kind": "specialty",
+      "basePrice": 50,
+      "tier": 1,
+      "affinityValue": 14,
+      "description": "蜀中名茶"
+    },
+    {
+      "id": "mod_item_silk",
+      "name": "吴越云绫",
+      "kind": "specialty",
+      "basePrice": 75,
+      "tier": 2,
+      "affinityValue": 16,
+      "description": "江南细绫"
+    },
+    {
+      "id": "mod_item_wine",
+      "name": "巴蜀剑南烧",
+      "kind": "gift",
+      "basePrice": 40,
+      "tier": 1,
+      "affinityValue": 12,
+      "description": "江湖烈酒"
+    },
+    {
+      "id": "mod_item_manual",
+      "name": "松风剑谱",
+      "kind": "manual",
+      "basePrice": 420,
+      "tier": 2,
+      "grantsCardId": "mod_mc_kick",
+      "description": "青风传世剑诀"
+    }
+  ],
+  "traits": [
+    {
+      "id": "mod_trait_hero",
+      "name": "松风剑意",
+      "category": "blessing",
+      "statMods": { "martial": 4 },
+      "description": "模组奇侠本命特质"
+    },
+    {
+      "id": "scar_face",
+      "name": "刀疤威慑",
+      "category": "scar",
+      "statMods": { "martial": 3, "charm": -3 },
+      "description": "历战留痕"
+    },
+    {
+      "id": "broken_arm",
+      "name": "断臂余威",
+      "category": "impairment",
+      "statMods": { "martial": -6, "command": 4 },
+      "description": "断臂后愈发沉稳"
+    }
+  ]
+}

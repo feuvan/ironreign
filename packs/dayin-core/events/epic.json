@@ -1,0 +1,2556 @@
+{
+  "events": [
+    {
+      "id": "evt_epic_crack_opening",
+      "title": "苍天既裂 · 九州序幕",
+      "category": "epic",
+      "once": true,
+      "priority": 100,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "year_gte",
+            "year": 1126
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "flag_is",
+              "flag": "epic_opening_seen",
+              "value": true
+            }
+          }
+        ]
+      },
+      "scopes": {
+        "witness": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "intellect",
+                "value": 75
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "capital": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "imperial_capital"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "set_flag",
+          "flag": "epic_opening_seen",
+          "value": true
+        },
+        {
+          "op": "dialogue",
+          "speakerRef": "$witness",
+          "templateKey": "epic.crack_opening.line1"
+        },
+        {
+          "op": "dialogue",
+          "speakerRef": "$witness",
+          "templateKey": "epic.crack_opening.line2"
+        },
+        {
+          "op": "choice",
+          "prompt": "乱世将启，阁下欲立何志以行九州？",
+          "options": [
+            {
+              "id": "opt_court_oath",
+              "textKey": "epic.choice.court_oath",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "command",
+                  "delta": 3
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 300
+                },
+                {
+                  "op": "set_var",
+                  "name": "player_ambition",
+                  "value": "court"
+                }
+              ]
+            },
+            {
+              "id": "opt_jianghu_roam",
+              "textKey": "epic.choice.jianghu_roam",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "martial",
+                  "delta": 3
+                },
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_elixir_yaowang"
+                },
+                {
+                  "op": "set_var",
+                  "name": "player_ambition",
+                  "value": "sect"
+                }
+              ]
+            },
+            {
+              "id": "opt_merchant_path",
+              "textKey": "epic.choice.merchant_path",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 800
+                },
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_tea_longjing"
+                },
+                {
+                  "op": "set_var",
+                  "name": "player_ambition",
+                  "value": "merchant"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "op": "emit_rumor",
+          "category": "politics",
+          "templateKey": "epic.rumor.crack_opening",
+          "locationRef": "$capital"
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_winter_river_freeze",
+      "title": "大河冰封 · 踏冰奇袭",
+      "category": "epic",
+      "once": true,
+      "priority": 80,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "season_in",
+            "seasons": [
+              "winter"
+            ]
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "flag_is",
+              "flag": "winter_ice_announced",
+              "value": true
+            }
+          }
+        ]
+      },
+      "scopes": {
+        "commander": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 80
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "set_flag",
+          "flag": "winter_ice_announced",
+          "value": true
+        },
+        {
+          "op": "dialogue",
+          "speakerRef": "$commander",
+          "templateKey": "epic.winter_ice.line1"
+        },
+        {
+          "op": "dialogue",
+          "speakerRef": "$commander",
+          "templateKey": "epic.winter_ice.line2"
+        },
+        {
+          "op": "emit_rumor",
+          "category": "war",
+          "templateKey": "epic.rumor.winter_ice"
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_lost_manual_rumor",
+      "title": "奇光现世 · 秘籍残卷",
+      "category": "epic",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 65,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "martial",
+            "value": 60
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "scopes": {
+        "rival": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 70
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$rival",
+          "templateKey": "epic.manual_rumor.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "闻讯前去查探，却见已有武林高手守候石碑之前。",
+          "options": [
+            {
+              "id": "opt_seek_manual",
+              "textKey": "epic.manual_rumor.choice.seek",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$rival",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.manual_rumor.won"
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_qingcheng_huajian"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 3
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.manual_rumor.lost"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -15
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_ignore_manual",
+              "textKey": "epic.manual_rumor.choice.ignore",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_seal_ch1_rumor",
+      "title": "传国玉玺 · 卷一：幽驿密闻",
+      "category": "epic",
+      "once": true,
+      "priority": 85,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "flag_is",
+            "flag": "epic_opening_seen",
+            "value": true
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "var_cmp",
+              "name": "seal_chain_stage",
+              "cmp": "gte",
+              "value": 1
+            }
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.4
+          }
+        ]
+      },
+      "scopes": {
+        "informant": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "art_gte",
+                "art": "rhetoric",
+                "value": 2
+              }
+            ]
+          },
+          "sortBy": "intellect",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "ancientCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "ancient_capital"
+              },
+              {
+                "op": "location_tag",
+                "tag": "imperial_capital"
+              },
+              {
+                "op": "location_tag",
+                "tag": "scholar_hub"
+              }
+            ]
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$informant",
+          "templateKey": "epic.seal_ch1.line1",
+          "params": {
+            "location": "$ancientCity"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "传说大胤散落的那角传国残玉玺重现尘寰，可要深究？",
+          "options": [
+            {
+              "id": "opt_seal_investigate",
+              "textKey": "epic.seal_ch1.choice.buy",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -250
+                },
+                {
+                  "op": "set_var",
+                  "name": "seal_chain_stage",
+                  "value": 1
+                },
+                {
+                  "op": "set_flag",
+                  "flag": "seal_clue_bought",
+                  "value": true
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$informant",
+                  "delta": 12
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "epic.seal_ch1.rumor",
+                  "locationRef": "$ancientCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_seal_steal_clue",
+              "textKey": "epic.seal_ch1.choice.stealth",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "stealth",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "seal_chain_stage",
+                  "value": 1
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "stealth",
+                  "delta": 1
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "epic.seal_ch1.rumor",
+                  "locationRef": "$ancientCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_seal_ch2_scholar",
+      "title": "传国玉玺 · 卷二：金石考辨",
+      "category": "epic",
+      "once": true,
+      "priority": 86,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "seal_chain_stage",
+            "cmp": "eq",
+            "value": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.45
+          }
+        ]
+      },
+      "scopes": {
+        "antiquarian": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "intellect",
+                "value": 75
+              }
+            ]
+          },
+          "sortBy": "politics",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "scholarLoc": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "scholar_hub"
+              },
+              {
+                "op": "location_tag",
+                "tag": "central"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$antiquarian",
+          "templateKey": "epic.seal_ch2.line1",
+          "params": {
+            "location": "$scholarLoc"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "古篆螭纽图谱真伪难辨，须藉硕学名士方能定位藏玺之所。",
+          "options": [
+            {
+              "id": "opt_seal_debate_verify",
+              "textKey": "epic.seal_ch2.choice.debate",
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$antiquarian",
+                  "topicKey": "epic_seal_verification",
+                  "stakes": "玉玺真伪",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$antiquarian",
+                      "templateKey": "epic.seal_ch2.win"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "seal_chain_stage",
+                      "value": 2
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "seal_authenticated",
+                      "value": true
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "politics",
+                      "delta": 3
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$antiquarian",
+                      "to": "player",
+                      "type": "mentored",
+                      "weight": 40,
+                      "noteKey": "mem.seal_scholar"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.seal_ch2.lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "seal_chain_stage",
+                      "value": 2
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -150
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_seal_quiet_survey",
+              "textKey": "epic.seal_ch2.choice.survey",
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "seal_chain_stage",
+                  "value": 2
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_seal_ch3_climax",
+      "title": "传国玉玺 · 卷三：雄关夺玺",
+      "category": "epic",
+      "once": true,
+      "priority": 88,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "seal_chain_stage",
+            "cmp": "eq",
+            "value": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.5
+          }
+        ]
+      },
+      "scopes": {
+        "sealGuardian": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "rank_gte",
+                "rank": 2
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 70
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "palacePass": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "imperial_capital"
+              },
+              {
+                "op": "location_tag",
+                "tag": "pass"
+              },
+              {
+                "op": "location_tag",
+                "tag": "chokepoint"
+              }
+            ]
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "guardianOrg": {
+          "target": "org",
+          "filter": {
+            "op": "track_is",
+            "track": "court"
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$sealGuardian",
+          "templateKey": "epic.seal_ch3.line1",
+          "params": {
+            "location": "$palacePass"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "传国残玉玺就藏于重兵把守的禁地之内，抉择在此一举！",
+          "options": [
+            {
+              "id": "opt_seal_duel_guardian",
+              "textKey": "epic.seal_ch3.choice.duel",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$sealGuardian",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.seal_ch3.win",
+                      "params": {
+                        "location": "$palacePass"
+                      }
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "seal_chain_stage",
+                      "value": 3
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_yu_ding"
+                    },
+                    {
+                      "op": "add_trait",
+                      "target": "player",
+                      "trait": "iron_will"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 5
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "epic.seal_ch3.rumor",
+                      "locationRef": "$palacePass",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.seal_ch3.lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "seal_chain_stage",
+                      "value": 3
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -15
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_seal_siege_palace",
+              "textKey": "epic.seal_ch3.choice.siege",
+              "condition": {
+                "op": "rank_gte",
+                "target": "player",
+                "rank": 2
+              },
+              "effects": [
+                {
+                  "op": "start_battle",
+                  "attackerOrgRef": "player_org",
+                  "defenderOrgRef": "$guardianOrg",
+                  "locationRef": "$palacePass",
+                  "isSiege": true,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.seal_ch3.win",
+                      "params": {
+                        "location": "$palacePass"
+                      }
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "seal_chain_stage",
+                      "value": 3
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_yu_ding"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 5
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "epic.seal_ch3.rumor",
+                      "locationRef": "$palacePass",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.seal_ch3.lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "seal_chain_stage",
+                      "value": 3
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -18
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_sword_ch1_smith",
+      "title": "名剑秘籍 · 卷一：霜刃寻主",
+      "category": "epic",
+      "once": true,
+      "priority": 82,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "martial",
+            "value": 55
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "var_cmp",
+              "name": "sword_chain_stage",
+              "cmp": "gte",
+              "value": 1
+            }
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "wanderingMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 75
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "smithyCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "smithy"
+              },
+              {
+                "op": "location_tag",
+                "tag": "sect"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$wanderingMaster",
+          "templateKey": "epic.sword_ch1.line1",
+          "params": {
+            "location": "$smithyCity"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "剑气隐现炉火之间，名师在前，欲何以应之？",
+          "options": [
+            {
+              "id": "opt_sword_accept_trial",
+              "textKey": "epic.sword_ch1.choice.trial",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$wanderingMaster",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$wanderingMaster",
+                      "templateKey": "epic.sword_ch1.win"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "sword_chain_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_jian_qingfeng"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 3
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$wanderingMaster",
+                      "to": "player",
+                      "type": "mentored",
+                      "weight": 35,
+                      "noteKey": "mem.sword_trial"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$wanderingMaster",
+                      "templateKey": "epic.sword_ch1.lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "sword_chain_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -10
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_sword_offer_wine",
+              "textKey": "epic.sword_ch1.choice.wine",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -120
+                },
+                {
+                  "op": "set_var",
+                  "name": "sword_chain_stage",
+                  "value": 1
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$wanderingMaster",
+                  "delta": 15
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_sword_ch2_sect_trial",
+      "title": "名剑秘籍 · 卷二：剑阁试招",
+      "category": "epic",
+      "once": true,
+      "priority": 83,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "sword_chain_stage",
+            "cmp": "eq",
+            "value": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.45
+          }
+        ]
+      },
+      "scopes": {
+        "sectElder": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "sect"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 78
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "sectLoc": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "sect"
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$sectElder",
+          "templateKey": "epic.sword_ch2.line1",
+          "params": {
+            "location": "$sectLoc"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "古剑悬于剑庐梁上，名宿静待来者以武印心。",
+          "options": [
+            {
+              "id": "opt_sword_cliff_spar",
+              "textKey": "epic.sword_ch2.choice.spar",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$sectElder",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$sectElder",
+                      "templateKey": "epic.sword_ch2.win"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "sword_chain_stage",
+                      "value": 2
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_yuyin_jian"
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_jian_longyuan"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "epic.sword_ch2.rumor",
+                      "locationRef": "$sectLoc",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$sectElder",
+                      "templateKey": "epic.sword_ch2.lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "sword_chain_stage",
+                      "value": 2
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_yuyin_jian"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -12
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_sword_inscribe",
+              "textKey": "epic.sword_ch2.choice.inscribe",
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "sword_chain_stage",
+                  "value": 2
+                },
+                {
+                  "op": "grant_card",
+                  "target": "player",
+                  "cardId": "mc_yuyin_jian"
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_sword_ch3_yijin",
+      "title": "名剑秘籍 · 卷三：洗髓归真",
+      "category": "epic",
+      "once": true,
+      "priority": 85,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "sword_chain_stage",
+            "cmp": "eq",
+            "value": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.5
+          }
+        ]
+      },
+      "scopes": {
+        "grandmaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 82
+              }
+            ]
+          },
+          "sortBy": "age",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$grandmaster",
+          "templateKey": "epic.sword_ch3.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "剑道圆满之时，洗髓古经真意已在胸中隐然呼应。",
+          "options": [
+            {
+              "id": "opt_sword_enlighten",
+              "textKey": "epic.sword_ch3.choice.enlighten",
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "sword_chain_stage",
+                  "value": 3
+                },
+                {
+                  "op": "grant_inner_art",
+                  "target": "player",
+                  "innerArtId": "ia_yijin"
+                },
+                {
+                  "op": "grant_card",
+                  "target": "player",
+                  "cardId": "mc_taiyue_zhenshan"
+                },
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_pu_yijin"
+                },
+                {
+                  "op": "add_trait",
+                  "target": "player",
+                  "trait": "sect_prodigy"
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "martial",
+                  "delta": 5
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "epic.sword_ch3.rumor",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_sword_share_manual",
+              "textKey": "epic.sword_ch3.choice.share",
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "sword_chain_stage",
+                  "value": 3
+                },
+                {
+                  "op": "grant_inner_art",
+                  "target": "player",
+                  "innerArtId": "ia_yijin"
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$grandmaster",
+                  "delta": 25
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 4
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "epic.sword_ch3.rumor",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_twin_ch1_crossroads",
+      "title": "乱世双雄 · 卷一：雪夜逢侠",
+      "category": "epic",
+      "once": true,
+      "priority": 81,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "flag_is",
+            "flag": "epic_opening_seen",
+            "value": true
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "var_cmp",
+              "name": "twin_heroes_stage",
+              "cmp": "gte",
+              "value": 1
+            }
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "fatedHero": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 72
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$fatedHero",
+          "templateKey": "epic.twin_ch1.line1"
+        },
+        {
+          "op": "choice",
+          "prompt": "风雪古亭之中，这位雄姿英发的人物正处于落魄危境。",
+          "options": [
+            {
+              "id": "opt_twin_rescue",
+              "textKey": "epic.twin_ch1.choice.rescue",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -200
+                },
+                {
+                  "op": "set_var",
+                  "name": "twin_heroes_stage",
+                  "value": 1
+                },
+                {
+                  "op": "set_flag",
+                  "flag": "twin_bond_allied",
+                  "value": true
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$fatedHero",
+                  "delta": 25
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$fatedHero",
+                  "to": "player",
+                  "type": "saved_life",
+                  "weight": 50,
+                  "noteKey": "mem.twin_rescue"
+                }
+              ]
+            },
+            {
+              "id": "opt_twin_clash",
+              "textKey": "epic.twin_ch1.choice.clash",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$fatedHero",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$fatedHero",
+                      "templateKey": "epic.twin_ch1.clash_win"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "twin_heroes_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "twin_bond_rival",
+                      "value": true
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$fatedHero",
+                      "to": "player",
+                      "type": "betrayal",
+                      "weight": 40,
+                      "noteKey": "mem.twin_rivalry"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$fatedHero",
+                      "templateKey": "epic.twin_ch1.clash_lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "twin_heroes_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "twin_bond_rival",
+                      "value": true
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -12
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$fatedHero",
+                      "to": "player",
+                      "type": "crippled",
+                      "weight": 35,
+                      "noteKey": "mem.twin_rivalry"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_twin_ch2_recognition",
+      "title": "乱世双雄 · 卷二：重逢旧人",
+      "category": "epic",
+      "once": true,
+      "priority": 84,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "twin_heroes_stage",
+            "cmp": "eq",
+            "value": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.45
+          }
+        ]
+      },
+      "scopes": {
+        "fatedCounterpart": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "saved_life",
+                    "minWeight": 30
+                  },
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "betrayal",
+                    "minWeight": 30
+                  },
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "crippled",
+                    "minWeight": 25
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "crossroadCity": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "walled_city"
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$fatedCounterpart",
+          "templateKey": "epic.twin_ch2.line1",
+          "params": {
+            "location": "$crossroadCity"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "昔日亭前一面之缘，今日各自声名鹊起于九州，何以叙旧？",
+          "options": [
+            {
+              "id": "opt_twin_parley",
+              "textKey": "epic.twin_ch2.choice.parley",
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$fatedCounterpart",
+                  "topicKey": "epic_twin_recognition",
+                  "stakes": "双雄盟约",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$fatedCounterpart",
+                      "templateKey": "epic.twin_ch2.win"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "twin_heroes_stage",
+                      "value": 2
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$fatedCounterpart",
+                      "delta": 20
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 3
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$fatedCounterpart",
+                      "templateKey": "epic.twin_ch2.lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "twin_heroes_stage",
+                      "value": 2
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$fatedCounterpart",
+                      "delta": -10
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_twin_part_ways",
+              "textKey": "epic.twin_ch2.choice.part",
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "twin_heroes_stage",
+                  "value": 2
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "command",
+                  "delta": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_twin_ch3_showdown",
+      "title": "乱世双雄 · 卷三：宿命决断",
+      "category": "epic",
+      "once": true,
+      "priority": 87,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "twin_heroes_stage",
+            "cmp": "eq",
+            "value": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.5
+          }
+        ]
+      },
+      "scopes": {
+        "fatedCounterpart": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 70
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "showdownLoc": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "capital_tier"
+              },
+              {
+                "op": "location_tag",
+                "tag": "walled_city"
+              }
+            ]
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "rivalOrg": {
+          "target": "org",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              },
+              {
+                "op": "track_is",
+                "track": "sect"
+              }
+            ]
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "if",
+          "condition": {
+            "op": "flag_is",
+            "flag": "twin_bond_allied",
+            "value": true
+          },
+          "then": [
+            {
+              "op": "dialogue",
+              "speakerRef": "$fatedCounterpart",
+              "templateKey": "epic.twin_ch3.ally_line",
+              "params": {
+                "location": "$showdownLoc"
+              }
+            },
+            {
+              "op": "choice",
+              "prompt": "昔日生死故人率部驰援而至，双雄合璧之势已成！",
+              "options": [
+                {
+                  "id": "opt_twin_joint_campaign",
+                  "textKey": "epic.twin_ch3.choice.campaign",
+                  "effects": [
+                    {
+                      "op": "start_battle",
+                      "attackerOrgRef": "player_org",
+                      "defenderOrgRef": "$rivalOrg",
+                      "locationRef": "$showdownLoc",
+                      "isSiege": false,
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "epic.twin_ch3.ally_win",
+                          "params": {
+                            "location": "$showdownLoc"
+                          }
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "twin_heroes_stage",
+                          "value": 3
+                        },
+                        {
+                          "op": "modify_stat",
+                          "target": "player",
+                          "stat": "command",
+                          "delta": 4
+                        },
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": 900
+                        },
+                        {
+                          "op": "emit_rumor",
+                          "category": "war",
+                          "templateKey": "epic.twin_ch3.ally_rumor",
+                          "locationRef": "$showdownLoc",
+                          "params": {
+                            "actor": "$fatedCounterpart"
+                          }
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "epic.twin_ch3.ally_lose"
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "twin_heroes_stage",
+                          "value": 3
+                        },
+                        {
+                          "op": "modify_health",
+                          "target": "player",
+                          "delta": -15
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "opt_twin_pledge_torch",
+                  "textKey": "epic.twin_ch3.choice.torch",
+                  "effects": [
+                    {
+                      "op": "set_var",
+                      "name": "twin_heroes_stage",
+                      "value": 3
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$fatedCounterpart",
+                      "delta": 30
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$fatedCounterpart",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 45,
+                      "noteKey": "mem.twin_rescue"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "op": "dialogue",
+              "speakerRef": "$fatedCounterpart",
+              "templateKey": "epic.twin_ch3.rival_line",
+              "params": {
+                "location": "$showdownLoc"
+              }
+            },
+            {
+              "op": "choice",
+              "prompt": "宿敌狭路相逢于重镇之外，三千恩怨今日了断！",
+              "options": [
+                {
+                  "id": "opt_twin_final_duel",
+                  "textKey": "epic.twin_ch3.choice.duel",
+                  "effects": [
+                    {
+                      "op": "start_duel",
+                      "enemyRef": "$fatedCounterpart",
+                      "mode": "duel",
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "epic.twin_ch3.rival_win",
+                          "params": {
+                            "location": "$showdownLoc"
+                          }
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "twin_heroes_stage",
+                          "value": 3
+                        },
+                        {
+                          "op": "modify_stat",
+                          "target": "player",
+                          "stat": "martial",
+                          "delta": 5
+                        },
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": 750
+                        },
+                        {
+                          "op": "emit_rumor",
+                          "category": "jianghu",
+                          "templateKey": "epic.twin_ch3.rival_rumor",
+                          "locationRef": "$showdownLoc",
+                          "params": {
+                            "actor": "$fatedCounterpart"
+                          }
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "epic.twin_ch3.rival_lose"
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "twin_heroes_stage",
+                          "value": 3
+                        },
+                        {
+                          "op": "modify_health",
+                          "target": "player",
+                          "delta": -18
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "opt_twin_truce",
+                  "textKey": "epic.twin_ch3.choice.truce",
+                  "effects": [
+                    {
+                      "op": "set_var",
+                      "name": "twin_heroes_stage",
+                      "value": 3
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "politics",
+                      "delta": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_canal_ch1_smuggle",
+      "title": "漕运医毒 · 卷一：盐船惊变",
+      "category": "epic",
+      "once": true,
+      "priority": 79,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "flag_is",
+            "flag": "epic_opening_seen",
+            "value": true
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "var_cmp",
+              "name": "canal_elixir_stage",
+              "cmp": "gte",
+              "value": 1
+            }
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "canalBoss": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "track_is",
+                    "track": "merchant"
+                  },
+                  {
+                    "op": "track_is",
+                    "track": "outlaw"
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "wealth",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "canalPort": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "port"
+              },
+              {
+                "op": "location_tag",
+                "tag": "river_port"
+              },
+              {
+                "op": "location_tag",
+                "tag": "trade_hub"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$canalBoss",
+          "templateKey": "epic.canal_ch1.line1",
+          "params": {
+            "location": "$canalPort"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "漕帮快船横江阻航，盐茶商队进退两难。",
+          "options": [
+            {
+              "id": "opt_canal_escort",
+              "textKey": "epic.canal_ch1.choice.escort",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$canalBoss",
+                  "mode": "escort_vip",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.canal_ch1.win"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "canal_elixir_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_pai_yandao"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 450
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "epic.canal_ch1.lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "canal_elixir_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -150
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_canal_negotiate",
+              "textKey": "epic.canal_ch1.choice.debate",
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$canalBoss",
+                  "topicKey": "epic_canal_passage",
+                  "stakes": "漕运航道",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$canalBoss",
+                      "templateKey": "epic.canal_ch1.debate_win"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "canal_elixir_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 500
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$canalBoss",
+                      "delta": 20
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$canalBoss",
+                      "templateKey": "epic.canal_ch1.debate_lose"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "canal_elixir_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -120
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_canal_ch2_apothecary",
+      "title": "漕运医毒 · 卷二：幽谷求药",
+      "category": "epic",
+      "once": true,
+      "priority": 81,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "canal_elixir_stage",
+            "cmp": "eq",
+            "value": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.45
+          }
+        ]
+      },
+      "scopes": {
+        "physician": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "intellect",
+                "value": 72
+              }
+            ]
+          },
+          "sortBy": "intellect",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "herbValley": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "apothecary"
+              },
+              {
+                "op": "location_tag",
+                "tag": "sect"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "asc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$physician",
+          "templateKey": "epic.canal_ch2.line1",
+          "params": {
+            "location": "$herbValley"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "水路船工染瘴倒伏，幽谷奇医开出两桩求药之途。",
+          "options": [
+            {
+              "id": "opt_canal_save_poisoned",
+              "textKey": "epic.canal_ch2.choice.elixir",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -250
+                },
+                {
+                  "op": "set_var",
+                  "name": "canal_elixir_stage",
+                  "value": 2
+                },
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_elixir_yaowang"
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 3
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$physician",
+                  "to": "player",
+                  "type": "generous_gift",
+                  "weight": 40,
+                  "noteKey": "mem.canal_elixir"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "epic.canal_ch2.rumor",
+                  "locationRef": "$herbValley",
+                  "params": {
+                    "actor": "$physician"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_canal_learn_poison",
+              "textKey": "epic.canal_ch2.choice.poison",
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "canal_elixir_stage",
+                  "value": 2
+                },
+                {
+                  "op": "grant_card",
+                  "target": "player",
+                  "cardId": "mc_dupo_zhen"
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "stealth",
+                  "delta": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_epic_canal_ch3_guild_accord",
+      "title": "漕运医毒 · 卷三：四轨合流",
+      "category": "epic",
+      "once": true,
+      "priority": 84,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "canal_elixir_stage",
+            "cmp": "eq",
+            "value": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.5
+          }
+        ]
+      },
+      "scopes": {
+        "guildEnvoy": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "track_is",
+                    "track": "merchant"
+                  },
+                  {
+                    "op": "track_is",
+                    "track": "sect"
+                  },
+                  {
+                    "op": "track_is",
+                    "track": "outlaw"
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "charm",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "tradeCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "port"
+              },
+              {
+                "op": "location_tag",
+                "tag": "trade_hub"
+              },
+              {
+                "op": "location_tag",
+                "tag": "walled_city"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$guildEnvoy",
+          "templateKey": "epic.canal_ch3.line1",
+          "params": {
+            "location": "$tradeCity"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "商帮、水寨与药谷代表齐聚商埠，欲定百年通航药贸之约。",
+          "options": [
+            {
+              "id": "opt_canal_pact",
+              "textKey": "epic.canal_ch3.choice.pact",
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "canal_elixir_stage",
+                  "value": 3
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$tradeCity",
+                  "prosperityDelta": 10,
+                  "treasuryDelta": 900,
+                  "orderDelta": 10
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 800
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 3
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "epic.canal_ch3.rumor",
+                  "locationRef": "$tradeCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_canal_monopoly",
+              "textKey": "epic.canal_ch3.choice.monopoly",
+              "effects": [
+                {
+                  "op": "set_var",
+                  "name": "canal_elixir_stage",
+                  "value": 3
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 1200
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "commerce",
+                  "delta": 1
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$guildEnvoy",
+                  "delta": -15
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "epic.canal_ch3.rumor",
+                  "locationRef": "$tradeCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

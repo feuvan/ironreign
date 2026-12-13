@@ -1,0 +1,36 @@
+{
+  "id": "mod_jianghu_legends",
+  "name": "江湖奇侠外传 · 模组演义",
+  "version": "1.0.0",
+  "author": "Jianghu Modders",
+  "description": "外部模组验证剧本：青城松风、太湖烟水之间再起一段奇侠风云，与正统剧本共享同一 IronScript 引擎。",
+  "startYear": 1128,
+  "startMonth": 3,
+  "startDay": 1,
+  "mapWidth": 1600,
+  "mapHeight": 1000,
+  "scenarios": [
+    {
+      "id": "mod_qingfeng_era",
+      "name": "松风剑影",
+      "subtitle": "模组外传 · 三山五岳",
+      "description": "少侠初出巴蜀云岭，欲会九州群英，问剑天下。",
+      "mode": "canonical",
+      "defaultPlayerCharId": "mod_char_lin_xiaoyao",
+      "initialFlags": {
+        "mod_legends_active": true
+      },
+      "initialVars": {
+        "mod_renown": 10
+      }
+    }
+  ],
+  "seasonalParams": {
+    "spring": { "months": [1, 2, 3], "conscriptionThreshold": 400, "minHarvestMultiplier": 0.7 },
+    "summer": { "months": [4, 5, 6], "movementMultiplier": 0.75, "fireSpreadMultiplier": 0.25 },
+    "autumn": { "months": [7, 8, 9], "harvestMultiplier": 1.25, "aiExpeditionWeight": 1.5 },
+    "winter": { "months": [10, 11, 12], "upkeepMultiplier": 2, "iceCrossable": true }
+  },
+  "eventFiles": ["events/mod_epic.json"],
+  "narrativeFile": "narrative.json"
+}

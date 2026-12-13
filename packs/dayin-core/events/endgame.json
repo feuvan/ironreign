@@ -1,0 +1,1496 @@
+{
+  "events": [
+    {
+      "id": "evt_endgame_court_unify",
+      "title": "天下一统 · 鼎革定邦",
+      "category": "endgame",
+      "once": true,
+      "priority": 200,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "court"
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 4
+          },
+          {
+            "op": "var_cmp",
+            "name": "player_controlled_cities",
+            "cmp": "gte",
+            "value": 20
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "templateKey": "endgame.court_unify.line1"
+        },
+        {
+          "op": "emit_rumor",
+          "category": "politics",
+          "templateKey": "endgame.rumor.crowned"
+        },
+        {
+          "op": "trigger_endgame",
+          "track": "court",
+          "endingKey": "ending_court_unification"
+        }
+      ]
+    },
+    {
+      "id": "evt_endgame_sect_supreme",
+      "title": "武林至尊 · 止戈剑圣",
+      "category": "endgame",
+      "once": true,
+      "priority": 200,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "sect"
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 4
+          },
+          {
+            "op": "var_cmp",
+            "name": "sects_unified_count",
+            "cmp": "gte",
+            "value": 6
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "templateKey": "endgame.sect_supreme.line1"
+        },
+        {
+          "op": "emit_rumor",
+          "category": "jianghu",
+          "templateKey": "endgame.rumor.crowned"
+        },
+        {
+          "op": "trigger_endgame",
+          "track": "sect",
+          "endingKey": "ending_sect_supreme"
+        }
+      ]
+    },
+    {
+      "id": "evt_endgame_merchant_hegemon",
+      "title": "富可敌国 · 商道控局",
+      "category": "endgame",
+      "once": true,
+      "priority": 200,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "merchant"
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 4
+          },
+          {
+            "op": "var_cmp",
+            "name": "merchant_route_share",
+            "cmp": "gte",
+            "value": 60
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "templateKey": "endgame.merchant_hegemon.line1"
+        },
+        {
+          "op": "emit_rumor",
+          "category": "economy",
+          "templateKey": "endgame.rumor.crowned"
+        },
+        {
+          "op": "trigger_endgame",
+          "track": "merchant",
+          "endingKey": "ending_merchant_hegemon"
+        }
+      ]
+    },
+    {
+      "id": "evt_endgame_outlaw_ascend",
+      "title": "义军夺鼎 · 影阁翻天",
+      "category": "endgame",
+      "once": true,
+      "priority": 200,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "outlaw"
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 4
+          },
+          {
+            "op": "var_cmp",
+            "name": "outlaw_strongholds_and_capitals",
+            "cmp": "gte",
+            "value": 6
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "templateKey": "endgame.outlaw_ascend.line1"
+        },
+        {
+          "op": "emit_rumor",
+          "category": "politics",
+          "templateKey": "endgame.rumor.crowned"
+        },
+        {
+          "op": "trigger_endgame",
+          "track": "outlaw",
+          "endingKey": "ending_outlaw_ascension"
+        }
+      ]
+    },
+    {
+      "id": "evt_war_field_clash",
+      "title": "诸侯合战 · 原野决胜",
+      "category": "endgame",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 82,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              }
+            ]
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "scopes": {
+        "enemyGeneral": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "rank_gte",
+                "rank": 2
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 70
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "battlefield": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "walled_city"
+              },
+              {
+                "op": "location_tag",
+                "tag": "central"
+              },
+              {
+                "op": "location_tag",
+                "tag": "north"
+              }
+            ]
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "enemyOrg": {
+          "target": "org",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              }
+            ]
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$enemyGeneral",
+          "templateKey": "battle.field_clash.line1",
+          "params": {
+            "location": "$battlefield"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "两军列阵原野，旌旗蔽空，如何破敌？",
+          "options": [
+            {
+              "id": "opt_field_battle",
+              "textKey": "battle.field_clash.choice.field",
+              "effects": [
+                {
+                  "op": "start_battle",
+                  "attackerOrgRef": "player_org",
+                  "defenderOrgRef": "$enemyOrg",
+                  "locationRef": "$battlefield",
+                  "isSiege": false,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.field_clash.win",
+                      "params": {
+                        "location": "$battlefield"
+                      }
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 4
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 800
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "war",
+                      "templateKey": "battle.rumor.field_win",
+                      "locationRef": "$battlefield",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.field_clash.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -15
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_duel_cut_in",
+              "textKey": "battle.field_clash.choice.duel_cutin",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$enemyGeneral",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.duel_cutin.win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 4
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$battlefield",
+                      "orderDelta": 10
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "war",
+                      "templateKey": "battle.rumor.duel_cutin",
+                      "locationRef": "$battlefield",
+                      "params": {
+                        "actor": "$enemyGeneral"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.duel_cutin.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -20
+                    },
+                    {
+                      "op": "add_trait",
+                      "target": "player",
+                      "trait": "scar_face"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_advisor_avoid",
+              "textKey": "battle.field_clash.choice.hold",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$battlefield",
+                  "granaryDelta": 300
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_war_pass_siege",
+      "title": "雄关攻城 · 破门夺隘",
+      "category": "endgame",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 80,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              }
+            ]
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "scopes": {
+        "gateWarden": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "rank_gte",
+                "rank": 1
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "fortressPass": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "pass"
+              },
+              {
+                "op": "location_tag",
+                "tag": "chokepoint"
+              },
+              {
+                "op": "location_tag",
+                "tag": "fortress"
+              }
+            ]
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "defenderOrg": {
+          "target": "org",
+          "filter": {
+            "op": "track_is",
+            "track": "court"
+          },
+          "sortBy": "granary",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$gateWarden",
+          "templateKey": "battle.siege_pass.line1",
+          "params": {
+            "location": "$fortressPass"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "雄关峭壁耸立，城门铁裹铜钉，强攻抑或奇袭？",
+          "options": [
+            {
+              "id": "opt_siege_assault",
+              "textKey": "battle.siege_pass.choice.siege",
+              "effects": [
+                {
+                  "op": "start_battle",
+                  "attackerOrgRef": "player_org",
+                  "defenderOrgRef": "$defenderOrg",
+                  "locationRef": "$fortressPass",
+                  "isSiege": true,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.siege_pass.win",
+                      "params": {
+                        "location": "$fortressPass"
+                      }
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 4
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$fortressPass",
+                      "treasuryDelta": 600,
+                      "orderDelta": 8
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "war",
+                      "templateKey": "battle.rumor.siege_taken",
+                      "locationRef": "$fortressPass",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.siege_pass.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -18
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_stealth_open_gate",
+              "textKey": "battle.siege_pass.choice.stealth",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "stealth",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$gateWarden",
+                  "mode": "night_raid",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.siege_pass.stealth_win",
+                      "params": {
+                        "location": "$fortressPass"
+                      }
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "stealth",
+                      "delta": 1
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 750
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "war",
+                      "templateKey": "battle.rumor.stealth_gate",
+                      "locationRef": "$fortressPass",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.siege_pass.stealth_lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -20
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_war_ford_ambush",
+      "title": "半渡而击 · 河津伏击",
+      "category": "endgame",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 76,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              }
+            ]
+          },
+          {
+            "op": "art_gte",
+            "target": "player",
+            "art": "tactics",
+            "value": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "scopes": {
+        "crossingFoe": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 62
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "riverFerry": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "ferry"
+              },
+              {
+                "op": "location_tag",
+                "tag": "river"
+              },
+              {
+                "op": "location_tag",
+                "tag": "river_port"
+              }
+            ]
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "foeOrg": {
+          "target": "org",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              }
+            ]
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$crossingFoe",
+          "templateKey": "battle.ford_ambush.line1",
+          "params": {
+            "location": "$riverFerry"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "敌军舟筏方渡江心，兵力首尾不能相顾。",
+          "options": [
+            {
+              "id": "opt_strike_half_ford",
+              "textKey": "battle.ford_ambush.choice.strike",
+              "effects": [
+                {
+                  "op": "start_battle",
+                  "attackerOrgRef": "player_org",
+                  "defenderOrgRef": "$foeOrg",
+                  "locationRef": "$riverFerry",
+                  "isSiege": false,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.ford_ambush.win",
+                      "params": {
+                        "location": "$riverFerry"
+                      }
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "tactics",
+                      "delta": 1
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 650
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "war",
+                      "templateKey": "battle.rumor.ford_ambush",
+                      "locationRef": "$riverFerry",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.ford_ambush.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -15
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_cut_ferry_boats",
+              "textKey": "battle.ford_ambush.choice.burn_boats",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$riverFerry",
+                  "granaryDelta": -300
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_war_wind_fire_stratagem",
+      "title": "顺风火攻 · 连营焚粮",
+      "category": "endgame",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 75,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "intellect",
+            "value": 65
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.28
+          }
+        ]
+      },
+      "scopes": {
+        "campCommander": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "supplyCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "walled_city"
+              },
+              {
+                "op": "location_tag",
+                "tag": "frontier"
+              }
+            ]
+          },
+          "sortBy": "granary",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "campOrg": {
+          "target": "org",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              }
+            ]
+          },
+          "sortBy": "granary",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "if",
+          "condition": {
+            "op": "season_in",
+            "seasons": [
+              "summer"
+            ]
+          },
+          "then": [
+            {
+              "op": "dialogue",
+              "speakerRef": "$campCommander",
+              "templateKey": "battle.wind_fire.rain_line",
+              "params": {
+                "location": "$supplyCity"
+              }
+            },
+            {
+              "op": "choice",
+              "prompt": "天降夏霖暴雨，火攻势弱，如何变通？",
+              "options": [
+                {
+                  "id": "opt_rain_assault",
+                  "textKey": "battle.wind_fire.choice.rain_assault",
+                  "effects": [
+                    {
+                      "op": "start_battle",
+                      "attackerOrgRef": "player_org",
+                      "defenderOrgRef": "$campOrg",
+                      "locationRef": "$supplyCity",
+                      "isSiege": false,
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "battle.wind_fire.win",
+                          "params": {
+                            "location": "$supplyCity"
+                          }
+                        },
+                        {
+                          "op": "modify_stat",
+                          "target": "player",
+                          "stat": "command",
+                          "delta": 3
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "battle.wind_fire.lose"
+                        },
+                        {
+                          "op": "modify_health",
+                          "target": "player",
+                          "delta": -12
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "opt_hold_camp",
+                  "textKey": "battle.wind_fire.choice.hold",
+                  "effects": [
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "intellect",
+                      "delta": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "op": "dialogue",
+              "speakerRef": "$campCommander",
+              "templateKey": "battle.wind_fire.dry_line",
+              "params": {
+                "location": "$supplyCity"
+              }
+            },
+            {
+              "op": "choice",
+              "prompt": "夜风骤起直吹敌营草垛，火攻良机千载难逢。",
+              "options": [
+                {
+                  "id": "opt_launch_fire_attack",
+                  "textKey": "battle.wind_fire.choice.ignite",
+                  "effects": [
+                    {
+                      "op": "start_battle",
+                      "attackerOrgRef": "player_org",
+                      "defenderOrgRef": "$campOrg",
+                      "locationRef": "$supplyCity",
+                      "isSiege": false,
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "battle.wind_fire.win",
+                          "params": {
+                            "location": "$supplyCity"
+                          }
+                        },
+                        {
+                          "op": "modify_location",
+                          "target": "$supplyCity",
+                          "granaryDelta": -1000,
+                          "orderDelta": -8
+                        },
+                        {
+                          "op": "modify_stat",
+                          "target": "player",
+                          "stat": "intellect",
+                          "delta": 4
+                        },
+                        {
+                          "op": "emit_rumor",
+                          "category": "war",
+                          "templateKey": "battle.rumor.fire_attack",
+                          "locationRef": "$supplyCity",
+                          "params": {
+                            "actor": "$hero"
+                          }
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "templateKey": "battle.wind_fire.lose"
+                        },
+                        {
+                          "op": "modify_health",
+                          "target": "player",
+                          "delta": -16
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "opt_raid_supply_only",
+                  "textKey": "battle.wind_fire.choice.burn_forage",
+                  "effects": [
+                    {
+                      "op": "modify_location",
+                      "target": "$supplyCity",
+                      "granaryDelta": -350
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 300
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_war_memory_battlefield_defection",
+      "title": "阵前重逢 · 感恩倒戈",
+      "category": "endgame",
+      "once": false,
+      "cooldownDays": 200,
+      "priority": 85,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "alive",
+            "target": "player"
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.35
+          }
+        ]
+      },
+      "scopes": {
+        "oldAcquaintance": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "saved_life",
+                    "minWeight": 25
+                  },
+                  {
+                    "op": "memory_exists",
+                    "to": "player",
+                    "edgeType": "mentored",
+                    "minWeight": 25
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "clashLoc": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "walled_city"
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "foeOrg": {
+          "target": "org",
+          "filter": {
+            "op": "track_is",
+            "track": "court"
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$oldAcquaintance",
+          "templateKey": "battle.memory_defect.line1",
+          "params": {
+            "location": "$clashLoc"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "敌军阵前主将竟是昔年故交，战旗相望而踟蹰不前。",
+          "options": [
+            {
+              "id": "opt_persuade_defect",
+              "textKey": "battle.memory_defect.choice.defect",
+              "effects": [
+                {
+                  "op": "modify_affinity",
+                  "target": "$oldAcquaintance",
+                  "delta": 30
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 4
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$clashLoc",
+                  "orderDelta": 10
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "war",
+                  "templateKey": "battle.rumor.memory_defect",
+                  "locationRef": "$clashLoc",
+                  "params": {
+                    "actor": "$oldAcquaintance"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_fight_honorably",
+              "textKey": "battle.memory_defect.choice.battle",
+              "effects": [
+                {
+                  "op": "start_battle",
+                  "attackerOrgRef": "player_org",
+                  "defenderOrgRef": "$foeOrg",
+                  "locationRef": "$clashLoc",
+                  "isSiege": false,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.memory_defect.battle_win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 500
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.memory_defect.battle_lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -12
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_war_alliance_grand_coalition",
+      "title": "盟主合纵 · 九州决战",
+      "category": "endgame",
+      "once": false,
+      "cooldownDays": 220,
+      "priority": 78,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 3
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.25
+          }
+        ]
+      },
+      "scopes": {
+        "rivalHegemon": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "rank_gte",
+                "rank": 3
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "strategicCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "imperial_capital"
+              },
+              {
+                "op": "location_tag",
+                "tag": "capital_tier"
+              },
+              {
+                "op": "location_tag",
+                "tag": "walled_city"
+              }
+            ]
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "rivalOrg": {
+          "target": "org",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "track_is",
+                "track": "sect"
+              },
+              {
+                "op": "track_is",
+                "track": "merchant"
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              }
+            ]
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$rivalHegemon",
+          "templateKey": "battle.grand_coalition.line1",
+          "params": {
+            "location": "$strategicCity"
+          }
+        },
+        {
+          "op": "choice",
+          "prompt": "天下群雄会猎于重镇之外，武伐抑或纵横盟誓？",
+          "options": [
+            {
+              "id": "opt_decisive_siege",
+              "textKey": "battle.grand_coalition.choice.siege",
+              "effects": [
+                {
+                  "op": "start_battle",
+                  "attackerOrgRef": "player_org",
+                  "defenderOrgRef": "$rivalOrg",
+                  "locationRef": "$strategicCity",
+                  "isSiege": true,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.grand_coalition.win",
+                      "params": {
+                        "location": "$strategicCity"
+                      }
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 5
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 1200
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "war",
+                      "templateKey": "battle.rumor.grand_coalition",
+                      "locationRef": "$strategicCity",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "templateKey": "battle.grand_coalition.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -18
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_diplomatic_summit",
+              "textKey": "battle.grand_coalition.choice.summit",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$rivalHegemon",
+                  "topicKey": "endgame_coalition_summit",
+                  "stakes": "九州盟约",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$rivalHegemon",
+                      "templateKey": "battle.grand_coalition.debate_win"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$rivalHegemon",
+                      "delta": 25
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 4
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$rivalHegemon",
+                      "templateKey": "battle.grand_coalition.debate_lose"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$rivalHegemon",
+                      "delta": -12
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

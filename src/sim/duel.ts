@@ -1,0 +1,2075 @@
+// 7x5 micro ink-wash combat engine: 1v1 duels, NvM brawls, escort_vip, night_raid,
+// interactive destructible terrain props, AP/Qi/InnerArt passives, 6-8 card deck cycling,
+// simultaneous 3-stance counter resolution, AI turn runner, and post-battle fate choices.
+// Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
+// Zero hardcoded pack/character/city/sect IDs or names.
+
+import { resumeContinuation } from "./interpreter/vm";
+import {
+  recordMemoryEdge,
+  resolveDefeatAdventure,
+  type DefeatAdventureResult,
+} from "./memoryGraph";
+import { defaultNarrativeProvider } from "./narrative";
+import { DeterministicRNG } from "./rng";
+import type {
+  Character,
+  DuelSpec,
+  EventContinuation,
+  MartialCardDef,
+  NarrativeProvider,
+  PendingDuelState,
+  SimHooks,
+  WorldState,
+} from "./types";
+
+export const DUEL_GRID_WIDTH = 7;
+export const DUEL_GRID_HEIGHT = 5;
+export const DUEL_HAND_REFILL_SIZE = 6;
+export const DUEL_MAX_HAND_SIZE = 8;
+export const DUEL_BASE_AP = 2;
+export const DUEL_BASE_MAX_QI = 6;
+
+export type DuelMode = "duel" | "brawl" | "escort_vip" | "night_raid";
+export type DuelStance = "pojun" | "lingshe" | "xuanwu";
+export type DuelPropKind = "table" | "pillar" | "cliff" | "parapet" | "brazier";
+export type DuelFateChoice = "spare" | "cripple" | "execute";
+
+export interface DuelUnit {
+  id: string;
+  charId: string | null;
+  name: string;
+  team: "player" | "enemy";
+  isPlayer: boolean;
+  isVip?: boolean;
+  isTarget?: boolean;
+  isGuard?: boolean;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  ap: number;
+  maxAp: number;
+  qi: number;
+  maxQi: number;
+  qiRegen: number;
+  guard: number;
+  martial: number;
+  intellect: number;
+  combatArt: number;
+  stealthArt: number;
+  innerArts: string[];
+  passives: string[];
+  drawPile: string[];
+  hand: string[];
+  discardPile: string[];
+  stunnedTurns: number;
+  bleedTurns: number;
+  frostSlowTurns: number;
+  alive: boolean;
+  koReason?: "hp" | "cliff_fall";
+}
+
+export interface DuelProp {
+  id: string;
+  kind: DuelPropKind;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  collapsed: boolean;
+  flipped: boolean;
+  lit: boolean;
+  coverDir?: "N" | "E" | "S" | "W";
+}
+
+export interface DuelBurnTile {
+  x: number;
+  y: number;
+  turnsRemaining: number;
+  damage: number;
+}
+
+export interface DuelRubbleTile {
+  x: number;
+  y: number;
+}
+
+export interface StanceResolution {
+  turn: number;
+  playerStance: DuelStance;
+  aiStance: DuelStance;
+  winner: "player" | "enemy" | "tie";
+  damageMultiplierPlayer: number;
+  damageMultiplierEnemy: number;
+  guardBrokenSide: "player" | "enemy" | null;
+  qiGained: number;
+  clashDamageDealt: number;
+  summary: string;
+}
+
+export interface DuelState extends PendingDuelState {
+  mode: DuelMode;
+  turn: number;
+  activeTeam: "player" | "enemy";
+  alertLevel: number;
+  alertThreshold: number;
+  reinforcementsSpawned: number;
+  locationId?: string;
+  units: DuelUnit[];
+  props: DuelProp[];
+  burnTiles: DuelBurnTile[];
+  rubbleTiles: DuelRubbleTile[];
+  exitTiles: Array<{ x: number; y: number }>;
+  playerStance: DuelStance | null;
+  aiStance: DuelStance | null;
+  roundStanceWinner: "player" | "enemy" | "tie" | null;
+  lastStanceResolution: StanceResolution | null;
+  deckReshuffles: number;
+  logs: string[];
+  outcome: "ongoing" | "win" | "lose" | "draw";
+  chosenFate?: DuelFateChoice;
+  continuation?: EventContinuation | null;
+}
+
+export interface StartDuelOptions {
+  customProps?: Array<{ kind: DuelPropKind; x: number; y: number }>;
+  includeExtraGuards?: boolean;
+  alertThreshold?: number;
+  vipName?: string;
+}
+
+export interface DuelActionResult {
+  ok: boolean;
+  message: string;
+  damageDealt?: number;
+  triggeredInstantKo?: boolean;
+  collapsedPillar?: boolean;
+  ignitedBrazier?: boolean;
+  alertRaised?: number;
+  reinforcementsSpawned?: number;
+  outcome?: DuelState["outcome"];
+}
+
+export interface DuelOutcome {
+  ok: boolean;
+  outcome: "win" | "lose" | "draw";
+  mode: DuelMode;
+  fate?: DuelFateChoice;
+  enemyCharIds: string[];
+  defeatedEnemyIds: string[];
+  learnedCardId?: string;
+  lootedItems: string[];
+  silverLooted: number;
+  vipSurvived: boolean;
+  turnsElapsed: number;
+  defeatAdventure?: DefeatAdventureResult;
+  summary: string;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
+  return Math.max(min, Math.min(max, v));
+}
+
+function inBounds(x: number, y: number): boolean {
+  return x >= 0 && x < DUEL_GRID_WIDTH && y >= 0 && y < DUEL_GRID_HEIGHT;
+}
+
+function manhattan(ax: number, ay: number, bx: number, by: number): number {
+  return Math.abs(ax - bx) + Math.abs(ay - by);
+}
+
+function isDuelState(pending: PendingDuelState | null): pending is DuelState {
+  return Boolean(pending && Array.isArray(pending.units) && Array.isArray(pending.props));
+}
+
+export function getActiveDuel(state: WorldState): DuelState | null {
+  if (!isDuelState(state.pendingDuel)) return null;
+  return state.pendingDuel;
+}
+
+function resolveStanceWinner(
+  playerStance: DuelStance,
+  aiStance: DuelStance
+): "player" | "enemy" | "tie" {
+  if (playerStance === aiStance) return "tie";
+  if (
+    (playerStance === "pojun" && aiStance === "lingshe") ||
+    (playerStance === "lingshe" && aiStance === "xuanwu") ||
+    (playerStance === "xuanwu" && aiStance === "pojun")
+  ) {
+    return "player";
+  }
+  return "enemy";
+}
+
+function drawCardsForUnit(
+  unit: DuelUnit,
+  targetHandSize: number,
+  rng: DeterministicRNG
+): number {
+  let reshuffles = 0;
+  const target = Math.min(DUEL_MAX_HAND_SIZE, targetHandSize);
+  while (unit.hand.length < target) {
+    if (unit.drawPile.length === 0) {
+      if (unit.discardPile.length === 0) break;
+      unit.drawPile = rng.shuffle(unit.discardPile);
+      unit.discardPile = [];
+      reshuffles += 1;
+    }
+    const nextCard = unit.drawPile.shift();
+    if (!nextCard) break;
+    unit.hand.push(nextCard);
+  }
+  return reshuffles;
+}
+
+function buildSeededDeck(
+  state: WorldState,
+  char: Character | undefined,
+  rng: DeterministicRNG
+): string[] {
+  const validPackCards = Object.keys(state.martialCards).sort();
+  const baseCards = (char?.martialCards ?? []).filter(
+    (id) => state.martialCards[id] !== undefined
+  );
+  const pool: string[] = baseCards.slice();
+
+  // Ensure at least 10 cards in deck so 6-8 hand + draw/discard cycling always functions smoothly
+  const fallbackPool =
+    pool.length > 0
+      ? pool.slice()
+      : validPackCards.filter((id) => (state.martialCards[id]?.tier ?? 1) <= 2);
+  const safePool = fallbackPool.length > 0 ? fallbackPool : validPackCards;
+
+  let idx = 0;
+  while (pool.length < 10 && safePool.length > 0) {
+    pool.push(safePool[idx % safePool.length]!);
+    idx += 1;
+  }
+
+  return rng.shuffle(pool);
+}
+
+function buildDuelUnitFromChar(
+  state: WorldState,
+  char: Character | undefined,
+  opts: {
+    id: string;
+    team: "player" | "enemy";
+    isPlayer: boolean;
+    isVip?: boolean;
+    isTarget?: boolean;
+    isGuard?: boolean;
+    fallbackName: string;
+    x: number;
+    y: number;
+    rng: DeterministicRNG;
+  }
+): DuelUnit {
+  const innerArts = (char?.innerArts ?? [])
+    .filter((id) => state.innerArts[id] !== undefined)
+    .slice(0, 2);
+
+  let qiRegen = 1;
+  let maxQiBonus = 0;
+  const passives: string[] = [];
+  for (const iaId of innerArts) {
+    const def = state.innerArts[iaId];
+    if (!def) continue;
+    qiRegen += def.qiRegen;
+    maxQiBonus += def.maxQiBonus;
+    if (def.passive && !passives.includes(def.passive)) {
+      passives.push(def.passive);
+    }
+  }
+
+  const maxQi = clamp(DUEL_BASE_MAX_QI + maxQiBonus, 4, 16);
+  const martial = char?.stats.martial ?? (opts.isVip ? 45 : 65);
+  const combatArt = char?.arts.combat ?? (opts.isVip ? 1 : 2);
+  const hpBase = opts.isVip
+    ? 75
+    : 85 + Math.round(martial * 0.55) + combatArt * 8;
+  const currentHp = char
+    ? clamp(Math.round((char.health / Math.max(1, char.maxHealth)) * hpBase), 35, hpBase)
+    : hpBase;
+
+  const drawPile = buildSeededDeck(state, char, opts.rng);
+  const unit: DuelUnit = {
+    id: opts.id,
+    charId: char?.id ?? null,
+    name: char?.name ?? opts.fallbackName,
+    team: opts.team,
+    isPlayer: opts.isPlayer,
+    isVip: opts.isVip,
+    isTarget: opts.isTarget,
+    isGuard: opts.isGuard,
+    x: opts.x,
+    y: opts.y,
+    hp: currentHp,
+    maxHp: hpBase,
+    ap: DUEL_BASE_AP,
+    maxAp: DUEL_BASE_AP,
+    qi: Math.min(maxQi, Math.max(3, qiRegen + 1)),
+    maxQi,
+    qiRegen,
+    guard:
+      passives.includes("huti") ||
+      passives.includes("shield") ||
+      passives.includes("damage_reduction") ||
+      passives.includes("counter_guard")
+        ? 8
+        : 0,
+    martial,
+    intellect: char?.stats.intellect ?? 55,
+    combatArt,
+    stealthArt: char?.arts.stealth ?? 2,
+    innerArts,
+    passives,
+    drawPile,
+    hand: [],
+    discardPile: [],
+    stunnedTurns: 0,
+    bleedTurns: 0,
+    frostSlowTurns: 0,
+    alive: true,
+  };
+
+  drawCardsForUnit(unit, DUEL_HAND_REFILL_SIZE, opts.rng);
+  return unit;
+}
+
+function makeProp(
+  id: string,
+  kind: DuelPropKind,
+  x: number,
+  y: number
+): DuelProp {
+  const maxHp =
+    kind === "pillar" ? 30 : kind === "table" ? 20 : kind === "brazier" ? 15 : 999;
+  return {
+    id,
+    kind,
+    x,
+    y,
+    hp: maxHp,
+    maxHp,
+    collapsed: false,
+    flipped: false,
+    lit: kind === "brazier",
+  };
+}
+
+function defaultPropsForMode(mode: DuelMode): DuelProp[] {
+  switch (mode) {
+    case "duel":
+      return [
+        makeProp("prop_table_1", "table", 3, 2),
+        makeProp("prop_pillar_1", "pillar", 4, 1),
+        makeProp("prop_brazier_1", "brazier", 2, 3),
+        makeProp("prop_parapet_1", "parapet", 6, 0),
+      ];
+    case "brawl":
+      return [
+        makeProp("prop_table_1", "table", 3, 2),
+        makeProp("prop_pillar_1", "pillar", 2, 1),
+        makeProp("prop_pillar_2", "pillar", 4, 3),
+        makeProp("prop_brazier_1", "brazier", 3, 0),
+        makeProp("prop_cliff_1", "cliff", 6, 4),
+      ];
+    case "escort_vip":
+      return [
+        makeProp("prop_cliff_1", "cliff", 2, 0),
+        makeProp("prop_cliff_2", "cliff", 4, 4),
+        makeProp("prop_table_1", "table", 3, 1),
+        makeProp("prop_pillar_1", "pillar", 4, 2),
+        makeProp("prop_brazier_1", "brazier", 3, 3),
+      ];
+    case "night_raid":
+      return [
+        makeProp("prop_pillar_1", "pillar", 2, 1),
+        makeProp("prop_pillar_2", "pillar", 4, 3),
+        makeProp("prop_table_1", "table", 3, 2),
+        makeProp("prop_brazier_1", "brazier", 4, 1),
+        makeProp("prop_parapet_1", "parapet", 6, 0),
+        makeProp("prop_parapet_2", "parapet", 6, 4),
+      ];
+  }
+}
+
+function getPropAt(duel: DuelState, x: number, y: number): DuelProp | undefined {
+  return duel.props.find((p) => p.x === x && p.y === y);
+}
+
+function getUnitAt(duel: DuelState, x: number, y: number): DuelUnit | undefined {
+  return duel.units.find((u) => u.alive && u.x === x && u.y === y);
+}
+
+function isTilePassable(duel: DuelState, x: number, y: number): boolean {
+  if (!inBounds(x, y)) return false;
+  if (getUnitAt(duel, x, y)) return false;
+  const prop = getPropAt(duel, x, y);
+  if (prop) {
+    if (prop.kind === "cliff" || prop.kind === "parapet") return false;
+    if (prop.kind === "pillar" && !prop.collapsed) return false;
+    if (prop.kind === "table" && !prop.collapsed) return false;
+    if (prop.kind === "brazier" && !prop.collapsed) return false;
+  }
+  return true;
+}
+
+function isProjectileBlockedByTable(
+  duel: DuelState,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): boolean {
+  // Check integer lattice tiles strictly between attacker and target (or adjacent flipped table cover)
+  const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+  if (steps <= 1) return false;
+  for (let s = 1; s < steps; s++) {
+    const t = s / steps;
+    const gx = Math.round(ax + (bx - ax) * t);
+    const gy = Math.round(ay + (by - ay) * t);
+    if ((gx === ax && gy === ay) || (gx === bx && gy === by)) continue;
+    const prop = getPropAt(duel, gx, gy);
+    if (prop && prop.kind === "table" && !prop.collapsed) {
+      return true;
+    }
+    if (prop && prop.kind === "pillar" && !prop.collapsed) {
+      return true;
+    }
+  }
+  // Check directional flipped table adjacent to target facing attacker
+  const dx = Math.sign(ax - bx);
+  const dy = Math.sign(ay - by);
+  if (dx !== 0) {
+    const cover = getPropAt(duel, bx + dx, by);
+    if (cover && cover.kind === "table" && cover.flipped) return true;
+  }
+  if (dy !== 0) {
+    const cover = getPropAt(duel, bx, by + dy);
+    if (cover && cover.kind === "table" && cover.flipped) return true;
+  }
+  return false;
+}
+
+function checkNightRaidAlertAndReinforce(
+  state: WorldState,
+  duel: DuelState,
+  deltaAlert: number,
+  rng: DeterministicRNG
+): number {
+  if (duel.mode !== "night_raid" || deltaAlert <= 0) return 0;
+  duel.alertLevel = clamp(duel.alertLevel + deltaAlert, 0, duel.alertThreshold * 2);
+
+  let spawned = 0;
+  const maxWaves = 2;
+  const neededWaves = Math.min(
+    maxWaves,
+    Math.floor(duel.alertLevel / Math.max(1, duel.alertThreshold))
+  );
+  while (duel.reinforcementsSpawned < neededWaves) {
+    const spawnSpots = [
+      { x: 6, y: 2 },
+      { x: 6, y: 1 },
+      { x: 6, y: 3 },
+      { x: 5, y: 0 },
+      { x: 5, y: 4 },
+    ];
+    const spot = spawnSpots.find((s) => isTilePassable(duel, s.x, s.y));
+    if (!spot) break;
+    duel.reinforcementsSpawned += 1;
+    const guardUnit = buildDuelUnitFromChar(state, undefined, {
+      id: `duel_reinforce_${duel.reinforcementsSpawned}`,
+      team: "enemy",
+      isPlayer: false,
+      isGuard: true,
+      fallbackName: `王府精锐护卫#${duel.reinforcementsSpawned}`,
+      x: spot.x,
+      y: spot.y,
+      rng,
+    });
+    duel.units.push(guardUnit);
+    duel.logs.push(`警报大作（警戒值 ${duel.alertLevel}/${duel.alertThreshold}），${guardUnit.name}闻声杀到增援！`);
+    spawned += 1;
+  }
+  return spawned;
+}
+
+function updateDuelOutcome(duel: DuelState): DuelState["outcome"] {
+  const playerUnit = duel.units.find((u) => u.isPlayer);
+  const alivePlayers = duel.units.filter((u) => u.alive && u.team === "player");
+  const aliveEnemies = duel.units.filter((u) => u.alive && u.team === "enemy");
+
+  if (!playerUnit || !playerUnit.alive || alivePlayers.length === 0) {
+    duel.outcome = "lose";
+    return "lose";
+  }
+
+  if (duel.mode === "escort_vip") {
+    const vip = duel.units.find((u) => u.isVip);
+    if (!vip || !vip.alive) {
+      duel.outcome = "lose";
+      return "lose";
+    }
+    const vipAtExit = duel.exitTiles.some((e) => e.x === vip.x && e.y === vip.y);
+    if (vipAtExit || aliveEnemies.length === 0) {
+      duel.outcome = "win";
+      return "win";
+    }
+    duel.outcome = "ongoing";
+    return "ongoing";
+  }
+
+  if (duel.mode === "night_raid") {
+    const target = duel.units.find((u) => u.isTarget);
+    const targetDown = target ? !target.alive : aliveEnemies.length === 0;
+    const playerAtEscape = duel.exitTiles.some(
+      (e) => e.x === playerUnit.x && e.y === playerUnit.y
+    );
+    if ((targetDown && playerAtEscape) || aliveEnemies.length === 0) {
+      duel.outcome = "win";
+      return "win";
+    }
+    duel.outcome = "ongoing";
+    return "ongoing";
+  }
+
+  if (aliveEnemies.length === 0) {
+    duel.outcome = "win";
+    return "win";
+  }
+
+  duel.outcome = "ongoing";
+  return "ongoing";
+}
+
+function collapsePillarProp(
+  state: WorldState,
+  duel: DuelState,
+  pillar: DuelProp,
+  rng: DeterministicRNG
+): { collapsed: boolean; affectedCount: number } {
+  if (pillar.kind !== "pillar" || pillar.collapsed) {
+    return { collapsed: false, affectedCount: 0 };
+  }
+  pillar.collapsed = true;
+  pillar.hp = 0;
+
+  let affectedCount = 0;
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const tx = pillar.x + dx;
+      const ty = pillar.y + dy;
+      if (!inBounds(tx, ty)) continue;
+      if (!duel.rubbleTiles.some((r) => r.x === tx && r.y === ty)) {
+        duel.rubbleTiles.push({ x: tx, y: ty });
+      }
+      const u = getUnitAt(duel, tx, ty);
+      if (u) {
+        u.hp = Math.max(0, u.hp - 18);
+        u.stunnedTurns = Math.max(u.stunnedTurns, 1);
+        u.ap = 0;
+        if (u.hp <= 0) {
+          u.alive = false;
+          u.koReason = "hp";
+        }
+        affectedCount += 1;
+      }
+    }
+  }
+
+  duel.logs.push(`梁柱轰然坍塌！3×3碎石震波波及 ${affectedCount} 人并使其晕眩！`);
+  if (duel.mode === "night_raid") {
+    checkNightRaidAlertAndReinforce(state, duel, 45, rng);
+  }
+  return { collapsed: true, affectedCount };
+}
+
+function igniteBrazierProp(
+  duel: DuelState,
+  brazier: DuelProp
+): { ignited: boolean } {
+  if (brazier.kind !== "brazier" || brazier.collapsed) {
+    return { ignited: false };
+  }
+  brazier.lit = true;
+  brazier.collapsed = true;
+  brazier.hp = 0;
+
+  const coords = [
+    { x: brazier.x, y: brazier.y },
+    { x: brazier.x + 1, y: brazier.y },
+    { x: brazier.x - 1, y: brazier.y },
+    { x: brazier.x, y: brazier.y + 1 },
+    { x: brazier.x, y: brazier.y - 1 },
+  ];
+
+  for (const c of coords) {
+    if (!inBounds(c.x, c.y)) continue;
+    const existing = duel.burnTiles.find((b) => b.x === c.x && b.y === c.y);
+    if (existing) {
+      existing.turnsRemaining = 3;
+    } else {
+      duel.burnTiles.push({
+        x: c.x,
+        y: c.y,
+        turnsRemaining: 3,
+        damage: 10,
+      });
+    }
+  }
+
+  duel.logs.push(`火盆倾覆燃起烈焰，(${brazier.x},${brazier.y})及周遭四向化为三回合火海！`);
+  return { ignited: true };
+}
+
+function applyKnockback(
+  duel: DuelState,
+  target: DuelUnit,
+  dirX: number,
+  dirY: number,
+  distance: number
+): { moved: number; instantKo: boolean } {
+  if (distance <= 0 || !target.alive) return { moved: 0, instantKo: false };
+  // 霸体 (bati) inner art grants knockback immunity
+  if (target.passives.includes("bati")) {
+    duel.logs.push(`${target.name}周身真气护体（霸体），稳如磐石未受击退！`);
+    return { moved: 0, instantKo: false };
+  }
+
+  let moved = 0;
+  for (let step = 0; step < distance; step++) {
+    const nx = target.x + dirX;
+    const ny = target.y + dirY;
+
+    if (!inBounds(nx, ny)) {
+      // Check if current tile or edge has cliff/parapet
+      const edgeProp = getPropAt(duel, target.x, target.y);
+      const adjacentEdgeCliff = duel.props.some(
+        (p) =>
+          (p.kind === "cliff" || p.kind === "parapet") &&
+          manhattan(p.x, p.y, target.x, target.y) <= 1
+      );
+      if (
+        (edgeProp && (edgeProp.kind === "cliff" || edgeProp.kind === "parapet")) ||
+        adjacentEdgeCliff
+      ) {
+        target.hp = 0;
+        target.alive = false;
+        target.koReason = "cliff_fall";
+        duel.logs.push(`${target.name}被震落悬崖女墙，瞬间坠落陨命！`);
+        return { moved, instantKo: true };
+      }
+      break;
+    }
+
+    const prop = getPropAt(duel, nx, ny);
+    if (prop && (prop.kind === "cliff" || prop.kind === "parapet")) {
+      target.x = nx;
+      target.y = ny;
+      target.hp = 0;
+      target.alive = false;
+      target.koReason = "cliff_fall";
+      duel.logs.push(`${target.name}被震退跌落${prop.kind === "cliff" ? "悬崖" : "女墙"}，坠落秒杀！`);
+      return { moved: moved + 1, instantKo: true };
+    }
+
+    if (!isTilePassable(duel, nx, ny)) {
+      break;
+    }
+
+    target.x = nx;
+    target.y = ny;
+    moved += 1;
+  }
+
+  return { moved, instantKo: false };
+}
+
+export function startDuel(
+  state: WorldState,
+  spec: DuelSpec,
+  cont?: EventContinuation | null,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  options: StartDuelOptions = {}
+): DuelState {
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const player = state.characters[state.playerCharId];
+  const units: DuelUnit[] = [];
+
+  // Player unit
+  const playerStart =
+    spec.mode === "night_raid"
+      ? { x: 0, y: 2 }
+      : spec.mode === "escort_vip"
+      ? { x: 1, y: 2 }
+      : { x: 1, y: 2 };
+  units.push(
+    buildDuelUnitFromChar(state, player, {
+      id: `duel_player_${state.playerCharId}`,
+      team: "player",
+      isPlayer: true,
+      fallbackName: player?.name ?? "少侠",
+      x: playerStart.x,
+      y: playerStart.y,
+      rng: activeRng,
+    })
+  );
+
+  // Companions (NvM)
+  const compIds = spec.companionCharIds ?? [];
+  const compSpots = [
+    { x: 1, y: 1 },
+    { x: 1, y: 3 },
+    { x: 0, y: 1 },
+  ];
+  for (let i = 0; i < Math.min(compIds.length, compSpots.length); i++) {
+    const comp = state.characters[compIds[i]!];
+    if (!comp) continue;
+    const spot = compSpots[i]!;
+    units.push(
+      buildDuelUnitFromChar(state, comp, {
+        id: `duel_ally_${comp.id}_${i}`,
+        team: "player",
+        isPlayer: false,
+        fallbackName: comp.name,
+        x: spot.x,
+        y: spot.y,
+        rng: activeRng,
+      })
+    );
+  }
+
+  // Escort VIP
+  if (spec.mode === "escort_vip") {
+    units.push(
+      buildDuelUnitFromChar(state, undefined, {
+        id: "duel_vip",
+        team: "player",
+        isPlayer: false,
+        isVip: true,
+        fallbackName: options.vipName ?? "护镖要客",
+        x: 0,
+        y: 2,
+        rng: activeRng,
+      })
+    );
+  }
+
+  // Enemies
+  const enemySpots = [
+    { x: 5, y: 2 },
+    { x: 5, y: 1 },
+    { x: 5, y: 3 },
+    { x: 4, y: 2 },
+  ];
+  const enemyIds = spec.enemyCharIds.length > 0 ? spec.enemyCharIds : ["npc_enemy"];
+  for (let i = 0; i < Math.min(enemyIds.length, enemySpots.length); i++) {
+    const eid = enemyIds[i]!;
+    const enemyChar = state.characters[eid];
+    const spot = enemySpots[i]!;
+    units.push(
+      buildDuelUnitFromChar(state, enemyChar, {
+        id: `duel_enemy_${eid}_${i}`,
+        team: "enemy",
+        isPlayer: false,
+        isTarget: spec.mode === "night_raid" && i === 0,
+        fallbackName: enemyChar?.name ?? "江湖劲敌",
+        x: spot.x,
+        y: spot.y,
+        rng: activeRng,
+      })
+    );
+  }
+
+  if (
+    options.includeExtraGuards !== false &&
+    (spec.mode === "escort_vip" || spec.mode === "night_raid") &&
+    enemyIds.length === 1
+  ) {
+    units.push(
+      buildDuelUnitFromChar(state, undefined, {
+        id: "duel_guard_1",
+        team: "enemy",
+        isPlayer: false,
+        isGuard: true,
+        fallbackName: spec.mode === "night_raid" ? "府邸巡夜护卫" : "劫镖喽啰头目",
+        x: 4,
+        y: 3,
+        rng: activeRng,
+      })
+    );
+  }
+
+  const props = options.customProps
+    ? options.customProps.map((p, idx) => makeProp(`prop_custom_${idx + 1}`, p.kind, p.x, p.y))
+    : defaultPropsForMode(spec.mode);
+
+  // Ensure no unit spawns on top of an impassable prop
+  for (const u of units) {
+    const p = props.find((pr) => pr.x === u.x && pr.y === u.y);
+    if (p && (p.kind === "pillar" || p.kind === "cliff" || p.kind === "parapet")) {
+      p.x = Math.min(DUEL_GRID_WIDTH - 1, p.x + 1);
+    }
+  }
+
+  const exitTiles =
+    spec.mode === "escort_vip"
+      ? [
+          { x: 6, y: 0 },
+          { x: 6, y: 1 },
+          { x: 6, y: 2 },
+          { x: 6, y: 3 },
+          { x: 6, y: 4 },
+        ]
+      : spec.mode === "night_raid"
+      ? [
+          { x: 0, y: 0 },
+          { x: 0, y: 1 },
+          { x: 0, y: 2 },
+          { x: 0, y: 3 },
+          { x: 0, y: 4 },
+        ]
+      : [];
+
+  const openingLine = narrative.renderDispatch(
+    "duel",
+    "duel.opening",
+    { speaker: player?.name ?? "己方" },
+    { state, speaker: player }
+  );
+
+  const duelState: DuelState = {
+    mode: spec.mode,
+    turn: 1,
+    activeTeam: "player",
+    alertLevel: 0,
+    alertThreshold: options.alertThreshold ?? 100,
+    reinforcementsSpawned: 0,
+    locationId: spec.locationId ?? player?.locationId,
+    units,
+    props,
+    burnTiles: [],
+    rubbleTiles: [],
+    exitTiles,
+    playerStance: null,
+    aiStance: null,
+    roundStanceWinner: null,
+    lastStanceResolution: null,
+    deckReshuffles: 0,
+    logs: [openingLine],
+    outcome: "ongoing",
+    continuation: cont ?? null,
+  };
+
+  state.pendingDuel = duelState;
+  state.speed = "paused";
+  state.autoPauseReason = "duel";
+  state.statsCounters.duelsFought += 1;
+  state.rngState = activeRng.getState();
+
+  return duelState;
+}
+
+export function commitStancesAndResolve(
+  state: WorldState,
+  playerStance: DuelStance,
+  aiStanceOverride?: DuelStance,
+  rng?: DeterministicRNG
+): StanceResolution | null {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") return null;
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const playerUnit = duel.units.find((u) => u.isPlayer && u.alive);
+  const enemyUnit = duel.units.find((u) => u.team === "enemy" && u.alive);
+  if (!playerUnit || !enemyUnit) return null;
+
+  let aiStance: DuelStance;
+  if (aiStanceOverride) {
+    aiStance = aiStanceOverride;
+  } else {
+    const enemyChar = enemyUnit.charId ? state.characters[enemyUnit.charId] : undefined;
+    const weights: Array<{ s: DuelStance; w: number }> = [
+      { s: "pojun", w: (enemyChar?.personality.hegemon ?? 50) + (enemyChar?.personality.martial ?? 50) },
+      { s: "lingshe", w: (enemyChar?.personality.cautious ?? 50) + (enemyChar?.arts.stealth ?? 2) * 15 },
+      { s: "xuanwu", w: (enemyChar?.personality.kingly ?? 50) + (enemyChar?.personality.righteous ?? 50) },
+    ];
+    const total = weights.reduce((acc, x) => acc + Math.max(1, x.w), 0);
+    let r = activeRng.next() * total;
+    aiStance = "pojun";
+    for (const entry of weights) {
+      r -= Math.max(1, entry.w);
+      if (r <= 0) {
+        aiStance = entry.s;
+        break;
+      }
+    }
+  }
+
+  const winner = resolveStanceWinner(playerStance, aiStance);
+  const playerBonus = playerUnit.passives.includes("stance_master") ? 1.5 : 1.35;
+  const enemyBonus = enemyUnit.passives.includes("stance_master") ? 1.5 : 1.35;
+
+  let guardBrokenSide: "player" | "enemy" | null = null;
+  let qiGained = 0;
+  let clashDamageDealt = 0;
+
+  if (winner === "player") {
+    enemyUnit.guard = 0;
+    guardBrokenSide = "enemy";
+    const beforeQi = playerUnit.qi;
+    playerUnit.qi = clamp(playerUnit.qi + 1, 0, playerUnit.maxQi);
+    qiGained = playerUnit.qi - beforeQi;
+
+    if (manhattan(playerUnit.x, playerUnit.y, enemyUnit.x, enemyUnit.y) <= 1) {
+      clashDamageDealt = Math.round(8 * playerBonus);
+      enemyUnit.hp = Math.max(0, enemyUnit.hp - clashDamageDealt);
+      if (enemyUnit.hp <= 0) {
+        enemyUnit.alive = false;
+        enemyUnit.koReason = "hp";
+      }
+    }
+  } else if (winner === "enemy") {
+    playerUnit.guard = 0;
+    guardBrokenSide = "player";
+    const beforeQi = enemyUnit.qi;
+    enemyUnit.qi = clamp(enemyUnit.qi + 1, 0, enemyUnit.maxQi);
+    qiGained = enemyUnit.qi - beforeQi;
+
+    if (manhattan(playerUnit.x, playerUnit.y, enemyUnit.x, enemyUnit.y) <= 1) {
+      clashDamageDealt = Math.round(8 * enemyBonus);
+      playerUnit.hp = Math.max(0, playerUnit.hp - clashDamageDealt);
+      if (playerUnit.hp <= 0) {
+        playerUnit.alive = false;
+        playerUnit.koReason = "hp";
+      }
+    }
+  }
+
+  const stanceCn: Record<DuelStance, string> = {
+    pojun: "破军",
+    lingshe: "灵蛇",
+    xuanwu: "玄武",
+  };
+  const summary =
+    winner === "player"
+      ? `双方亮招！${playerUnit.name}【${stanceCn[playerStance]}】克制${enemyUnit.name}【${stanceCn[aiStance]}】，破防并蓄气 +1（伤增 +35%）！`
+      : winner === "enemy"
+      ? `双方亮招！${enemyUnit.name}【${stanceCn[aiStance]}】反克${playerUnit.name}【${stanceCn[playerStance]}】，破防并蓄气 +1！`
+      : `双方同出【${stanceCn[playerStance]}】，气机相持不下！`;
+
+  const resolution: StanceResolution = {
+    turn: duel.turn,
+    playerStance,
+    aiStance,
+    winner,
+    damageMultiplierPlayer: winner === "player" ? playerBonus : 1.0,
+    damageMultiplierEnemy: winner === "enemy" ? enemyBonus : 1.0,
+    guardBrokenSide,
+    qiGained,
+    clashDamageDealt,
+    summary,
+  };
+
+  duel.playerStance = playerStance;
+  duel.aiStance = aiStance;
+  duel.roundStanceWinner = winner;
+  duel.lastStanceResolution = resolution;
+  duel.logs.push(summary);
+  updateDuelOutcome(duel);
+  state.rngState = activeRng.getState();
+
+  return resolution;
+}
+
+export function moveDuelUnit(
+  state: WorldState,
+  unitId: string,
+  targetX: number,
+  targetY: number,
+  rng?: DeterministicRNG
+): DuelActionResult {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的武斗。" };
+  }
+  const unit = duel.units.find((u) => u.id === unitId && u.alive);
+  if (!unit) {
+    return { ok: false, message: "行动角色无效或已退场。" };
+  }
+  if (unit.stunnedTurns > 0) {
+    return { ok: false, message: `${unit.name}处于晕眩状态，无法移动。` };
+  }
+  if (!inBounds(targetX, targetY)) {
+    return { ok: false, message: "目标坐标超出 7×5 战局边界。" };
+  }
+
+  const dist = manhattan(unit.x, unit.y, targetX, targetY);
+  if (dist === 0) {
+    return { ok: false, message: "已在目标格位。" };
+  }
+  if (dist !== 1) {
+    return { ok: false, message: "每次移动仅限正交一格（耗 1 行动点）。" };
+  }
+  if (unit.ap < 1) {
+    return { ok: false, message: "行动点不足。" };
+  }
+  if (!isTilePassable(duel, targetX, targetY)) {
+    return { ok: false, message: "目标格位受阻或不可通行。" };
+  }
+
+  unit.x = targetX;
+  unit.y = targetY;
+  unit.ap -= 1;
+
+  // Burn hazard check
+  const burn = duel.burnTiles.find((b) => b.x === targetX && b.y === targetY && b.turnsRemaining > 0);
+  if (burn) {
+    unit.hp = Math.max(0, unit.hp - burn.damage);
+    duel.logs.push(`${unit.name}踏入火海，受灼烧 ${burn.damage} 点！`);
+    if (unit.hp <= 0) {
+      unit.alive = false;
+      unit.koReason = "hp";
+    }
+  }
+
+  let alertRaised = 0;
+  let reinforcementsSpawned = 0;
+  if (duel.mode === "night_raid" && unit.isPlayer) {
+    const activeRng = rng ?? new DeterministicRNG(state.rngState);
+    const spotted = duel.units.some(
+      (e) =>
+        e.alive &&
+        e.team === "enemy" &&
+        manhattan(e.x, e.y, unit.x, unit.y) <= 2 &&
+        !isProjectileBlockedByTable(duel, e.x, e.y, unit.x, unit.y)
+    );
+    if (spotted) {
+      alertRaised = 25;
+      reinforcementsSpawned = checkNightRaidAlertAndReinforce(state, duel, alertRaised, activeRng);
+      state.rngState = activeRng.getState();
+    }
+  }
+
+  const outcome = updateDuelOutcome(duel);
+  return {
+    ok: true,
+    message: `${unit.name}移步至 (${targetX},${targetY})。`,
+    alertRaised,
+    reinforcementsSpawned,
+    outcome,
+  };
+}
+
+export function flipDuelProp(
+  state: WorldState,
+  actorId: string,
+  propId: string
+): DuelActionResult {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的武斗。" };
+  }
+  const actor = duel.units.find((u) => u.id === actorId && u.alive);
+  const prop = duel.props.find((p) => p.id === propId);
+  if (!actor || !prop || prop.kind !== "table" || prop.collapsed || prop.flipped) {
+    return { ok: false, message: "无可掀翻的完好桌案。" };
+  }
+  if (actor.ap < 1) {
+    return { ok: false, message: "行动点不足。" };
+  }
+  if (manhattan(actor.x, actor.y, prop.x, prop.y) > 1) {
+    return { ok: false, message: "需靠近桌案方可掀翻。" };
+  }
+
+  actor.ap -= 1;
+  prop.flipped = true;
+  const dx = prop.x - actor.x;
+  const dy = prop.y - actor.y;
+  prop.coverDir =
+    Math.abs(dx) >= Math.abs(dy)
+      ? dx >= 0
+        ? "E"
+        : "W"
+      : dy >= 0
+      ? "S"
+      : "N";
+  actor.guard += 8;
+
+  let instantKo = false;
+  // Push adjacent foe around table or actor 1 tile away
+  const adjacentFoe = duel.units.find(
+    (u) =>
+      u.alive &&
+      u.team !== actor.team &&
+      (manhattan(u.x, u.y, prop.x, prop.y) <= 1 || manhattan(u.x, u.y, actor.x, actor.y) <= 1)
+  );
+  if (adjacentFoe) {
+    const pushX = Math.sign(adjacentFoe.x - prop.x) || Math.sign(adjacentFoe.x - actor.x) || 1;
+    const pushY = pushX === 0 ? Math.sign(adjacentFoe.y - prop.y) : 0;
+    const kb = applyKnockback(duel, adjacentFoe, pushX, pushY, 1);
+    instantKo = kb.instantKo;
+  }
+
+  duel.logs.push(`${actor.name}奋力掀翻桌案化作掩体，格挡 +8 并震推近敌！`);
+  const outcome = updateDuelOutcome(duel);
+  return {
+    ok: true,
+    message: `${actor.name}掀翻桌案构筑掩体。`,
+    triggeredInstantKo: instantKo,
+    outcome,
+  };
+}
+
+export function strikeDuelProp(
+  state: WorldState,
+  actorId: string,
+  propId: string,
+  heavy = true,
+  rng?: DeterministicRNG
+): DuelActionResult {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的武斗。" };
+  }
+  const actor = duel.units.find((u) => u.id === actorId && u.alive);
+  const prop = duel.props.find((p) => p.id === propId);
+  if (!actor || !prop || prop.collapsed) {
+    return { ok: false, message: "物件无效或已毁坏。" };
+  }
+  const costAp = heavy && prop.kind === "pillar" ? 1 : 1;
+  if (actor.ap < costAp) {
+    return { ok: false, message: "行动点不足。" };
+  }
+  if (manhattan(actor.x, actor.y, prop.x, prop.y) > 2) {
+    return { ok: false, message: "距离物件过远。" };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  actor.ap -= costAp;
+
+  if (prop.kind === "pillar") {
+    if (heavy) {
+      const res = collapsePillarProp(state, duel, prop, activeRng);
+      const outcome = updateDuelOutcome(duel);
+      state.rngState = activeRng.getState();
+      return {
+        ok: true,
+        message: `重击震塌梁柱，波及 ${res.affectedCount} 人！`,
+        collapsedPillar: true,
+        alertRaised: duel.mode === "night_raid" ? 45 : 0,
+        outcome,
+      };
+    }
+    prop.hp = Math.max(0, prop.hp - 15);
+    if (prop.hp <= 0) {
+      collapsePillarProp(state, duel, prop, activeRng);
+    }
+  } else if (prop.kind === "brazier") {
+    igniteBrazierProp(duel, prop);
+    const outcome = updateDuelOutcome(duel);
+    state.rngState = activeRng.getState();
+    return {
+      ok: true,
+      message: "火盆打翻，烈焰引燃周遭五格！",
+      ignitedBrazier: true,
+      outcome,
+    };
+  } else if (prop.kind === "table") {
+    prop.collapsed = true;
+    prop.hp = 0;
+    duel.logs.push(`${actor.name}挥兵劈碎桌案！`);
+  }
+
+  const outcome = updateDuelOutcome(duel);
+  state.rngState = activeRng.getState();
+  return {
+    ok: true,
+    message: `击中${prop.kind}。`,
+    outcome,
+  };
+}
+
+export function playDuelCard(
+  state: WorldState,
+  attackerId: string,
+  cardId: string,
+  targetX: number,
+  targetY: number,
+  rng?: DeterministicRNG
+): DuelActionResult {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的武斗。" };
+  }
+  const attacker = duel.units.find((u) => u.id === attackerId && u.alive);
+  if (!attacker) {
+    return { ok: false, message: "出招者无效或已败退。" };
+  }
+  if (attacker.stunnedTurns > 0) {
+    return { ok: false, message: `${attacker.name}晕眩未解，无法出招。` };
+  }
+  const cardIdx = attacker.hand.indexOf(cardId);
+  if (cardIdx < 0) {
+    return { ok: false, message: "手牌中无此招式。" };
+  }
+  const cardDef: MartialCardDef | undefined = state.martialCards[cardId];
+  if (!cardDef) {
+    return { ok: false, message: "招式数据缺失。" };
+  }
+  if (attacker.ap < cardDef.apCost) {
+    return { ok: false, message: "行动点不足以施展此招。" };
+  }
+  if (attacker.qi < cardDef.qiCost) {
+    return { ok: false, message: "真气不足以催动此招。" };
+  }
+  if (!inBounds(targetX, targetY)) {
+    return { ok: false, message: "目标位置超出棋盘。" };
+  }
+
+  const dist = manhattan(attacker.x, attacker.y, targetX, targetY);
+  if (cardDef.range === 0 && (targetX !== attacker.x || targetY !== attacker.y)) {
+    // Allow targeting self or any tile for self-buff cards by normalizing
+    targetX = attacker.x;
+    targetY = attacker.y;
+  } else if (cardDef.range > 0 && dist > cardDef.range) {
+    return { ok: false, message: `超出招式射程（需 <= ${cardDef.range} 格）。` };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  attacker.ap -= cardDef.apCost;
+  attacker.qi -= cardDef.qiCost;
+
+  // Move card from hand to discardPile
+  attacker.hand.splice(cardIdx, 1);
+  attacker.discardPile.push(cardId);
+
+  const effect = cardDef.effect ?? "none";
+
+  // Flip-prop effect if targeting adjacent table
+  if (effect === "flip_prop") {
+    const adjTable = duel.props.find(
+      (p) =>
+        p.kind === "table" &&
+        !p.collapsed &&
+        !p.flipped &&
+        manhattan(attacker.x, attacker.y, p.x, p.y) <= 1
+    );
+    if (adjTable) {
+      adjTable.flipped = true;
+      attacker.guard += 8;
+    }
+  }
+
+  // Dash effect moves attacker toward target tile (stopping adjacent if occupied)
+  if (effect.includes("dash") && dist > 1) {
+    const stepX = Math.sign(targetX - attacker.x);
+    const stepY = Math.sign(targetY - attacker.y);
+    const candidates = [
+      { x: targetX - stepX, y: targetY - stepY },
+      { x: attacker.x + stepX, y: attacker.y + stepY },
+    ];
+    for (const c of candidates) {
+      if (isTilePassable(duel, c.x, c.y)) {
+        attacker.x = c.x;
+        attacker.y = c.y;
+        break;
+      }
+    }
+  }
+
+  // Check if targeting a destructible prop directly
+  const propAtTarget = getPropAt(duel, targetX, targetY);
+  let collapsedPillar = false;
+  let ignitedBrazier = false;
+  if (propAtTarget && !propAtTarget.collapsed) {
+    if (propAtTarget.kind === "pillar") {
+      const isHeavy =
+        cardDef.apCost >= 2 ||
+        cardDef.damage >= 28 ||
+        effect.includes("stun") ||
+        (cardDef.knockback ?? 0) > 0;
+      if (isHeavy) {
+        collapsePillarProp(state, duel, propAtTarget, activeRng);
+        collapsedPillar = true;
+      } else {
+        propAtTarget.hp = Math.max(0, propAtTarget.hp - cardDef.damage);
+        if (propAtTarget.hp <= 0) {
+          collapsePillarProp(state, duel, propAtTarget, activeRng);
+          collapsedPillar = true;
+        }
+      }
+    } else if (propAtTarget.kind === "brazier") {
+      igniteBrazierProp(duel, propAtTarget);
+      ignitedBrazier = true;
+    }
+  }
+
+  // Self effects: guard, heal, gain_qi
+  if (effect.startsWith("guard_")) {
+    const m = effect.match(/guard_(\d+)/);
+    const g = m ? Number(m[1]) : 12;
+    attacker.guard += g;
+  } else if (effect === "counter_guard" || effect === "stun_guard") {
+    attacker.guard += 12;
+  }
+  if (effect.includes("heal_")) {
+    const m = effect.match(/heal_(\d+)/);
+    const h = m ? Number(m[1]) : 18;
+    attacker.hp = clamp(attacker.hp + h, 0, attacker.maxHp);
+  }
+  if (effect === "gain_qi_2") {
+    attacker.qi = clamp(attacker.qi + 2, 0, attacker.maxQi);
+  }
+
+  // Ranged projectile blocking check
+  const isRanged =
+    cardDef.range >= 2 &&
+    (effect.includes("ranged") ||
+      effect.includes("poison") ||
+      effect.includes("projectile"));
+  const targetUnit = getUnitAt(duel, targetX, targetY);
+  if (isRanged && targetUnit && isProjectileBlockedByTable(duel, attacker.x, attacker.y, targetX, targetY)) {
+    duel.logs.push(`${attacker.name}打出【${cardDef.name}】，暗器却被桌案掩体挡下！`);
+    const outcome = updateDuelOutcome(duel);
+    state.rngState = activeRng.getState();
+    return {
+      ok: true,
+      message: `${cardDef.name}被桌案阻挡！`,
+      damageDealt: 0,
+      collapsedPillar,
+      ignitedBrazier,
+      outcome,
+    };
+  }
+
+  let damageDealt = 0;
+  let instantKo = false;
+
+  if (targetUnit && targetUnit.id !== attacker.id && cardDef.damage > 0) {
+    let dmg =
+      cardDef.damage +
+      Math.round((attacker.martial - 60) * 0.25) +
+      attacker.combatArt * 2;
+
+    // Stance multiplier (+35% or +50% with stance_master)
+    if (
+      duel.roundStanceWinner === attacker.team ||
+      (duel.roundStanceWinner === "player" && attacker.team === "player") ||
+      (duel.roundStanceWinner === "enemy" && attacker.team === "enemy")
+    ) {
+      const mult = attacker.passives.includes("stance_master") ? 1.5 : 1.35;
+      dmg = Math.round(dmg * mult);
+    } else if (
+      cardDef.stance &&
+      duel.aiStance &&
+      attacker.team === "player" &&
+      resolveStanceWinner(cardDef.stance, duel.aiStance) === "player"
+    ) {
+      dmg = Math.round(dmg * 1.2);
+    }
+
+    // Inner art offensive passives
+    if (
+      (attacker.passives.includes("berserk_low_hp") ||
+        attacker.passives.includes("crippled_surge")) &&
+      attacker.hp < attacker.maxHp * 0.55
+    ) {
+      dmg = Math.round(dmg * 1.25);
+    }
+
+    // Guard / 护体 damage reduction
+    const hasHuti =
+      targetUnit.passives.includes("huti") ||
+      targetUnit.passives.includes("shield") ||
+      targetUnit.passives.includes("damage_reduction") ||
+      targetUnit.passives.includes("counter_guard");
+    if (hasHuti && targetUnit.guard > 0) {
+      dmg = Math.round(dmg * 0.8);
+    }
+
+    const pierceGuard = effect === "pierce_guard";
+    if (!pierceGuard && targetUnit.guard > 0) {
+      const absorbed = Math.min(targetUnit.guard, dmg);
+      targetUnit.guard -= absorbed;
+      dmg -= absorbed;
+    }
+
+    dmg = Math.max(0, dmg);
+    targetUnit.hp = Math.max(0, targetUnit.hp - dmg);
+    damageDealt = dmg;
+
+    if (targetUnit.hp <= 0) {
+      targetUnit.alive = false;
+      targetUnit.koReason = "hp";
+    }
+
+    // Inner art hit passives: 寒冰 (frost_slow) & 吸气 (qi_leech) & counter_guard
+    if (attacker.passives.includes("frost_slow") && targetUnit.alive) {
+      targetUnit.frostSlowTurns = Math.max(targetUnit.frostSlowTurns, 1);
+    }
+    if (attacker.passives.includes("qi_leech") && targetUnit.alive) {
+      if (targetUnit.qi > 0) {
+        targetUnit.qi -= 1;
+        attacker.qi = clamp(attacker.qi + 1, 0, attacker.maxQi);
+      }
+    }
+    if (targetUnit.passives.includes("counter_guard") && dist <= 1 && targetUnit.alive) {
+      attacker.hp = Math.max(0, attacker.hp - 5);
+      if (attacker.hp <= 0) {
+        attacker.alive = false;
+        attacker.koReason = "hp";
+      }
+    }
+
+    // Status effects from card
+    if (effect.includes("bleed") && targetUnit.alive) {
+      targetUnit.bleedTurns = Math.max(targetUnit.bleedTurns, 2);
+    }
+    if (effect.includes("stun") && targetUnit.alive) {
+      targetUnit.stunnedTurns = Math.max(targetUnit.stunnedTurns, 1);
+    }
+
+    // Knockback check (including cliff/parapet instant-KO)
+    const kbDist = cardDef.knockback ?? 0;
+    if (kbDist > 0 && targetUnit.alive) {
+      const dirX = Math.sign(targetUnit.x - attacker.x);
+      const dirY = dirX === 0 ? Math.sign(targetUnit.y - attacker.y) : 0;
+      const kbRes = applyKnockback(duel, targetUnit, dirX, dirY, kbDist);
+      instantKo = kbRes.instantKo;
+    }
+
+    // Retreat effect moves attacker 1 tile back
+    if (effect === "retreat" && attacker.alive) {
+      const rx = attacker.x - Math.sign(targetX - attacker.x);
+      const ry = attacker.y - Math.sign(targetY - attacker.y);
+      if (isTilePassable(duel, rx, ry)) {
+        attacker.x = rx;
+        attacker.y = ry;
+      }
+    }
+
+    // Heavy strike near pillar can shake adjacent pillar if card explicitly has stun/heavy
+    if (!collapsedPillar && cardDef.apCost >= 2 && effect === "stun") {
+      const adjPillar = duel.props.find(
+        (p) =>
+          p.kind === "pillar" &&
+          !p.collapsed &&
+          manhattan(p.x, p.y, targetX, targetY) <= 1
+      );
+      if (adjPillar) {
+        collapsePillarProp(state, duel, adjPillar, activeRng);
+        collapsedPillar = true;
+      }
+    }
+  }
+
+  let alertRaised = 0;
+  let reinforcementsSpawned = 0;
+  if (
+    duel.mode === "night_raid" &&
+    attacker.team === "player" &&
+    (cardDef.apCost >= 2 || cardDef.damage >= 28)
+  ) {
+    alertRaised = 30;
+    reinforcementsSpawned = checkNightRaidAlertAndReinforce(state, duel, alertRaised, activeRng);
+  }
+
+  duel.logs.push(
+    targetUnit
+      ? `${attacker.name}施展【${cardDef.name}】击中${targetUnit.name}，造成 ${damageDealt} 点伤害！`
+      : `${attacker.name}运功施展【${cardDef.name}】。`
+  );
+
+  const outcome = updateDuelOutcome(duel);
+  state.rngState = activeRng.getState();
+
+  return {
+    ok: true,
+    message: `${attacker.name}打出【${cardDef.name}】。`,
+    damageDealt,
+    triggeredInstantKo: instantKo,
+    collapsedPillar,
+    ignitedBrazier,
+    alertRaised,
+    reinforcementsSpawned,
+    outcome,
+  };
+}
+
+function beginUnitTurn(
+  duel: DuelState,
+  unit: DuelUnit,
+  rng: DeterministicRNG
+): void {
+  if (!unit.alive) return;
+
+  // Burn tile damage
+  const burn = duel.burnTiles.find((b) => b.x === unit.x && b.y === unit.y && b.turnsRemaining > 0);
+  if (burn) {
+    unit.hp = Math.max(0, unit.hp - burn.damage);
+    duel.logs.push(`${unit.name}身处烈焰之中，受灼伤 ${burn.damage} 点！`);
+    if (unit.hp <= 0) {
+      unit.alive = false;
+      unit.koReason = "hp";
+      return;
+    }
+  }
+
+  // Bleed damage
+  if (unit.bleedTurns > 0) {
+    unit.bleedTurns -= 1;
+    unit.hp = Math.max(0, unit.hp - 6);
+    if (unit.hp <= 0) {
+      unit.alive = false;
+      unit.koReason = "hp";
+      return;
+    }
+  }
+
+  // Inner art regen_hp & huti
+  if (unit.passives.includes("regen_hp")) {
+    unit.hp = clamp(unit.hp + 5, 0, unit.maxHp);
+  }
+  if (
+    unit.passives.includes("huti") ||
+    unit.passives.includes("shield") ||
+    unit.passives.includes("damage_reduction") ||
+    unit.passives.includes("counter_guard")
+  ) {
+    unit.guard = Math.max(unit.guard, 6);
+  }
+
+  // Qi regen
+  unit.qi = clamp(unit.qi + unit.qiRegen, 0, unit.maxQi);
+
+  // Stun / Frost Slow AP adjustment
+  if (unit.stunnedTurns > 0) {
+    unit.stunnedTurns -= 1;
+    unit.ap = 0;
+  } else if (unit.frostSlowTurns > 0) {
+    unit.frostSlowTurns -= 1;
+    unit.ap = Math.max(1, unit.maxAp - 1);
+  } else {
+    unit.ap = unit.maxAp;
+  }
+
+  duel.deckReshuffles += drawCardsForUnit(unit, DUEL_HAND_REFILL_SIZE, rng);
+}
+
+export function discardDuelCard(
+  state: WorldState,
+  unitId: string,
+  cardId: string
+): DuelActionResult {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的武斗。" };
+  }
+  const unit = duel.units.find((u) => u.id === unitId && u.alive);
+  if (!unit) {
+    return { ok: false, message: "角色无效或已退场。" };
+  }
+  const idx = unit.hand.indexOf(cardId);
+  if (idx < 0) {
+    return { ok: false, message: "手牌中无此招式。" };
+  }
+  unit.hand.splice(idx, 1);
+  unit.discardPile.push(cardId);
+  return {
+    ok: true,
+    message: `${unit.name}弃置手牌，待回合更替重新调息抽牌。`,
+    outcome: duel.outcome,
+  };
+}
+
+export function endDuelPlayerTurn(
+  state: WorldState,
+  rng?: DeterministicRNG
+): DuelActionResult {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的武斗。" };
+  }
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+
+  duel.activeTeam = "enemy";
+  for (const u of duel.units) {
+    if (u.team === "enemy" && u.alive) {
+      beginUnitTurn(duel, u, activeRng);
+    }
+  }
+
+  const outcome = updateDuelOutcome(duel);
+  state.rngState = activeRng.getState();
+  return {
+    ok: true,
+    message: "己方收势蓄气，轮到敌方出招。",
+    outcome,
+  };
+}
+
+export function stepDuelAiTurn(
+  state: WorldState,
+  rng?: DeterministicRNG
+): DuelActionResult {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的武斗。" };
+  }
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+
+  if (duel.activeTeam === "player") {
+    endDuelPlayerTurn(state, activeRng);
+    if (duel.outcome !== "ongoing") {
+      return {
+        ok: true,
+        message: "战局已分。",
+        outcome: duel.outcome,
+      };
+    }
+  }
+
+  // Ensure stance resolution happened for the round if player didn't commit yet
+  if (duel.roundStanceWinner === null) {
+    const playerStance: DuelStance = duel.playerStance ?? "xuanwu";
+    commitStancesAndResolve(state, playerStance, undefined, activeRng);
+  }
+
+  const aiUnits = duel.units.filter((u) => u.team === "enemy" && u.alive);
+  for (const ai of aiUnits) {
+    if (duel.outcome !== "ongoing") break;
+    if (ai.ap <= 0 || ai.stunnedTurns > 0) continue;
+
+    // Pick nearest player-team target (prioritize VIP in escort_vip)
+    const targets = duel.units
+      .filter((u) => u.team === "player" && u.alive)
+      .sort((a, b) => {
+        if (duel.mode === "escort_vip") {
+          if (a.isVip && !b.isVip) return -1;
+          if (!a.isVip && b.isVip) return 1;
+        }
+        return manhattan(ai.x, ai.y, a.x, a.y) - manhattan(ai.x, ai.y, b.x, b.y);
+      });
+    const target = targets[0];
+    if (!target) break;
+
+    // Night raid LOS detection
+    if (duel.mode === "night_raid") {
+      const playerUnit = duel.units.find((u) => u.isPlayer && u.alive);
+      if (
+        playerUnit &&
+        manhattan(ai.x, ai.y, playerUnit.x, playerUnit.y) <= 3 &&
+        !isProjectileBlockedByTable(duel, ai.x, ai.y, playerUnit.x, playerUnit.y)
+      ) {
+        checkNightRaidAlertAndReinforce(state, duel, 20, activeRng);
+      }
+    }
+
+    // Try up to 2 actions per AI turn
+    for (let act = 0; act < 3 && ai.ap > 0 && ai.alive && duel.outcome === "ongoing"; act++) {
+      const dist = manhattan(ai.x, ai.y, target.x, target.y);
+
+      // Find best affordable card
+      const playable = ai.hand
+        .map((cid) => ({ cid, def: state.martialCards[cid] }))
+        .filter((x): x is { cid: string; def: MartialCardDef } => {
+          if (!x.def) return false;
+          if (x.def.apCost > ai.ap || x.def.qiCost > ai.qi) return false;
+          if (x.def.range === 0) return ai.hp < ai.maxHp * 0.7;
+          return dist <= x.def.range;
+        })
+        .sort((a, b) => b.def.damage - a.def.damage);
+
+      if (playable.length > 0) {
+        const chosen = playable[0]!;
+        const tx = chosen.def.range === 0 ? ai.x : target.x;
+        const ty = chosen.def.range === 0 ? ai.y : target.y;
+        playDuelCard(state, ai.id, chosen.cid, tx, ty, activeRng);
+        continue;
+      }
+
+      // Otherwise move 1 step closer to target
+      const candidates = [
+        { x: ai.x + Math.sign(target.x - ai.x), y: ai.y },
+        { x: ai.x, y: ai.y + Math.sign(target.y - ai.y) },
+        { x: ai.x + 1, y: ai.y },
+        { x: ai.x - 1, y: ai.y },
+        { x: ai.x, y: ai.y + 1 },
+        { x: ai.x, y: ai.y - 1 },
+      ].filter(
+        (c, idx, arr) =>
+          (c.x !== ai.x || c.y !== ai.y) &&
+          arr.findIndex((o) => o.x === c.x && o.y === c.y) === idx &&
+          isTilePassable(duel, c.x, c.y)
+      );
+
+      candidates.sort(
+        (a, b) =>
+          manhattan(a.x, a.y, target.x, target.y) -
+          manhattan(b.x, b.y, target.x, target.y)
+      );
+
+      const bestMove = candidates[0];
+      if (!bestMove) break;
+      const moveRes = moveDuelUnit(state, ai.id, bestMove.x, bestMove.y, activeRng);
+      if (!moveRes.ok) break;
+    }
+  }
+
+  // Tick burn hazards down
+  duel.burnTiles = duel.burnTiles
+    .map((b) => ({ ...b, turnsRemaining: b.turnsRemaining - 1 }))
+    .filter((b) => b.turnsRemaining > 0);
+
+  // Advance to next player turn if still ongoing
+  if (duel.outcome === "ongoing") {
+    duel.turn += 1;
+    duel.activeTeam = "player";
+    duel.playerStance = null;
+    duel.aiStance = null;
+    duel.roundStanceWinner = null;
+    for (const u of duel.units) {
+      if (u.team === "player" && u.alive) {
+        beginUnitTurn(duel, u, activeRng);
+      }
+    }
+    updateDuelOutcome(duel);
+  }
+
+  state.rngState = activeRng.getState();
+  return {
+    ok: true,
+    message:
+      duel.outcome === "ongoing"
+        ? `第 ${duel.turn} 回合开始，轮到己方行动。`
+        : `战局已定：${duel.outcome}`,
+    outcome: duel.outcome,
+  };
+}
+
+export function applyDuelFateChoice(
+  state: WorldState,
+  fate: DuelFateChoice,
+  hooks?: SimHooks,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): DuelOutcome {
+  const duel = getActiveDuel(state);
+  if (!duel) {
+    return {
+      ok: false,
+      outcome: "draw",
+      mode: "duel",
+      enemyCharIds: [],
+      defeatedEnemyIds: [],
+      lootedItems: [],
+      silverLooted: 0,
+      vipSurvived: false,
+      turnsElapsed: 0,
+      summary: "当前无已结束的武斗可处置。",
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const player = state.characters[state.playerCharId];
+  const enemyCharIds = duel.units
+    .filter((u) => u.team === "enemy" && u.charId)
+    .map((u) => u.charId!)
+    .filter((id, i, arr) => arr.indexOf(id) === i);
+  const defeatedEnemyIds = duel.units
+    .filter((u) => u.team === "enemy" && !u.alive && u.charId)
+    .map((u) => u.charId!);
+  const primaryEnemyId = enemyCharIds[0];
+  const primaryEnemy = primaryEnemyId ? state.characters[primaryEnemyId] : undefined;
+
+  let learnedCardId: string | undefined;
+  const lootedItems: string[] = [];
+  let silverLooted = 0;
+  let summary = "";
+
+  duel.chosenFate = fate;
+
+  if (player && primaryEnemy) {
+    if (fate === "spare") {
+      primaryEnemy.affinityToPlayer = clamp(
+        primaryEnemy.affinityToPlayer + 15,
+        -100,
+        100
+      );
+      recordMemoryEdge(
+        state,
+        primaryEnemy.id,
+        player.id,
+        "saved_life",
+        35,
+        "memory.duel_spared",
+        { victor: player.name }
+      );
+      const learnCandidates = primaryEnemy.martialCards.filter(
+        (cid) => !player.martialCards.includes(cid) && state.martialCards[cid] !== undefined
+      );
+      const learnChance = 0.45 + player.stats.intellect / 250;
+      if (learnCandidates.length > 0 && activeRng.next() < learnChance) {
+        const picked = activeRng.pick(learnCandidates) ?? learnCandidates[0]!;
+        player.martialCards.push(picked);
+        learnedCardId = picked;
+      }
+      const cardLabel = learnedCardId
+        ? state.martialCards[learnedCardId]?.name ?? learnedCardId
+        : "";
+      summary = learnedCardId
+        ? `${player.name}点到为止饶过${primaryEnemy.name}，双方化敌为友，并观摩领悟「${cardLabel}」！`
+        : `${player.name}收兵放行，${primaryEnemy.name}抱拳铭感手下留情之恩。`;
+    } else if (fate === "cripple") {
+      const impTrait =
+        Object.values(state.traits).find(
+          (t) => t.category === "impairment" && !primaryEnemy.traits.includes(t.id)
+        )?.id ??
+        Object.values(state.traits).find((t) => t.category === "impairment")?.id ??
+        "internal_wound";
+      if (!primaryEnemy.traits.includes(impTrait)) {
+        primaryEnemy.traits.push(impTrait);
+      }
+      primaryEnemy.stats.martial = clamp(primaryEnemy.stats.martial - 10, 5, 100);
+      primaryEnemy.affinityToPlayer = clamp(
+        primaryEnemy.affinityToPlayer - 45,
+        -100,
+        100
+      );
+      player.infamy = clamp(player.infamy + 18, 0, 10_000);
+      state.vars[`feared_${primaryEnemy.id}_${player.id}`] = 1;
+      recordMemoryEdge(
+        state,
+        primaryEnemy.id,
+        player.id,
+        "crippled",
+        65,
+        "memory.duel_crippled",
+        { victor: player.name }
+      );
+      summary = `${player.name}废去${primaryEnemy.name}武功并断其兵刃立威，${primaryEnemy.name}心胆俱裂却埋下深仇！`;
+    } else {
+      // execute
+      primaryEnemy.alive = false;
+      primaryEnemy.health = 0;
+      player.infamy = clamp(player.infamy + 28, 0, 10_000);
+      player.fame = clamp(player.fame + 20, 0, 10_000);
+
+      // Loot weapon or treasure
+      const lootable = primaryEnemy.treasures.find((id) => {
+        const it = state.items[id];
+        return it?.kind === "weapon" || it?.kind === "treasure" || it?.kind === "manual";
+      }) ?? primaryEnemy.treasures[0];
+      if (lootable) {
+        primaryEnemy.treasures = primaryEnemy.treasures.filter((id) => id !== lootable);
+        if (primaryEnemy.equippedWeaponId === lootable) {
+          primaryEnemy.equippedWeaponId = undefined;
+        }
+        player.treasures.push(lootable);
+        lootedItems.push(lootable);
+      }
+      silverLooted = Math.round(primaryEnemy.wealth * 0.35);
+      if (silverLooted > 0) {
+        primaryEnemy.wealth = Math.max(0, primaryEnemy.wealth - silverLooted);
+        player.wealth = clamp(player.wealth + silverLooted, 0, 10_000_000);
+      }
+
+      // Spawn slain_kin_or_master vendetta edges on target's kin & org mates
+      const avengerIds = new Set<string>([
+        ...(primaryEnemy.swornSiblings ?? []),
+        ...(primaryEnemy.heirIds ?? []),
+        ...(primaryEnemy.discipleIds ?? []),
+      ]);
+      if (primaryEnemy.masterId) avengerIds.add(primaryEnemy.masterId);
+      for (const c of Object.values(state.characters)) {
+        if (!c.alive || c.id === player.id || c.id === primaryEnemy.id) continue;
+        if (
+          c.masterId === primaryEnemy.id ||
+          c.swornSiblings?.includes(primaryEnemy.id) ||
+          (primaryEnemy.orgId && c.orgId === primaryEnemy.orgId && c.rank >= 2)
+        ) {
+          avengerIds.add(c.id);
+        }
+      }
+      for (const avengerId of Array.from(avengerIds).slice(0, 6)) {
+        recordMemoryEdge(
+          state,
+          avengerId,
+          player.id,
+          "slain_kin_or_master",
+          75,
+          "memory.blood_feud",
+          { detail: primaryEnemy.name }
+        );
+      }
+
+      summary = `${player.name}斩杀${primaryEnemy.name}并夺其随身重宝，江湖震动而其同门亲故誓死追杀！`;
+    }
+  } else {
+    summary = "此战大获全胜，扬威九州。";
+  }
+
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: summary,
+  });
+
+  const isBattleCutIn = Boolean(
+    state.pendingBattle &&
+      state.pendingBattle.awaitingDuelCutIn === true &&
+      (state.pendingBattle.outcome === "ongoing" ||
+        state.pendingBattle["status"] === "ongoing")
+  );
+  const cont = duel.continuation ?? (isBattleCutIn ? null : state.pendingContinuation) ?? null;
+  const mode = duel.mode;
+  const turnsElapsed = duel.turn;
+  const vipSurvived =
+    mode !== "escort_vip" ||
+    Boolean(duel.units.find((u) => u.isVip && u.alive));
+
+  duel.outcome = "win";
+  state.pendingDuel = null;
+  if (state.autoPauseReason === "duel") {
+    state.autoPauseReason = isBattleCutIn ? "battle" : null;
+  }
+  state.rngState = activeRng.getState();
+
+  if (cont) {
+    resumeContinuation(state, cont, "win", hooks, narrative, activeRng);
+  }
+
+  return {
+    ok: true,
+    outcome: "win",
+    mode,
+    fate,
+    enemyCharIds,
+    defeatedEnemyIds,
+    learnedCardId,
+    lootedItems,
+    silverLooted,
+    vipSurvived,
+    turnsElapsed,
+    summary,
+  };
+}
+
+export function completeDuel(
+  state: WorldState,
+  hooks?: SimHooks,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  options: {
+    defaultFateOnWin?: DuelFateChoice;
+    triggerDefeatAdventureOnLoss?: boolean;
+  } = {}
+): DuelOutcome {
+  const duel = getActiveDuel(state);
+  if (!duel) {
+    return {
+      ok: false,
+      outcome: "draw",
+      mode: "duel",
+      enemyCharIds: [],
+      defeatedEnemyIds: [],
+      lootedItems: [],
+      silverLooted: 0,
+      vipSurvived: false,
+      turnsElapsed: 0,
+      summary: "当前无进行中的武斗。",
+    };
+  }
+
+  const finalStatus =
+    duel.outcome === "ongoing" ? updateDuelOutcome(duel) : duel.outcome;
+
+  if (finalStatus === "win") {
+    return applyDuelFateChoice(
+      state,
+      duel.chosenFate ?? options.defaultFateOnWin ?? "spare",
+      hooks,
+      rng,
+      narrative
+    );
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const outcome: "lose" | "draw" = finalStatus === "draw" ? "draw" : "lose";
+  const enemyCharIds = duel.units
+    .filter((u) => u.team === "enemy" && u.charId)
+    .map((u) => u.charId!)
+    .filter((id, i, arr) => arr.indexOf(id) === i);
+  const defeatedEnemyIds = duel.units
+    .filter((u) => u.team === "enemy" && !u.alive && u.charId)
+    .map((u) => u.charId!);
+  const vipSurvived =
+    duel.mode !== "escort_vip" ||
+    Boolean(duel.units.find((u) => u.isVip && u.alive));
+  const mode = duel.mode;
+  const turnsElapsed = duel.turn;
+  const isBattleCutIn = Boolean(
+    state.pendingBattle &&
+      state.pendingBattle.awaitingDuelCutIn === true &&
+      (state.pendingBattle.outcome === "ongoing" ||
+        state.pendingBattle["status"] === "ongoing")
+  );
+  const cont = duel.continuation ?? (isBattleCutIn ? null : state.pendingContinuation) ?? null;
+
+  let defeatAdventure: DefeatAdventureResult | undefined;
+  if (
+    outcome === "lose" &&
+    options.triggerDefeatAdventureOnLoss !== false
+  ) {
+    defeatAdventure = resolveDefeatAdventure(state, state.playerCharId, {
+      context: "duel",
+      victorCharId: enemyCharIds[0],
+      rng: activeRng,
+      narrative,
+    });
+  }
+
+  const summary =
+    outcome === "draw"
+      ? "双方力竭收兵，暂且罢战。"
+      : defeatAdventure?.message ?? "不敌败阵，负伤退走。";
+
+  state.pendingDuel = null;
+  if (state.autoPauseReason === "duel") {
+    state.autoPauseReason = isBattleCutIn ? "battle" : null;
+  }
+  state.rngState = activeRng.getState();
+
+  if (cont) {
+    resumeContinuation(
+      state,
+      cont,
+      outcome === "lose" ? "lose" : "win",
+      hooks,
+      narrative,
+      activeRng
+    );
+  }
+
+  return {
+    ok: true,
+    outcome,
+    mode,
+    enemyCharIds,
+    defeatedEnemyIds,
+    lootedItems: [],
+    silverLooted: 0,
+    vipSurvived,
+    turnsElapsed,
+    defeatAdventure,
+    summary,
+  };
+}

@@ -1,0 +1,2419 @@
+// 14x10 landscape tactical & siege battlefield engine:
+// 5 troop types, battering_ram / siege_ladder / dead_squad wall-climb & gate-opening,
+// forest ambush confusion, wind-driven fire with summer-rain attenuation & scorched burnout,
+// river/ford half-crossing bonus, supply line cutting, advisor auto-resolve,
+// MemoryGraph mid-battle recognition, and bidirectional 14x10 <-> 7x5 duel cut-in sync.
+// Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
+// Zero hardcoded pack/character/city/sect IDs or names.
+
+import {
+  completeDuel,
+  getActiveDuel,
+  startDuel,
+  type DuelOutcome,
+  type DuelState,
+} from "./duel";
+import { resumeContinuation } from "./interpreter/vm";
+import {
+  applyBattleRecognition,
+  evaluateBattleRecognition,
+  recordMemoryEdge,
+  resolveDefeatAdventure,
+  type BattleRecognitionResult,
+  type DefeatAdventureResult,
+} from "./memoryGraph";
+import { defaultNarrativeProvider } from "./narrative";
+import { DeterministicRNG } from "./rng";
+import type {
+  BattleSpec,
+  Character,
+  EventContinuation,
+  NarrativeProvider,
+  PendingBattleState,
+  SimHooks,
+  TroopStack,
+  TroopType,
+  WorldState,
+} from "./types";
+
+export const BATTLE_GRID_WIDTH = 14;
+export const BATTLE_GRID_HEIGHT = 10;
+export const BATTLE_DEFAULT_GATE_HP = 300;
+export const BATTLE_MAX_FIRE_TURNS = 3;
+export const BATTLE_SUMMER_FIRE_TURNS = 1;
+export const BATTLE_SUMMER_IGNITE_CHANCE = 0.25;
+export const BATTLE_FIRE_TROOP_ATTRITION_RATE = 0.1;
+export const BATTLE_FIRE_MORALE_LOSS = 8;
+export const BATTLE_SUPPLY_CUT_MORALE_LOSS = 12;
+
+export type BattleMode = "field" | "siege";
+export type WindDirection = "N" | "E" | "S" | "W";
+export type CommanderStatus = "active" | "captured" | "crippled" | "dead";
+export type BattleTerrain =
+  | "plain"
+  | "forest"
+  | "river"
+  | "ford"
+  | "high_ground"
+  | "wall"
+  | "gate"
+  | "camp"
+  | "scorched";
+
+export interface BattleTile {
+  x: number;
+  y: number;
+  terrain: BattleTerrain;
+  elevation: number;
+  fireTurnsRemaining: number;
+  scorched: boolean;
+  ladderDeployed?: boolean;
+  gateHp?: number;
+  gateOpen?: boolean;
+  campTeam?: "attacker" | "defender";
+  campCut?: boolean;
+}
+
+export interface BattleUnit {
+  id: string;
+  team: "attacker" | "defender";
+  isPlayerTeam: boolean;
+  charId: string | null;
+  name: string;
+  troopType: TroopType;
+  troops: number;
+  maxTroops: number;
+  x: number;
+  y: number;
+  moveBudget: number;
+  maxMove: number;
+  acted: boolean;
+  hidden: boolean;
+  confusedTurns: number;
+  scalingWall: boolean;
+  onWall: boolean;
+  morale: number;
+  alive: boolean;
+}
+
+export interface BattleState extends PendingBattleState {
+  battleType: BattleMode;
+  locationId: string;
+  isSiege: boolean;
+  attackerOrgId: string;
+  defenderOrgId: string;
+  playerTeam: "attacker" | "defender";
+  activeTeam: "attacker" | "defender";
+  turn: number;
+  windDir: WindDirection;
+  gateHp: number;
+  gateOpen: boolean;
+  attackerMorale: number;
+  defenderMorale: number;
+  attackerCommanderId: string | null;
+  defenderCommanderId: string | null;
+  attackerCommanderStatus: CommanderStatus;
+  defenderCommanderStatus: CommanderStatus;
+  enemyCommanderStatus: CommanderStatus;
+  deputyCharId: string | null;
+  attackerSupplyCut: boolean;
+  defenderSupplyCut: boolean;
+  awaitingDuelCutIn: boolean;
+  duelCutInContext: {
+    challengerTeam: "attacker" | "defender";
+    challengerCharId: string;
+    targetCharId: string;
+  } | null;
+  stratagemPoints: {
+    attacker: number;
+    defender: number;
+  };
+  units: BattleUnit[];
+  grid: BattleTile[][];
+  logs: string[];
+  outcome: "ongoing" | "attacker_win" | "defender_win";
+  continuation?: EventContinuation | null;
+}
+
+export interface StartBattleOptions {
+  attackerStacks?: TroopStack[];
+  defenderStacks?: TroopStack[];
+  windDir?: WindDirection;
+  playerTeam?: "attacker" | "defender";
+  customGrid?: BattleTile[][];
+}
+
+export interface BattleActionResult {
+  ok: boolean;
+  message: string;
+  damageDealt?: number;
+  troopsLost?: number;
+  ambushTriggered?: boolean;
+  gateHp?: number;
+  gateOpen?: boolean;
+  ignitedTiles?: number;
+  outcome?: BattleState["outcome"];
+}
+
+export interface BattlePrediction {
+  winProbability: number;
+  predictedWinner: "attacker" | "defender";
+  estimatedAttackerLosses: number;
+  estimatedDefenderLosses: number;
+  estimatedAttackerMorale: number;
+  estimatedDefenderMorale: number;
+  attackerPower: number;
+  defenderPower: number;
+  advisorSummary: string;
+}
+
+export interface BattleOutcome {
+  ok: boolean;
+  outcome: "attacker_win" | "defender_win";
+  playerWon: boolean;
+  locationId: string;
+  isSiege: boolean;
+  conquered: boolean;
+  attackerOrgId: string;
+  defenderOrgId: string;
+  attackerRemainingTroops: number;
+  defenderRemainingTroops: number;
+  attackerMorale: number;
+  defenderMorale: number;
+  turnsElapsed: number;
+  summary: string;
+}
+
+export interface BattleRecognitionOffer {
+  unitId: string;
+  officerCharId: string;
+  officerName: string;
+  recognition: BattleRecognitionResult;
+}
+
+export interface DuelCutInTriggerResult {
+  ok: boolean;
+  duel: DuelState | null;
+  challengerCharId: string;
+  targetCharId: string;
+  message: string;
+}
+
+export interface DuelCutInSyncResult {
+  ok: boolean;
+  duelOutcome: DuelOutcome["outcome"];
+  fate?: DuelOutcome["fate"];
+  enemyCommanderStatus: CommanderStatus;
+  playerCommanderStatus: CommanderStatus;
+  attackerMorale: number;
+  defenderMorale: number;
+  battleOutcome: BattleState["outcome"];
+  defeatAdventure?: DefeatAdventureResult;
+  message: string;
+}
+
+const WIND_CYCLE: readonly WindDirection[] = ["N", "E", "S", "W"];
+
+function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
+  return Math.max(min, Math.min(max, v));
+}
+
+function inBounds(x: number, y: number): boolean {
+  return x >= 0 && x < BATTLE_GRID_WIDTH && y >= 0 && y < BATTLE_GRID_HEIGHT;
+}
+
+function manhattan(ax: number, ay: number, bx: number, by: number): number {
+  return Math.abs(ax - bx) + Math.abs(ay - by);
+}
+
+function isBattleState(pending: PendingBattleState | null): pending is BattleState {
+  return Boolean(pending && Array.isArray(pending.grid) && Array.isArray(pending.units));
+}
+
+export function getActiveBattle(state: WorldState): BattleState | null {
+  if (!isBattleState(state.pendingBattle)) return null;
+  return state.pendingBattle;
+}
+
+export function getBattleTile(
+  battle: BattleState,
+  x: number,
+  y: number
+): BattleTile | null {
+  if (!inBounds(x, y)) return null;
+  return battle.grid[y]?.[x] ?? null;
+}
+
+function getUnitAt(battle: BattleState, x: number, y: number): BattleUnit | undefined {
+  return battle.units.find((u) => u.alive && u.x === x && u.y === y);
+}
+
+function buildDefaultGrid(isSiege: boolean): BattleTile[][] {
+  const grid: BattleTile[][] = [];
+  for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
+    const row: BattleTile[] = [];
+    for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+      let terrain: BattleTerrain = "plain";
+      let elevation = 0;
+
+      if (isSiege) {
+        if (x === 9) {
+          if (y === 4 || y === 5) {
+            terrain = "gate";
+            elevation = 0;
+          } else {
+            terrain = "wall";
+            elevation = 2;
+          }
+        } else if (
+          (x === 3 && (y === 1 || y === 2 || y === 8)) ||
+          (x === 4 && (y === 2 || y === 7))
+        ) {
+          terrain = "forest";
+        } else if ((x === 5 && y === 5) || (x === 10 && (y === 2 || y === 7))) {
+          terrain = "high_ground";
+          elevation = 1;
+        }
+      } else {
+        // Open field with river + fords + forests + high ground
+        if (x === 7) {
+          terrain = y === 2 || y === 7 ? "ford" : "river";
+        } else if (
+          (x === 4 && (y === 2 || y === 3)) ||
+          (x === 5 && y === 2) ||
+          (x === 9 && (y === 6 || y === 7)) ||
+          (x === 8 && y === 7)
+        ) {
+          terrain = "forest";
+        } else if ((x === 5 && y === 5) || (x === 8 && y === 4)) {
+          terrain = "high_ground";
+          elevation = 1;
+        }
+      }
+
+      const tile: BattleTile = {
+        x,
+        y,
+        terrain,
+        elevation,
+        fireTurnsRemaining: 0,
+        scorched: false,
+      };
+      if (terrain === "gate") {
+        tile.gateHp = BATTLE_DEFAULT_GATE_HP;
+        tile.gateOpen = false;
+      }
+      if (terrain === "wall") {
+        tile.ladderDeployed = false;
+      }
+      row.push(tile);
+    }
+    grid.push(row);
+  }
+
+  // Supply camps at opposite rear edges
+  const atkCamp = grid[4]![0]!;
+  atkCamp.terrain = "camp";
+  atkCamp.campTeam = "attacker";
+  atkCamp.campCut = false;
+
+  const defCamp = grid[5]![13]!;
+  defCamp.terrain = "camp";
+  defCamp.campTeam = "defender";
+  defCamp.campCut = false;
+
+  return grid;
+}
+
+function getDefaultAttackerStacks(
+  state: WorldState,
+  spec: BattleSpec
+): TroopStack[] {
+  const playerSquad = state.squads[state.playerSquadId];
+  if (playerSquad?.troops && playerSquad.troops.length > 0) {
+    return playerSquad.troops.map((t) => ({ ...t }));
+  }
+  const orgSquad = Object.values(state.squads).find(
+    (s) => s.orgId === spec.attackerOrgId && s.troops && s.troops.length > 0
+  );
+  if (orgSquad?.troops) {
+    return orgSquad.troops.map((t) => ({ ...t }));
+  }
+  const region = state.locations[spec.locationId]
+    ? state.regions[state.locations[spec.locationId]!.regionId]
+    : undefined;
+  const primary = region?.troopAffinity[0] ?? "sword_shield";
+  const secondary = region?.troopAffinity[1] ?? "halberd";
+  const baseStacks: TroopStack[] = [
+    { type: "sword_shield", count: 800 },
+    { type: "halberd", count: 650 },
+    { type: "crossbow", count: 550 },
+    { type: "heavy_cavalry", count: 500 },
+    { type: "dead_squad", count: 350 },
+  ];
+  return baseStacks.map((s) =>
+    s.type === primary || s.type === secondary
+      ? { ...s, count: Math.round(s.count * 1.15) }
+      : s
+  );
+}
+
+function getDefaultDefenderStacks(
+  state: WorldState,
+  spec: BattleSpec
+): TroopStack[] {
+  const loc = state.locations[spec.locationId];
+  if (loc) {
+    const entries = (Object.entries(loc.garrisonTroops) as Array<[TroopType, number]>)
+      .filter(([, count]) => typeof count === "number" && count > 0)
+      .map(([type, count]) => ({ type, count: Math.max(120, Math.round(count)) }));
+    if (entries.length > 0) {
+      return entries;
+    }
+  }
+  return [
+    { type: "sword_shield", count: 700 },
+    { type: "halberd", count: 600 },
+    { type: "crossbow", count: 500 },
+  ];
+}
+
+function buildBattleUnit(
+  state: WorldState,
+  opts: {
+    id: string;
+    team: "attacker" | "defender";
+    isPlayerTeam: boolean;
+    char: Character | undefined;
+    fallbackName: string;
+    stack: TroopStack;
+    x: number;
+    y: number;
+    tile: BattleTile | null;
+  }
+): BattleUnit {
+  const troopDef = state.troopTypes[opts.stack.type];
+  const maxMove = Math.max(1, troopDef?.speed ?? 2);
+  const count = Math.max(50, Math.round(opts.stack.count));
+  const hidden =
+    opts.stack.type === "dead_squad" && opts.tile?.terrain === "forest";
+
+  return {
+    id: opts.id,
+    team: opts.team,
+    isPlayerTeam: opts.isPlayerTeam,
+    charId: opts.char?.id ?? null,
+    name: opts.char ? `${opts.char.name}·${troopDef?.name ?? opts.stack.type}` : `${opts.fallbackName}·${troopDef?.name ?? opts.stack.type}`,
+    troopType: opts.stack.type,
+    troops: count,
+    maxTroops: count,
+    x: opts.x,
+    y: opts.y,
+    moveBudget: maxMove,
+    maxMove,
+    acted: false,
+    hidden,
+    confusedTurns: 0,
+    scalingWall: false,
+    onWall: opts.tile?.terrain === "wall",
+    morale: clamp(opts.stack.morale ?? 85, 10, 100),
+    alive: true,
+  };
+}
+
+function computeWindOffset(windDir: WindDirection): { dx: number; dy: number } {
+  switch (windDir) {
+    case "N":
+      return { dx: 0, dy: -1 };
+    case "E":
+      return { dx: 1, dy: 0 };
+    case "S":
+      return { dx: 0, dy: 1 };
+    case "W":
+      return { dx: -1, dy: 0 };
+  }
+}
+
+function isTileIgnitable(tile: BattleTile | null): boolean {
+  if (!tile) return false;
+  if (tile.scorched || tile.terrain === "scorched") return false;
+  if (tile.terrain === "river" || tile.terrain === "ford") return false;
+  return true;
+}
+
+function isHalberdBlockingDeadSquad(
+  battle: BattleState,
+  deadUnit: BattleUnit,
+  targetX: number,
+  targetY: number
+): boolean {
+  if (deadUnit.troopType !== "dead_squad") return false;
+  return battle.units.some(
+    (e) =>
+      e.alive &&
+      e.team !== deadUnit.team &&
+      e.troopType === "halberd" &&
+      e.confusedTurns <= 0 &&
+      (manhattan(e.x, e.y, targetX, targetY) <= 1 ||
+        manhattan(e.x, e.y, deadUnit.x, deadUnit.y) <= 1)
+  );
+}
+
+function canUnitEnterTile(
+  state: WorldState,
+  battle: BattleState,
+  unit: BattleUnit,
+  tile: BattleTile
+): { passable: boolean; reason?: string; hiddenEnemy?: BattleUnit } {
+  const troopDef = state.troopTypes[unit.troopType];
+  const occupant = getUnitAt(battle, tile.x, tile.y);
+  if (occupant && occupant.id !== unit.id) {
+    if (occupant.team !== unit.team && occupant.hidden) {
+      // Stepping onto hidden enemy unit triggers forest ambush!
+      return { passable: true, hiddenEnemy: occupant };
+    }
+    return { passable: false, reason: "目标格位已有部队驻守。" };
+  }
+
+  if (tile.terrain === "gate" && !battle.gateOpen && !tile.gateOpen) {
+    return { passable: false, reason: "城门紧闭，需以冲车破门或由死士登城内开。" };
+  }
+
+  if (tile.terrain === "wall") {
+    if (unit.troopType === "heavy_cavalry") {
+      return { passable: false, reason: "重骑兵无法攀登城墙。" };
+    }
+    if (troopDef?.canScaleWalls) {
+      if (isHalberdBlockingDeadSquad(battle, unit, tile.x, tile.y)) {
+        return { passable: false, reason: "敌军钩镰长枪扼守墙头，死士无法强行登墙突入！" };
+      }
+      return { passable: true };
+    }
+    if (tile.ladderDeployed) {
+      return { passable: true };
+    }
+    return { passable: false, reason: "城墙高峻，需钩镰长枪架设云梯或由死士攀越。" };
+  }
+
+  return { passable: true };
+}
+
+function findBattleMovePath(
+  state: WorldState,
+  battle: BattleState,
+  unit: BattleUnit,
+  targetX: number,
+  targetY: number
+): { path: Array<{ x: number; y: number }>; reason?: string } | null {
+  if (!inBounds(targetX, targetY)) {
+    return null;
+  }
+  if (targetX === unit.x && targetY === unit.y) {
+    return { path: [] };
+  }
+
+  const startKey = `${unit.x},${unit.y}`;
+  const queue: Array<{ x: number; y: number; path: Array<{ x: number; y: number }> }> = [
+    { x: unit.x, y: unit.y, path: [] },
+  ];
+  const visited = new Set<string>([startKey]);
+  let lastBlockReason: string | undefined;
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (cur.path.length >= unit.moveBudget) continue;
+
+    const dirs = [
+      { dx: 1, dy: 0 },
+      { dx: -1, dy: 0 },
+      { dx: 0, dy: 1 },
+      { dx: 0, dy: -1 },
+    ];
+    for (const d of dirs) {
+      const nx = cur.x + d.dx;
+      const ny = cur.y + d.dy;
+      if (!inBounds(nx, ny)) continue;
+      const key = `${nx},${ny}`;
+      if (visited.has(key)) continue;
+      const tile = getBattleTile(battle, nx, ny);
+      if (!tile) continue;
+
+      const check = canUnitEnterTile(state, battle, unit, tile);
+      if (!check.passable) {
+        if (nx === targetX && ny === targetY && check.reason) {
+          lastBlockReason = check.reason;
+        }
+        continue;
+      }
+
+      const nextPath = [...cur.path, { x: nx, y: ny }];
+      if (nx === targetX && ny === targetY) {
+        return { path: nextPath };
+      }
+
+      // Cannot traverse through a hidden enemy tile without triggering it
+      if (!check.hiddenEnemy) {
+        visited.add(key);
+        queue.push({ x: nx, y: ny, path: nextPath });
+      }
+    }
+  }
+
+  return lastBlockReason ? { path: [], reason: lastBlockReason } : null;
+}
+
+function updateBattleOutcome(battle: BattleState): BattleState["outcome"] {
+  const aliveAttackers = battle.units.filter(
+    (u) => u.team === "attacker" && u.alive && u.troops > 0
+  );
+  const aliveDefenders = battle.units.filter(
+    (u) => u.team === "defender" && u.alive && u.troops > 0
+  );
+
+  if (aliveAttackers.length === 0 || battle.attackerMorale <= 0) {
+    battle.outcome = "defender_win";
+    return "defender_win";
+  }
+  if (aliveDefenders.length === 0 || battle.defenderMorale <= 0) {
+    battle.outcome = "attacker_win";
+    return "attacker_win";
+  }
+  battle.outcome = "ongoing";
+  return "ongoing";
+}
+
+function getTeamCommander(
+  state: WorldState,
+  battle: BattleState,
+  team: "attacker" | "defender"
+): Character | undefined {
+  const id = team === "attacker" ? battle.attackerCommanderId : battle.defenderCommanderId;
+  return id ? state.characters[id] : undefined;
+}
+
+function computeUnitDamage(
+  state: WorldState,
+  battle: BattleState,
+  attacker: BattleUnit,
+  defender: BattleUnit,
+  attackerTile: BattleTile | null,
+  defenderTile: BattleTile | null,
+  didChargeMove = false
+): number {
+  const atkDef = state.troopTypes[attacker.troopType];
+  const defDef = state.troopTypes[defender.troopType];
+  const baseAtk = atkDef?.attack ?? 25;
+  const baseDef = defDef?.defense ?? 20;
+
+  const atkCmd = getTeamCommander(state, battle, attacker.team);
+  const defCmd = getTeamCommander(state, battle, defender.team);
+  const atkMorale =
+    attacker.team === "attacker" ? battle.attackerMorale : battle.defenderMorale;
+  const defMorale =
+    defender.team === "attacker" ? battle.attackerMorale : battle.defenderMorale;
+
+  const troopFactor = Math.sqrt(Math.max(50, attacker.troops)) * 6.5;
+  let dmg =
+    troopFactor *
+    (baseAtk / Math.max(10, baseDef * 0.72 + 12)) *
+    (0.75 + atkMorale / 250) *
+    (1 + (atkCmd ? atkCmd.stats.command / 300 : 0.15));
+
+  // Troop type counter triangle
+  if (atkDef?.strongAgainst.includes(defender.troopType)) {
+    dmg *= 1.3;
+  } else if (atkDef?.weakAgainst.includes(defender.troopType)) {
+    dmg *= 0.75;
+  }
+
+  // Terrain & troop-specific tactical rules
+  if (
+    attacker.troopType === "crossbow" &&
+    (attackerTile?.terrain === "high_ground" || attackerTile?.terrain === "wall")
+  ) {
+    dmg *= 1.25;
+  }
+
+  if (attacker.troopType === "heavy_cavalry") {
+    if (attackerTile?.terrain === "plain") {
+      dmg *= didChargeMove ? 1.35 : 1.2;
+    } else if (
+      attackerTile?.terrain === "forest" ||
+      attackerTile?.terrain === "river" ||
+      attackerTile?.terrain === "ford"
+    ) {
+      dmg *= 0.7;
+    }
+  }
+
+  if (
+    defender.troopType === "heavy_cavalry" &&
+    (defenderTile?.terrain === "forest" ||
+      defenderTile?.terrain === "river" ||
+      defenderTile?.terrain === "ford")
+  ) {
+    dmg *= 1.25;
+  }
+
+  if (defender.troopType === "dead_squad" && defenderTile?.terrain === "plain" && !defender.hidden) {
+    dmg *= 1.2;
+  }
+
+  // River / ford (半渡而击): +35% incoming damage
+  if (defenderTile?.terrain === "river" || defenderTile?.terrain === "ford") {
+    dmg *= 1.35;
+  }
+
+  // Defender on high ground / wall gets cover unless scaling or confused
+  if (
+    (defenderTile?.terrain === "high_ground" || defenderTile?.terrain === "wall") &&
+    !defender.scalingWall &&
+    defender.confusedTurns <= 0
+  ) {
+    dmg *= 0.8;
+  }
+
+  // Forest ambush confusion (-50% defense => +50% damage taken) or scalingWall (-50% defense)
+  if (defender.confusedTurns > 0) {
+    dmg *= 1.5;
+  }
+  if (defender.scalingWall) {
+    dmg *= 1.5;
+  }
+
+  // Commander leadership mitigation
+  if (defCmd) {
+    dmg *= 1 - Math.min(0.2, defCmd.stats.command / 500);
+  }
+  if (defMorale < 35) {
+    dmg *= 1.15;
+  }
+
+  return Math.max(15, Math.round(dmg));
+}
+
+export function startBattle(
+  state: WorldState,
+  spec: BattleSpec,
+  cont?: EventContinuation | null,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  options: StartBattleOptions = {}
+): BattleState {
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const loc = state.locations[spec.locationId];
+  const player = state.characters[state.playerCharId];
+  const atkOrg = state.organizations[spec.attackerOrgId];
+  const defOrg = state.organizations[spec.defenderOrgId];
+
+  const playerTeam: "attacker" | "defender" =
+    options.playerTeam ??
+    (player?.orgId &&
+    player.orgId === spec.defenderOrgId &&
+    player.orgId !== spec.attackerOrgId
+      ? "defender"
+      : "attacker");
+
+  const grid = options.customGrid ?? buildDefaultGrid(spec.isSiege);
+  const windDir: WindDirection =
+    options.windDir ?? WIND_CYCLE[activeRng.int(0, WIND_CYCLE.length - 1)]!;
+
+  const attackerCommanderId =
+    spec.attackerCharId ??
+    (playerTeam === "attacker" ? state.playerCharId : atkOrg?.leaderId ?? null);
+  const defenderCommanderId =
+    spec.defenderCharId ??
+    (playerTeam === "defender" ? state.playerCharId : loc?.rulerCharId ?? defOrg?.leaderId ?? null);
+
+  const atkOfficers = Object.values(state.characters)
+    .filter(
+      (c) =>
+        c.alive &&
+        c.id !== attackerCommanderId &&
+        c.orgId === spec.attackerOrgId
+    )
+    .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id));
+
+  const defOfficers = Object.values(state.characters)
+    .filter(
+      (c) =>
+        c.alive &&
+        c.id !== defenderCommanderId &&
+        c.orgId === spec.defenderOrgId
+    )
+    .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id));
+
+  const atkStacks = options.attackerStacks ?? getDefaultAttackerStacks(state, spec);
+  const defStacks = options.defenderStacks ?? getDefaultDefenderStacks(state, spec);
+
+  const atkSpots = [
+    { x: 2, y: 4 },
+    { x: 2, y: 5 },
+    { x: 1, y: 4 },
+    { x: 2, y: 2 },
+    { x: 3, y: 2 },
+    { x: 1, y: 6 },
+  ];
+  const defSpots = spec.isSiege
+    ? [
+        { x: 10, y: 4 },
+        { x: 10, y: 5 },
+        { x: 9, y: 2 },
+        { x: 9, y: 7 },
+        { x: 11, y: 4 },
+        { x: 11, y: 5 },
+      ]
+    : [
+        { x: 11, y: 4 },
+        { x: 11, y: 5 },
+        { x: 12, y: 3 },
+        { x: 11, y: 7 },
+        { x: 12, y: 6 },
+        { x: 10, y: 4 },
+      ];
+
+  const units: BattleUnit[] = [];
+  for (let i = 0; i < atkStacks.length; i++) {
+    const stack = atkStacks[i]!;
+    const spot = atkSpots[i % atkSpots.length]!;
+    const assignedChar =
+      i === 0
+        ? attackerCommanderId
+          ? state.characters[attackerCommanderId]
+          : undefined
+        : atkOfficers[i - 1];
+    units.push(
+      buildBattleUnit(state, {
+        id: `bat_atk_${i + 1}`,
+        team: "attacker",
+        isPlayerTeam: playerTeam === "attacker",
+        char: assignedChar,
+        fallbackName: atkOrg?.name ?? "攻方军旅",
+        stack,
+        x: spot.x,
+        y: spot.y,
+        tile: grid[spot.y]?.[spot.x] ?? null,
+      })
+    );
+  }
+
+  for (let i = 0; i < defStacks.length; i++) {
+    const stack = defStacks[i]!;
+    const spot = defSpots[i % defSpots.length]!;
+    const assignedChar =
+      i === 0
+        ? defenderCommanderId
+          ? state.characters[defenderCommanderId]
+          : undefined
+        : defOfficers[i - 1];
+    units.push(
+      buildBattleUnit(state, {
+        id: `bat_def_${i + 1}`,
+        team: "defender",
+        isPlayerTeam: playerTeam === "defender",
+        char: assignedChar,
+        fallbackName: defOrg?.name ?? "守军",
+        stack,
+        x: spot.x,
+        y: spot.y,
+        tile: grid[spot.y]?.[spot.x] ?? null,
+      })
+    );
+  }
+
+  const openingLine = narrative.renderDispatch(
+    "battle",
+    "battle.opening",
+    { location: loc?.name ?? "原野" },
+    { state, speaker: player, location: loc, org: atkOrg }
+  );
+
+  const battle: BattleState = {
+    battleType: spec.isSiege ? "siege" : "field",
+    locationId: spec.locationId,
+    isSiege: spec.isSiege,
+    attackerOrgId: spec.attackerOrgId,
+    defenderOrgId: spec.defenderOrgId,
+    playerTeam,
+    activeTeam: "attacker",
+    turn: 1,
+    windDir,
+    gateHp: spec.isSiege ? BATTLE_DEFAULT_GATE_HP : 0,
+    gateOpen: !spec.isSiege,
+    attackerMorale: 85,
+    defenderMorale: 85,
+    attackerCommanderId,
+    defenderCommanderId,
+    attackerCommanderStatus: "active",
+    defenderCommanderStatus: "active",
+    enemyCommanderStatus: "active",
+    deputyCharId:
+      (playerTeam === "attacker" ? atkOfficers[0]?.id : defOfficers[0]?.id) ?? null,
+    attackerSupplyCut: false,
+    defenderSupplyCut: false,
+    awaitingDuelCutIn: false,
+    duelCutInContext: null,
+    stratagemPoints: {
+      attacker: 60,
+      defender: 60,
+    },
+    units,
+    grid,
+    logs: [openingLine],
+    outcome: "ongoing",
+    continuation: cont ?? null,
+  };
+
+  state.pendingBattle = battle;
+  state.speed = "paused";
+  state.autoPauseReason = "battle";
+  state.rngState = activeRng.getState();
+
+  return battle;
+}
+
+export function moveBattleUnit(
+  state: WorldState,
+  unitId: string,
+  targetX: number,
+  targetY: number,
+  rng?: DeterministicRNG
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  if (battle.awaitingDuelCutIn) {
+    return { ok: false, message: "正处于阵前单挑决胜之中，暂不可调动大军。" };
+  }
+  const unit = battle.units.find((u) => u.id === unitId && u.alive);
+  if (!unit) {
+    return { ok: false, message: "所选部队无效或已溃散。" };
+  }
+  if (!inBounds(targetX, targetY)) {
+    return { ok: false, message: "目标坐标超出 14×10 战场边界。" };
+  }
+  if (unit.moveBudget <= 0) {
+    return { ok: false, message: `${unit.name}本回合行动力已尽。` };
+  }
+
+  const destTile = getBattleTile(battle, targetX, targetY);
+  if (!destTile) {
+    return { ok: false, message: "目标地格无效。" };
+  }
+
+  const pathRes = findBattleMovePath(state, battle, unit, targetX, targetY);
+  if (!pathRes || pathRes.path.length === 0) {
+    return {
+      ok: false,
+      message: pathRes?.reason ?? "目标地格受阻或超出本回合行军步数。",
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  let prevX = unit.x;
+  let prevY = unit.y;
+  let ambushTriggered = false;
+  let ambushDamage = 0;
+
+  for (const step of pathRes.path) {
+    const stepTile = getBattleTile(battle, step.x, step.y)!;
+    const occupant = getUnitAt(battle, step.x, step.y);
+
+    // Forest ambush trigger when stepping onto hidden enemy tile
+    if (occupant && occupant.team !== unit.team && occupant.hidden) {
+      occupant.hidden = false;
+      unit.confusedTurns = Math.max(unit.confusedTurns, 2);
+      unit.moveBudget = 0;
+      unit.x = prevX;
+      unit.y = prevY;
+
+      const ambushDmg = Math.max(
+        40,
+        Math.round(
+          computeUnitDamage(
+            state,
+            battle,
+            occupant,
+            unit,
+            stepTile,
+            getBattleTile(battle, prevX, prevY),
+            false
+          ) * 1.15
+        )
+      );
+      unit.troops = Math.max(0, unit.troops - ambushDmg);
+      ambushDamage = ambushDmg;
+      ambushTriggered = true;
+      if (unit.troops <= 0) {
+        unit.alive = false;
+      }
+      battle.logs.push(
+        `密林伏兵骤起！${occupant.name}突袭${unit.name}造成 ${ambushDmg} 折损并使其陷入混乱（防御减半两回合）！`
+      );
+      break;
+    }
+
+    prevX = unit.x;
+    prevY = unit.y;
+    unit.x = step.x;
+    unit.y = step.y;
+    unit.moveBudget = Math.max(0, unit.moveBudget - 1);
+
+    // Update wall / ladder scaling status
+    if (stepTile.terrain === "wall") {
+      unit.onWall = true;
+      unit.scalingWall = Boolean(stepTile.ladderDeployed && unit.troopType !== "dead_squad");
+    } else {
+      unit.onWall = false;
+      unit.scalingWall = false;
+    }
+
+    // Dead squad hides automatically upon entering forest
+    if (unit.troopType === "dead_squad" && stepTile.terrain === "forest") {
+      unit.hidden = true;
+    } else if (unit.hidden && stepTile.terrain !== "forest") {
+      unit.hidden = false;
+    }
+
+    // Supply camp capture check
+    if (
+      stepTile.terrain === "camp" &&
+      stepTile.campTeam &&
+      stepTile.campTeam !== unit.team
+    ) {
+      stepTile.campCut = true;
+      if (stepTile.campTeam === "attacker") {
+        battle.attackerSupplyCut = true;
+      } else {
+        battle.defenderSupplyCut = true;
+      }
+      battle.logs.push(`${unit.name}突入敌军大营焚断粮道，敌军士气大挫！`);
+    }
+  }
+
+  const outcome = updateBattleOutcome(battle);
+  state.rngState = activeRng.getState();
+
+  if (ambushTriggered) {
+    return {
+      ok: true,
+      message: `${unit.name}踏入林间伏击圈陷入混乱！`,
+      troopsLost: ambushDamage,
+      ambushTriggered: true,
+      outcome,
+    };
+  }
+
+  return {
+    ok: true,
+    message: `${unit.name}进抵 (${unit.x},${unit.y})。`,
+    outcome,
+  };
+}
+
+export function attackBattleUnit(
+  state: WorldState,
+  attackerId: string,
+  targetX: number,
+  targetY: number,
+  rng?: DeterministicRNG
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  if (battle.awaitingDuelCutIn) {
+    return { ok: false, message: "正处于阵前单挑之中。" };
+  }
+
+  const attacker = battle.units.find((u) => u.id === attackerId && u.alive);
+  if (!attacker) {
+    return { ok: false, message: "攻击部队无效或已溃散。" };
+  }
+  if (attacker.acted) {
+    return { ok: false, message: `${attacker.name}本回合已出击。` };
+  }
+  if (!inBounds(targetX, targetY)) {
+    return { ok: false, message: "目标坐标超出战场。" };
+  }
+
+  const defender = getUnitAt(battle, targetX, targetY);
+  if (!defender || defender.team === attacker.team) {
+    return { ok: false, message: "目标格位无敌军部队。" };
+  }
+
+  const atkDef = state.troopTypes[attacker.troopType];
+  const maxRange = atkDef?.range ?? 1;
+  const dist = manhattan(attacker.x, attacker.y, targetX, targetY);
+  if (dist > maxRange) {
+    return {
+      ok: false,
+      message: `超出射程（当前距离 ${dist}，最大射程 ${maxRange}）。`,
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const attackerTile = getBattleTile(battle, attacker.x, attacker.y);
+  const defenderTile = getBattleTile(battle, defender.x, defender.y);
+
+  // Attacking reveals hidden unit
+  attacker.hidden = false;
+  if (defender.hidden) {
+    defender.hidden = false;
+  }
+
+  const didChargeMove = attacker.moveBudget < attacker.maxMove;
+  const variance = 0.92 + activeRng.next() * 0.16;
+  const dmg = Math.max(
+    15,
+    Math.round(
+      computeUnitDamage(
+        state,
+        battle,
+        attacker,
+        defender,
+        attackerTile,
+        defenderTile,
+        didChargeMove
+      ) * variance
+    )
+  );
+
+  defender.troops = Math.max(0, defender.troops - dmg);
+  attacker.acted = true;
+
+  if (defender.troops <= 0) {
+    defender.alive = false;
+    if (defender.team === "attacker") {
+      battle.attackerMorale = clamp(battle.attackerMorale - 15, 0, 100);
+    } else {
+      battle.defenderMorale = clamp(battle.defenderMorale - 15, 0, 100);
+    }
+    battle.logs.push(`${attacker.name}奋勇破敌，${defender.name}全营溃散！`);
+  } else {
+    const moraleHit = Math.max(2, Math.round((dmg / Math.max(100, defender.maxTroops)) * 12));
+    if (defender.team === "attacker") {
+      battle.attackerMorale = clamp(battle.attackerMorale - moraleHit, 0, 100);
+    } else {
+      battle.defenderMorale = clamp(battle.defenderMorale - moraleHit, 0, 100);
+    }
+    battle.logs.push(`${attacker.name}攻杀${defender.name}，斩获 ${dmg} 人！`);
+  }
+
+  const outcome = updateBattleOutcome(battle);
+  state.rngState = activeRng.getState();
+
+  return {
+    ok: true,
+    message: `${attacker.name}重创${defender.name}（损兵 ${dmg}）。`,
+    damageDealt: dmg,
+    troopsLost: dmg,
+    outcome,
+  };
+}
+
+export function ramGate(
+  state: WorldState,
+  unitId: string,
+  gateX?: number,
+  gateY?: number
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  const unit = battle.units.find((u) => u.id === unitId && u.alive);
+  if (!unit) {
+    return { ok: false, message: "操作冲车的部队无效。" };
+  }
+  if (unit.acted) {
+    return { ok: false, message: `${unit.name}本回合已行动。` };
+  }
+
+  const troopDef = state.troopTypes[unit.troopType];
+  const canOperate =
+    Boolean(troopDef?.canOperateRam) ||
+    unit.troopType === "sword_shield" ||
+    unit.troopType === "halberd";
+  if (!canOperate) {
+    return { ok: false, message: "仅刀盾步兵或重步卒可推冲车撞门。" };
+  }
+
+  // Locate target gate tile adjacent to unit
+  let gateTile: BattleTile | null = null;
+  if (gateX !== undefined && gateY !== undefined) {
+    const candidate = getBattleTile(battle, gateX, gateY);
+    if (candidate?.terrain === "gate" && manhattan(unit.x, unit.y, candidate.x, candidate.y) <= 1) {
+      gateTile = candidate;
+    }
+  } else {
+    for (let y = 0; y < BATTLE_GRID_HEIGHT && !gateTile; y++) {
+      for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+        const t = battle.grid[y]![x]!;
+        if (t.terrain === "gate" && manhattan(unit.x, unit.y, x, y) <= 1) {
+          gateTile = t;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!gateTile) {
+    return { ok: false, message: "需紧邻城门方可催动冲车撞击。" };
+  }
+  if (battle.gateOpen || battle.gateHp <= 0) {
+    return { ok: false, message: "城门已破，无需再撞。" };
+  }
+
+  const baseRamDmg = troopDef?.canOperateRam || unit.troopType === "sword_shield" ? 120 : 90;
+  const troopScale = clamp(0.65 + (unit.troops / Math.max(100, unit.maxTroops)) * 0.5, 0.5, 1.3);
+  const dmg = Math.round(baseRamDmg * troopScale);
+
+  battle.gateHp = Math.max(0, battle.gateHp - dmg);
+  for (const row of battle.grid) {
+    for (const tile of row) {
+      if (tile.terrain === "gate") {
+        tile.gateHp = battle.gateHp;
+        if (battle.gateHp <= 0) {
+          tile.gateOpen = true;
+        }
+      }
+    }
+  }
+
+  unit.acted = true;
+  if (battle.gateHp <= 0) {
+    battle.gateOpen = true;
+    battle.defenderMorale = clamp(battle.defenderMorale - 12, 0, 100);
+    battle.logs.push(`${unit.name}推冲车轰然撞碎城门，大军可长驱直入！`);
+  } else {
+    battle.logs.push(`${unit.name}以冲车猛撞城门，城门耐久降至 ${battle.gateHp}！`);
+  }
+
+  const outcome = updateBattleOutcome(battle);
+  return {
+    ok: true,
+    message: battle.gateOpen ? "城门已破！" : `冲车撞击城门，余耐久 ${battle.gateHp}。`,
+    damageDealt: dmg,
+    gateHp: battle.gateHp,
+    gateOpen: battle.gateOpen,
+    outcome,
+  };
+}
+
+export function deployLadder(
+  state: WorldState,
+  unitId: string,
+  wallX?: number,
+  wallY?: number
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  const unit = battle.units.find((u) => u.id === unitId && u.alive);
+  if (!unit) {
+    return { ok: false, message: "部队无效。" };
+  }
+  if (unit.acted) {
+    return { ok: false, message: `${unit.name}本回合已行动。` };
+  }
+
+  const troopDef = state.troopTypes[unit.troopType];
+  if (
+    !troopDef?.canDeployLadder &&
+    unit.troopType !== "halberd" &&
+    unit.troopType !== "sword_shield"
+  ) {
+    return { ok: false, message: "仅钩镰长枪与步卒可架设攻城云梯。" };
+  }
+
+  let wallTile: BattleTile | null = null;
+  if (wallX !== undefined && wallY !== undefined) {
+    const t = getBattleTile(battle, wallX, wallY);
+    if (t?.terrain === "wall" && manhattan(unit.x, unit.y, t.x, t.y) <= 2) {
+      wallTile = t;
+    }
+  } else {
+    for (let y = 0; y < BATTLE_GRID_HEIGHT && !wallTile; y++) {
+      for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+        const t = battle.grid[y]![x]!;
+        if (t.terrain === "wall" && !t.ladderDeployed && manhattan(unit.x, unit.y, x, y) <= 2) {
+          wallTile = t;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!wallTile) {
+    return { ok: false, message: "需靠近城墙方能架设云梯。" };
+  }
+
+  wallTile.ladderDeployed = true;
+  unit.acted = true;
+  battle.logs.push(`${unit.name}于 (${wallTile.x},${wallTile.y}) 城墙架设云梯，步卒可攀援登城（登城时防御减半）！`);
+
+  return {
+    ok: true,
+    message: `云梯已架设于 (${wallTile.x},${wallTile.y})。`,
+    outcome: battle.outcome,
+  };
+}
+
+export function openGateFromInside(
+  state: WorldState,
+  unitId: string
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  const unit = battle.units.find((u) => u.id === unitId && u.alive);
+  if (!unit) {
+    return { ok: false, message: "死士部队无效。" };
+  }
+  const troopDef = state.troopTypes[unit.troopType];
+  if (!troopDef?.canScaleWalls && unit.troopType !== "dead_squad") {
+    return { ok: false, message: "仅江湖死士营可登城潜入斩关开城！" };
+  }
+
+  // Must be on/past wall line (x >= 9) and near a gate tile
+  let nearGate = false;
+  for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
+    for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+      const t = battle.grid[y]![x]!;
+      if (t.terrain === "gate" && manhattan(unit.x, unit.y, x, y) <= 2) {
+        nearGate = true;
+      }
+    }
+  }
+  if (!nearGate || unit.x < 9) {
+    return { ok: false, message: "死士须先行攀越城墙抵近城门内侧方能斩锁开城。" };
+  }
+
+  if (isHalberdBlockingDeadSquad(battle, unit, unit.x, unit.y)) {
+    return { ok: false, message: "城内钩镰长枪严密戒备，死士受阻难以斩关！" };
+  }
+
+  battle.gateHp = 0;
+  battle.gateOpen = true;
+  for (const row of battle.grid) {
+    for (const tile of row) {
+      if (tile.terrain === "gate") {
+        tile.gateHp = 0;
+        tile.gateOpen = true;
+      }
+    }
+  }
+  unit.acted = true;
+  battle.defenderMorale = clamp(battle.defenderMorale - 15, 0, 100);
+  battle.logs.push(`${unit.name}潜入城门内侧斩断门闩，城门洞开，守军军心动摇！`);
+
+  const outcome = updateBattleOutcome(battle);
+  return {
+    ok: true,
+    message: "死士从内斩开城门！",
+    gateHp: 0,
+    gateOpen: true,
+    outcome,
+  };
+}
+
+export function fireAttack(
+  state: WorldState,
+  attackerUnitId: string,
+  targetX: number,
+  targetY: number,
+  rng?: DeterministicRNG
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  const unit = battle.units.find((u) => u.id === attackerUnitId && u.alive);
+  if (!unit) {
+    return { ok: false, message: "施计部队无效。" };
+  }
+  if (unit.acted) {
+    return { ok: false, message: `${unit.name}本回合已行动。` };
+  }
+  if (!inBounds(targetX, targetY)) {
+    return { ok: false, message: "火攻坐标超出战场边界。" };
+  }
+  if (manhattan(unit.x, unit.y, targetX, targetY) > 4) {
+    return { ok: false, message: "火攻目标距离过远（需 <= 4 格）。" };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const isSummerRain = state.season === "summer";
+  const maxFireTurns = isSummerRain ? BATTLE_SUMMER_FIRE_TURNS : BATTLE_MAX_FIRE_TURNS;
+  const rainMult = isSummerRain
+    ? state.seasonalParams.summer.fireSpreadMultiplier || BATTLE_SUMMER_IGNITE_CHANCE
+    : 1.0;
+
+  const { dx, dy } = computeWindOffset(battle.windDir);
+  const candidates: Array<{ x: number; y: number; baseChance: number }> = [
+    { x: targetX, y: targetY, baseChance: 1.0 },
+    { x: targetX + dx, y: targetY + dy, baseChance: 1.0 },
+    { x: targetX + dx * 2, y: targetY + dy * 2, baseChance: 0.65 },
+  ];
+
+  let ignitedTiles = 0;
+  for (const c of candidates) {
+    const tile = getBattleTile(battle, c.x, c.y);
+    if (!isTileIgnitable(tile) || !tile) continue;
+
+    const chance = clamp(c.baseChance * rainMult, 0, 1);
+    if (activeRng.next() < chance) {
+      tile.fireTurnsRemaining = Math.min(
+        maxFireTurns,
+        Math.max(tile.fireTurnsRemaining, maxFireTurns)
+      );
+      ignitedTiles += 1;
+    }
+  }
+
+  unit.acted = true;
+  if (ignitedTiles > 0) {
+    battle.logs.push(
+      isSummerRain
+        ? `${unit.name}冒夏霖施放火攻，雨势压火仅引燃 ${ignitedTiles} 格（1回合即熄）。`
+        : `${unit.name}借${battle.windDir}风施放火攻，烈焰顺风蔓延引燃 ${ignitedTiles} 格！`
+    );
+  } else {
+    battle.logs.push(
+      isSummerRain
+        ? `${unit.name}于夏雨之中施放火攻，奈何大雨倾盆未能起火！`
+        : `${unit.name}施放火攻，然地形潮湿或已焦黑未燃。`
+    );
+  }
+
+  state.rngState = activeRng.getState();
+  return {
+    ok: true,
+    message:
+      ignitedTiles > 0
+        ? `火攻引燃 ${ignitedTiles} 处地格。`
+        : "火势受阻未能引燃。",
+    ignitedTiles,
+    outcome: battle.outcome,
+  };
+}
+
+function tickBattleFireAndSupply(
+  battle: BattleState,
+  rng: DeterministicRNG
+): void {
+  // 1. Active fire tiles burn units & decrement toward scorched burnout
+  for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
+    for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+      const tile = battle.grid[y]![x]!;
+      if (tile.fireTurnsRemaining > 0) {
+        const unit = getUnitAt(battle, x, y);
+        if (unit) {
+          const loss = Math.max(
+            1,
+            Math.round(unit.maxTroops * BATTLE_FIRE_TROOP_ATTRITION_RATE)
+          );
+          unit.troops = Math.max(0, unit.troops - loss);
+          if (unit.team === "attacker") {
+            battle.attackerMorale = clamp(
+              battle.attackerMorale - BATTLE_FIRE_MORALE_LOSS,
+              0,
+              100
+            );
+          } else {
+            battle.defenderMorale = clamp(
+              battle.defenderMorale - BATTLE_FIRE_MORALE_LOSS,
+              0,
+              100
+            );
+          }
+          if (unit.troops <= 0) {
+            unit.alive = false;
+          }
+          battle.logs.push(
+            `烈火焚营！${unit.name}受火攻煎熬损兵 ${loss}，士气 -${BATTLE_FIRE_MORALE_LOSS}！`
+          );
+        }
+
+        tile.fireTurnsRemaining -= 1;
+        if (tile.fireTurnsRemaining <= 0) {
+          tile.fireTurnsRemaining = 0;
+          tile.scorched = true;
+          tile.terrain = "scorched";
+        }
+      }
+    }
+  }
+
+  // 2. Supply line cut morale drain (-12 per turn)
+  if (battle.attackerSupplyCut) {
+    battle.attackerMorale = clamp(
+      battle.attackerMorale - BATTLE_SUPPLY_CUT_MORALE_LOSS,
+      0,
+      100
+    );
+    battle.logs.push(`攻方粮道受断，全军士气 -${BATTLE_SUPPLY_CUT_MORALE_LOSS}！`);
+  }
+  if (battle.defenderSupplyCut) {
+    battle.defenderMorale = clamp(
+      battle.defenderMorale - BATTLE_SUPPLY_CUT_MORALE_LOSS,
+      0,
+      100
+    );
+    battle.logs.push(`守方大营粮道断绝，军心浮动士气 -${BATTLE_SUPPLY_CUT_MORALE_LOSS}！`);
+  }
+
+  // 3. Decrement confusion status on units
+  for (const u of battle.units) {
+    if (u.alive && u.confusedTurns > 0) {
+      u.confusedTurns -= 1;
+    }
+  }
+
+  // 4. Advance round and shift wind every 3 turns
+  battle.turn += 1;
+  if (battle.turn > 1 && (battle.turn - 1) % 3 === 0) {
+    const idx = WIND_CYCLE.indexOf(battle.windDir);
+    const shift = rng.int(1, 3);
+    battle.windDir = WIND_CYCLE[(idx + shift) % WIND_CYCLE.length]!;
+    battle.logs.push(`天时变换，战阵风向转为【${battle.windDir}】风！`);
+  }
+}
+
+export function endBattlePlayerTurn(
+  state: WorldState,
+  rng?: DeterministicRNG
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+
+  const aiTeam = battle.playerTeam === "attacker" ? "defender" : "attacker";
+  battle.activeTeam = aiTeam;
+  for (const u of battle.units) {
+    if (u.team === aiTeam && u.alive) {
+      u.moveBudget = u.maxMove;
+      u.acted = false;
+    }
+  }
+
+  const outcome = updateBattleOutcome(battle);
+  state.rngState = activeRng.getState();
+  return {
+    ok: true,
+    message: "己方调度已毕，敌军开始行动。",
+    outcome,
+  };
+}
+
+export function stepBattleAiTurn(
+  state: WorldState,
+  rng?: DeterministicRNG
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  if (battle.awaitingDuelCutIn) {
+    return { ok: false, message: "正处于单挑决胜之中。" };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  if (battle.activeTeam === battle.playerTeam) {
+    endBattlePlayerTurn(state, activeRng);
+  }
+
+  const aiTeam = battle.playerTeam === "attacker" ? "defender" : "attacker";
+  const aiUnits = battle.units.filter((u) => u.team === aiTeam && u.alive);
+
+  for (const ai of aiUnits) {
+    if (battle.outcome !== "ongoing") break;
+    const enemies = battle.units
+      .filter((u) => u.team !== aiTeam && u.alive && !u.hidden)
+      .sort((a, b) => manhattan(ai.x, ai.y, a.x, a.y) - manhattan(ai.x, ai.y, b.x, b.y));
+    const target = enemies[0];
+    if (!target) break;
+
+    const range = state.troopTypes[ai.troopType]?.range ?? 1;
+    let dist = manhattan(ai.x, ai.y, target.x, target.y);
+
+    // If AI is attacker in siege and gate is closed, ram gate if adjacent
+    if (
+      battle.isSiege &&
+      !battle.gateOpen &&
+      ai.team === "attacker" &&
+      (ai.troopType === "sword_shield" || ai.troopType === "halberd")
+    ) {
+      const adjGate = [
+        getBattleTile(battle, ai.x + 1, ai.y),
+        getBattleTile(battle, ai.x - 1, ai.y),
+        getBattleTile(battle, ai.x, ai.y + 1),
+        getBattleTile(battle, ai.x, ai.y - 1),
+      ].find((t) => t?.terrain === "gate" && !t.gateOpen);
+      if (adjGate && !ai.acted) {
+        ramGate(state, ai.id, adjGate.x, adjGate.y);
+      }
+    }
+
+    // Move toward target (or gate if siege attacker) if not in attack range
+    if (dist > range && ai.moveBudget > 0) {
+      let goalX = target.x;
+      let goalY = target.y;
+      if (battle.isSiege && !battle.gateOpen && ai.team === "attacker") {
+        goalX = 8;
+        goalY = 4;
+      }
+
+      let bestStep: { x: number; y: number } | null = null;
+      let bestScore = Infinity;
+      for (let ty = 0; ty < BATTLE_GRID_HEIGHT; ty++) {
+        for (let tx = 0; tx < BATTLE_GRID_WIDTH; tx++) {
+          const dFromSelf = manhattan(ai.x, ai.y, tx, ty);
+          if (dFromSelf === 0 || dFromSelf > ai.moveBudget) continue;
+          const p = findBattleMovePath(state, battle, ai, tx, ty);
+          if (!p || p.path.length === 0) continue;
+          const dToGoal = manhattan(tx, ty, goalX, goalY);
+          if (dToGoal < bestScore) {
+            bestScore = dToGoal;
+            bestStep = { x: tx, y: ty };
+          }
+        }
+      }
+      if (bestStep) {
+        moveBattleUnit(state, ai.id, bestStep.x, bestStep.y, activeRng);
+      }
+    }
+
+    // Attack if alive, not acted, and target within range
+    if (ai.alive && !ai.acted && battle.outcome === "ongoing") {
+      const freshEnemies = battle.units
+        .filter((u) => u.team !== aiTeam && u.alive && !u.hidden)
+        .sort((a, b) => manhattan(ai.x, ai.y, a.x, a.y) - manhattan(ai.x, ai.y, b.x, b.y));
+      const freshTarget = freshEnemies[0];
+      if (freshTarget) {
+        dist = manhattan(ai.x, ai.y, freshTarget.x, freshTarget.y);
+        if (dist <= range) {
+          attackBattleUnit(state, ai.id, freshTarget.x, freshTarget.y, activeRng);
+        }
+      }
+    }
+  }
+
+  // Tick fire burnout, supply drain, confusion, and turn/wind rotation
+  tickBattleFireAndSupply(battle, activeRng);
+  const outcome = updateBattleOutcome(battle);
+
+  if (outcome === "ongoing") {
+    battle.activeTeam = battle.playerTeam;
+    for (const u of battle.units) {
+      if (u.team === battle.playerTeam && u.alive) {
+        u.moveBudget = u.maxMove;
+        u.acted = false;
+      }
+    }
+  }
+
+  state.rngState = activeRng.getState();
+  return {
+    ok: true,
+    message:
+      outcome === "ongoing"
+        ? `第 ${battle.turn} 回合开启（风向 ${battle.windDir}），轮到己方布阵。`
+        : `沙盘战局已定：${outcome}`,
+    outcome,
+  };
+}
+
+// --- Advisor Auto-Resolve ---
+
+function evaluateSideCombatScore(
+  state: WorldState,
+  units: BattleUnit[],
+  morale: number,
+  commander: Character | undefined,
+  isSiegeDefender: boolean,
+  gateOpen: boolean
+): number {
+  let score = 0;
+  for (const u of units) {
+    if (!u.alive || u.troops <= 0) continue;
+    const def = state.troopTypes[u.troopType];
+    const statWeight = def ? (def.attack + def.defense * 0.9) / 45 : 1.0;
+    score += u.troops * statWeight;
+  }
+  score *= 0.65 + morale / 200;
+  score *= 1 + (commander ? commander.stats.command / 240 : 0.15);
+  if (isSiegeDefender && !gateOpen) {
+    score *= 1.3;
+  }
+  return Math.max(1, score);
+}
+
+export function predictBattleOutcome(
+  state: WorldState,
+  battleOrSpec?: BattleState | BattleSpec
+): BattlePrediction {
+  const activeBattle =
+    battleOrSpec && "units" in battleOrSpec
+      ? battleOrSpec
+      : getActiveBattle(state);
+
+  let atkUnits: BattleUnit[] = [];
+  let defUnits: BattleUnit[] = [];
+  let atkMorale = 85;
+  let defMorale = 85;
+  let atkCmd: Character | undefined;
+  let defCmd: Character | undefined;
+  let isSiege = false;
+  let gateOpen = true;
+
+  if (activeBattle) {
+    atkUnits = activeBattle.units.filter((u) => u.team === "attacker" && u.alive);
+    defUnits = activeBattle.units.filter((u) => u.team === "defender" && u.alive);
+    atkMorale = activeBattle.attackerMorale;
+    defMorale = activeBattle.defenderMorale;
+    atkCmd = getTeamCommander(state, activeBattle, "attacker");
+    defCmd = getTeamCommander(state, activeBattle, "defender");
+    isSiege = activeBattle.isSiege;
+    gateOpen = activeBattle.gateOpen;
+  } else if (battleOrSpec && !("units" in battleOrSpec)) {
+    const atkStacks = getDefaultAttackerStacks(state, battleOrSpec);
+    const defStacks = getDefaultDefenderStacks(state, battleOrSpec);
+    atkUnits = atkStacks.map((s, idx) => ({
+      id: `pred_a_${idx}`,
+      team: "attacker",
+      isPlayerTeam: true,
+      charId: battleOrSpec.attackerCharId ?? null,
+      name: s.type,
+      troopType: s.type,
+      troops: s.count,
+      maxTroops: s.count,
+      x: 0,
+      y: 0,
+      moveBudget: 2,
+      maxMove: 2,
+      acted: false,
+      hidden: false,
+      confusedTurns: 0,
+      scalingWall: false,
+      onWall: false,
+      morale: 85,
+      alive: true,
+    }));
+    defUnits = defStacks.map((s, idx) => ({
+      id: `pred_d_${idx}`,
+      team: "defender",
+      isPlayerTeam: false,
+      charId: battleOrSpec.defenderCharId ?? null,
+      name: s.type,
+      troopType: s.type,
+      troops: s.count,
+      maxTroops: s.count,
+      x: 13,
+      y: 0,
+      moveBudget: 2,
+      maxMove: 2,
+      acted: false,
+      hidden: false,
+      confusedTurns: 0,
+      scalingWall: false,
+      onWall: false,
+      morale: 85,
+      alive: true,
+    }));
+    atkCmd = battleOrSpec.attackerCharId
+      ? state.characters[battleOrSpec.attackerCharId]
+      : undefined;
+    defCmd = battleOrSpec.defenderCharId
+      ? state.characters[battleOrSpec.defenderCharId]
+      : undefined;
+    isSiege = battleOrSpec.isSiege;
+    gateOpen = !battleOrSpec.isSiege;
+  }
+
+  const attackerPower = Math.round(
+    evaluateSideCombatScore(state, atkUnits, atkMorale, atkCmd, false, gateOpen)
+  );
+  const defenderPower = Math.round(
+    evaluateSideCombatScore(state, defUnits, defMorale, defCmd, isSiege, gateOpen)
+  );
+
+  const ratio = attackerPower / Math.max(1, attackerPower + defenderPower);
+  const winProbability = clamp(Math.round(ratio * 1000) / 1000, 0.02, 0.98);
+  const predictedWinner: "attacker" | "defender" =
+    winProbability >= 0.5 ? "attacker" : "defender";
+
+  const totalAtkTroops = atkUnits.reduce((s, u) => s + u.troops, 0);
+  const totalDefTroops = defUnits.reduce((s, u) => s + u.troops, 0);
+
+  const atkLossRate = clamp((1 - winProbability) * 0.72, 0.08, 0.85);
+  const defLossRate = clamp(winProbability * 0.78, 0.08, 0.88);
+  const estimatedAttackerLosses = Math.round(totalAtkTroops * atkLossRate);
+  const estimatedDefenderLosses = Math.round(totalDefTroops * defLossRate);
+
+  const estimatedAttackerMorale =
+    predictedWinner === "attacker"
+      ? clamp(Math.round(atkMorale - atkLossRate * 25), 25, 100)
+      : clamp(Math.round(atkMorale - 45), 0, 100);
+  const estimatedDefenderMorale =
+    predictedWinner === "defender"
+      ? clamp(Math.round(defMorale - defLossRate * 25), 25, 100)
+      : clamp(Math.round(defMorale - 48), 0, 100);
+
+  const pct = Math.round(winProbability * 100);
+  const advisorSummary = `军师沙盘推演：攻方战力 ${attackerPower} 对 守方 ${defenderPower}，胜算约 ${pct}%（预计攻方折损 ${estimatedAttackerLosses}、守方折损 ${estimatedDefenderLosses}）。`;
+
+  return {
+    winProbability,
+    predictedWinner,
+    estimatedAttackerLosses,
+    estimatedDefenderLosses,
+    estimatedAttackerMorale,
+    estimatedDefenderMorale,
+    attackerPower,
+    defenderPower,
+    advisorSummary,
+  };
+}
+
+export function autoResolveBattle(
+  state: WorldState,
+  hooks?: SimHooks,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): BattleOutcome {
+  const battle = getActiveBattle(state);
+  if (!battle) {
+    return {
+      ok: false,
+      outcome: "defender_win",
+      playerWon: false,
+      locationId: "",
+      isSiege: false,
+      conquered: false,
+      attackerOrgId: "",
+      defenderOrgId: "",
+      attackerRemainingTroops: 0,
+      defenderRemainingTroops: 0,
+      attackerMorale: 0,
+      defenderMorale: 0,
+      turnsElapsed: 0,
+      summary: "当前无待推演之战局。",
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const prediction = predictBattleOutcome(state, battle);
+  const roll = activeRng.next();
+  const winner: "attacker" | "defender" =
+    roll < prediction.winProbability ? "attacker" : "defender";
+
+  const atkUnits = battle.units.filter((u) => u.team === "attacker" && u.alive);
+  const defUnits = battle.units.filter((u) => u.team === "defender" && u.alive);
+
+  const atkRetention =
+    winner === "attacker"
+      ? clamp(1 - prediction.estimatedAttackerLosses / Math.max(1, atkUnits.reduce((s, u) => s + u.troops, 0)), 0.35, 0.92)
+      : 0.2;
+  const defRetention =
+    winner === "defender"
+      ? clamp(1 - prediction.estimatedDefenderLosses / Math.max(1, defUnits.reduce((s, u) => s + u.troops, 0)), 0.35, 0.92)
+      : 0.15;
+
+  for (const u of atkUnits) {
+    u.troops = winner === "attacker" ? Math.max(20, Math.round(u.troops * atkRetention)) : 0;
+    u.alive = u.troops > 0;
+  }
+  for (const u of defUnits) {
+    u.troops = winner === "defender" ? Math.max(20, Math.round(u.troops * defRetention)) : 0;
+    u.alive = u.troops > 0;
+  }
+
+  battle.attackerMorale =
+    winner === "attacker" ? Math.max(30, prediction.estimatedAttackerMorale) : 0;
+  battle.defenderMorale =
+    winner === "defender" ? Math.max(30, prediction.estimatedDefenderMorale) : 0;
+  battle.outcome = winner === "attacker" ? "attacker_win" : "defender_win";
+  battle.logs.push(prediction.advisorSummary);
+
+  state.rngState = activeRng.getState();
+  return completeBattle(state, hooks, activeRng, narrative);
+}
+
+// --- MemoryGraph Mid-Battle Recognition ---
+
+export function inspectBattleRecognition(
+  state: WorldState,
+  opponentCharId: string = state.playerCharId,
+  rng?: DeterministicRNG
+): BattleRecognitionOffer[] {
+  const battle = getActiveBattle(state);
+  if (!battle) return [];
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+
+  const enemyTeam = battle.playerTeam === "attacker" ? "defender" : "attacker";
+  const offers: BattleRecognitionOffer[] = [];
+  const seen = new Set<string>();
+
+  for (const u of battle.units) {
+    if (!u.alive || u.team !== enemyTeam || !u.charId || seen.has(u.charId)) continue;
+    seen.add(u.charId);
+    const rec = evaluateBattleRecognition(state, u.charId, opponentCharId, activeRng);
+    if (rec.recognized) {
+      const officer = state.characters[u.charId];
+      offers.push({
+        unitId: u.id,
+        officerCharId: u.charId,
+        officerName: officer?.name ?? u.name,
+        recognition: rec,
+      });
+    }
+  }
+
+  state.rngState = activeRng.getState();
+  return offers;
+}
+
+export function resolveBattleRecognition(
+  state: WorldState,
+  officerCharId: string,
+  action: "stand_down" | "defect",
+  opponentCharId: string = state.playerCharId
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: "当前无进行中的沙盘战局。" };
+  }
+  const unit = battle.units.find(
+    (u) => u.alive && u.charId === officerCharId && !u.isPlayerTeam
+  );
+  if (!unit) {
+    return { ok: false, message: "未在敌阵中寻得该将领部曲。" };
+  }
+
+  const applied = applyBattleRecognition(state, officerCharId, opponentCharId, action);
+  if (!applied) {
+    return { ok: false, message: "旧恩感召未能生效。" };
+  }
+
+  if (action === "defect") {
+    unit.team = battle.playerTeam;
+    unit.isPlayerTeam = true;
+    unit.moveBudget = unit.maxMove;
+    unit.acted = false;
+    if (battle.playerTeam === "attacker") {
+      battle.defenderMorale = clamp(battle.defenderMorale - 18, 0, 100);
+      battle.attackerMorale = clamp(battle.attackerMorale + 10, 0, 100);
+    } else {
+      battle.attackerMorale = clamp(battle.attackerMorale - 18, 0, 100);
+      battle.defenderMorale = clamp(battle.defenderMorale + 10, 0, 100);
+    }
+    battle.logs.push(`${unit.name}临阵感念旧恩倒戈相向，敌军军心大乱！`);
+  } else {
+    unit.alive = false;
+    if (battle.playerTeam === "attacker") {
+      battle.defenderMorale = clamp(battle.defenderMorale - 10, 0, 100);
+    } else {
+      battle.attackerMorale = clamp(battle.attackerMorale - 10, 0, 100);
+    }
+    battle.logs.push(`${unit.name}不忍加兵故人，鸣金退兵三舍！`);
+  }
+
+  const outcome = updateBattleOutcome(battle);
+  return {
+    ok: true,
+    message:
+      action === "defect"
+        ? `${unit.name}已率部倒戈归附！`
+        : `${unit.name}已率部退避阵前。`,
+    outcome,
+  };
+}
+
+// --- Bidirectional 14x10 <-> 7x5 Duel Cut-In ---
+
+export function triggerBattleDuelCutIn(
+  state: WorldState,
+  options: {
+    challengerCharId?: string;
+    targetCharId?: string;
+  } = {},
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): DuelCutInTriggerResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return {
+      ok: false,
+      duel: null,
+      challengerCharId: "",
+      targetCharId: "",
+      message: "当前无进行中的沙盘战局，无法阵前叫阵。",
+    };
+  }
+  if (battle.awaitingDuelCutIn || getActiveDuel(state)) {
+    return {
+      ok: false,
+      duel: getActiveDuel(state),
+      challengerCharId: battle.duelCutInContext?.challengerCharId ?? "",
+      targetCharId: battle.duelCutInContext?.targetCharId ?? "",
+      message: "已有单挑决胜正在进行。",
+    };
+  }
+
+  const enemyTeam = battle.playerTeam === "attacker" ? "defender" : "attacker";
+  const enemyStatus =
+    enemyTeam === "defender"
+      ? battle.defenderCommanderStatus
+      : battle.attackerCommanderStatus;
+  if (enemyStatus !== "active") {
+    return {
+      ok: false,
+      duel: null,
+      challengerCharId: "",
+      targetCharId: "",
+      message: "敌军主将已失阵前战力，无需再度叫阵。",
+    };
+  }
+  const challengerCharId =
+    options.challengerCharId ??
+    (battle.playerTeam === "attacker"
+      ? battle.attackerCommanderId
+      : battle.defenderCommanderId) ??
+    state.playerCharId;
+
+  const fallbackEnemyUnit = battle.units.find(
+    (u) => u.team === enemyTeam && u.alive && u.charId
+  );
+  const targetCharId =
+    options.targetCharId ??
+    (enemyTeam === "defender"
+      ? battle.defenderCommanderId
+      : battle.attackerCommanderId) ??
+    fallbackEnemyUnit?.charId ??
+    Object.keys(state.characters).find((id) => id !== challengerCharId && state.characters[id]?.alive) ??
+    "";
+
+  if (!targetCharId) {
+    return {
+      ok: false,
+      duel: null,
+      challengerCharId,
+      targetCharId: "",
+      message: "敌阵无将可战。",
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  battle.awaitingDuelCutIn = true;
+  battle.duelCutInContext = {
+    challengerTeam: battle.playerTeam,
+    challengerCharId,
+    targetCharId,
+  };
+
+  // Launch 7x5 duel while keeping state.pendingBattle paused and intact
+  const duel = startDuel(
+    state,
+    {
+      mode: "duel",
+      enemyCharIds: [targetCharId],
+      locationId: battle.locationId,
+    },
+    null,
+    activeRng,
+    narrative
+  );
+
+  const challengerName = state.characters[challengerCharId]?.name ?? "己方主将";
+  const targetName = state.characters[targetCharId]?.name ?? "敌军主将";
+  battle.logs.push(`阵前叫阵！${challengerName}拍马出阵，单挑敌帅${targetName}！`);
+  state.rngState = activeRng.getState();
+
+  return {
+    ok: true,
+    duel,
+    challengerCharId,
+    targetCharId,
+    message: `${challengerName}与${targetName}切入 7×5 单挑决胜！`,
+  };
+}
+
+export function syncBattleDuelCutIn(
+  state: WorldState,
+  duelOutcome?: DuelOutcome,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): DuelCutInSyncResult {
+  const battle = getActiveBattle(state);
+  if (!battle) {
+    return {
+      ok: false,
+      duelOutcome: "draw",
+      enemyCommanderStatus: "active",
+      playerCommanderStatus: "active",
+      attackerMorale: 0,
+      defenderMorale: 0,
+      battleOutcome: "defender_win",
+      message: "未找到挂起的大军战局，无法同步单挑结果。",
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  let resolvedOutcome = duelOutcome;
+  if (!resolvedOutcome) {
+    const activeDuel = getActiveDuel(state);
+    if (activeDuel) {
+      resolvedOutcome = completeDuel(state, undefined, activeRng, narrative, {
+        triggerDefeatAdventureOnLoss: false,
+      });
+    } else {
+      resolvedOutcome = {
+        ok: true,
+        outcome: "draw",
+        mode: "duel",
+        enemyCharIds: [],
+        defeatedEnemyIds: [],
+        lootedItems: [],
+        silverLooted: 0,
+        vipSurvived: true,
+        turnsElapsed: 1,
+        summary: "双方鸣金收兵。",
+      };
+    }
+  }
+
+  const playerIsAttacker = battle.playerTeam === "attacker";
+  const enemyCmdId =
+    battle.duelCutInContext?.targetCharId ??
+    (playerIsAttacker ? battle.defenderCommanderId : battle.attackerCommanderId);
+  const playerCmdId =
+    battle.duelCutInContext?.challengerCharId ??
+    (playerIsAttacker ? battle.attackerCommanderId : battle.defenderCommanderId) ??
+    state.playerCharId;
+
+  let enemyCmdStatus: CommanderStatus = playerIsAttacker
+    ? battle.defenderCommanderStatus
+    : battle.attackerCommanderStatus;
+  let playerCmdStatus: CommanderStatus = playerIsAttacker
+    ? battle.attackerCommanderStatus
+    : battle.defenderCommanderStatus;
+  let defeatAdventure: DefeatAdventureResult | undefined;
+  let message = "";
+
+  if (resolvedOutcome.outcome === "win") {
+    const fate = resolvedOutcome.fate ?? "spare";
+    state.vars.duels_won = Number(state.vars.duels_won ?? 0) + 1;
+
+    let moraleShock = 25;
+    if (fate === "execute") {
+      enemyCmdStatus = "dead";
+      moraleShock = 45;
+      if (enemyCmdId && state.characters[enemyCmdId]) {
+        state.characters[enemyCmdId]!.alive = false;
+        state.characters[enemyCmdId]!.health = 0;
+      }
+      message = "阵前斩杀敌帅！敌军全军魂飞魄散，士气骤降 45！";
+    } else if (fate === "cripple") {
+      enemyCmdStatus = "crippled";
+      moraleShock = 35;
+      message = "废敌主将兵刃！敌阵震骇失措，士气暴跌 35！";
+    } else {
+      enemyCmdStatus = "captured";
+      moraleShock = 25;
+      if (enemyCmdId && playerCmdId) {
+        const hasEdge = state.memoryGraph.some(
+          (e) =>
+            e.fromCharId === enemyCmdId &&
+            e.toCharId === playerCmdId &&
+            e.type === "saved_life"
+        );
+        if (!hasEdge) {
+          recordMemoryEdge(
+            state,
+            enemyCmdId,
+            playerCmdId,
+            "saved_life",
+            30,
+            "memory.battle_duel_spared",
+            { victor: state.characters[playerCmdId]?.name ?? "胜者" }
+          );
+        }
+      }
+      message = "生擒敌帅并释以恩义！敌军士气折损 25！";
+    }
+
+    if (playerIsAttacker) {
+      battle.defenderMorale = clamp(battle.defenderMorale - moraleShock, 0, 100);
+      battle.defenderCommanderStatus = enemyCmdStatus;
+    } else {
+      battle.attackerMorale = clamp(battle.attackerMorale - moraleShock, 0, 100);
+      battle.attackerCommanderStatus = enemyCmdStatus;
+    }
+    battle.enemyCommanderStatus = enemyCmdStatus;
+  } else if (resolvedOutcome.outcome === "lose") {
+    const moraleShock = 40;
+    if (playerIsAttacker) {
+      battle.attackerMorale = clamp(battle.attackerMorale - moraleShock, 0, 100);
+    } else {
+      battle.defenderMorale = clamp(battle.defenderMorale - moraleShock, 0, 100);
+    }
+
+    defeatAdventure =
+      resolvedOutcome.defeatAdventure ??
+      resolveDefeatAdventure(state, playerCmdId, {
+        context: "battle",
+        victorCharId: enemyCmdId ?? undefined,
+        rng: activeRng,
+        narrative,
+      });
+
+    if (defeatAdventure.outcome === "death") {
+      playerCmdStatus = "dead";
+    } else if (defeatAdventure.outcome === "broken_arm_pivot") {
+      playerCmdStatus = "crippled";
+    } else if (defeatAdventure.outcome === "captured_jailbreak") {
+      playerCmdStatus = "captured";
+    } else {
+      playerCmdStatus = "active";
+    }
+
+    if (playerIsAttacker) {
+      battle.attackerCommanderStatus = playerCmdStatus;
+    } else {
+      battle.defenderCommanderStatus = playerCmdStatus;
+    }
+
+    const remainingMorale = playerIsAttacker
+      ? battle.attackerMorale
+      : battle.defenderMorale;
+    if (remainingMorale > 0) {
+      // Continue under surviving deputy
+      const deputyUnit = battle.units.find(
+        (u) => u.team === battle.playerTeam && u.alive && u.charId && u.charId !== playerCmdId
+      );
+      if (deputyUnit?.charId) {
+        battle.deputyCharId = deputyUnit.charId;
+      }
+      const deputyName = battle.deputyCharId
+        ? state.characters[battle.deputyCharId]?.name ?? "副将"
+        : "副将";
+      message = `单挑失利，己方士气 -40！所幸${deputyName}收拢残阵，大军犹可一战。`;
+    } else {
+      message = "单挑失利且己方士气崩溃，全军当即溃散！";
+    }
+  } else {
+    // Draw: -10 morale to both sides
+    battle.attackerMorale = clamp(battle.attackerMorale - 10, 0, 100);
+    battle.defenderMorale = clamp(battle.defenderMorale - 10, 0, 100);
+    message = "双方大战数十合难分胜负，各自收兵归阵（双方士气各 -10）。";
+  }
+
+  battle.awaitingDuelCutIn = false;
+  battle.duelCutInContext = null;
+  battle.logs.push(message);
+
+  const battleOutcome = updateBattleOutcome(battle);
+  if (battleOutcome === "ongoing") {
+    state.autoPauseReason = "battle";
+  }
+  state.rngState = activeRng.getState();
+
+  return {
+    ok: true,
+    duelOutcome: resolvedOutcome.outcome,
+    fate: resolvedOutcome.fate,
+    enemyCommanderStatus: enemyCmdStatus,
+    playerCommanderStatus: playerCmdStatus,
+    attackerMorale: battle.attackerMorale,
+    defenderMorale: battle.defenderMorale,
+    battleOutcome,
+    defeatAdventure,
+    message,
+  };
+}
+
+export function completeBattle(
+  state: WorldState,
+  hooks?: SimHooks,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): BattleOutcome {
+  const battle = getActiveBattle(state);
+  if (!battle) {
+    return {
+      ok: false,
+      outcome: "defender_win",
+      playerWon: false,
+      locationId: "",
+      isSiege: false,
+      conquered: false,
+      attackerOrgId: "",
+      defenderOrgId: "",
+      attackerRemainingTroops: 0,
+      defenderRemainingTroops: 0,
+      attackerMorale: 0,
+      defenderMorale: 0,
+      turnsElapsed: 0,
+      summary: "当前无进行中之战局。",
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  let outcome = battle.outcome;
+  if (outcome === "ongoing") {
+    const atkPower = battle.units
+      .filter((u) => u.team === "attacker" && u.alive)
+      .reduce((s, u) => s + u.troops, 0) * Math.max(10, battle.attackerMorale);
+    const defPower = battle.units
+      .filter((u) => u.team === "defender" && u.alive)
+      .reduce((s, u) => s + u.troops, 0) * Math.max(10, battle.defenderMorale);
+    outcome = atkPower >= defPower ? "attacker_win" : "defender_win";
+    battle.outcome = outcome;
+  }
+
+  const attackerRemainingTroops = battle.units
+    .filter((u) => u.team === "attacker" && u.alive)
+    .reduce((s, u) => s + u.troops, 0);
+  const defenderRemainingTroops = battle.units
+    .filter((u) => u.team === "defender" && u.alive)
+    .reduce((s, u) => s + u.troops, 0);
+
+  const playerWon =
+    (battle.playerTeam === "attacker" && outcome === "attacker_win") ||
+    (battle.playerTeam === "defender" && outcome === "defender_win");
+
+  const loc = state.locations[battle.locationId];
+  const atkOrg = state.organizations[battle.attackerOrgId];
+  const defOrg = state.organizations[battle.defenderOrgId];
+  let conquered = false;
+
+  if (loc && outcome === "attacker_win" && battle.attackerOrgId) {
+    const prevRulerId = loc.rulerCharId;
+    if (loc.ownerOrgId !== battle.attackerOrgId) {
+      conquered = true;
+    }
+    loc.ownerOrgId = battle.attackerOrgId;
+    if (battle.attackerCommanderId && state.characters[battle.attackerCommanderId]?.alive) {
+      loc.rulerCharId = battle.attackerCommanderId;
+    }
+    const newGarrison: Partial<Record<TroopType, number>> = {};
+    for (const u of battle.units) {
+      if (u.team === "attacker" && u.alive && u.troops > 0) {
+        newGarrison[u.troopType] = (newGarrison[u.troopType] ?? 0) + u.troops;
+      }
+    }
+    const cap = Math.max(200, Math.floor(loc.population * 0.25));
+    loc.garrisonTroops = newGarrison;
+    loc.totalGarrison = Math.min(cap, Math.max(0, attackerRemainingTroops));
+    loc.order = clamp(loc.order - 10, 15, 100);
+
+    if (
+      conquered &&
+      prevRulerId &&
+      battle.attackerCommanderId &&
+      prevRulerId !== battle.attackerCommanderId
+    ) {
+      recordMemoryEdge(
+        state,
+        prevRulerId,
+        battle.attackerCommanderId,
+        "conquered_home",
+        55,
+        "memory.conquered_city",
+        { location: loc.name }
+      );
+    }
+  } else if (loc && outcome === "defender_win") {
+    const newGarrison: Partial<Record<TroopType, number>> = {};
+    for (const u of battle.units) {
+      if (u.team === "defender" && u.alive && u.troops > 0) {
+        newGarrison[u.troopType] = (newGarrison[u.troopType] ?? 0) + u.troops;
+      }
+    }
+    const cap = Math.max(200, Math.floor(loc.population * 0.25));
+    loc.garrisonTroops = newGarrison;
+    loc.totalGarrison = Math.min(cap, Math.max(0, defenderRemainingTroops));
+  }
+
+  state.statsCounters.battlesFought += 1;
+
+  const locName = loc?.name ?? "战场";
+  const summary =
+    outcome === "attacker_win"
+      ? `${atkOrg?.name ?? "攻方"}攻克${locName}，大获全胜！`
+      : `${defOrg?.name ?? "守军"}力守${locName}击退来犯之敌！`;
+
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: summary,
+  });
+
+  state.gazette.push({
+    id: `gaz_battle_${state.totalDays}_${state.gazette.length + 1}`,
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    regionId: loc?.regionId,
+    locationId: loc?.id,
+    category: "war",
+    templateKey: "rumor.war_declared",
+    params: {
+      org: (outcome === "attacker_win" ? atkOrg?.name : defOrg?.name) ?? "诸军",
+      location: locName,
+    },
+    text: `【九州邸报 · ${state.year}年${state.month}月】${summary}`,
+  });
+
+  const cont = battle.continuation ?? state.pendingContinuation ?? null;
+  const turnsElapsed = battle.turn;
+  const attackerMorale = battle.attackerMorale;
+  const defenderMorale = battle.defenderMorale;
+  const isSiege = battle.isSiege;
+  const locationId = battle.locationId;
+  const attackerOrgId = battle.attackerOrgId;
+  const defenderOrgId = battle.defenderOrgId;
+
+  state.pendingBattle = null;
+  if (state.autoPauseReason === "battle") {
+    state.autoPauseReason = null;
+  }
+  state.rngState = activeRng.getState();
+
+  if (cont) {
+    resumeContinuation(
+      state,
+      cont,
+      playerWon ? "win" : "lose",
+      hooks,
+      narrative,
+      activeRng
+    );
+  }
+
+  return {
+    ok: true,
+    outcome,
+    playerWon,
+    locationId,
+    isSiege,
+    conquered,
+    attackerOrgId,
+    defenderOrgId,
+    attackerRemainingTroops,
+    defenderRemainingTroops,
+    attackerMorale,
+    defenderMorale,
+    turnsElapsed,
+    summary,
+  };
+}

@@ -1,0 +1,547 @@
+/* Song-Dynasty Woodblock (宋刻本) & Ink-Wash UI Theme for Iron Reign (《铁血之治》) */
+
+:root {
+  --paper-base: #f3ece0;
+  --paper-aged: #eae0ce;
+  --paper-deep: #dfd2bc;
+  --ink-jiao: #14110e;
+  --ink-nong: #2b251f;
+  --ink-zhong: #4e463d;
+  --ink-dan: #7a6f62;
+  --vermilion: #b8312a;
+  --vermilion-dark: #8f221d;
+  --shiqing: #2e5b88;
+  --shilv: #4b6d5b;
+  --tenghuang: #c49a3e;
+  --nijin: #d8be83;
+  --wood-plaque: #5c4028;
+  --wood-plaque-hover: #724f32;
+  --wood-text: #f5ead4;
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "FangSong", Georgia, serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--paper-base);
+  color: var(--ink-jiao);
+  font-family: var(--font-serif);
+}
+
+.ir-app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 50% 42%, #f8f2e8 0%, #ede3d1 72%, #e3d6c0 100%);
+  color: var(--ink-jiao);
+  position: relative;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom subtle ink scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(221, 208, 184, 0.45);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(92, 64, 40, 0.45);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(92, 64, 40, 0.72);
+}
+
+/* Song-dynasty woodblock double frame */
+.ir-woodblock-panel {
+  background: linear-gradient(180deg, #f6efe2 0%, var(--paper-base) 100%);
+  border: 2px solid var(--ink-nong);
+  box-shadow:
+    inset 0 0 0 2px var(--paper-base),
+    inset 0 0 0 3px rgba(78, 70, 61, 0.48),
+    inset 0 0 18px rgba(142, 114, 78, 0.08),
+    0 8px 22px rgba(20, 17, 14, 0.16);
+}
+
+.ir-aged-card {
+  background: linear-gradient(180deg, #ede3d1 0%, var(--paper-aged) 100%);
+  border: 1px solid rgba(43, 37, 31, 0.48);
+  box-shadow: inset 0 0 14px rgba(140, 118, 86, 0.14);
+}
+
+/* Cedar wooden plaque button/card (挂牌) */
+.ir-plaque-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, #6b4b30 0%, var(--wood-plaque) 100%);
+  color: var(--wood-text);
+  border: 1px solid var(--nijin);
+  box-shadow:
+    inset 0 0 0 1px rgba(20, 17, 14, 0.4),
+    0 2px 5px rgba(20, 17, 14, 0.22);
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.ir-plaque-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #7d5839 0%, var(--wood-plaque-hover) 100%);
+  transform: translateY(-1px);
+}
+
+.ir-plaque-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.ir-plaque-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.ir-plaque-btn.active {
+  background: linear-gradient(180deg, var(--vermilion) 0%, var(--vermilion-dark) 100%);
+  border-color: #f4d3a1;
+}
+
+/* Ink button */
+.ir-ink-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 11px;
+  background-color: var(--paper-base);
+  color: var(--ink-jiao);
+  border: 1.5px solid var(--ink-nong);
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.ir-ink-btn:hover:not(:disabled) {
+  background-color: var(--paper-deep);
+}
+
+.ir-ink-btn.active {
+  background-color: var(--ink-nong);
+  color: var(--paper-base);
+}
+
+.ir-ink-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Vermilion Seal Stamp Button (朱砂印章) */
+@keyframes ir-seal-impact {
+  0% {
+    transform: scale(1.16) rotate(-3deg);
+    box-shadow: 0 0 0 4px rgba(184, 49, 42, 0.35);
+  }
+  60% {
+    transform: scale(0.95) rotate(0deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    box-shadow: 0 2px 8px rgba(184, 49, 42, 0.25);
+  }
+}
+
+.ir-seal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: linear-gradient(180deg, #ca3c33 0%, var(--vermilion) 58%, var(--vermilion-dark) 100%);
+  color: #fff9f2;
+  border: 2px solid #6e1712;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 232, 215, 0.42),
+    0 3px 10px rgba(143, 34, 29, 0.32);
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.ir-seal-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 240, 224, 0.55),
+    0 4px 14px rgba(184, 49, 42, 0.42);
+  transform: translateY(-1px);
+}
+
+.ir-seal-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ir-seal-btn.stamped {
+  animation: ir-seal-impact 0.28s ease-out;
+}
+
+/* Top HUD bar */
+.ir-hud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 7px 14px;
+  background: linear-gradient(180deg, #f2e9d9 0%, #e4d8c3 100%);
+  border-bottom: 2px solid var(--ink-nong);
+  box-shadow: 0 2px 10px rgba(20, 17, 14, 0.14);
+  z-index: 20;
+  flex-shrink: 0;
+}
+
+.ir-hud-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ir-season-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1.5px solid var(--ink-nong);
+  background-color: var(--paper-base);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ir-season-spring {
+  border-color: #4f7748;
+  color: #385932;
+}
+.ir-season-summer {
+  border-color: #2e5b88;
+  color: #204569;
+}
+.ir-season-autumn {
+  border-color: #9f6728;
+  color: #7c4d19;
+}
+.ir-season-winter {
+  border-color: #567488;
+  color: #364f61;
+}
+
+/* Map canvas stage */
+.ir-map-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ir-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.ir-map-canvas:active {
+  cursor: grabbing;
+}
+
+/* Non-overlapping overlay cards inside map stage */
+.ir-map-inspector {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  z-index: 15;
+}
+
+.ir-map-legend {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  padding: 8px 12px;
+  font-size: 12px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ir-interception-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 36px));
+  padding: 12px 16px;
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Modals */
+.ir-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(20, 17, 14, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 50;
+}
+
+.ir-modal-card {
+  width: min(860px, 100%);
+  max-height: min(88vh, 820px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ir-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: linear-gradient(180deg, #eae0ce 0%, #dfd2bc 100%);
+  border-bottom: 1.5px solid var(--ink-nong);
+  flex-shrink: 0;
+}
+
+.ir-modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.ir-modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+/* Title & Workshop screen */
+.ir-title-screen {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ir-title-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.ir-title-grid {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 16px;
+  min-height: 0;
+}
+
+@media (max-width: 980px) {
+  .ir-title-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ir-char-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+  max-height: 410px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ir-char-card {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background-color: var(--paper-aged);
+  border: 1.5px solid rgba(43, 37, 31, 0.35);
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-serif);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.ir-char-card:hover {
+  border-color: var(--ink-nong);
+  background-color: #e6dac3;
+}
+
+.ir-char-card.selected {
+  border-color: var(--vermilion);
+  box-shadow: inset 0 0 0 1px var(--vermilion);
+  background-color: #f6ebe0;
+}
+
+/* City Scroll View */
+.ir-city-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ir-city-canvas-wrap {
+  position: relative;
+  height: clamp(210px, 34vh, 300px);
+  flex-shrink: 0;
+  border-bottom: 2px solid var(--ink-nong);
+  background-color: var(--paper-base);
+}
+
+@media (max-height: 820px) {
+  .ir-hud-bar {
+    padding: 5px 12px;
+  }
+  .ir-plaque-btn,
+  .ir-ink-btn {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+  .ir-seal-btn {
+    padding: 6px 13px;
+    font-size: 13px;
+  }
+}
+
+.ir-city-hotspot-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  background-color: var(--paper-aged);
+  border-bottom: 1.5px solid rgba(43, 37, 31, 0.4);
+  flex-shrink: 0;
+}
+
+.ir-city-lower {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 12px;
+  padding: 12px 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .ir-city-lower {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
+
+.ir-city-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.ir-plaque-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+/* Inputs & Tables */
+.ir-input,
+.ir-select,
+.ir-textarea {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  color: var(--ink-jiao);
+  background-color: #fbf7ef;
+  border: 1.5px solid rgba(43, 37, 31, 0.55);
+  padding: 5px 8px;
+}
+
+.ir-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ir-table th,
+.ir-table td {
+  border-bottom: 1px solid rgba(43, 37, 31, 0.25);
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.ir-table th {
+  font-weight: 700;
+  background-color: var(--paper-aged);
+}
+
+.ir-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 11px;
+  border: 1px solid rgba(43, 37, 31, 0.45);
+  background-color: var(--paper-aged);
+}
+
+.ir-error-banner {
+  padding: 10px 12px;
+  background-color: #f9e4e2;
+  border: 1.5px solid var(--vermilion);
+  color: #6b1410;
+  font-size: 13px;
+}

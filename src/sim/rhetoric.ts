@@ -1,0 +1,644 @@
+// Pre-debate intel scouting and 3-round psychological persuasion card debate.
+// Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
+// Zero hardcoded pack/character/city/sect IDs or names.
+
+import { addCharacterMerit } from "./career";
+import { resumeContinuation } from "./interpreter/vm";
+import { defaultNarrativeProvider } from "./narrative";
+import { DeterministicRNG } from "./rng";
+import type {
+  Character,
+  DebateSpec,
+  EventContinuation,
+  NarrativeProvider,
+  PendingDebateState,
+  SimHooks,
+  WorldState,
+} from "./types";
+
+export type DebateLeverage =
+  | "greed"
+  | "old_favor"
+  | "rival_fear"
+  | "manual_lust";
+
+export type DebateCardType = "favor" | "bribe" | "intimidate" | "righteous";
+
+export interface ScoutTargetResult {
+  ok: boolean;
+  targetCharId: string;
+  discoveredLeverage: DebateLeverage[];
+  notes: string[];
+}
+
+export interface DebateCardPlayResult {
+  ok: boolean;
+  round: number;
+  card: DebateCardType;
+  opponentCard: DebateCardType;
+  matched: boolean;
+  multiplier: number;
+  composureDamage: number;
+  opponentCounterDamage: number;
+  remainingComposure: number;
+  playerMomentum: number;
+  finished: boolean;
+  won?: boolean;
+  logEntry: string;
+}
+
+export interface DebateOutcomeResult {
+  ok: boolean;
+  won: boolean;
+  targetCharId: string;
+  finalComposure: number;
+  finalMomentum: number;
+  affinityDelta: number;
+  logs: string[];
+  summary: string;
+}
+
+const CARD_LABEL_CN: Record<DebateCardType, string> = {
+  favor: "人情",
+  bribe: "利诱",
+  intimidate: "威慑",
+  righteous: "大义",
+};
+
+const LEVERAGE_LABEL_CN: Record<DebateLeverage, string> = {
+  greed: "贪财逐利",
+  old_favor: "念旧重情",
+  rival_fear: "忌惮强敌",
+  manual_lust: "痴迷秘籍",
+};
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function scoutCacheKey(targetCharId: string): string {
+  return `debate_scout_${targetCharId}`;
+}
+
+export function scoutDebateTarget(
+  state: WorldState,
+  targetCharId: string,
+  rng?: DeterministicRNG
+): ScoutTargetResult {
+  const target = state.characters[targetCharId];
+  const player = state.characters[state.playerCharId];
+  if (!target || !target.alive) {
+    return {
+      ok: false,
+      targetCharId,
+      discoveredLeverage: [],
+      notes: ["目标人物已故或行踪不明。"],
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const scores: Array<{ key: DebateLeverage; score: number; note: string }> = [];
+
+  // 1. greed
+  const greedScore =
+    target.personality.greedy + (target.track === "merchant" ? 20 : 0);
+  scores.push({
+    key: "greed",
+    score: greedScore,
+    note: `${target.name}素重财利实惠，可以重金或商路利益动之。`,
+  });
+
+  // 2. old_favor
+  const hasPositiveMemory = state.memoryGraph.some(
+    (m) =>
+      ((m.fromCharId === target.id && m.toCharId === state.playerCharId) ||
+        (m.fromCharId === state.playerCharId && m.toCharId === target.id)) &&
+      (m.type === "saved_life" ||
+        m.type === "mentored" ||
+        m.type === "generous_gift")
+  );
+  const oldFavorScore =
+    target.personality.righteous * 0.75 +
+    (hasPositiveMemory ? 45 : 0) +
+    Math.max(0, target.affinityToPlayer) * 0.5;
+  scores.push({
+    key: "old_favor",
+    score: oldFavorScore,
+    note: hasPositiveMemory
+      ? `${target.name}曾受恩惠旧谊，最宜以人情旧交相叩。`
+      : `${target.name}颇重情义名节，晓以私谊易令其心软。`,
+  });
+
+  // 3. rival_fear
+  const hasGrudgeOrDefeat = state.memoryGraph.some(
+    (m) =>
+      m.fromCharId === target.id &&
+      (m.type === "conquered_home" ||
+        m.type === "crippled" ||
+        m.type === "betrayal")
+  );
+  const rivalFearScore =
+    target.personality.cautious * 0.85 +
+    (hasGrudgeOrDefeat ? 35 : 0) +
+    (100 - target.personality.hegemon) * 0.25;
+  scores.push({
+    key: "rival_fear",
+    score: rivalFearScore,
+    note: `${target.name}行事审慎忌惮强藩，若以兵威大势相慑必乱方寸。`,
+  });
+
+  // 4. manual_lust
+  const hasManualOrWeapon = target.treasures.some((id) => {
+    const it = state.items[id];
+    return it?.kind === "manual" || it?.kind === "weapon";
+  });
+  const manualLustScore =
+    target.personality.martial * 0.85 +
+    (target.track === "sect" ? 25 : 0) +
+    (hasManualOrWeapon ? 15 : 0);
+  scores.push({
+    key: "manual_lust",
+    score: manualLustScore,
+    note: `${target.name}醉心武道绝学秘籍，若许以奇谱武学最易动心。`,
+  });
+
+  scores.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.key.localeCompare(b.key);
+  });
+
+  const playerIntelBonus =
+    (player ? player.arts.rhetoric + Math.floor(player.stats.intellect / 40) : 2);
+  const revealCount = playerIntelBonus >= 4 || activeRng.next() < 0.6 ? 2 : 1;
+
+  const chosen = scores.slice(0, revealCount);
+  const discoveredLeverage = chosen.map((c) => c.key);
+  const notes = chosen.map((c) => c.note);
+
+  state.vars[scoutCacheKey(targetCharId)] = JSON.stringify(discoveredLeverage);
+  state.rngState = activeRng.getState();
+
+  return {
+    ok: true,
+    targetCharId,
+    discoveredLeverage,
+    notes,
+  };
+}
+
+export function doesCardMatchTarget(
+  card: DebateCardType,
+  discoveredLeverage: readonly string[],
+  target: Character
+): boolean {
+  switch (card) {
+    case "favor":
+      return (
+        discoveredLeverage.includes("old_favor") ||
+        target.affinityToPlayer >= 35
+      );
+    case "bribe":
+      return (
+        discoveredLeverage.includes("greed") ||
+        discoveredLeverage.includes("manual_lust")
+      );
+    case "intimidate":
+      return discoveredLeverage.includes("rival_fear");
+    case "righteous":
+      return (
+        (target.personality.kingly >= 60 ||
+          target.personality.righteous >= 60) &&
+        target.personality.greedy < 75
+      );
+  }
+}
+
+function chooseOpponentCounterCard(
+  target: Character,
+  round: number,
+  rng: DeterministicRNG
+): DebateCardType {
+  const weights: Array<{ card: DebateCardType; w: number }> = [
+    { card: "righteous", w: target.personality.kingly + target.personality.righteous },
+    { card: "intimidate", w: target.personality.hegemon + target.personality.vengeful },
+    { card: "bribe", w: target.personality.greedy + (target.track === "merchant" ? 40 : 0) },
+    { card: "favor", w: target.personality.cautious + 40 },
+  ];
+  weights.sort((a, b) => b.w - a.w || a.card.localeCompare(b.card));
+  if (round === 1) return weights[0]!.card;
+  const pickPool = weights.slice(0, 3).map((x) => x.card);
+  return rng.pick(pickPool) ?? weights[0]!.card;
+}
+
+export function startDebate(
+  state: WorldState,
+  spec: DebateSpec,
+  cont?: EventContinuation | null,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): PendingDebateState {
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[spec.targetCharId];
+
+  // Use pre-scouted intel if available, otherwise run scouting automatically
+  let discoveredLeverage: DebateLeverage[] = [];
+  let intelNotes: string[] = [];
+  const cached = state.vars[scoutCacheKey(spec.targetCharId)];
+  if (typeof cached === "string") {
+    try {
+      const parsed = JSON.parse(cached) as DebateLeverage[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        discoveredLeverage = parsed;
+      }
+    } catch {
+      discoveredLeverage = [];
+    }
+  }
+  if (discoveredLeverage.length === 0) {
+    const scouted = scoutDebateTarget(state, spec.targetCharId, activeRng);
+    discoveredLeverage = scouted.discoveredLeverage;
+    intelNotes = scouted.notes;
+  } else {
+    intelNotes = discoveredLeverage.map(
+      (l) => `已探知${target?.name ?? "对方"}破绽：【${LEVERAGE_LABEL_CN[l]}】。`
+    );
+  }
+
+  const baseHand: DebateCardType[] = [
+    "favor",
+    "bribe",
+    "intimidate",
+    "righteous",
+  ];
+  const rhetoricRank = player?.arts.rhetoric ?? 2;
+  if (rhetoricRank >= 2 && discoveredLeverage[0]) {
+    const bonusCard: DebateCardType =
+      discoveredLeverage[0] === "old_favor"
+        ? "favor"
+        : discoveredLeverage[0] === "rival_fear"
+        ? "intimidate"
+        : "bribe";
+    baseHand.push(bonusCard);
+  }
+  if (rhetoricRank >= 4) {
+    baseHand.push("righteous");
+  }
+
+  const openingLine = narrative.renderDispatch(
+    "debate",
+    "debate.opening",
+    {
+      speaker: player?.name ?? "己方",
+      listener: target?.name ?? "对方",
+      topic: spec.topicKey,
+    },
+    { state, speaker: player, listener: target }
+  );
+
+  const debate: PendingDebateState = {
+    targetCharId: spec.targetCharId,
+    topicKey: spec.topicKey,
+    stakes: spec.stakes,
+    round: 1,
+    maxRounds: 3,
+    composure: 100,
+    maxComposure: 100,
+    playerMomentum: 0,
+    discoveredLeverage: discoveredLeverage.slice(),
+    hand: baseHand,
+    history: [],
+    continuation: cont ?? null,
+    playerComposure: 100,
+    intelNotes,
+    logs: [
+      openingLine,
+      ...(intelNotes.length > 0 ? [`探得底细：${intelNotes.join(" ")}`] : []),
+    ],
+    opponentCardHistory: [],
+    outcome: "ongoing",
+  };
+
+  state.pendingDebate = debate;
+  state.speed = "paused";
+  state.autoPauseReason = "debate";
+  state.rngState = activeRng.getState();
+
+  return debate;
+}
+
+export function resolveDebateOutcome(
+  state: WorldState,
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  rng?: DeterministicRNG
+): DebateOutcomeResult {
+  const debate = state.pendingDebate;
+  if (!debate) {
+    return {
+      ok: false,
+      won: false,
+      targetCharId: "",
+      finalComposure: 100,
+      finalMomentum: 0,
+      affinityDelta: 0,
+      logs: [],
+      summary: "当前并无进行中的舌战。",
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[debate.targetCharId];
+  const logs = Array.isArray(debate.logs)
+    ? (debate.logs as string[])
+    : [];
+
+  const won =
+    debate.composure <= 0 ||
+    debate.playerMomentum > 0 ||
+    (debate.playerMomentum === 0 &&
+      (player?.arts.rhetoric ?? 1) >= (target?.arts.rhetoric ?? 1));
+
+  const affinityDelta = won ? 18 : -6;
+
+  if (target) {
+    target.affinityToPlayer = clamp(
+      target.affinityToPlayer + affinityDelta,
+      -100,
+      100
+    );
+  }
+
+  if (player) {
+    player.artXp = player.artXp ?? {};
+    let nextXp = (player.artXp.rhetoric ?? 0) + (won ? 40 : 20);
+    if (nextXp >= 100 && player.arts.rhetoric < 5) {
+      nextXp -= 100;
+      player.arts.rhetoric = clamp(player.arts.rhetoric + 1, 1, 5);
+    }
+    player.artXp.rhetoric = nextXp;
+    if (won) {
+      player.fame = clamp(player.fame + 20, 0, 10_000);
+      addCharacterMerit(state, player.id, 45);
+    }
+  }
+
+  // Apply stakes-driven recruit / alliance / defection effects
+  const stakes = debate.stakes ?? "";
+  if (won && player && target) {
+    state.memoryGraph.push({
+      id: `mem_debate_${state.totalDays}_${state.memoryGraph.length + 1}`,
+      fromCharId: target.id,
+      toCharId: player.id,
+      type: "mentored",
+      weight: 28,
+      noteKey: "memory.debate_convinced",
+      params: { topic: debate.topicKey },
+      createdYear: state.year,
+      createdMonth: state.month,
+      createdDay: state.day,
+    });
+    state.statsCounters.memoryEdgesCreated += 1;
+
+    const wantsRecruit =
+      stakes.includes("recruit") ||
+      stakes.includes("defect") ||
+      stakes.includes("登庸") ||
+      stakes.includes("招") ||
+      stakes.includes("降");
+    const wantsAlliance =
+      stakes.includes("alliance") ||
+      stakes.includes("盟") ||
+      stakes.includes("和");
+
+    if (wantsRecruit && player.orgId && target.orgId !== player.orgId) {
+      const targetOrg = target.orgId
+        ? state.organizations[target.orgId]
+        : undefined;
+      if (!targetOrg || targetOrg.leaderId !== target.id) {
+        target.orgId = player.orgId;
+        target.track = player.track;
+        target.rank = Math.min(2, target.rank);
+        logs.push(
+          `${target.name}为${player.name}言辞折服，慨然改投麾下效力！`
+        );
+      }
+    } else if (wantsAlliance && player.orgId && target.orgId && player.orgId !== target.orgId) {
+      const pOrg = state.organizations[player.orgId];
+      const tOrg = state.organizations[target.orgId];
+      if (pOrg && tOrg) {
+        pOrg.relations[tOrg.id] = clamp((pOrg.relations[tOrg.id] ?? 0) + 30, -100, 100);
+        tOrg.relations[pOrg.id] = clamp((tOrg.relations[pOrg.id] ?? 0) + 30, -100, 100);
+        if ((pOrg.relations[tOrg.id] ?? 0) >= 50 && !pOrg.allies.includes(tOrg.id)) {
+          pOrg.allies.push(tOrg.id);
+          tOrg.allies.push(pOrg.id);
+          pOrg.atWarWith = pOrg.atWarWith.filter((id) => id !== tOrg.id);
+          tOrg.atWarWith = tOrg.atWarWith.filter((id) => id !== pOrg.id);
+        }
+        logs.push(`${pOrg.name}与${tOrg.name}就此定盟，共商大局。`);
+      }
+    }
+  }
+
+  const summary = won
+    ? `${player?.name ?? "己方"}三合舌战折服${target?.name ?? "对方"}，正论压席！`
+    : `${target?.name ?? "对方"}言锋犀利寸步不让，${player?.name ?? "己方"}只得暂退另议。`;
+  logs.push(summary);
+
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: summary,
+  });
+
+  const cont = debate.continuation ?? state.pendingContinuation ?? null;
+  const finalComposure = debate.composure;
+  const finalMomentum = debate.playerMomentum;
+  const targetCharId = debate.targetCharId;
+
+  debate.outcome = won ? "win" : "lose";
+  state.pendingDebate = null;
+  if (state.autoPauseReason === "debate") {
+    state.autoPauseReason = null;
+  }
+  state.rngState = activeRng.getState();
+
+  if (cont) {
+    resumeContinuation(
+      state,
+      cont,
+      won ? "win" : "lose",
+      hooks,
+      narrative,
+      activeRng
+    );
+  }
+
+  return {
+    ok: true,
+    won,
+    targetCharId,
+    finalComposure,
+    finalMomentum,
+    affinityDelta,
+    logs: logs.slice(),
+    summary,
+  };
+}
+
+export function playDebateCard(
+  state: WorldState,
+  cardType: DebateCardType,
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  rng?: DeterministicRNG
+): DebateCardPlayResult {
+  const debate = state.pendingDebate;
+  if (!debate) {
+    return {
+      ok: false,
+      round: 0,
+      card: cardType,
+      opponentCard: "righteous",
+      matched: false,
+      multiplier: 1,
+      composureDamage: 0,
+      opponentCounterDamage: 0,
+      remainingComposure: 100,
+      playerMomentum: 0,
+      finished: true,
+      logEntry: "当前并无进行中的舌战。",
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[debate.targetCharId];
+  if (!player || !target) {
+    return {
+      ok: false,
+      round: debate.round,
+      card: cardType,
+      opponentCard: "righteous",
+      matched: false,
+      multiplier: 1,
+      composureDamage: 0,
+      opponentCounterDamage: 0,
+      remainingComposure: debate.composure,
+      playerMomentum: debate.playerMomentum,
+      finished: true,
+      logEntry: "舌战双方人物缺失。",
+    };
+  }
+
+  // Consume card from hand if present
+  const handIdx = debate.hand.indexOf(cardType);
+  if (handIdx >= 0) {
+    debate.hand.splice(handIdx, 1);
+  }
+
+  const matched = doesCardMatchTarget(
+    cardType,
+    debate.discoveredLeverage,
+    target
+  );
+  const multiplier = matched ? 2.0 : 0.5;
+
+  const baseDamage =
+    18 +
+    Math.round(player.stats.intellect * 0.12 + player.stats.charm * 0.1) +
+    player.arts.rhetoric * 5;
+  const composureDamage = Math.max(4, Math.round(baseDamage * multiplier));
+
+  const opponentCard = chooseOpponentCounterCard(
+    target,
+    debate.round,
+    activeRng
+  );
+  const oppBase =
+    10 +
+    Math.round(target.stats.intellect * 0.08 + target.stats.charm * 0.07) +
+    target.arts.rhetoric * 3;
+  // Mismatched player card exposes a slightly sharper opponent counter-rebuttal
+  const opponentCounterDamage = matched
+    ? Math.max(4, Math.round(oppBase * 0.7))
+    : Math.max(8, Math.round(oppBase * 1.1));
+
+  debate.composure = clamp(debate.composure - composureDamage, 0, debate.maxComposure);
+  debate.playerMomentum += composureDamage - opponentCounterDamage;
+  if (typeof debate.playerComposure === "number") {
+    debate.playerComposure = clamp(
+      debate.playerComposure - opponentCounterDamage,
+      0,
+      100
+    );
+  }
+
+  debate.history.push({
+    round: debate.round,
+    card: cardType,
+    delta: composureDamage,
+    matched,
+  });
+
+  if (Array.isArray(debate.opponentCardHistory)) {
+    (debate.opponentCardHistory as string[]).push(opponentCard);
+  }
+
+  const cardCn = CARD_LABEL_CN[cardType];
+  const oppCn = CARD_LABEL_CN[opponentCard];
+  const logEntry = matched
+    ? `第${debate.round}合：${player.name}出【${cardCn}】直击要害（2.0倍破防），${target.name}心神动摇 ${composureDamage} 点（余 ${debate.composure}）；对方以【${oppCn}】反辩，压制 ${opponentCounterDamage} 点。`
+    : `第${debate.round}合：${player.name}出【${cardCn}】未中肯綮（0.5倍受阻），仅动摇 ${target.name} ${composureDamage} 点（余 ${debate.composure}）；对方趁势以【${oppCn}】反诘 ${opponentCounterDamage} 点。`;
+
+  if (Array.isArray(debate.logs)) {
+    (debate.logs as string[]).push(logEntry);
+  } else {
+    debate.logs = [logEntry];
+  }
+
+  const currentRound = debate.round;
+  const remainingComposure = debate.composure;
+  const currentMomentum = debate.playerMomentum;
+  const shouldFinish =
+    debate.composure <= 0 || debate.round >= debate.maxRounds;
+
+  state.rngState = activeRng.getState();
+
+  if (shouldFinish) {
+    const outcome = resolveDebateOutcome(state, hooks, narrative, activeRng);
+    return {
+      ok: true,
+      round: currentRound,
+      card: cardType,
+      opponentCard,
+      matched,
+      multiplier,
+      composureDamage,
+      opponentCounterDamage,
+      remainingComposure,
+      playerMomentum: currentMomentum,
+      finished: true,
+      won: outcome.won,
+      logEntry,
+    };
+  }
+
+  debate.round += 1;
+  return {
+    ok: true,
+    round: currentRound,
+    card: cardType,
+    opponentCard,
+    matched,
+    multiplier,
+    composureDamage,
+    opponentCounterDamage,
+    remainingComposure,
+    playerMomentum: currentMomentum,
+    finished: false,
+    logEntry,
+  };
+}
