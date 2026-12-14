@@ -96,7 +96,7 @@
     "visitSect": "「{{name}}」へ入山し師門へ挨拶・手合わせ",
     "visitCity": "「{{name}}」へ入城し酒楼訪問・人材登用",
     "goAction": "向かう →",
-    "quickSpar": "演武試剣・7×5 水墨一騎討ちを即体験",
+    "quickSpar": "演武試剣・水墨一騎討ちを即体験",
     "fightAction": "開戦 →",
     "scoutRival": "近隣「{{name}}」を偵察し交易や出陣を謀る",
     "focusAction": "注目 →",
@@ -147,7 +147,7 @@
     "recordsDesc": "邸報 / 人物名鑑 / 恩怨図譜",
     "cameraDesc": "現在地 / ズーム / 全体表示",
     "quickSaveDesc": "クイックセーブ / クイックロード",
-    "duelDesc": "7×5 一騎討ちの三勢・手札操作",
+    "duelDesc": "一騎討ち方針（1–4）とスペース交鋒",
     "tip": "助言：商市では「最適交易路」をワンクリック選択可能。14×10 合戦では射程内の敵を直接クリックして攻撃できます。",
     "viewChangelog": "更新履歴を見る",
     "viewCredits": "制作録・クレジット"

@@ -33,8 +33,67 @@ export const DUEL_BASE_MAX_QI = 6;
 
 export type DuelMode = "duel" | "brawl" | "escort_vip" | "night_raid";
 export type DuelStance = "pojun" | "lingshe" | "xuanwu";
+export type DuelPolicy = "aggressive" | "defensive" | "focus" | "feint";
 export type DuelPropKind = "table" | "pillar" | "cliff" | "parapet" | "brazier";
 export type DuelFateChoice = "spare" | "cripple" | "execute";
+
+export interface DuelBoutExchange {
+  step: number;
+  actor: "player" | "enemy";
+  kind: "clash" | "strike" | "counter" | "parry" | "finisher" | "heal" | "guard_break" | "ko";
+  skillName?: string;
+  damage: number;
+  heal?: number;
+  crit?: boolean;
+  playerHpAfter: number;
+  enemyHpAfter: number;
+  playerSpiritAfter: number;
+  enemySpiritAfter: number;
+  callout: string;
+}
+
+export interface DuelBoutResult {
+  bout: number;
+  playerPolicy: DuelPolicy;
+  enemyPolicy: DuelPolicy;
+  advantage: "player" | "enemy" | "even";
+  playerFinisherCardId: string | null;
+  enemyFinisherCardId: string | null;
+  playerDamageDealt: number;
+  enemyDamageDealt: number;
+  exchanges: DuelBoutExchange[];
+  summary: string;
+  enemyDefeatedName?: string;
+  nextEnemyName?: string;
+  outcome: "ongoing" | "win" | "lose" | "draw";
+}
+
+export interface DuelFinisherOption {
+  cardId: string;
+  name: string;
+  description: string;
+  spiritCost: number;
+  damage: number;
+  heal: number;
+  isHeal: boolean;
+  ready: boolean;
+}
+
+export interface DuelSan9State {
+  bout: number;
+  maxBouts: number;
+  playerPolicy: DuelPolicy;
+  enemyPolicy: DuelPolicy;
+  playerSpirit: number;
+  enemySpirit: number;
+  momentum: number;
+  activeEnemyUnitId: string;
+  defeatedEnemyCount: number;
+  totalEnemyCount: number;
+  lastBout: DuelBoutResult | null;
+  boutHistory: DuelBoutResult[];
+  queuedFinisherCardId: string | null;
+}
 
 export interface DuelUnit {
   id: string;
@@ -132,6 +191,7 @@ export interface DuelState extends PendingDuelState {
   outcome: "ongoing" | "win" | "lose" | "draw";
   chosenFate?: DuelFateChoice;
   continuation?: EventContinuation | null;
+  san9?: DuelSan9State;
 }
 
 export interface StartDuelOptions {
@@ -917,6 +977,7 @@ export function startDuel(
     outcome: "ongoing",
     continuation: cont ?? null,
   };
+  duelState.san9 = createInitialSan9State(duelState);
 
   state.pendingDuel = duelState;
   state.speed = "paused";
@@ -2235,4 +2296,832 @@ export function completeDuel(
     defeatAdventure,
     summary,
   };
+}
+
+// ============================================================================
+// Romance of the Three Kingdoms IX (三国志9) Style Personal Duel Engine
+// Pure deterministic simulation: 4-policy clash matrix + learned martial
+// finishers + Inner Art passives + multi-enemy gauntlet progression.
+// ============================================================================
+
+export const SAN9_MAX_BOUTS = 10;
+
+function createInitialSan9State(duel: DuelState): DuelSan9State {
+  const enemies = duel.units.filter((u) => u.team === "enemy");
+  const firstAlive = enemies.find((u) => u.alive) ?? enemies[0];
+  return {
+    bout: 0,
+    maxBouts: SAN9_MAX_BOUTS,
+    playerPolicy: "aggressive",
+    enemyPolicy: "aggressive",
+    playerSpirit: duel.mode === "night_raid" ? 55 : 35,
+    enemySpirit: 25,
+    momentum: duel.mode === "night_raid" ? 18 : 0,
+    activeEnemyUnitId: firstAlive?.id ?? "",
+    defeatedEnemyCount: enemies.filter((u) => !u.alive).length,
+    totalEnemyCount: enemies.length,
+    lastBout: null,
+    boutHistory: [],
+    queuedFinisherCardId: null,
+  };
+}
+
+export function ensureSan9State(duel: DuelState): DuelSan9State {
+  if (!duel.san9) {
+    duel.san9 = createInitialSan9State(duel);
+  }
+  const activeEnemy = duel.units.find(
+    (u) => u.id === duel.san9!.activeEnemyUnitId && u.team === "enemy" && u.alive
+  );
+  if (!activeEnemy) {
+    const nextAlive = duel.units.find((u) => u.team === "enemy" && u.alive);
+    if (nextAlive) {
+      duel.san9.activeEnemyUnitId = nextAlive.id;
+    }
+  }
+  return duel.san9;
+}
+
+export function evaluatePolicyMatchup(
+  playerPolicy: DuelPolicy,
+  enemyPolicy: DuelPolicy
+): {
+  advantage: "player" | "enemy" | "even";
+  playerAtkMult: number;
+  enemyAtkMult: number;
+  playerParryCounter: boolean;
+  enemyParryCounter: boolean;
+  playerInterrupt: boolean;
+  enemyInterrupt: boolean;
+} {
+  if (playerPolicy === enemyPolicy) {
+    if (playerPolicy === "aggressive") {
+      return {
+        advantage: "even",
+        playerAtkMult: 1.25,
+        enemyAtkMult: 1.25,
+        playerParryCounter: false,
+        enemyParryCounter: false,
+        playerInterrupt: false,
+        enemyInterrupt: false,
+      };
+    }
+    if (playerPolicy === "defensive") {
+      return {
+        advantage: "even",
+        playerAtkMult: 0.65,
+        enemyAtkMult: 0.65,
+        playerParryCounter: false,
+        enemyParryCounter: false,
+        playerInterrupt: false,
+        enemyInterrupt: false,
+      };
+    }
+    return {
+      advantage: "even",
+      playerAtkMult: 1.0,
+      enemyAtkMult: 1.0,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+
+  // Aggressive > Feint, Aggressive > Focus (pressure)
+  if (playerPolicy === "aggressive" && enemyPolicy === "feint") {
+    return {
+      advantage: "player",
+      playerAtkMult: 1.35,
+      enemyAtkMult: 0.78,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+  if (enemyPolicy === "aggressive" && playerPolicy === "feint") {
+    return {
+      advantage: "enemy",
+      playerAtkMult: 0.78,
+      enemyAtkMult: 1.35,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+
+  // Defensive > Aggressive (Parry Counter!)
+  if (playerPolicy === "defensive" && enemyPolicy === "aggressive") {
+    return {
+      advantage: "player",
+      playerAtkMult: 1.05,
+      enemyAtkMult: 0.55,
+      playerParryCounter: true,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+  if (enemyPolicy === "defensive" && playerPolicy === "aggressive") {
+    return {
+      advantage: "enemy",
+      playerAtkMult: 0.55,
+      enemyAtkMult: 1.05,
+      playerParryCounter: false,
+      enemyParryCounter: true,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+
+  // Feint > Defensive & Feint > Focus (Guard Break / Interrupt!)
+  if (playerPolicy === "feint" && (enemyPolicy === "defensive" || enemyPolicy === "focus")) {
+    return {
+      advantage: "player",
+      playerAtkMult: 1.32,
+      enemyAtkMult: 0.72,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: true,
+      enemyInterrupt: false,
+    };
+  }
+  if (enemyPolicy === "feint" && (playerPolicy === "defensive" || playerPolicy === "focus")) {
+    return {
+      advantage: "enemy",
+      playerAtkMult: 0.72,
+      enemyAtkMult: 1.32,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: true,
+    };
+  }
+
+  // Focus vs Aggressive (player/enemy takes extra pressure while building spirit)
+  if (playerPolicy === "focus" && enemyPolicy === "aggressive") {
+    return {
+      advantage: "enemy",
+      playerAtkMult: 0.85,
+      enemyAtkMult: 1.22,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+  if (enemyPolicy === "focus" && playerPolicy === "aggressive") {
+    return {
+      advantage: "player",
+      playerAtkMult: 1.22,
+      enemyAtkMult: 0.85,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+
+  // Focus vs Defensive (calm buildup)
+  return {
+    advantage: "even",
+    playerAtkMult: playerPolicy === "focus" ? 0.85 : 0.9,
+    enemyAtkMult: enemyPolicy === "focus" ? 0.85 : 0.9,
+    playerParryCounter: false,
+    enemyParryCounter: false,
+    playerInterrupt: false,
+    enemyInterrupt: false,
+  };
+}
+
+function collectUnitUniqueCardDefs(state: WorldState, unit: DuelUnit): MartialCardDef[] {
+  const allIds = [...unit.hand, ...unit.drawPile, ...unit.discardPile];
+  const seen = new Set<string>();
+  const defs: MartialCardDef[] = [];
+  for (const cid of allIds) {
+    if (seen.has(cid)) continue;
+    seen.add(cid);
+    const def = state.martialCards[cid];
+    if (def) defs.push(def);
+  }
+  return defs;
+}
+
+function isHealCardDef(card: MartialCardDef): boolean {
+  const eff = (card.effect ?? "").toLowerCase();
+  return (card.damage ?? 0) === 0 && (eff.includes("heal") || eff.includes("guard") || card.range === 0);
+}
+
+function getCardHealAmount(card: MartialCardDef): number {
+  const m = (card.effect ?? "").match(/heal[_:]?(\d+)/i);
+  if (m) return Number(m[1]);
+  return isHealCardDef(card) ? 22 : 0;
+}
+
+function computeFinisherSpiritCost(card: MartialCardDef): number {
+  const qi = Math.max(0, card.qiCost ?? 1);
+  if (isHealCardDef(card)) {
+    return 40;
+  }
+  return clamp(35 + qi * 15, 35, 80);
+}
+
+export function getSan9FinisherOptions(state: WorldState): DuelFinisherOption[] {
+  const duel = getActiveDuel(state);
+  if (!duel) return [];
+  const san9 = ensureSan9State(duel);
+  const playerUnit = duel.units.find((u) => u.isPlayer && u.alive);
+  if (!playerUnit) return [];
+
+  const defs = collectUnitUniqueCardDefs(state, playerUnit);
+  const dmgCards = defs
+    .filter((d) => (d.damage ?? 0) > 0)
+    .sort((a, b) => (b.damage ?? 0) - (a.damage ?? 0) || a.id.localeCompare(b.id));
+  const healCards = defs
+    .filter((d) => isHealCardDef(d))
+    .sort((a, b) => getCardHealAmount(b) - getCardHealAmount(a) || a.id.localeCompare(b.id));
+
+  const picked: MartialCardDef[] = [...dmgCards.slice(0, 3)];
+  if (healCards[0]) {
+    picked.push(healCards[0]);
+  } else if (dmgCards[3]) {
+    picked.push(dmgCards[3]);
+  }
+
+  return picked.map((def) => {
+    const spiritCost = computeFinisherSpiritCost(def);
+    const isHeal = isHealCardDef(def);
+    return {
+      cardId: def.id,
+      name: def.name,
+      description: def.description,
+      spiritCost,
+      damage: def.damage ?? 0,
+      heal: getCardHealAmount(def),
+      isHeal,
+      ready: san9.playerSpirit >= spiritCost,
+    };
+  });
+}
+
+export function setDuelPolicy(state: WorldState, policy: DuelPolicy): boolean {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") return false;
+  const san9 = ensureSan9State(duel);
+  san9.playerPolicy = policy;
+  return true;
+}
+
+export function queueDuelFinisher(state: WorldState, cardId: string | null): boolean {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") return false;
+  const san9 = ensureSan9State(duel);
+  if (!cardId) {
+    san9.queuedFinisherCardId = null;
+    return true;
+  }
+  const opt = getSan9FinisherOptions(state).find((o) => o.cardId === cardId);
+  if (!opt || !opt.ready) return false;
+  san9.queuedFinisherCardId = san9.queuedFinisherCardId === cardId ? null : cardId;
+  return true;
+}
+
+function chooseAiSan9Policy(
+  enemy: DuelUnit,
+  player: DuelUnit,
+  san9: DuelSan9State,
+  rng: DeterministicRNG
+): DuelPolicy {
+  const enemyHpRatio = enemy.hp / Math.max(1, enemy.maxHp);
+  const weights: Record<DuelPolicy, number> = {
+    aggressive: enemy.martial >= player.martial ? 34 : 24,
+    defensive: enemyHpRatio < 0.45 ? 36 : 22,
+    focus: san9.enemySpirit < 55 ? 26 : 10,
+    feint: enemy.intellect >= 75 ? 30 : 20,
+  };
+  // Mild adaptation against repeated player policy
+  if (san9.lastBout) {
+    if (san9.lastBout.playerPolicy === "aggressive") weights.defensive += 10;
+    if (san9.lastBout.playerPolicy === "defensive") weights.feint += 10;
+    if (san9.lastBout.playerPolicy === "focus") weights.feint += 12;
+    if (san9.lastBout.playerPolicy === "feint") weights.aggressive += 10;
+  }
+  const total = weights.aggressive + weights.defensive + weights.focus + weights.feint;
+  let roll = rng.next() * total;
+  const order: DuelPolicy[] = ["aggressive", "defensive", "focus", "feint"];
+  for (const p of order) {
+    roll -= weights[p];
+    if (roll <= 0) return p;
+  }
+  return "aggressive";
+}
+
+function computeSan9StrikeDamage(
+  attacker: DuelUnit,
+  defender: DuelUnit,
+  atkMult: number,
+  isCrit: boolean,
+  hasAdvantage: boolean,
+  baseOverride?: number
+): number {
+  let base =
+    baseOverride ??
+    clamp(
+      Math.round(attacker.martial * 0.34 + attacker.combatArt * 4.5 - defender.martial * 0.1 + 8),
+      11,
+      46
+    );
+  if (hasAdvantage && attacker.passives.includes("stance_master")) {
+    atkMult *= 1.3;
+  }
+  if (attacker.passives.includes("berserk_low_hp") && attacker.hp / Math.max(1, attacker.maxHp) < 0.45) {
+    atkMult *= 1.25;
+  }
+  if (attacker.passives.includes("crippled_surge") && attacker.hp / Math.max(1, attacker.maxHp) < 0.5) {
+    atkMult *= 1.2;
+  }
+  let dmg = Math.round(base * atkMult * (isCrit ? 1.45 : 1));
+  if (defender.passives.includes("huti")) {
+    dmg = Math.round(dmg * 0.85);
+  }
+  return Math.max(6, dmg);
+}
+
+export function resolveDuelBout(
+  state: WorldState,
+  options: { policy?: DuelPolicy; finisherCardId?: string | null } = {},
+  rng?: DeterministicRNG
+): DuelBoutResult | null {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") return null;
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const san9 = ensureSan9State(duel);
+  const player = duel.units.find((u) => u.isPlayer && u.alive);
+  const enemy = duel.units.find(
+    (u) => u.id === san9.activeEnemyUnitId && u.team === "enemy" && u.alive
+  );
+  if (!player || !enemy) {
+    duel.outcome = player ? "win" : "lose";
+    state.rngState = activeRng.getState();
+    return null;
+  }
+
+  const playerPolicy = options.policy ?? san9.playerPolicy;
+  san9.playerPolicy = playerPolicy;
+  const enemyPolicy = chooseAiSan9Policy(enemy, player, san9, activeRng);
+  san9.enemyPolicy = enemyPolicy;
+
+  san9.bout += 1;
+  duel.turn = san9.bout;
+
+  // Inner art start-of-bout HP regen
+  for (const u of [player, enemy]) {
+    if (u.passives.includes("regen_hp") && u.hp < u.maxHp) {
+      u.hp = clamp(u.hp + Math.max(5, Math.round(u.maxHp * 0.06)), 1, u.maxHp);
+    }
+  }
+
+  const matchup = evaluatePolicyMatchup(playerPolicy, enemyPolicy);
+  const exchanges: DuelBoutExchange[] = [];
+  let stepIdx = 0;
+  let totalPlayerDmg = 0;
+  let totalEnemyDmg = 0;
+
+  // Check queued / explicit player finisher
+  const requestedFinisher =
+    options.finisherCardId !== undefined ? options.finisherCardId : san9.queuedFinisherCardId;
+  san9.queuedFinisherCardId = null;
+
+  let playerFinisherDef: MartialCardDef | null = null;
+  if (requestedFinisher) {
+    const finOpt = getSan9FinisherOptions(state).find((o) => o.cardId === requestedFinisher);
+    if (finOpt && finOpt.ready) {
+      playerFinisherDef = state.martialCards[finOpt.cardId] ?? null;
+      if (playerFinisherDef) {
+        san9.playerSpirit = clamp(san9.playerSpirit - finOpt.spiritCost, 0, 100);
+      }
+    }
+  }
+
+  // Decide if AI unleashes a finisher (when spirit >= 65 and not interrupted)
+  let enemyFinisherDef: MartialCardDef | null = null;
+  if (san9.enemySpirit >= 65 && !matchup.playerInterrupt && activeRng.next() < 0.65) {
+    const enemyCards = collectUnitUniqueCardDefs(state, enemy)
+      .filter((c) => (c.damage ?? 0) > 0)
+      .sort((a, b) => (b.damage ?? 0) - (a.damage ?? 0));
+    const bestEnemyCard = enemyCards[0];
+    if (bestEnemyCard) {
+      const cost = computeFinisherSpiritCost(bestEnemyCard);
+      if (san9.enemySpirit >= cost) {
+        enemyFinisherDef = bestEnemyCard;
+        san9.enemySpirit = clamp(san9.enemySpirit - cost, 0, 100);
+      }
+    }
+  }
+
+  // Spirit gain from policies (focus gives huge surge unless interrupted by feint)
+  const playerSpiritGain =
+    playerPolicy === "focus"
+      ? matchup.enemyInterrupt
+        ? 5
+        : 36
+      : playerPolicy === "defensive"
+      ? 22
+      : 16;
+  const enemySpiritGain =
+    enemyPolicy === "focus"
+      ? matchup.playerInterrupt
+        ? 5
+        : 34
+      : enemyPolicy === "defensive"
+      ? 20
+      : 15;
+
+  if (matchup.playerInterrupt) {
+    san9.enemySpirit = clamp(san9.enemySpirit - 18, 0, 100);
+  }
+  if (matchup.enemyInterrupt) {
+    san9.playerSpirit = clamp(san9.playerSpirit - 18, 0, 100);
+  }
+
+  // Exchange 1: Player Action (Finisher or Policy Strike / Guard Break)
+  if (playerFinisherDef) {
+    const isHeal = isHealCardDef(playerFinisherDef);
+    if (isHeal) {
+      const healAmt = Math.max(
+        24,
+        getCardHealAmount(playerFinisherDef) + Math.round(player.combatArt * 5) + 12
+      );
+      player.hp = clamp(player.hp + healAmt, 1, player.maxHp);
+      san9.momentum = clamp(san9.momentum + 14, -100, 100);
+      exchanges.push({
+        step: stepIdx++,
+        actor: "player",
+        kind: "heal",
+        skillName: playerFinisherDef.name,
+        damage: 0,
+        heal: healAmt,
+        playerHpAfter: player.hp,
+        enemyHpAfter: enemy.hp,
+        playerSpiritAfter: san9.playerSpirit,
+        enemySpiritAfter: san9.enemySpirit,
+        callout: t("combat:duelSim.san9.finisherHeal", {
+          actor: player.name,
+          skill: playerFinisherDef.name,
+          heal: healAmt,
+        }),
+      });
+    } else {
+      const finBase = Math.round(
+        (playerFinisherDef.damage ?? 22) * 1.4 + player.martial * 0.35 + player.combatArt * 5
+      );
+      const isCrit = activeRng.next() < 0.22;
+      const dmg = computeSan9StrikeDamage(
+        player,
+        enemy,
+        Math.max(1.05, matchup.playerAtkMult),
+        isCrit,
+        matchup.advantage === "player",
+        finBase
+      );
+      enemy.hp = Math.max(0, enemy.hp - dmg);
+      totalPlayerDmg += dmg;
+      san9.momentum = clamp(san9.momentum + 26, -100, 100);
+      if (player.passives.includes("qi_leech")) {
+        san9.playerSpirit = clamp(san9.playerSpirit + 12, 0, 100);
+      }
+      exchanges.push({
+        step: stepIdx++,
+        actor: "player",
+        kind: "finisher",
+        skillName: playerFinisherDef.name,
+        damage: dmg,
+        crit: isCrit,
+        playerHpAfter: player.hp,
+        enemyHpAfter: enemy.hp,
+        playerSpiritAfter: san9.playerSpirit,
+        enemySpiritAfter: san9.enemySpirit,
+        callout: t("combat:duelSim.san9.finisherHit", {
+          actor: player.name,
+          target: enemy.name,
+          skill: playerFinisherDef.name,
+          damage: dmg,
+        }),
+      });
+    }
+  } else {
+    const critChance = clamp(
+      0.1 + (player.martial - enemy.martial) * 0.002 + (playerPolicy === "aggressive" ? 0.08 : 0),
+      0.06,
+      0.32
+    );
+    const isCrit = activeRng.next() < critChance;
+    const jitter = 0.92 + activeRng.next() * 0.16;
+    const dmg = computeSan9StrikeDamage(
+      player,
+      enemy,
+      matchup.playerAtkMult * jitter,
+      isCrit,
+      matchup.advantage === "player"
+    );
+    enemy.hp = Math.max(0, enemy.hp - dmg);
+    totalPlayerDmg += dmg;
+    san9.momentum = clamp(san9.momentum + (matchup.advantage === "player" ? 16 : 6), -100, 100);
+    if (player.passives.includes("qi_leech")) {
+      san9.playerSpirit = clamp(san9.playerSpirit + 10, 0, 100);
+    }
+    const kind: DuelBoutExchange["kind"] = matchup.playerInterrupt
+      ? "guard_break"
+      : matchup.playerParryCounter
+      ? "counter"
+      : "strike";
+    exchanges.push({
+      step: stepIdx++,
+      actor: "player",
+      kind,
+      damage: dmg,
+      crit: isCrit,
+      playerHpAfter: player.hp,
+      enemyHpAfter: enemy.hp,
+      playerSpiritAfter: san9.playerSpirit,
+      enemySpiritAfter: san9.enemySpirit,
+      callout: matchup.playerInterrupt
+        ? t("combat:duelSim.san9.guardBreakHit", {
+            actor: player.name,
+            target: enemy.name,
+            damage: dmg,
+          })
+        : t("combat:duelSim.san9.strikeHit", {
+            actor: player.name,
+            target: enemy.name,
+            policy: t(`combat:duelView.policies.${playerPolicy}.short`),
+            damage: dmg,
+          }),
+    });
+  }
+
+  // Exchange 2: Enemy Strike / Finisher (if enemy survived Exchange 1)
+  if (enemy.hp > 0) {
+    if (enemyFinisherDef) {
+      const finBase = Math.round(
+        (enemyFinisherDef.damage ?? 20) * 1.3 + enemy.martial * 0.32 + enemy.combatArt * 4.5
+      );
+      const isCrit = activeRng.next() < 0.16;
+      const dmg = computeSan9StrikeDamage(
+        enemy,
+        player,
+        Math.max(0.95, matchup.enemyAtkMult),
+        isCrit,
+        matchup.advantage === "enemy",
+        finBase
+      );
+      player.hp = Math.max(0, player.hp - dmg);
+      totalEnemyDmg += dmg;
+      san9.momentum = clamp(san9.momentum - 22, -100, 100);
+      exchanges.push({
+        step: stepIdx++,
+        actor: "enemy",
+        kind: "finisher",
+        skillName: enemyFinisherDef.name,
+        damage: dmg,
+        crit: isCrit,
+        playerHpAfter: player.hp,
+        enemyHpAfter: enemy.hp,
+        playerSpiritAfter: san9.playerSpirit,
+        enemySpiritAfter: san9.enemySpirit,
+        callout: t("combat:duelSim.san9.finisherHit", {
+          actor: enemy.name,
+          target: player.name,
+          skill: enemyFinisherDef.name,
+          damage: dmg,
+        }),
+      });
+    } else {
+      const critChance = clamp(
+        0.09 + (enemy.martial - player.martial) * 0.002 + (enemyPolicy === "aggressive" ? 0.07 : 0),
+        0.05,
+        0.28
+      );
+      const isCrit = activeRng.next() < critChance;
+      const jitter = 0.92 + activeRng.next() * 0.16;
+      const dmg = computeSan9StrikeDamage(
+        enemy,
+        player,
+        matchup.enemyAtkMult * jitter,
+        isCrit,
+        matchup.advantage === "enemy"
+      );
+      player.hp = Math.max(0, player.hp - dmg);
+      totalEnemyDmg += dmg;
+      san9.momentum = clamp(san9.momentum - (matchup.advantage === "enemy" ? 16 : 6), -100, 100);
+      const kind: DuelBoutExchange["kind"] = matchup.enemyInterrupt
+        ? "guard_break"
+        : matchup.playerParryCounter
+        ? "parry"
+        : "clash";
+      exchanges.push({
+        step: stepIdx++,
+        actor: "enemy",
+        kind,
+        damage: dmg,
+        crit: isCrit,
+        playerHpAfter: player.hp,
+        enemyHpAfter: enemy.hp,
+        playerSpiritAfter: san9.playerSpirit,
+        enemySpiritAfter: san9.enemySpirit,
+        callout: matchup.enemyInterrupt
+          ? t("combat:duelSim.san9.guardBreakHit", {
+              actor: enemy.name,
+              target: player.name,
+              damage: dmg,
+            })
+          : t("combat:duelSim.san9.strikeHit", {
+              actor: enemy.name,
+              target: player.name,
+              policy: t(`combat:duelView.policies.${enemyPolicy}.short`),
+              damage: dmg,
+            }),
+      });
+    }
+  }
+
+  // Exchange 3: Parry Counter Riposte (San9 iconic defensive counter!)
+  if (player.hp > 0 && enemy.hp > 0 && matchup.playerParryCounter) {
+    const bonus = player.passives.includes("counter_guard") ? 10 : 0;
+    const counterDmg = Math.max(12, Math.round(player.martial * 0.26 + player.combatArt * 3.5 + bonus));
+    enemy.hp = Math.max(0, enemy.hp - counterDmg);
+    totalPlayerDmg += counterDmg;
+    san9.momentum = clamp(san9.momentum + 14, -100, 100);
+    exchanges.push({
+      step: stepIdx++,
+      actor: "player",
+      kind: "counter",
+      damage: counterDmg,
+      playerHpAfter: player.hp,
+      enemyHpAfter: enemy.hp,
+      playerSpiritAfter: san9.playerSpirit,
+      enemySpiritAfter: san9.enemySpirit,
+      callout: t("combat:duelSim.san9.parryCounterHit", {
+        actor: player.name,
+        target: enemy.name,
+        damage: counterDmg,
+      }),
+    });
+  } else if (player.hp > 0 && enemy.hp > 0 && matchup.enemyParryCounter) {
+    const bonus = enemy.passives.includes("counter_guard") ? 8 : 0;
+    const counterDmg = Math.max(10, Math.round(enemy.martial * 0.24 + enemy.combatArt * 3 + bonus));
+    player.hp = Math.max(0, player.hp - counterDmg);
+    totalEnemyDmg += counterDmg;
+    san9.momentum = clamp(san9.momentum - 14, -100, 100);
+    exchanges.push({
+      step: stepIdx++,
+      actor: "enemy",
+      kind: "counter",
+      damage: counterDmg,
+      playerHpAfter: player.hp,
+      enemyHpAfter: enemy.hp,
+      playerSpiritAfter: san9.playerSpirit,
+      enemySpiritAfter: san9.enemySpirit,
+      callout: t("combat:duelSim.san9.parryCounterHit", {
+        actor: enemy.name,
+        target: player.name,
+        damage: counterDmg,
+      }),
+    });
+  }
+
+  // Apply end-of-bout spirit gain and sync unit.qi for HUD/save parity
+  san9.playerSpirit = clamp(san9.playerSpirit + playerSpiritGain, 0, 100);
+  san9.enemySpirit = clamp(san9.enemySpirit + enemySpiritGain, 0, 100);
+  player.qi = Math.round((san9.playerSpirit / 100) * player.maxQi);
+  enemy.qi = Math.round((san9.enemySpirit / 100) * enemy.maxQi);
+
+  // Sync KO & gauntlet wave progression
+  let enemyDefeatedName: string | undefined;
+  let nextEnemyName: string | undefined;
+
+  if (enemy.hp <= 0) {
+    enemy.alive = false;
+    enemy.koReason = "hp";
+    enemyDefeatedName = enemy.name;
+    san9.defeatedEnemyCount = duel.units.filter((u) => u.team === "enemy" && !u.alive).length;
+    exchanges.push({
+      step: stepIdx++,
+      actor: "player",
+      kind: "ko",
+      damage: 0,
+      playerHpAfter: player.hp,
+      enemyHpAfter: 0,
+      playerSpiritAfter: san9.playerSpirit,
+      enemySpiritAfter: 0,
+      callout: t("combat:duelSim.san9.enemyDown", {
+        actor: player.name,
+        target: enemy.name,
+      }),
+    });
+    const nextAlive = duel.units.find((u) => u.team === "enemy" && u.alive);
+    if (nextAlive) {
+      san9.activeEnemyUnitId = nextAlive.id;
+      san9.enemySpirit = 30;
+      nextEnemyName = nextAlive.name;
+      duel.logs.push(
+        t("combat:duelSim.san9.nextChallenger", {
+          defeated: enemy.name,
+          next: nextAlive.name,
+        })
+      );
+    } else {
+      duel.outcome = "win";
+    }
+  } else if (player.hp <= 0) {
+    player.alive = false;
+    player.koReason = "hp";
+    duel.outcome = "lose";
+    exchanges.push({
+      step: stepIdx++,
+      actor: "enemy",
+      kind: "ko",
+      damage: 0,
+      playerHpAfter: 0,
+      enemyHpAfter: enemy.hp,
+      playerSpiritAfter: 0,
+      enemySpiritAfter: san9.enemySpirit,
+      callout: t("combat:duelSim.san9.playerDown", {
+        actor: enemy.name,
+        target: player.name,
+      }),
+    });
+  } else if (san9.bout >= san9.maxBouts) {
+    // Max bouts reached: higher remaining HP% wins (classic San9 points decision)
+    const pRatio = player.hp / Math.max(1, player.maxHp);
+    const eRatio = enemy.hp / Math.max(1, enemy.maxHp);
+    if (Math.abs(pRatio - eRatio) < 0.03) {
+      duel.outcome = duel.isSparring ? (player.martial >= enemy.martial ? "win" : "lose") : "draw";
+    } else {
+      duel.outcome = pRatio > eRatio ? "win" : "lose";
+    }
+  }
+
+  const summary = t("combat:duelSim.san9.boutSummary", {
+    bout: san9.bout,
+    playerPolicy: t(`combat:duelView.policies.${playerPolicy}.short`),
+    enemyPolicy: t(`combat:duelView.policies.${enemyPolicy}.short`),
+    playerDmg: totalPlayerDmg,
+    enemyDmg: totalEnemyDmg,
+  });
+
+  duel.logs.push(summary);
+  for (const ex of exchanges) {
+    duel.logs.push(ex.callout);
+  }
+
+  const result: DuelBoutResult = {
+    bout: san9.bout,
+    playerPolicy,
+    enemyPolicy,
+    advantage: matchup.advantage,
+    playerFinisherCardId: playerFinisherDef?.id ?? null,
+    enemyFinisherCardId: enemyFinisherDef?.id ?? null,
+    playerDamageDealt: totalPlayerDmg,
+    enemyDamageDealt: totalEnemyDmg,
+    exchanges,
+    summary,
+    enemyDefeatedName,
+    nextEnemyName,
+    outcome: duel.outcome,
+  };
+
+  san9.lastBout = result;
+  san9.boutHistory.push(result);
+  state.rngState = activeRng.getState();
+
+  return result;
+}
+
+export function fastResolveSan9Duel(
+  state: WorldState,
+  rng?: DeterministicRNG
+): DuelBoutResult | null {
+  const duel = getActiveDuel(state);
+  if (!duel) return null;
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  let last: DuelBoutResult | null = null;
+  let guard = 0;
+  while (duel.outcome === "ongoing" && guard < SAN9_MAX_BOUTS + 4) {
+    guard += 1;
+    const readyFinisher = getSan9FinisherOptions(state).find((o) => o.ready && !o.isHeal);
+    last = resolveDuelBout(
+      state,
+      {
+        finisherCardId: readyFinisher?.cardId ?? null,
+      },
+      activeRng
+    );
+    if (!last) break;
+  }
+  state.rngState = activeRng.getState();
+  return last;
 }

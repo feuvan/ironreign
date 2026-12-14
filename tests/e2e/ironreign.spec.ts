@@ -43,77 +43,13 @@ async function assertNoHorizontalOverflowAndBoxVisible(
   ).toBeLessThanOrEqual(overflow.clientW + 2);
 }
 
-async function clickTacticalGridCell(
-  page: Page,
-  canvasLocator: Locator,
-  cols: number,
-  rows: number,
-  gx: number,
-  gy: number,
-  hoverOnly = false
-): Promise<void> {
-  const box = await canvasLocator.boundingBox();
-  if (!box) throw new Error("Tactical canvas boundingBox missing");
-
-  const padTop = 26;
-  const padRight = 26;
-  const padBottom = 26;
-  const padLeft = 32;
-  const safeW = Math.max(240, box.width);
-  const safeH = Math.max(180, box.height);
-  const availW = Math.max(100, safeW - padLeft - padRight);
-  const availH = Math.max(100, safeH - padTop - padBottom);
-  const cellSize = Math.max(24, Math.floor(Math.min(availW / cols, availH / rows)));
-  const boardW = cellSize * cols;
-  const boardH = cellSize * rows;
-  const originX = Math.round((safeW - boardW) * 0.5);
-  const originY = Math.round((safeH - boardH) * 0.5);
-
-  const px = box.x + originX + (gx + 0.5) * cellSize;
-  const py = box.y + originY + (gy + 0.5) * cellSize;
-
-  await page.mouse.move(px, py);
-  if (!hoverOnly) {
-    await page.mouse.click(px, py);
-  }
-}
-
-async function findDuelEnemyCell(
-  page: Page,
-  canvasLocator: Locator
-): Promise<{ x: number; y: number } | null> {
-  const inspect = page.locator('[data-testid="duel-cell-inspect"]');
-  // Common enemy positions in 7x5 duels (starting at 5,2 and walking toward player)
-  const candidates = [
-    { x: 4, y: 2 },
-    { x: 5, y: 2 },
-    { x: 3, y: 2 },
-    { x: 2, y: 2 },
-    { x: 4, y: 1 },
-    { x: 4, y: 3 },
-    { x: 5, y: 1 },
-    { x: 5, y: 3 },
-    { x: 3, y: 1 },
-    { x: 3, y: 3 },
-    { x: 1, y: 2 },
-  ];
-  for (const c of candidates) {
-    await clickTacticalGridCell(page, canvasLocator, 7, 5, c.x, c.y, true);
-    const txt = (await inspect.innerText().catch(() => "")) ?? "";
-    if (txt.includes("敌手")) {
-      return c;
-    }
-  }
-  return null;
-}
-
 async function playDuelUntilDone(
   page: Page,
-  canvasLocator: Locator,
+  _canvasLocator: Locator,
   captureScreenshotPath?: string
 ): Promise<void> {
-  const stances = ["pojun", "lingshe", "xuanwu"] as const;
-  for (let turn = 0; turn < 24; turn++) {
+  const policies = ["aggressive", "focus", "defensive", "feint"] as const;
+  for (let bout = 0; bout < 12; bout++) {
     const hasFate = await page
       .locator('[data-testid="duel-fate-overlay"]')
       .isVisible()
@@ -124,77 +60,42 @@ async function playDuelUntilDone(
       .catch(() => false);
     if (hasFate || hasLoss) break;
 
-    const stance = stances[turn % stances.length]!;
-    const stanceBtn = page.locator(`[data-testid="duel-stance-${stance}"]`);
-    if (await stanceBtn.isVisible().catch(() => false)) {
-      await stanceBtn.click();
+    const pol = policies[bout % policies.length]!;
+    const polBtn = page.locator(`[data-testid="duel-policy-${pol}"]`);
+    if (await polBtn.isEnabled({ timeout: 200 }).catch(() => false)) {
+      await polBtn.click();
     }
 
-    if (captureScreenshotPath && turn === 0) {
-      await page.locator('[data-testid="duel-mode-move"]').click();
-      await clickTacticalGridCell(page, canvasLocator, 7, 5, 2, 2);
+    // Arm first ready martial finisher if available
+    const readyFinisher = page.locator('[data-testid^="duel-finisher-btn-"]:not([disabled])').first();
+    if ((await readyFinisher.count()) > 0) {
+      await readyFinisher.click();
+    }
+
+    const boutBtn = page.locator('[data-testid="duel-bout-btn"]');
+    await expect(boutBtn).toBeEnabled({ timeout: 5000 });
+    await boutBtn.click();
+
+    if (captureScreenshotPath && bout === 0) {
+      await page.waitForTimeout(260);
       await page.evaluate(
         () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
       );
       await page.screenshot({ path: captureScreenshotPath });
     }
 
-    // Move closer toward (3,2) / (4,2) if needed
-    const moveBtn = page.locator('[data-testid="duel-mode-move"]');
-    if (await moveBtn.isEnabled().catch(() => false)) {
-      await moveBtn.click();
-      await clickTacticalGridCell(page, canvasLocator, 7, 5, Math.min(3, 2 + turn), 2);
-    }
+    // Wait briefly for bout VFX animation to settle before next bout
+    await page.waitForTimeout(760);
+  }
 
-    const enemyCell = (await findDuelEnemyCell(page, canvasLocator)) ?? { x: 4, y: 2 };
-
-    // Play up to 2 highest-damage enabled cards per turn
-    for (let act = 0; act < 2; act++) {
-      const hasFateNow = await page
-        .locator('[data-testid="duel-fate-overlay"]')
-        .isVisible()
-        .catch(() => false);
-      const hasLossNow = await page
-        .locator('[data-testid="duel-loss-overlay"]')
-        .isVisible()
-        .catch(() => false);
-      if (hasFateNow || hasLossNow) break;
-
-      const bestCardIdx = await page.evaluate(() => {
-        const btns = Array.from(
-          document.querySelectorAll<HTMLButtonElement>('[data-testid^="duel-card-"]')
-        );
-        let bestIdx = -1;
-        let bestDmg = -1;
-        for (let i = 0; i < btns.length; i++) {
-          const btn = btns[i]!;
-          if (btn.disabled) continue;
-          const label = btn.textContent ?? "";
-          if (label.includes("运功施展")) continue;
-          const cardBox = btn.parentElement?.parentElement;
-          const cardText = cardBox?.textContent ?? "";
-          const m = cardText.match(/伤(\d+)/);
-          const dmg = m ? Number(m[1]) : 0;
-          if (dmg > bestDmg) {
-            bestDmg = dmg;
-            bestIdx = i;
-          }
-        }
-        return bestIdx;
-      });
-
-      if (bestCardIdx < 0) break;
-      const chosenBtn = page.locator('[data-testid^="duel-card-"]').nth(bestCardIdx);
-      await chosenBtn.click();
-      await clickTacticalGridCell(page, canvasLocator, 7, 5, enemyCell.x, enemyCell.y);
-      await page.waitForTimeout(30);
-    }
-
-    const endTurnBtn = page.locator('[data-testid="duel-end-turn-btn"]');
-    if (await endTurnBtn.isEnabled().catch(() => false)) {
-      await endTurnBtn.click();
-    }
-    await page.waitForTimeout(40);
+  // Fallback instant resolve if still ongoing
+  const skipBtn = page.locator('[data-testid="duel-skip-btn"]');
+  if (
+    !(await page.locator('[data-testid="duel-fate-overlay"]').isVisible().catch(() => false)) &&
+    !(await page.locator('[data-testid="duel-loss-overlay"]').isVisible().catch(() => false)) &&
+    (await skipBtn.isEnabled({ timeout: 200 }).catch(() => false))
+  ) {
+    await skipBtn.click();
   }
 
   if (await page.locator('[data-testid="duel-fate-overlay"]').isVisible().catch(() => false)) {
@@ -491,10 +392,10 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     // =========================================================================
     await page.locator('[data-testid="npc-duel-btn"]').click();
     await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
-    const duelCanvas = page.locator('[data-testid="duel-tactical-canvas"]');
+    const duelCanvas = page.locator('[data-testid="duel-arena-canvas"]');
     await expect(duelCanvas).toBeVisible();
 
-    await playDuelUntilDone(page, duelCanvas, path.join(SCREENSHOT_DIR, "09_duel_7x5.png"));
+    await playDuelUntilDone(page, duelCanvas, path.join(SCREENSHOT_DIR, "09_duel_san9.png"));
     await expect(page.locator('[data-testid="duel-outcome-summary"]')).toBeVisible();
     await page.locator('[data-testid="duel-dismiss-summary-btn"]').click();
     await expect(page.locator('[data-testid="duel-view-modal"]')).toHaveCount(0);
@@ -515,7 +416,7 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="battle-duel-cutin-btn"]').click();
     await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
 
-    const cutInCanvas = page.locator('[data-testid="duel-tactical-canvas"]');
+    const cutInCanvas = page.locator('[data-testid="duel-arena-canvas"]');
     await playDuelUntilDone(page, cutInCanvas);
 
     // Verify synced back to 14x10 battle & complete via Advisor Auto-Resolve

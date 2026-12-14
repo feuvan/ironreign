@@ -122,8 +122,8 @@
       },
       "debateBtn": "説得 / 舌戦",
       "leverageBadge": "弱点：{{label}}",
-      "duelBtn": "7×5 立会試合",
-      "assassinateBtn": "夜襲暗殺 (7×5)",
+      "duelBtn": "一騎討ち・立会",
+      "assassinateBtn": "夜襲暗殺",
       "memoryBtn": "恩怨図譜を見る"
     },
     "gov": {
@@ -181,7 +181,7 @@
       "trainBtn": "稽古・鍛錬 (+35 武芸経験 / +1 武力)",
       "trainFeedback": "鍛錬の成果あり！武芸 {{rank}}階、武力が {{martial}} に上昇した。",
       "sparringOption": "{{name}}（武{{martial}}）",
-      "sparringBtn": "7×5 稽古試合"
+      "sparringBtn": "稽古一騎討ち"
     },
     "blacksmith": {
       "heading": "鍛冶屋 · 名器と駿馬",

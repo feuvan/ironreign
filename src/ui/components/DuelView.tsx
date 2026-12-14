@@ -1,42 +1,35 @@
+// Romance of the Three Kingdoms IX (三国志9) style Ink-Wash Personal Duel View.
+// Pure presentation shell: delegates all combat simulation to src/sim/duel.ts
+// and renders the side-by-side kinetic arena via src/ink/duelArenaCanvas.ts.
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
-import { getSceneArtUrl } from "../../ink/artAssets";
-import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
+import { getPortraitArtImage, getSceneArtUrl, onArtAssetLoaded } from "../../ink/artAssets";
 import {
-  createCombatJuice,
-  hitTestDuelCell,
-  inspectDuelCell,
-  renderDuelBoard,
-  spawnFloatingText,
-  spawnInkSplash,
-  triggerBoardShake,
-  triggerCombatStrike,
-  type CombatJuiceState,
-  type InkSplashEffect,
-} from "../../ink/tacticalCanvas";
+  createSan9ArenaAnimState,
+  renderSan9DuelArena,
+  stepSan9ArenaAnim,
+  triggerSan9ExchangeVfx,
+} from "../../ink/duelArenaCanvas";
 import {
   applyDuelFateChoice,
-  commitStancesAndResolve,
   completeDuel,
-  discardDuelCard,
-  DUEL_GRID_HEIGHT,
-  DUEL_GRID_WIDTH,
-  endDuelPlayerTurn,
-  flipDuelProp,
+  ensureSan9State,
+  fastResolveSan9Duel,
   getActiveDuel,
-  moveDuelUnit,
-  playDuelCard,
-  stepDuelAiTurn,
-  strikeDuelProp,
+  getSan9FinisherOptions,
+  queueDuelFinisher,
+  resolveDuelBout,
+  setDuelPolicy,
+  type DuelBoutResult,
   type DuelFateChoice,
   type DuelMode,
   type DuelOutcome,
-  type DuelStance,
-  type DuelUnit,
+  type DuelPolicy,
 } from "../../sim/duel";
 import { defaultNarrativeProvider } from "../../sim/narrative";
-import type { MartialCardDef, SimHooks, WorldState } from "../../sim/types";
+import type { Character, SimHooks, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -50,16 +43,15 @@ export interface DuelViewProps {
   onDismissSummary: () => void;
 }
 
-type InteractionMode = "move" | "flip" | "strike" | "card";
-
-const STANCE_CONFIGS: ReadonlyArray<{
-  stance: DuelStance;
-  hotkey: "Q" | "W" | "E";
-  color: string;
+const POLICIES: ReadonlyArray<{
+  id: DuelPolicy;
+  hotkey: string;
+  accent: string;
 }> = [
-  { stance: "pojun", hotkey: "Q", color: "#B8312A" },
-  { stance: "lingshe", hotkey: "W", color: "#2E5B88" },
-  { stance: "xuanwu", hotkey: "E", color: "#4B6D5B" },
+  { id: "aggressive", hotkey: "1", accent: "#c73d33" },
+  { id: "defensive", hotkey: "2", accent: "#2f8a6e" },
+  { id: "focus", hotkey: "3", accent: "#cfa142" },
+  { id: "feint", hotkey: "4", accent: "#8d65d6" },
 ];
 
 const DUEL_MODES: ReadonlySet<DuelMode> = new Set([
@@ -68,10 +60,6 @@ const DUEL_MODES: ReadonlySet<DuelMode> = new Set([
   "escort_vip",
   "night_raid",
 ]);
-
-function manhattan(ax: number, ay: number, bx: number, by: number): number {
-  return Math.abs(ax - bx) + Math.abs(ay - by);
-}
 
 export const DuelView: React.FC<DuelViewProps> = ({
   state,
@@ -82,668 +70,220 @@ export const DuelView: React.FC<DuelViewProps> = ({
 }) => {
   const { t } = useTranslation(["combat", "common", "city"]);
   const duel = getActiveDuel(state);
+  const san9 = duel ? ensureSan9State(duel) : null;
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(36, 760, 480, 3030));
-  const splashesRef = useRef<InkSplashEffect[]>([]);
-  const juiceRef = useRef<CombatJuiceState>(createCombatJuice());
-  const bannerTimerRef = useRef<number | null>(null);
+  const animRef = useRef(createSan9ArenaAnimState());
+  const vfxTimersRef = useRef<number[]>([]);
+  const [, setArtTick] = useState(0);
 
-  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
-  const [interactionMode, setInteractionMode] = useState<InteractionMode>("move");
-  const [selectedCardIdx, setSelectedCardIdx] = useState<number | null>(null);
-  const [hoveredCell, setHoveredCell] = useState<{ x: number; y: number } | null>(null);
-  const [selectedCell, setSelectedCell] = useState<{ x: number; y: number } | null>(null);
-  const [actionHint, setActionHint] = useState<string | null>(null);
-  const [showGuide, setShowGuide] = useState<boolean>(false);
-  const [clashBanner, setClashBanner] = useState<{ id: number; text: string; tone?: "gold" | "crimson" } | null>(null);
+  const [autoClash, setAutoClash] = useState(false);
+  const [isAnimatingBout, setIsAnimatingBout] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
-  const showClashBanner = (text: string, tone: "gold" | "crimson" = "gold") => {
-    if (bannerTimerRef.current !== null && typeof window !== "undefined") {
-      window.clearTimeout(bannerTimerRef.current);
-    }
-    setClashBanner({ id: Date.now(), text, tone });
-    if (typeof window !== "undefined") {
-      bannerTimerRef.current = window.setTimeout(() => setClashBanner(null), 1750);
-    }
-  };
+  const playerUnit = duel?.units.find((u) => u.isPlayer) ?? null;
+  const activeEnemyUnit = useMemo(() => {
+    if (!duel || !san9) return null;
+    return (
+      duel.units.find((u) => u.id === san9.activeEnemyUnitId && u.team === "enemy") ??
+      duel.units.find((u) => u.team === "enemy" && u.alive) ??
+      duel.units.find((u) => u.team === "enemy") ??
+      null
+    );
+  }, [duel, san9]);
 
+  const playerChar: Character | undefined =
+    (playerUnit?.charId ? state.characters[playerUnit.charId] : undefined) ??
+    state.characters[state.playerCharId];
+  const enemyChar: Character | undefined = activeEnemyUnit?.charId
+    ? state.characters[activeEnemyUnit.charId]
+    : undefined;
+
+  const finisherOptions = useMemo(() => (duel ? getSan9FinisherOptions(state) : []), [state, duel]);
+
+  const isBattleCutIn = Boolean(
+    state.pendingBattle &&
+      state.pendingBattle.awaitingDuelCutIn === true &&
+      (state.pendingBattle.outcome === "ongoing" ||
+        state.pendingBattle["status"] === "ongoing")
+  );
+
+  // Re-render canvas cleanly once portraits / arena art finish decoding
+  useEffect(() => {
+    return onArtAssetLoaded(() => setArtTick((n) => n + 1));
+  }, []);
+
+  // Cleanup scheduled VFX timers on unmount
   useEffect(() => {
     return () => {
-      if (bannerTimerRef.current !== null && typeof window !== "undefined") {
-        window.clearTimeout(bannerTimerRef.current);
+      for (const id of vfxTimersRef.current) {
+        window.clearTimeout(id);
       }
+      vfxTimersRef.current = [];
     };
   }, []);
 
-  const playerAllies = useMemo(
-    () => (duel ? duel.units.filter((u) => u.alive && u.team === "player") : []),
-    [duel]
-  );
-
-  const activeUnit: DuelUnit | null = useMemo(() => {
-    if (!duel) return null;
-    if (selectedUnitId) {
-      const found = duel.units.find((u) => u.id === selectedUnitId && u.alive && u.team === "player");
-      if (found) return found;
-    }
-    return (
-      duel.units.find((u) => u.isPlayer && u.alive) ??
-      duel.units.find((u) => u.team === "player" && u.alive) ??
-      null
-    );
-  }, [duel, selectedUnitId]);
-
-  const enemies = useMemo(
-    () => (duel ? duel.units.filter((u) => u.team === "enemy") : []),
-    [duel]
-  );
-
-  const selectedCardId = useMemo(() => {
-    if (!activeUnit || selectedCardIdx === null) return null;
-    return activeUnit.hand[selectedCardIdx] ?? null;
-  }, [activeUnit, selectedCardIdx]);
-
-  const selectedCardDef: MartialCardDef | null = useMemo(() => {
-    if (!selectedCardId) return null;
-    return state.martialCards[selectedCardId] ?? null;
-  }, [selectedCardId, state.martialCards]);
-
-  // Reset card selection if unit hand changes
+  // Stop auto-clash as soon as duel concludes
   useEffect(() => {
-    if (interactionMode === "card" && (!selectedCardDef || !activeUnit)) {
-      setInteractionMode("move");
-      setSelectedCardIdx(null);
+    if (!duel || duel.outcome !== "ongoing") {
+      setAutoClash(false);
     }
-  }, [interactionMode, selectedCardDef, activeUnit]);
+  }, [duel?.outcome]);
 
-  const needsStanceCommit = Boolean(
-    duel && duel.outcome === "ongoing" && duel.activeTeam === "player" && duel.roundStanceWinner === null
-  );
+  // Ref snapshot so the RAF loop runs smoothly without resetting on every React render
+  const renderDataRef = useRef<{
+    mode: DuelMode;
+    isBattleCutIn: boolean;
+    playerName: string;
+    enemyName: string;
+    playerPolicy: DuelPolicy;
+    enemyPolicy: DuelPolicy;
+    playerPolicyLabel: string;
+    enemyPolicyLabel: string;
+    playerImg: HTMLImageElement | null;
+    enemyImg: HTMLImageElement | null;
+    momentum: number;
+    bout: number;
+  } | null>(null);
 
-  const validMoveCells = useMemo(() => {
-    if (!duel || !activeUnit || needsStanceCommit || duel.outcome !== "ongoing") return [];
-    if (interactionMode !== "move" || activeUnit.ap < 1 || activeUnit.stunnedTurns > 0) return [];
-    const cells: Array<{ x: number; y: number }> = [];
-    const dirs = [
-      { dx: 1, dy: 0 },
-      { dx: -1, dy: 0 },
-      { dx: 0, dy: 1 },
-      { dx: 0, dy: -1 },
-    ];
-    for (const d of dirs) {
-      const nx = activeUnit.x + d.dx;
-      const ny = activeUnit.y + d.dy;
-      if (nx < 0 || nx >= DUEL_GRID_WIDTH || ny < 0 || ny >= DUEL_GRID_HEIGHT) continue;
-      if (duel.units.some((u) => u.alive && u.x === nx && u.y === ny)) continue;
-      const prop = duel.props.find((p) => p.x === nx && p.y === ny);
-      if (prop && !prop.collapsed) continue;
-      cells.push({ x: nx, y: ny });
-    }
-    return cells;
-  }, [duel, activeUnit, interactionMode, needsStanceCommit]);
+  if (duel && san9) {
+    renderDataRef.current = {
+      mode: duel.mode,
+      isBattleCutIn,
+      playerName: playerUnit?.name ?? playerChar?.name ?? t("duelSim.fallbackPlayer"),
+      enemyName: activeEnemyUnit?.name ?? enemyChar?.name ?? t("duelSim.fallbackEnemy"),
+      playerPolicy: san9.playerPolicy,
+      enemyPolicy: san9.enemyPolicy,
+      playerPolicyLabel: t(`duelView.policies.${san9.playerPolicy}.short`),
+      enemyPolicyLabel: t(`duelView.policies.${san9.enemyPolicy}.short`),
+      playerImg: playerChar ? getPortraitArtImage(playerChar) : null,
+      enemyImg: enemyChar ? getPortraitArtImage(enemyChar) : null,
+      momentum: san9.momentum,
+      bout: san9.bout,
+    };
+  }
 
-  const validTargetCells = useMemo(() => {
-    if (!duel || !activeUnit || needsStanceCommit || duel.outcome !== "ongoing") return [];
-    const cells: Array<{ x: number; y: number }> = [];
-
-    if (interactionMode === "flip") {
-      if (activeUnit.ap < 1) return [];
-      for (const p of duel.props) {
-        if (
-          p.kind === "table" &&
-          !p.collapsed &&
-          !p.flipped &&
-          manhattan(activeUnit.x, activeUnit.y, p.x, p.y) <= 1
-        ) {
-          cells.push({ x: p.x, y: p.y });
-        }
-      }
-      return cells;
-    }
-
-    if (interactionMode === "strike") {
-      if (activeUnit.ap < 1) return [];
-      for (const p of duel.props) {
-        if (
-          !p.collapsed &&
-          (p.kind === "pillar" || p.kind === "table" || p.kind === "brazier") &&
-          manhattan(activeUnit.x, activeUnit.y, p.x, p.y) <= 2
-        ) {
-          cells.push({ x: p.x, y: p.y });
-        }
-      }
-      return cells;
-    }
-
-    if (interactionMode === "card" && selectedCardDef) {
-      if (activeUnit.ap < selectedCardDef.apCost || activeUnit.qi < selectedCardDef.qiCost) {
-        return [];
-      }
-      if (selectedCardDef.range === 0) {
-        return [{ x: activeUnit.x, y: activeUnit.y }];
-      }
-      for (let y = 0; y < DUEL_GRID_HEIGHT; y++) {
-        for (let x = 0; x < DUEL_GRID_WIDTH; x++) {
-          const d = manhattan(activeUnit.x, activeUnit.y, x, y);
-          if (d > 0 && d <= selectedCardDef.range) {
-            cells.push({ x, y });
-          }
-        }
-      }
-      return cells;
-    }
-
-    return cells;
-  }, [duel, activeUnit, interactionMode, selectedCardDef, needsStanceCommit]);
-
-  const duelRenderRef = useRef({
-    state,
-    duel,
-    hoveredCell,
-    selectedCell,
-    validMoveCells,
-    validTargetCells,
-    activeUnitId: activeUnit?.id ?? null,
-  });
-  duelRenderRef.current = {
-    state,
-    duel,
-    hoveredCell,
-    selectedCell,
-    validMoveCells,
-    validTargetCells,
-    activeUnitId: activeUnit?.id ?? null,
-  };
-
-  // Canvas animation loop (stable single RAF — never restarts on cell hover)
-  const duelActive = Boolean(duel);
+  // Continuous 60fps Ink-Wash San9 Arena Canvas Loop
   useEffect(() => {
-    if (!duelActive) return;
+    if (!duel) return;
     let rafId = 0;
-    let lastTs = performance.now();
+    let prevTs = performance.now();
 
-    const draw = (ts: number) => {
-      const snap = duelRenderRef.current;
+    const frame = (ts: number) => {
+      const dt = (ts - prevTs) / 1000;
+      prevTs = ts;
       const canvas = canvasRef.current;
-      if (canvas && snap.duel) {
+      const data = renderDataRef.current;
+      if (canvas && data) {
         const rect = canvas.getBoundingClientRect();
-        const w = Math.max(320, Math.floor(rect.width));
-        const h = Math.max(220, Math.floor(rect.height));
-        const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
-        const targetW = Math.floor(w * dpr);
-        const targetH = Math.floor(h * dpr);
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
+        const cssW = Math.max(300, Math.round(rect.width));
+        const cssH = Math.max(190, Math.round(rect.height));
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
         }
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
-          lastTs = ts;
-          renderDuelBoard(ctx, snap.state, snap.duel, w, h, {
-            hoveredCell: snap.hoveredCell,
-            selectedCell: snap.selectedCell,
-            validMoveCells: snap.validMoveCells,
-            validTargetCells: snap.validTargetCells,
-            activeUnitId: snap.activeUnitId,
+          stepSan9ArenaAnim(animRef.current, dt);
+          ctx.save();
+          ctx.scale(dpr, dpr);
+          renderSan9DuelArena(ctx, {
+            width: cssW,
+            height: cssH,
             timeSec: ts / 1000,
-            dtSec,
-            particles: particlesRef.current,
-            splashes: splashesRef.current,
-            juice: juiceRef.current,
+            ...data,
+            anim: animRef.current,
           });
+          ctx.restore();
         }
       }
-      rafId = requestAnimationFrame(draw);
+      rafId = window.requestAnimationFrame(frame);
     };
-    rafId = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafId);
-  }, [duelActive]);
 
-  const inspectedInfo = useMemo(() => {
-    if (!duel) return null;
-    const c = hoveredCell ?? selectedCell;
-    if (!c) return null;
-    return inspectDuelCell(duel, c.x, c.y);
-  }, [duel, hoveredCell, selectedCell]);
+    rafId = window.requestAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [Boolean(duel)]);
 
-  // Live tactical damage & kill forecast when targeting an enemy with a selected martial card
-  const duelForecast = useMemo(() => {
-    if (!duel || !activeUnit || duel.outcome !== "ongoing" || needsStanceCommit) return null;
-    if (interactionMode !== "card" || !selectedCardDef || selectedCardDef.damage <= 0) return null;
-    if (!hoveredCell) return null;
-    const dist = manhattan(activeUnit.x, activeUnit.y, hoveredCell.x, hoveredCell.y);
-    if (dist === 0 || dist > selectedCardDef.range) return null;
-    const target = duel.units.find(
-      (u) => u.alive && u.team === "enemy" && u.x === hoveredCell.x && u.y === hoveredCell.y
-    );
-    if (!target) return null;
-
-    let estDmg =
-      selectedCardDef.damage +
-      Math.round((activeUnit.martial - 60) * 0.25) +
-      activeUnit.combatArt * 2;
-    const notes: string[] = [];
-
-    if (duel.roundStanceWinner === "player") {
-      const mult = activeUnit.passives.includes("stance_master") ? 1.5 : 1.35;
-      estDmg = Math.round(estDmg * mult);
-      notes.push(t("duelView.forecast.stanceCounter", { mult }));
+  const playBoutExchangesVfx = (boutRes: DuelBoutResult) => {
+    for (const id of vfxTimersRef.current) {
+      window.clearTimeout(id);
     }
-    if (
-      (activeUnit.passives.includes("berserk_low_hp") ||
-        activeUnit.passives.includes("crippled_surge")) &&
-      activeUnit.hp < activeUnit.maxHp * 0.55
-    ) {
-      estDmg = Math.round(estDmg * 1.25);
-      notes.push(t("duelView.forecast.lowHpSurge"));
-    }
+    vfxTimersRef.current = [];
 
-    const hpAfterGuard = Math.max(0, estDmg - target.guard);
-    if (target.guard > 0) {
-      notes.push(t("duelView.forecast.guardAbsorb", { absorbed: Math.min(target.guard, estDmg) }));
-    }
-
-    let cliffInstantKo = false;
-    if ((selectedCardDef.knockback ?? 0) > 0 && !target.passives.includes("bati")) {
-      const dx = Math.sign(target.x - activeUnit.x);
-      const dy = Math.sign(target.y - activeUnit.y);
-      const steps = selectedCardDef.knockback ?? 0;
-      for (let s = 1; s <= steps; s++) {
-        const nx = target.x + dx * s;
-        const ny = target.y + dy * s;
-        const hazard = duel.props.find(
-          (p) => p.x === nx && p.y === ny && (p.kind === "cliff" || p.kind === "parapet")
-        );
-        if (hazard) {
-          cliffInstantKo = true;
-          break;
-        }
-      }
-    }
-
-    const isLethal = cliffInstantKo || hpAfterGuard >= target.hp;
-    return {
-      targetName: target.name,
-      cardName: selectedCardDef.name,
-      estDmg,
-      hpAfterGuard,
-      targetHp: target.hp,
-      cliffInstantKo,
-      isLethal,
-      notes,
-    };
-  }, [duel, activeUnit, needsStanceCommit, interactionMode, selectedCardDef, hoveredCell, t]);
-
-  // Ref-backed keyboard handler for crisp Duel hotkeys (Q/W/E stances, 1-8 cards, Esc, Space end turn)
-  const duelKeyHandlersRef = useRef<{
-    commitStance: (s: DuelStance) => void;
-    playCardByIndex: (idx: number) => void;
-    endTurn: () => void;
-  }>({
-    commitStance: () => {},
-    playCardByIndex: () => {},
-    endTurn: () => {},
-  });
-
-  useEffect(() => {
-    if (!duel || duel.outcome !== "ongoing") return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-
-      if (needsStanceCommit) {
-        if (e.key === "q" || e.key === "Q") {
-          e.preventDefault();
-          duelKeyHandlersRef.current.commitStance("pojun");
-        } else if (e.key === "w" || e.key === "W") {
-          e.preventDefault();
-          duelKeyHandlersRef.current.commitStance("lingshe");
-        } else if (e.key === "e" || e.key === "E") {
-          e.preventDefault();
-          duelKeyHandlersRef.current.commitStance("xuanwu");
-        }
-        return;
-      }
-
-      if (e.key === "Escape") {
-        setInteractionMode("move");
-        setSelectedCardIdx(null);
-        return;
-      }
-      if (e.code === "Space") {
-        e.preventDefault();
-        duelKeyHandlersRef.current.endTurn();
-        return;
-      }
-      if (e.key >= "1" && e.key <= "8") {
-        const idx = Number(e.key) - 1;
-        e.preventDefault();
-        duelKeyHandlersRef.current.playCardByIndex(idx);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [duel, needsStanceCommit]);
-
-  if (!duel && !outcomeSummary) return null;
-
-  const playerUnit = duel?.units.find((u) => u.isPlayer) ?? null;
-  const vipUnit = duel?.units.find((u) => u.isVip) ?? null;
-  const playerChar = state.characters[state.playerCharId];
-  const primaryEnemyUnit = enemies[0] ?? null;
-  const primaryEnemyChar = primaryEnemyUnit?.charId
-    ? state.characters[primaryEnemyUnit.charId]
-    : undefined;
-
-  const rawMode = duel?.mode ?? outcomeSummary?.mode ?? "duel";
-  const resolvedMode: DuelMode = DUEL_MODES.has(rawMode) ? rawMode : "duel";
-  const isSparring = Boolean(duel?.isSparring || outcomeSummary?.isSparring);
-  const modeKey = isSparring && resolvedMode === "duel" ? "spar" : resolvedMode;
-  const modeInfo = {
-    title: t(`duelView.modes.${modeKey}.title`),
-    badge: t(`duelView.modes.${modeKey}.badge`),
-    goal: t(`duelView.modes.${modeKey}.goal`),
-  };
-
-  const handleCommitStance = (stance: DuelStance) => {
-    if (!duel) return;
-    onMutateState((draft) => {
-      const res = commitStancesAndResolve(draft, stance);
-      if (res) {
-        playCue(res.winner === "player" ? "blade_clash" : res.winner === "enemy" ? "alert" : "wood_clack");
-        if (playerUnit) {
-          spawnInkSplash(
-            splashesRef.current,
-            playerUnit.x,
-            playerUnit.y,
-            "stance",
-            res.winner === "player" ? "#C49A3E" : "#4E463D"
-          );
-          if (res.winner === "player") {
-            triggerBoardShake(juiceRef.current, 6);
-            spawnFloatingText(
-              juiceRef.current,
-              playerUnit.x,
-              playerUnit.y,
-              t("duelView.floating.stanceWin"),
-              "#f6d88e",
-              1.12
-            );
-            showClashBanner(
-              t("duelView.banner.stanceWin", {
-                playerStance: t(`shared.stance.${res.playerStance}`),
-                aiStance: t(`shared.stance.${res.aiStance}`),
-              }),
-              "gold"
-            );
-          } else if (res.winner === "enemy") {
-            triggerBoardShake(juiceRef.current, 5);
-            spawnFloatingText(
-              juiceRef.current,
-              playerUnit.x,
-              playerUnit.y,
-              t("duelView.floating.stanceLose"),
-              "#ff8d7a",
-              1.05
-            );
-            showClashBanner(
-              t("duelView.banner.stanceLose", {
-                aiStance: t(`shared.stance.${res.aiStance}`),
-              }),
-              "crimson"
-            );
-          } else {
-            spawnFloatingText(
-              juiceRef.current,
-              playerUnit.x,
-              playerUnit.y,
-              t("duelView.floating.stanceTie"),
-              "#e8ddc6",
-              0.95
-            );
-          }
-        }
-        setActionHint(res.summary);
-      }
-      return {};
-    });
-  };
-
-  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const cell = hitTestDuelCell(rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top);
-    setHoveredCell(cell);
-  };
+    const rect = canvas?.getBoundingClientRect();
+    const w = Math.max(320, rect?.width ?? 680);
+    const h = Math.max(200, rect?.height ?? 260);
+    const labels = {
+      critPrefix: t("duelView.san9.critTag"),
+      counterTag: t("duelView.san9.counterTag"),
+      guardBreakTag: t("duelView.san9.guardBreakTag"),
+      healTag: t("duelView.san9.healTag"),
+    };
 
-  const handleCanvasClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!duel || !activeUnit) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const cell = hitTestDuelCell(rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top);
-    if (!cell) return;
-    setSelectedCell(cell);
-
-    if (duel.outcome !== "ongoing" || duel.activeTeam !== "player") return;
-    if (needsStanceCommit) {
-      playCue("alert");
-      setActionHint(t("duelView.hints.commitStanceFirst"));
-      return;
-    }
-
-    // If clicking another alive allied unit in move mode when not adjacent-moving, switch active unit
-    const clickedAlly = duel.units.find(
-      (u) => u.alive && u.team === "player" && u.x === cell.x && u.y === cell.y
-    );
-    if (clickedAlly && interactionMode === "move" && clickedAlly.id !== activeUnit.id) {
-      playCue("wood_clack");
-      setSelectedUnitId(clickedAlly.id);
-      setActionHint(t("duelView.hints.switchedUnit", { name: clickedAlly.name }));
-      return;
-    }
-
-    if (interactionMode === "move") {
-      onMutateState((draft) => {
-        const res = moveDuelUnit(draft, activeUnit.id, cell.x, cell.y);
-        playCue(res.ok ? "wood_clack" : "alert");
-        setActionHint(res.message);
-        return {};
-      });
-      return;
-    }
-
-    if (interactionMode === "flip") {
-      const prop = duel.props.find((p) => p.x === cell.x && p.y === cell.y);
-      if (!prop) {
-        setActionHint(t("duelView.hints.noTableHere"));
-        return;
-      }
-      onMutateState((draft) => {
-        const res = flipDuelProp(draft, activeUnit.id, prop.id);
-        playCue(res.ok ? "blade_clash" : "alert");
-        if (res.ok) {
-          spawnInkSplash(splashesRef.current, prop.x, prop.y, "impact");
-        }
-        setActionHint(res.message);
-        setInteractionMode("move");
-        return {};
-      });
-      return;
-    }
-
-    if (interactionMode === "strike") {
-      const prop = duel.props.find((p) => p.x === cell.x && p.y === cell.y);
-      if (!prop) {
-        setActionHint(t("duelView.hints.noPropHere"));
-        return;
-      }
-      onMutateState((draft) => {
-        const res = strikeDuelProp(draft, activeUnit.id, prop.id, true);
-        playCue(res.ok ? "blade_clash" : "alert");
-        if (res.ok) {
-          spawnInkSplash(
-            splashesRef.current,
-            prop.x,
-            prop.y,
-            res.collapsedPillar ? "collapse" : res.ignitedBrazier ? "fire" : "impact"
-          );
-        }
-        setActionHint(res.message);
-        setInteractionMode("move");
-        return {};
-      });
-      return;
-    }
-
-    if (interactionMode === "card" && selectedCardId && selectedCardDef) {
-      const targetEnemyBefore = duel.units.find((u) => u.alive && u.x === cell.x && u.y === cell.y);
-      onMutateState((draft) => {
-        const res = playDuelCard(draft, activeUnit.id, selectedCardId, cell.x, cell.y);
-        if (res.ok) {
-          playCue(res.triggeredInstantKo || (res.damageDealt ?? 0) > 0 ? "blade_clash" : "wood_clack");
-          spawnInkSplash(
-            splashesRef.current,
-            cell.x,
-            cell.y,
-            res.collapsedPillar
-              ? "collapse"
-              : res.ignitedBrazier
-              ? "fire"
-              : (selectedCardDef.damage ?? 0) > 0
-              ? "slash"
-              : "heal"
-          );
-          const dmg = res.damageDealt ?? 0;
-          triggerCombatStrike(juiceRef.current, {
-            attackerId: activeUnit.id,
-            targetId: targetEnemyBefore?.id,
-            fromX: activeUnit.x,
-            fromY: activeUnit.y,
-            toX: cell.x,
-            toY: cell.y,
-            beamColor:
-              selectedCardDef.stance === "pojun"
-                ? "#f05e4a"
-                : selectedCardDef.stance === "lingshe"
-                ? "#72c2e8"
-                : "#74d49e",
-            shakePx: res.triggeredInstantKo ? 12 : res.collapsedPillar ? 10 : dmg >= 22 ? 8 : dmg > 0 ? 5 : 2,
-            floatingText: res.triggeredInstantKo
-              ? t("duelView.floating.instantKo")
-              : dmg > 0
-              ? `-${dmg}`
-              : selectedCardDef.effect?.includes("guard")
-              ? t("duelView.floating.qiGuard")
-              : selectedCardDef.effect?.includes("heal")
-              ? t("duelView.floating.heal")
-              : selectedCardDef.name,
-            floatingColor: res.triggeredInstantKo
-              ? "#ffdf78"
-              : dmg > 0
-              ? "#ff8470"
-              : "#82e8ae",
-            floatingScale: res.triggeredInstantKo ? 1.35 : dmg >= 24 ? 1.22 : 1.05,
-          });
-          if (res.triggeredInstantKo) {
-            showClashBanner(t("duelView.banner.cliffKo", { card: selectedCardDef.name }), "crimson");
-          } else if (res.collapsedPillar) {
-            showClashBanner(t("duelView.banner.pillarCollapse"), "crimson");
-          } else if (dmg >= 26) {
-            showClashBanner(
-              t("duelView.banner.heavyHit", { card: selectedCardDef.name, damage: dmg }),
-              "gold"
-            );
-          }
-          setInteractionMode("move");
-          setSelectedCardIdx(null);
-        } else {
-          playCue("alert");
-        }
-        setActionHint(res.message);
-        return {};
-      });
-    }
-  };
-
-  const handleSelfPlayCard = (cardIdx: number, cardId: string) => {
-    if (!duel || !activeUnit || needsStanceCommit) return;
-    const def = state.martialCards[cardId];
-    onMutateState((draft) => {
-      const res = playDuelCard(draft, activeUnit.id, cardId, activeUnit.x, activeUnit.y);
-      if (res.ok) {
-        playCue("wood_clack");
-        spawnInkSplash(splashesRef.current, activeUnit.x, activeUnit.y, "heal");
-        const healText = def?.effect?.includes("heal")
-          ? t("duelView.floating.heal")
-          : def?.effect?.includes("guard")
-          ? t("duelView.floating.qiGuard")
-          : def?.name ?? t("duelView.floating.channel");
-        spawnFloatingText(juiceRef.current, activeUnit.x, activeUnit.y, healText, "#82e8ae", 1.08);
-        setSelectedCardIdx(null);
-        setInteractionMode("move");
-      } else {
-        playCue("alert");
-      }
-      setActionHint(res.message);
-      return {};
+    setIsAnimatingBout(true);
+    boutRes.exchanges.forEach((ex, idx) => {
+      const tid = window.setTimeout(() => {
+        triggerSan9ExchangeVfx(animRef.current, ex, w, h, labels);
+        playCue(ex.kind === "finisher" || ex.kind === "ko" ? "seal_stamp" : "blade_clash");
+      }, idx * 230);
+      vfxTimersRef.current.push(tid);
     });
-    if (selectedCardIdx === cardIdx) {
-      setSelectedCardIdx(null);
-    }
+    const endTid = window.setTimeout(() => {
+      setIsAnimatingBout(false);
+    }, Math.max(260, boutRes.exchanges.length * 230 + 180));
+    vfxTimersRef.current.push(endTid);
   };
 
-  const handleEndTurn = () => {
+  const handleSelectPolicy = (policy: DuelPolicy) => {
     if (!duel || duel.outcome !== "ongoing") return;
-    const beforeHp = new Map<string, number>();
-    for (const u of duel.units) {
-      beforeHp.set(u.id, u.hp);
-    }
+    playCue("wood_clack");
     onMutateState((draft) => {
-      const endRes = endDuelPlayerTurn(draft);
-      if (endRes.outcome === "ongoing") {
-        const aiRes = stepDuelAiTurn(draft);
-        playCue(aiRes.outcome === "ongoing" ? "blade_clash" : "alert");
-        const activeDraftDuel = getActiveDuel(draft);
-        const enemyAct = activeDraftDuel?.units.find((u) => u.alive && u.team === "enemy");
-        if (activeDraftDuel) {
-          for (const u of activeDraftDuel.units) {
-            if (u.team !== "player") continue;
-            const prev = beforeHp.get(u.id) ?? u.hp;
-            const lost = prev - u.hp;
-            if (lost > 0) {
-              spawnInkSplash(splashesRef.current, u.x, u.y, "slash", "#c2352c");
-              triggerCombatStrike(juiceRef.current, {
-                attackerId: enemyAct?.id,
-                targetId: u.id,
-                fromX: enemyAct?.x ?? u.x,
-                fromY: enemyAct?.y ?? u.y,
-                toX: u.x,
-                toY: u.y,
-                beamColor: "#e64a38",
-                shakePx: lost >= 20 ? 8 : 5,
-                floatingText: `-${lost}`,
-                floatingColor: "#ff7a68",
-                floatingScale: 1.15,
-              });
-            }
-          }
-        }
-        setActionHint(aiRes.message);
-      } else {
-        playCue("alert");
-        setActionHint(endRes.message);
-      }
-      setInteractionMode("move");
-      setSelectedCardIdx(null);
+      setDuelPolicy(draft, policy);
       return {};
     });
+  };
+
+  const handleToggleFinisher = (cardId: string) => {
+    if (!duel || duel.outcome !== "ongoing") return;
+    playCue("wood_clack");
+    onMutateState((draft) => {
+      queueDuelFinisher(draft, cardId);
+      return {};
+    });
+  };
+
+  const handleRunBout = (finisherOverride?: string | null) => {
+    if (!duel || duel.outcome !== "ongoing") return;
+    let boutRes: DuelBoutResult | null = null;
+    onMutateState((draft) => {
+      boutRes = resolveDuelBout(
+        draft,
+        finisherOverride !== undefined ? { finisherCardId: finisherOverride } : {}
+      );
+      return {};
+    });
+    if (boutRes) {
+      playBoutExchangesVfx(boutRes);
+    }
+  };
+
+  const handleFastResolve = () => {
+    if (!duel || duel.outcome !== "ongoing") return;
+    setAutoClash(false);
+    let lastRes: DuelBoutResult | null = null;
+    onMutateState((draft) => {
+      lastRes = fastResolveSan9Duel(draft);
+      return {};
+    });
+    if (lastRes) {
+      playCue("seal_stamp");
+    }
   };
 
   const handleFateChoice = (fate: DuelFateChoice) => {
+    setAutoClash(false);
     onMutateState((draft) => {
       const res = applyDuelFateChoice(draft, fate, simHooks, undefined, defaultNarrativeProvider);
       playCue("blade_clash");
@@ -755,6 +295,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
   };
 
   const handleConcludeLossOrDraw = () => {
+    setAutoClash(false);
     onMutateState((draft) => {
       const res = completeDuel(draft, simHooks, undefined, defaultNarrativeProvider);
       playCue("seal_stamp");
@@ -765,185 +306,124 @@ export const DuelView: React.FC<DuelViewProps> = ({
     });
   };
 
-  // Sync latest callbacks for keyboard shortcut handler
-  duelKeyHandlersRef.current = {
-    commitStance: handleCommitStance,
-    endTurn: handleEndTurn,
-    playCardByIndex: (idx: number) => {
-      if (!duel || !activeUnit || needsStanceCommit || duel.outcome !== "ongoing") return;
-      const cardId = activeUnit.hand[idx];
-      if (!cardId) return;
-      const def = state.martialCards[cardId];
-      if (!def) return;
-      if (activeUnit.ap < def.apCost || activeUnit.qi < def.qiCost || activeUnit.stunnedTurns > 0) {
-        playCue("alert");
-        setActionHint(t("duelView.hints.insufficientResources", { card: def.name }));
-        return;
+  // Auto-Clash San9 timer
+  useEffect(() => {
+    if (!autoClash || !duel || duel.outcome !== "ongoing" || isAnimatingBout) return;
+    const tid = window.setTimeout(() => {
+      const readyDmgFinisher = finisherOptions.find((f) => f.ready && !f.isHeal);
+      handleRunBout(readyDmgFinisher?.cardId ?? undefined);
+    }, 340);
+    return () => window.clearTimeout(tid);
+  }, [autoClash, duel?.outcome, san9?.bout, isAnimatingBout]);
+
+  // Keyboard shortcuts: 1-4 select policies, Space/Enter executes next bout
+  const keyRef = useRef<{ select: (p: DuelPolicy) => void; bout: () => void }>({
+    select: handleSelectPolicy,
+    bout: () => handleRunBout(),
+  });
+  keyRef.current = { select: handleSelectPolicy, bout: () => handleRunBout() };
+
+  useEffect(() => {
+    if (!duel || outcomeSummary) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (duel.outcome !== "ongoing") return;
+      if (e.key === "1") keyRef.current.select("aggressive");
+      else if (e.key === "2") keyRef.current.select("defensive");
+      else if (e.key === "3") keyRef.current.select("focus");
+      else if (e.key === "4") keyRef.current.select("feint");
+      else if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        keyRef.current.bout();
       }
-      if (def.range === 0) {
-        handleSelfPlayCard(idx, cardId);
-        return;
-      }
-      const alreadySel = interactionMode === "card" && selectedCardIdx === idx;
-      if (alreadySel) {
-        const inRangeEnemy = enemies
-          .filter((e) => e.alive && manhattan(activeUnit.x, activeUnit.y, e.x, e.y) <= def.range)
-          .sort(
-            (a, b) =>
-              manhattan(activeUnit.x, activeUnit.y, a.x, a.y) -
-              manhattan(activeUnit.x, activeUnit.y, b.x, b.y)
-          )[0];
-        if (inRangeEnemy) {
-          const stanceAccent =
-            def.stance === "pojun" ? "#b8312a" : def.stance === "lingshe" ? "#2e5b88" : "#4b7a62";
-          onMutateState((draft) => {
-            const res = playDuelCard(draft, activeUnit.id, cardId, inRangeEnemy.x, inRangeEnemy.y);
-            if (res.ok) {
-              playCue("blade_clash");
-              spawnInkSplash(splashesRef.current, inRangeEnemy.x, inRangeEnemy.y, "slash");
-              const dmg = res.damageDealt ?? 0;
-              triggerCombatStrike(juiceRef.current, {
-                attackerId: activeUnit.id,
-                targetId: inRangeEnemy.id,
-                fromX: activeUnit.x,
-                fromY: activeUnit.y,
-                toX: inRangeEnemy.x,
-                toY: inRangeEnemy.y,
-                beamColor: stanceAccent,
-                shakePx: res.triggeredInstantKo ? 12 : dmg >= 22 ? 8 : 5,
-                floatingText: res.triggeredInstantKo
-                  ? t("duelView.floating.instantKo")
-                  : dmg > 0
-                  ? `-${dmg}`
-                  : def.name,
-                floatingColor: res.triggeredInstantKo ? "#ffdf78" : "#ff8470",
-                floatingScale: res.triggeredInstantKo ? 1.35 : 1.15,
-              });
-              setInteractionMode("move");
-              setSelectedCardIdx(null);
-            } else {
-              playCue("alert");
-            }
-            setActionHint(res.message);
-            return {};
-          });
-          return;
-        }
-      }
-      playCue("wood_clack");
-      setInteractionMode("card");
-      setSelectedCardIdx(idx);
-      setActionHint(
-        t("duelView.hints.cardSelectedHotkey", {
-          card: def.name,
-          range: def.range,
-          hotkey: idx + 1,
-        })
-      );
-    },
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [Boolean(duel), duel?.outcome, Boolean(outcomeSummary)]);
+
+  if (!duel && !outcomeSummary) return null;
+
+  const isSpar = Boolean(duel?.isSparring || outcomeSummary?.isSparring);
+  const rawMode = duel?.mode ?? outcomeSummary?.mode ?? "duel";
+  const safeMode: DuelMode = DUEL_MODES.has(rawMode) ? rawMode : "duel";
+  const modeKey = isSpar && safeMode === "duel" ? "spar" : safeMode;
+  const modeInfo = {
+    title: t(`duelView.modes.${modeKey}.title`),
+    badge: t(`duelView.modes.${modeKey}.badge`),
+    goal: t(`duelView.modes.${modeKey}.goal`),
   };
 
-  const alertPct =
-    duel && duel.mode === "night_raid"
-      ? Math.min(100, Math.round((duel.alertLevel / Math.max(1, duel.alertThreshold)) * 100))
-      : 0;
-  const isSummaryOnly = !duel && Boolean(outcomeSummary);
   const summaryPlayerChar = state.characters[state.playerCharId];
-  const summaryEnemyChar = outcomeSummary?.enemyCharIds[0]
-    ? state.characters[outcomeSummary.enemyCharIds[0]]
-    : undefined;
+  const summaryEnemyId = outcomeSummary?.enemyCharIds[0];
+  const summaryEnemyChar = summaryEnemyId ? state.characters[summaryEnemyId] : undefined;
+
+  const playerHpPct = playerUnit ? Math.round((playerUnit.hp / Math.max(1, playerUnit.maxHp)) * 100) : 0;
+  const enemyHpPct = activeEnemyUnit
+    ? Math.round((activeEnemyUnit.hp / Math.max(1, activeEnemyUnit.maxHp)) * 100)
+    : 0;
+  const playerSpirit = san9?.playerSpirit ?? 0;
+  const enemySpirit = san9?.enemySpirit ?? 0;
 
   return (
     <div
       className="ir-modal-backdrop"
+      style={{ zIndex: 55 }}
+      data-testid="duel-view-modal"
       role="dialog"
       aria-modal="true"
-      data-testid="duel-view-modal"
-      style={{ zIndex: 60 }}
     >
       <div
-        className="ir-woodblock-panel"
-        style={
-          isSummaryOnly
-            ? {
-                position: "relative",
-                width: "min(840px, 95vw)",
-                maxHeight: "92vh",
-                display: "flex",
-                flexDirection: "column",
-                overflow: "hidden",
-              }
-            : {
-                position: "relative",
-                width: "min(1180px, 98vw)",
-                height: "min(92vh, 840px)",
-                display: "flex",
-                flexDirection: "column",
-                overflow: "hidden",
-              }
-        }
+        className="ir-modal-scroll"
+        style={{
+          position: "relative",
+          width: "min(1080px, 96vw)",
+          height: outcomeSummary ? "auto" : "min(760px, 94vh)",
+          maxHeight: "94vh",
+          display: "flex",
+          flexDirection: "column",
+          background: outcomeSummary ? undefined : "linear-gradient(180deg, #1b1612 0%, #241d17 100%)",
+        }}
       >
-        {/* Top Header */}
-        <div className="ir-modal-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span
-              className="ir-badge"
-              style={{ borderColor: "#e67363", color: "#ffb2a6", fontWeight: 700 }}
-            >
+        {/* Top Modal Header */}
+        <div
+          className="ir-modal-header"
+          style={{ flexWrap: "wrap", gap: 8, padding: "10px 14px" }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span className="ir-badge" style={{ borderColor: "#C2352C", color: "#F6D8B8" }}>
               {t("duelView.header.gridBadge", { badge: modeInfo.badge })}
             </span>
-            <h2 className="ir-modal-title">{modeInfo.title}</h2>
-            {duel && (
-              <span className="ir-badge" data-testid="duel-turn-badge">
-                {t("duelView.header.turnBadge", { turn: duel.turn })}
+            <h2 style={{ margin: 0, fontSize: 17, color: "#F3ECE0" }}>{modeInfo.title}</h2>
+            {duel && san9 && (
+              <span className="ir-badge" style={{ borderColor: "#C49A3E", color: "#F2D492" }}>
+                {t("duelView.san9.boutBadge", {
+                  bout: Math.max(1, san9.bout),
+                  max: san9.maxBouts,
+                })}
               </span>
             )}
-            {duel?.mode === "night_raid" && (
-              <div
-                style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}
-                data-testid="night-raid-alert-gauge"
-              >
-                <span style={{ fontWeight: 700, color: alertPct >= 75 ? "#ff9282" : "#f2cf84" }}>
-                  {t("duelView.header.alertGauge", {
-                    level: duel.alertLevel,
-                    threshold: duel.alertThreshold,
-                  })}
-                </span>
-                <div
-                  style={{
-                    width: 88,
-                    height: 8,
-                    border: "1px solid #2B251F",
-                    backgroundColor: "#EAE0CE",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${alertPct}%`,
-                      height: "100%",
-                      backgroundColor: alertPct >= 75 ? "#B8312A" : "#C49A3E",
-                    }}
-                  />
-                </div>
-                {duel.reinforcementsSpawned > 0 && (
-                  <span className="ir-badge" style={{ color: "#B8312A" }}>
-                    {t("duelView.header.reinforcements", { count: duel.reinforcementsSpawned })}
-                  </span>
-                )}
-              </div>
+            {duel && san9 && san9.totalEnemyCount > 1 && (
+              <span className="ir-badge" style={{ borderColor: "#D47A5A", color: "#F8CBB6" }}>
+                {t("duelView.san9.waveBadge", {
+                  done: san9.defeatedEnemyCount,
+                  total: san9.totalEnemyCount,
+                })}
+              </span>
             )}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.82)" }}>{modeInfo.goal}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: 12, color: "#D6CBB8" }}>{modeInfo.goal}</span>
             {duel && (
               <button
                 type="button"
-                className={`ir-tactical-help-btn ${showGuide ? "active" : ""}`}
+                className={`ir-ink-btn ${showGuide ? "active" : ""}`}
+                style={{ padding: "3px 8px", fontSize: 11.5 }}
                 onClick={() => {
                   playCue("wood_clack");
                   setShowGuide((prev) => !prev);
                 }}
-                data-testid="duel-help-btn"
+                data-testid="duel-guide-toggle"
               >
                 {t("duelView.guide.helpBtn")}
               </button>
@@ -951,13 +431,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
           </div>
         </div>
 
-        {/* Post-Completion Summary Screen */}
-        {!duel && outcomeSummary ? (
-          <div
-            className="ir-modal-body ir-outcome-scroll-body"
-            data-testid="duel-outcome-summary"
-          >
-            {/* Painted Duel Arena Hero Banner */}
+        {/* Post-Duel Outcome Summary Report */}
+        {outcomeSummary ? (
+          <div className="ir-outcome-shell" data-testid="duel-outcome-summary">
             <div className="ir-outcome-hero-banner">
               <img
                 src={getSceneArtUrl("duel_arena")}
@@ -979,9 +455,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       ? t(`common:tracks.${summaryPlayerChar.track}`)
                       : modeInfo.badge}
                   </span>
-                  <span className="ir-outcome-side-name">
-                    {summaryPlayerChar?.name ?? ""}
-                  </span>
+                  <span className="ir-outcome-side-name">{summaryPlayerChar?.name ?? ""}</span>
                   {summaryPlayerChar?.orgId && state.organizations[summaryPlayerChar.orgId] && (
                     <span className="ir-outcome-side-org">
                       {state.organizations[summaryPlayerChar.orgId]?.name}
@@ -1045,9 +519,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   <PortraitCanvas character={summaryEnemyChar} width={78} height={94} />
                 )}
                 <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span className="ir-outcome-side-role">
-                    {t("duelView.summary.vsLabel")}
-                  </span>
+                  <span className="ir-outcome-side-role">{t("duelView.summary.vsLabel")}</span>
                   <span className="ir-outcome-side-name">
                     {summaryEnemyChar?.name ?? modeInfo.badge}
                   </span>
@@ -1060,7 +532,6 @@ export const DuelView: React.FC<DuelViewProps> = ({
               </div>
             </div>
 
-            {/* Martial Chronicle, Spoils & Defeat Adventure Body */}
             <div className="ir-outcome-content">
               <div
                 className={`ir-outcome-dispatch ${
@@ -1077,18 +548,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
               <div className="ir-outcome-stat-grid">
                 <div className="ir-outcome-stat-card">
-                  <span className="ir-outcome-stat-label">
-                    {t("duelView.summary.turnsLabel")}
-                  </span>
+                  <span className="ir-outcome-stat-label">{t("duelView.summary.turnsLabel")}</span>
                   <span className="ir-outcome-stat-val">
                     {t("duelView.summary.turnsValue", { turns: outcomeSummary.turnsElapsed })}
                   </span>
                 </div>
 
                 <div className="ir-outcome-stat-card">
-                  <span className="ir-outcome-stat-label">
-                    {t("duelView.summary.foesLabel")}
-                  </span>
+                  <span className="ir-outcome-stat-label">{t("duelView.summary.foesLabel")}</span>
                   <span className="ir-outcome-stat-val">
                     {t("duelView.summary.foesValue", {
                       defeated: outcomeSummary.defeatedEnemyIds.length,
@@ -1110,27 +577,19 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
                 {outcomeSummary.fate && !outcomeSummary.isSparring && (
                   <div className="ir-outcome-stat-card jade">
-                    <span className="ir-outcome-stat-label">
-                      {t("duelView.summary.fateLabel")}
-                    </span>
+                    <span className="ir-outcome-stat-label">{t("duelView.summary.fateLabel")}</span>
                     <span className="ir-outcome-stat-val" style={{ color: "#2D4C3E" }}>
                       {t(`duelView.summary.fateNames.${outcomeSummary.fate}`)}
                     </span>
                   </div>
                 )}
 
-                {outcomeSummary.mode === "escort_vip" && outcomeSummary.vipSurvived && (
-                  <div className="ir-outcome-stat-card jade">
-                    <span className="ir-outcome-stat-label">{modeInfo.badge}</span>
-                    <span className="ir-outcome-stat-val" style={{ color: "#2D4C3E" }}>
-                      {t("duelView.summary.vipSurvived")}
-                    </span>
-                  </div>
-                )}
-
                 {outcomeSummary.learnedCardId && (
                   <div className="ir-outcome-stat-card jade">
-                    <span className="ir-outcome-stat-val" style={{ color: "#2E5B88", fontSize: 13.5 }}>
+                    <span
+                      className="ir-outcome-stat-val"
+                      style={{ color: "#2E5B88", fontSize: 13.5 }}
+                    >
                       {t("duelView.summary.learnedCard", {
                         card:
                           state.martialCards[outcomeSummary.learnedCardId]?.name ??
@@ -1142,20 +601,28 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
                 {outcomeSummary.lootedItems.length > 0 ? (
                   <div className="ir-outcome-stat-card highlight">
-                    <span className="ir-outcome-stat-val" style={{ color: "#8F221D", fontSize: 13.5 }}>
+                    <span
+                      className="ir-outcome-stat-val"
+                      style={{ color: "#8F221D", fontSize: 13.5 }}
+                    >
                       {t("duelView.summary.lootedItems", {
                         items: outcomeSummary.lootedItems
                           .map((id) => state.items[id]?.name ?? id)
                           .join(t("shared.listSeparator")),
                       })}
                       {outcomeSummary.silverLooted > 0
-                        ? t("duelView.summary.silverSuffix", { silver: outcomeSummary.silverLooted })
+                        ? t("duelView.summary.silverSuffix", {
+                            silver: outcomeSummary.silverLooted,
+                          })
                         : ""}
                     </span>
                   </div>
                 ) : outcomeSummary.silverLooted > 0 ? (
                   <div className="ir-outcome-stat-card highlight">
-                    <span className="ir-outcome-stat-val" style={{ color: "#8F221D", fontSize: 13.5 }}>
+                    <span
+                      className="ir-outcome-stat-val"
+                      style={{ color: "#8F221D", fontSize: 13.5 }}
+                    >
                       {t("duelView.summary.silverOnly", { silver: outcomeSummary.silverLooted })}
                     </span>
                   </div>
@@ -1195,876 +662,542 @@ export const DuelView: React.FC<DuelViewProps> = ({
               </div>
             </div>
           </div>
-        ) : duel ? (
-          <div className="ir-duel-body-grid">
-            {/* Left Column: Player & Allies Status + Inner Arts */}
-            <aside
-              className="ir-aged-card"
+        ) : duel && san9 ? (
+          /* Active San9 Side-by-Side Ink-Wash Duel Stage */
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+              padding: "10px 12px",
+              overflowY: "auto",
+            }}
+          >
+            {/* Compact Guide Popover */}
+            {showGuide && (
+              <div
+                className="ir-aged-card"
+                style={{
+                  padding: "8px 12px",
+                  fontSize: 12,
+                  lineHeight: 1.55,
+                  borderColor: "rgba(196, 154, 62, 0.65)",
+                  background: "#f8f1e2",
+                }}
+              >
+                <strong>{t("duelView.san9.guideTitle")}</strong>{" "}
+                <span>{t("duelView.san9.guideBody")}</span>
+              </div>
+            )}
+
+            {/* Top San9 Dual Combatant HUD: HP Bars + Spirit Gauges */}
+            <div
               style={{
-                padding: 10,
-                display: "flex",
-                flexDirection: "column",
+                display: "grid",
+                gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
                 gap: 10,
-                overflowY: "auto",
+                alignItems: "center",
+                background: "linear-gradient(180deg, #241d17 0%, #17120e 100%)",
+                border: "1px solid rgba(214, 178, 104, 0.38)",
+                borderRadius: 6,
+                padding: "8px 12px",
+                color: "#f2e7d3",
               }}
             >
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                {playerChar && <PortraitCanvas character={playerChar} width={64} height={76} />}
-                <div style={{ flex: 1, fontSize: 12, lineHeight: 1.55 }}>
-                  <div style={{ fontWeight: 700, fontSize: 15 }}>{playerUnit?.name ?? playerChar?.name}</div>
-                  {playerUnit && (
-                    <>
-                      <div>
-                        {t("duelView.sidebar.hpLabel")}
-                        <strong>{playerUnit.hp}</strong>/{playerUnit.maxHp}
-                        {playerUnit.guard > 0
-                          ? t("duelView.sidebar.guardSuffix", { guard: playerUnit.guard })
-                          : ""}
-                      </div>
-                      <div>
-                        {t("duelView.sidebar.qiLabel")}
-                        <strong>{playerUnit.qi}</strong>/{playerUnit.maxQi}
-                        {t("duelView.sidebar.qiRegenSuffix", { regen: playerUnit.qiRegen })}
-                      </div>
-                      <div>
-                        {t("duelView.sidebar.apLabel")}
-                        <strong style={{ color: "#B8312A" }}>{playerUnit.ap}</strong>/{playerUnit.maxAp} AP
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Inner Arts Badges */}
-              {activeUnit && (
-                <div style={{ borderTop: "1px solid rgba(43,37,31,0.2)", paddingTop: 8 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
-                    {t("duelView.sidebar.innerArtsTitle", { name: activeUnit.name })}
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                    {activeUnit.innerArts.length > 0 ? (
-                      activeUnit.innerArts.map((iaId) => {
-                        const def = state.innerArts[iaId];
-                        const passiveText = def?.passive
-                          ? t(`shared.passive.${def.passive}`, { defaultValue: def.passive })
-                          : "";
-                        return (
-                          <span
-                            key={iaId}
-                            className="ir-badge"
-                            title={def?.description ?? ""}
-                            style={{ borderColor: "#2E5B88", color: "#2E5B88" }}
-                          >
-                            {def?.name ?? iaId}
-                            {passiveText
-                              ? t("duelView.sidebar.passiveWrap", { passive: passiveText })
-                              : ""}
-                          </span>
-                        );
-                      })
-                    ) : (
-                      <span style={{ fontSize: 12, color: "#5B5146" }}>
-                        {t("duelView.sidebar.defaultInnerArt")}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Allied Units Selector (for NvM / VIP escort) */}
-              {playerAllies.length > 1 && (
-                <div style={{ borderTop: "1px solid rgba(43,37,31,0.2)", paddingTop: 8 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
-                    {t("duelView.sidebar.alliesTitle")}
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    {playerAllies.map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        className={`ir-ink-btn ${activeUnit?.id === u.id ? "active" : ""}`}
-                        style={{ justifyContent: "space-between", fontSize: 12, padding: "4px 8px" }}
-                        onClick={() => {
-                          playCue("wood_clack");
-                          setSelectedUnitId(u.id);
-                        }}
-                        data-testid={`duel-select-ally-${u.id}`}
-                      >
-                        <span>
-                          {u.name}
-                          {u.isVip ? t("duelView.sidebar.vipTag") : ""}
-                        </span>
-                        <span>
-                          {t("duelView.sidebar.allyBrief", { hp: u.hp, ap: u.ap })}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {vipUnit && (
-                <div
-                  className="ir-woodblock-panel"
-                  style={{ padding: 8, fontSize: 12, borderColor: "#C49A3E" }}
-                >
-                  <strong>{t("duelView.sidebar.vipCardLabel")}</strong>
-                  {t("duelView.sidebar.vipCardDetail", {
-                    name: vipUnit.name,
-                    hp: vipUnit.hp,
-                    maxHp: vipUnit.maxHp,
-                    x: vipUnit.x,
-                    y: vipUnit.y,
-                  })}
-                </div>
-              )}
-
-              {/* Enemy Roster */}
-              <div style={{ borderTop: "1px solid rgba(43,37,31,0.2)", paddingTop: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
-                  {t("duelView.sidebar.enemiesTitle")}
-                </div>
-                {primaryEnemyChar && (
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                    <PortraitCanvas character={primaryEnemyChar} width={48} height={58} />
-                    <div style={{ fontSize: 12 }}>
-                      <div style={{ fontWeight: 700 }}>{primaryEnemyChar.name}</div>
-                      <div style={{ color: "#5B5146" }}>
-                        {t("duelView.sidebar.enemyStats", {
-                          martial: primaryEnemyChar.stats.martial,
-                          combat: primaryEnemyChar.arts.combat,
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                  {enemies.map((e) => (
-                    <div
-                      key={e.id}
-                      style={{
-                        padding: "5px 7px",
-                        backgroundColor: e.alive ? "#F3ECE0" : "#DDD0B8",
-                        border: "1px solid rgba(43,37,31,0.35)",
-                        fontSize: 12,
-                        opacity: e.alive ? 1 : 0.65,
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
-                        <span>
-                          {e.name}
-                          {e.isTarget ? t("duelView.sidebar.targetTag") : ""}
-                        </span>
-                        <span>
-                          {e.alive
-                            ? t("duelView.sidebar.enemyHp", { hp: e.hp, maxHp: e.maxHp })
-                            : e.koReason === "cliff_fall"
-                            ? t("duelView.sidebar.koCliff")
-                            : t("duelView.sidebar.koDefeated")}
-                        </span>
-                      </div>
-                      {e.alive && (
-                        <div style={{ color: "#5B5146", fontSize: 11 }}>
-                          {t("duelView.sidebar.enemyQi", { qi: e.qi, maxQi: e.maxQi })}
-                          {e.guard > 0 ? t("duelView.sidebar.enemyGuard", { guard: e.guard }) : ""}
-                          {e.stunnedTurns > 0 ? t("duelView.sidebar.enemyStunned") : ""}
-                          {e.bleedTurns > 0 ? t("duelView.sidebar.enemyBleed") : ""}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </aside>
-
-            {/* Center Column: Stance Bar + 7x5 Canvas + Action Controls + Hand */}
-            <main
-              className="ir-duel-center-col"
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-                minHeight: 0,
-                overflow: "hidden",
-              }}
-            >
-              {/* Stance Commitment or Clash Banner */}
-              {needsStanceCommit ? (
-                <div
-                  className="ir-woodblock-panel"
-                  style={{
-                    padding: "8px 12px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 6,
-                    backgroundColor: "#EFE5D2",
-                  }}
-                  data-testid="duel-stance-panel"
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <strong style={{ fontSize: 13, color: "#8F221D" }}>
-                      {t("duelView.stancePanel.prompt", { turn: duel.turn })}
-                    </strong>
-                    <span style={{ fontSize: 11, color: "#5B5146" }}>
-                      {t("duelView.stancePanel.triangle")}
-                    </span>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-                    {STANCE_CONFIGS.map((opt) => (
-                      <button
-                        key={opt.stance}
-                        type="button"
-                        className="ir-ink-btn"
-                        style={{
-                          flexDirection: "column",
-                          alignItems: "flex-start",
-                          padding: "6px 10px",
-                          borderColor: opt.color,
-                          textAlign: "left",
-                          whiteSpace: "normal",
-                        }}
-                        onClick={() => handleCommitStance(opt.stance)}
-                        data-testid={`duel-stance-${opt.stance}`}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-                          <strong style={{ color: opt.color, fontSize: 14 }}>
-                            {t("duelView.stancePanel.buttonTitle", {
-                              hotkey: opt.hotkey,
-                              name: t(`shared.stance.${opt.stance}`),
-                            })}
-                          </strong>
-                          <span style={{ fontSize: 10, color: "#5B5146" }}>
-                            {t(`duelView.stances.${opt.stance}.counters`)}
-                          </span>
-                        </div>
-                        <span style={{ fontSize: 11, color: "#4E463D", marginTop: 2 }}>
-                          {t(`duelView.stances.${opt.stance}.desc`)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                duel.lastStanceResolution && (
-                  <div
-                    className="ir-aged-card"
-                    style={{
-                      padding: "6px 12px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      fontSize: 12,
-                    }}
-                    data-testid="duel-stance-resolution"
-                  >
-                    <span>
-                      {t("duelView.stancePanel.resolvedPrefix", {
-                        playerStance: t(`shared.stance.${duel.lastStanceResolution.playerStance}`),
-                        aiStance: t(`shared.stance.${duel.lastStanceResolution.aiStance}`),
-                      })}
-                      <strong
-                        style={{
-                          color:
-                            duel.lastStanceResolution.winner === "player"
-                              ? "#4B6D5B"
-                              : duel.lastStanceResolution.winner === "enemy"
-                              ? "#B8312A"
-                              : "#4E463D",
-                        }}
-                      >
-                        {duel.lastStanceResolution.winner === "player"
-                          ? t("duelView.stancePanel.resolvedWin")
-                          : duel.lastStanceResolution.winner === "enemy"
-                          ? t("duelView.stancePanel.resolvedLose")
-                          : t("duelView.stancePanel.resolvedTie")}
-                      </strong>
-                    </span>
-                    <span style={{ color: "#5B5146" }}>{actionHint ?? ""}</span>
-                  </div>
-                )
-              )}
-
-              {/* Live 4-Step Tactical Flow Strip */}
-              <div className="ir-tactical-stepper" data-testid="duel-tactical-stepper">
-                <span className={`ir-tactical-step-pill ${needsStanceCommit ? "active" : ""}`}>
-                  {t("duelView.guide.step1Short")}
-                </span>
-                <span className="ir-tactical-step-sep">→</span>
-                <span
-                  className={`ir-tactical-step-pill ${
-                    !needsStanceCommit &&
-                    (activeUnit?.ap ?? 0) > 0 &&
-                    interactionMode !== "flip" &&
-                    interactionMode !== "strike"
-                      ? "active"
-                      : ""
-                  }`}
-                >
-                  {t("duelView.guide.step2Short")}
-                </span>
-                <span className="ir-tactical-step-sep">→</span>
-                <span
-                  className={`ir-tactical-step-pill ${
-                    !needsStanceCommit &&
-                    (interactionMode === "flip" || interactionMode === "strike")
-                      ? "active"
-                      : ""
-                  }`}
-                >
-                  {t("duelView.guide.step3Short")}
-                </span>
-                <span className="ir-tactical-step-sep">→</span>
-                <span
-                  className={`ir-tactical-step-pill ${
-                    !needsStanceCommit && (activeUnit?.ap ?? 0) <= 0 ? "active" : ""
-                  }`}
-                >
-                  {t("duelView.guide.step4Short")}
-                </span>
-              </div>
-
-              {/* 7x5 Tactical Canvas Stage */}
-              <div
-                className="ir-tactical-canvas-box"
-                style={{
-                  position: "relative",
-                  flex: "1 1 auto",
-                  minHeight: 220,
-                  border: "1.5px solid #2B251F",
-                  backgroundColor: "#F3ECE0",
-                }}
-              >
-                <canvas
-                  ref={canvasRef}
-                  className="ir-tactical-canvas"
-                  style={{ width: "100%", height: "100%", display: "block", cursor: "pointer" }}
-                  onPointerMove={handleCanvasPointerMove}
-                  onPointerDown={handleCanvasClick}
-                  data-testid="duel-tactical-canvas"
-                />
-
-                {clashBanner && (
-                  <div
-                    key={clashBanner.id}
-                    className={`ir-clash-banner ${clashBanner.tone === "crimson" ? "crimson" : ""}`}
-                    aria-hidden="true"
-                  >
-                    {clashBanner.text}
-                  </div>
-                )}
-
-                {duelForecast && (
-                  <div className="ir-tactical-forecast" data-testid="duel-damage-forecast">
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <strong style={{ color: "#f2cf84" }}>
-                        {t("duelView.forecast.cardTitle", { card: duelForecast.cardName })}
-                      </strong>
-                      <span>→ {duelForecast.targetName}</span>
-                    </div>
-                    <div style={{ marginTop: 2 }}>
-                      {t("duelView.forecast.estDamageLabel")}
-                      <strong style={{ color: "#ff8c78", fontSize: 13.5 }}>
-                        {duelForecast.estDmg}
-                      </strong>
-                      {duelForecast.hpAfterGuard !== duelForecast.estDmg && (
-                        <span>
-                          {t("duelView.forecast.afterGuard", { actual: duelForecast.hpAfterGuard })}
-                        </span>
-                      )}
-                      {duelForecast.cliffInstantKo ? (
-                        <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>
-                          {t("duelView.forecast.cliffInstantKo")}
-                        </span>
-                      ) : duelForecast.isLethal ? (
-                        <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>
-                          {t("duelView.forecast.lethal")}
-                        </span>
-                      ) : (
-                        <span style={{ marginLeft: 6, color: "rgba(235,222,198,0.8)" }}>
-                          {t("duelView.forecast.hpRemaining", {
-                            hp: Math.max(0, duelForecast.targetHp - duelForecast.hpAfterGuard),
-                          })}
-                        </span>
-                      )}
-                    </div>
-                    {duelForecast.notes.length > 0 && (
-                      <div style={{ fontSize: 11, color: "#9fd6b0", marginTop: 2 }}>
-                        {duelForecast.notes.join(" · ")}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Post-Duel Victory Fate Overlay */}
-                {duel.outcome === "win" && (
-                  <div
-                    className="ir-woodblock-panel"
-                    style={{
-                      position: "absolute",
-                      inset: "auto 16px 16px 16px",
-                      padding: "14px 16px",
-                      backgroundColor: "rgba(243, 236, 224, 0.96)",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 10,
-                      zIndex: 10,
-                    }}
-                    data-testid="duel-fate-overlay"
-                  >
-                    <div style={{ fontWeight: 700, fontSize: 16, color: duel.isSparring ? "#2D4C3E" : "#8F221D" }}>
-                      {duel.isSparring
-                        ? t("duelView.fateOverlay.sparTitle")
-                        : t("duelView.fateOverlay.title")}
-                    </div>
-                    <div style={{ fontSize: 13, color: "#4E463D" }}>
-                      {duel.isSparring
-                        ? t("duelView.fateOverlay.sparSubtitle")
-                        : t("duelView.fateOverlay.subtitle")}
-                    </div>
-                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                      <SealStampButton
-                        label={
-                          duel.isSparring
-                            ? t("duelView.fateOverlay.sparConclude")
-                            : t("duelView.fateOverlay.spare")
-                        }
-                        onClick={() => handleFateChoice("spare")}
-                        testId="duel-fate-spare"
-                      />
-                      {!duel.isSparring && (
-                        <>
-                          <SealStampButton
-                            label={t("duelView.fateOverlay.cripple")}
-                            onClick={() => handleFateChoice("cripple")}
-                            testId="duel-fate-cripple"
-                          />
-                          <SealStampButton
-                            label={t("duelView.fateOverlay.execute")}
-                            onClick={() => handleFateChoice("execute")}
-                            testId="duel-fate-execute"
-                          />
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Post-Duel Loss / Draw Overlay */}
-                {(duel.outcome === "lose" || duel.outcome === "draw") && (
-                  <div
-                    className="ir-woodblock-panel"
-                    style={{
-                      position: "absolute",
-                      inset: "auto 16px 16px 16px",
-                      padding: "14px 16px",
-                      backgroundColor: "rgba(243, 236, 224, 0.96)",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 12,
-                      zIndex: 10,
-                    }}
-                    data-testid="duel-loss-overlay"
-                  >
-                    <div>
-                      <strong style={{ fontSize: 15, color: duel.isSparring ? "#2D4C3E" : "#8F221D" }}>
-                        {duel.outcome === "draw"
-                          ? t("duelView.lossOverlay.drawTitle")
-                          : duel.isSparring
-                          ? t("duelView.lossOverlay.sparLoseTitle")
-                          : t("duelView.lossOverlay.loseTitle")}
-                      </strong>
-                      <div style={{ fontSize: 13, color: "#4E463D", marginTop: 3 }}>
-                        {duel.outcome === "draw"
-                          ? t("duelView.lossOverlay.drawDesc")
-                          : duel.isSparring
-                          ? t("duelView.lossOverlay.sparLoseDesc")
-                          : t("duelView.lossOverlay.loseDesc")}
-                      </div>
-                    </div>
-                    <SealStampButton
-                      label={t("duelView.lossOverlay.concludeBtn")}
-                      onClick={handleConcludeLossOrDraw}
-                      testId="duel-conclude-loss-btn"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Cell Inspection & Mode Toolbar */}
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 6,
-                  padding: "4px 6px",
-                  backgroundColor: "#EAE0CE",
-                  border: "1px solid rgba(43,37,31,0.35)",
-                }}
-              >
-                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className={`ir-ink-btn ${interactionMode === "move" ? "active" : ""}`}
-                    disabled={needsStanceCommit || duel.outcome !== "ongoing"}
-                    onClick={() => {
-                      playCue("wood_clack");
-                      setInteractionMode("move");
-                      setSelectedCardIdx(null);
-                    }}
-                    data-testid="duel-mode-move"
-                  >
-                    {t("duelView.toolbar.move")}
-                  </button>
-                  <button
-                    type="button"
-                    className={`ir-ink-btn ${interactionMode === "flip" ? "active" : ""}`}
-                    disabled={needsStanceCommit || duel.outcome !== "ongoing"}
-                    onClick={() => {
-                      playCue("wood_clack");
-                      setInteractionMode("flip");
-                      setSelectedCardIdx(null);
-                    }}
-                    data-testid="duel-mode-flip"
-                  >
-                    {t("duelView.toolbar.flip")}
-                  </button>
-                  <button
-                    type="button"
-                    className={`ir-ink-btn ${interactionMode === "strike" ? "active" : ""}`}
-                    disabled={needsStanceCommit || duel.outcome !== "ongoing"}
-                    onClick={() => {
-                      playCue("wood_clack");
-                      setInteractionMode("strike");
-                      setSelectedCardIdx(null);
-                    }}
-                    data-testid="duel-mode-strike"
-                  >
-                    {t("duelView.toolbar.strike")}
-                  </button>
-                </div>
-
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <span style={{ fontSize: 11, color: "#4E463D" }} data-testid="duel-cell-inspect">
-                    {inspectedInfo ? inspectedInfo.summary : t("duelView.hints.hoverInspectDefault")}
+              {/* Player Side */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
+                  <strong style={{ fontSize: 14.5, color: "#f6dfaa" }}>
+                    {playerUnit?.name ?? playerChar?.name}
+                  </strong>
+                  <span style={{ fontSize: 11.5, color: "#d5c6ad" }}>
+                    {t("duelView.san9.statBrief", {
+                      martial: playerUnit?.martial ?? 60,
+                      art: playerUnit?.combatArt ?? 1,
+                    })}
                   </span>
-                  <SealStampButton
-                    label={t("duelView.toolbar.endTurn")}
-                    disabled={needsStanceCommit || duel.outcome !== "ongoing"}
-                    onClick={handleEndTurn}
-                    testId="duel-end-turn-btn"
+                </div>
+                <div style={{ height: 11, background: "rgba(255,255,255,0.1)", borderRadius: 3, overflow: "hidden", border: "1px solid rgba(214,178,104,0.35)" }}>
+                  <div
+                    style={{
+                      width: `${playerHpPct}%`,
+                      height: "100%",
+                      background: "linear-gradient(90deg, #b8322a 0%, #e06249 100%)",
+                      transition: "width 240ms ease",
+                    }}
+                  />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#e6d8c0" }}>
+                  <span>
+                    {t("duelView.sidebar.hpLabel")}
+                    <strong>{playerUnit?.hp ?? 0}</strong>/{playerUnit?.maxHp ?? 0}
+                  </span>
+                  <span style={{ color: "#f2cf7a" }}>
+                    {t("duelView.san9.spiritLabel", { val: playerSpirit })}
+                  </span>
+                </div>
+                <div style={{ height: 6, background: "rgba(255,255,255,0.08)", borderRadius: 3, overflow: "hidden" }}>
+                  <div
+                    style={{
+                      width: `${playerSpirit}%`,
+                      height: "100%",
+                      background: "linear-gradient(90deg, #c9922b 0%, #f6dc84 100%)",
+                      transition: "width 240ms ease",
+                    }}
                   />
                 </div>
               </div>
 
-              {/* 6-8 Card Martial Hand */}
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 5,
-                  backgroundColor: "#EAE0CE",
-                  border: "1px solid rgba(43,37,31,0.4)",
-                  padding: "6px 8px",
-                  flexShrink: 0,
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#4E463D" }}>
-                  <span>
-                    {t("duelView.hand.title", { count: activeUnit?.hand.length ?? 0 })}
-                  </span>
-                  <span>
-                    {t("duelView.hand.pileInfo", {
-                      draw: activeUnit?.drawPile.length ?? 0,
-                      discard: activeUnit?.discardPile.length ?? 0,
-                      reshuffles: duel.deckReshuffles,
-                    })}
-                  </span>
+              {/* Center VS + Last Matchup Pill */}
+              <div style={{ textAlign: "center", minWidth: 74 }}>
+                <div
+                  style={{
+                    fontSize: 18,
+                    fontWeight: 900,
+                    letterSpacing: "0.1em",
+                    color: "#f2cf7a",
+                    lineHeight: 1,
+                  }}
+                >
+                  VS
                 </div>
                 <div
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
-                    gap: 6,
-                    maxHeight: 172,
-                    overflowY: "auto",
-                    paddingRight: 2,
+                    marginTop: 4,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color:
+                      san9.lastBout?.advantage === "player"
+                        ? "#8de0b8"
+                        : san9.lastBout?.advantage === "enemy"
+                        ? "#f89b8e"
+                        : "#d6c8b0",
                   }}
-                  data-testid="duel-card-hand"
                 >
-                  {(activeUnit?.hand ?? []).map((cardId, idx) => {
-                    const def = state.martialCards[cardId];
-                    if (!def || !activeUnit) return null;
-                    const affordable =
-                      !needsStanceCommit &&
-                      duel.outcome === "ongoing" &&
-                      activeUnit.ap >= def.apCost &&
-                      activeUnit.qi >= def.qiCost &&
-                      activeUnit.stunnedTurns === 0;
-                    const isSelected = interactionMode === "card" && selectedCardIdx === idx;
-                    const stanceAccent =
-                      def.stance === "pojun"
-                        ? "#b8312a"
-                        : def.stance === "lingshe"
-                        ? "#2e5b88"
-                        : "#4b7a62";
-                    return (
-                      <div
-                        key={`${cardId}_${idx}`}
-                        className={`ir-martial-card ${isSelected ? "selected" : ""} ${!affordable ? "disabled" : ""}`}
-                        style={{
-                          padding: "6px 8px",
-                          backgroundColor: isSelected ? "#fbf1df" : "#f5ede0",
-                          borderTop: `3.5px solid ${stanceAccent}`,
-                          borderRight: isSelected ? `2px solid ${stanceAccent}` : "1px solid rgba(92, 72, 48, 0.45)",
-                          borderBottom: isSelected ? `2px solid ${stanceAccent}` : "1px solid rgba(92, 72, 48, 0.45)",
-                          borderLeft: isSelected ? `2px solid ${stanceAccent}` : "1px solid rgba(92, 72, 48, 0.45)",
-                          opacity: affordable ? 1 : 0.52,
-                          display: "flex",
-                          flexDirection: "column",
-                          justifyContent: "space-between",
-                          gap: 2,
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <strong style={{ fontSize: 12.5, color: "#1d1813" }}>
-                              <span style={{ color: "#8F221D", marginRight: 3 }}>[{idx + 1}]</span>
-                              {def.name}
-                            </strong>
-                            {def.stance && (
-                              <span
-                                style={{
-                                  fontSize: 10,
-                                  fontWeight: 700,
-                                  color: stanceAccent,
-                                  padding: "0 4px",
-                                  borderRadius: 2,
-                                  backgroundColor: "rgba(0,0,0,0.05)",
-                                }}
-                              >
-                                {t(`shared.stance.${def.stance}`)}
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ fontSize: 10.5, color: "#4E463D", marginTop: 2, fontWeight: 600 }}>
-                            {t("duelView.hand.cardStats", {
-                              ap: def.apCost,
-                              qi: def.qiCost,
-                              range: def.range,
-                              damage: def.damage,
-                            })}
-                            {def.knockback
-                              ? t("duelView.hand.knockbackSuffix", { kb: def.knockback })
-                              : ""}
-                          </div>
-                          <div style={{ fontSize: 10, color: "#5B5146", marginTop: 2, lineHeight: 1.3 }}>
-                            {def.description}
-                          </div>
-                        </div>
-                        <div style={{ display: "flex", gap: 4, marginTop: 5 }}>
-                          <button
-                            type="button"
-                            className={`ir-plaque-btn ${isSelected ? "active" : ""}`}
-                            style={{ flex: 1, padding: "4px 6px", fontSize: 11 }}
-                            disabled={!affordable}
-                            onClick={() => {
-                              if (def.range === 0) {
-                                handleSelfPlayCard(idx, cardId);
-                                return;
-                              }
-                              // Second click on an already-selected card quick-casts on nearest enemy in range!
-                              if (isSelected) {
-                                const inRangeEnemy = enemies
-                                  .filter((e) => e.alive && manhattan(activeUnit.x, activeUnit.y, e.x, e.y) <= def.range)
-                                  .sort((a, b) => manhattan(activeUnit.x, activeUnit.y, a.x, a.y) - manhattan(activeUnit.x, activeUnit.y, b.x, b.y))[0];
-                                if (inRangeEnemy) {
-                                  onMutateState((draft) => {
-                                    const res = playDuelCard(draft, activeUnit.id, cardId, inRangeEnemy.x, inRangeEnemy.y);
-                                    if (res.ok) {
-                                      playCue("blade_clash");
-                                      spawnInkSplash(splashesRef.current, inRangeEnemy.x, inRangeEnemy.y, "slash");
-                                      const dmg = res.damageDealt ?? 0;
-                                      triggerCombatStrike(juiceRef.current, {
-                                        attackerId: activeUnit.id,
-                                        targetId: inRangeEnemy.id,
-                                        fromX: activeUnit.x,
-                                        fromY: activeUnit.y,
-                                        toX: inRangeEnemy.x,
-                                        toY: inRangeEnemy.y,
-                                        beamColor: stanceAccent,
-                                        shakePx: dmg >= 22 ? 8 : 5,
-                                        floatingText: dmg > 0 ? `-${dmg}` : def.name,
-                                        floatingColor: "#ff8470",
-                                        floatingScale: 1.15,
-                                      });
-                                      setInteractionMode("move");
-                                      setSelectedCardIdx(null);
-                                    } else {
-                                      playCue("alert");
-                                    }
-                                    setActionHint(res.message);
-                                    return {};
-                                  });
-                                  return;
-                                }
-                              }
-                              playCue("wood_clack");
-                              setInteractionMode("card");
-                              setSelectedCardIdx(idx);
-                              setActionHint(
-                                t("duelView.hints.cardSelectedClick", {
-                                  card: def.name,
-                                  range: def.range,
-                                })
-                              );
-                            }}
-                            data-testid={`duel-card-${idx}`}
-                          >
-                            {def.range === 0
-                              ? t("duelView.hand.selfCast")
-                              : isSelected
-                              ? t("duelView.hand.quickCast")
-                              : t("duelView.hand.cast")}
-                          </button>
-                          <button
-                            type="button"
-                            className="ir-ink-btn"
-                            style={{ padding: "2px 5px", fontSize: 10 }}
-                            title={t("duelView.hand.discardTitle")}
-                            disabled={duel.outcome !== "ongoing"}
-                            onClick={() => {
-                              onMutateState((draft) => {
-                                const res = discardDuelCard(draft, activeUnit.id, cardId);
-                                playCue("wood_clack");
-                                setActionHint(res.message);
-                                return {};
-                              });
-                            }}
-                          >
-                            {t("duelView.hand.discardShort")}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {san9.lastBout
+                    ? t(`duelView.san9.advantage.${san9.lastBout.advantage}`)
+                    : t("duelView.san9.readyTag")}
                 </div>
               </div>
-            </main>
 
-            {/* Right Column: Classical-Chinese Combat Log */}
-            <aside
-              className="ir-aged-card"
-              style={{
-                padding: 10,
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-                overflowY: "auto",
-              }}
-              data-testid="duel-combat-log"
-            >
-              <strong style={{ fontSize: 14, borderBottom: "1px solid rgba(43,37,31,0.25)", paddingBottom: 4 }}>
-                {t("duelView.log.title")}
-              </strong>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, lineHeight: 1.55 }}>
-                {duel.logs
-                  .slice()
-                  .reverse()
-                  .map((line, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        padding: "5px 7px",
-                        backgroundColor: i === 0 ? "#F7EFE1" : "#F3ECE0",
-                        borderLeft: i === 0 ? "3px solid #B8312A" : "2px solid #84796B",
-                      }}
-                    >
-                      {line}
-                    </div>
-                  ))}
-              </div>
-            </aside>
-          </div>
-        ) : null}
-
-        {duel && showGuide && (
-          <div
-            className="ir-tactical-guide-backdrop"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                playCue("wood_clack");
-                setShowGuide(false);
-              }
-            }}
-          >
-            <div className="ir-tactical-guide-card" data-testid="duel-guide-card">
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 8,
-                  borderBottom: "1px solid rgba(114, 92, 62, 0.3)",
-                  paddingBottom: 6,
-                }}
-              >
-                <strong style={{ fontSize: 15.5, color: "#8f221d" }}>
-                  {t("duelView.guide.modalTitle")}
-                </strong>
-                <button
-                  type="button"
-                  className="ir-seal-btn"
-                  style={{ padding: "4px 12px", fontSize: 12 }}
-                  onClick={() => {
-                    playCue("wood_clack");
-                    setShowGuide(false);
-                  }}
-                  data-testid="duel-guide-close-btn"
-                >
-                  {t("duelView.guide.closeBtn")}
-                </button>
-              </div>
-              <div className="ir-tactical-guide-grid">
-                <div className="ir-tactical-guide-item">
-                  <strong>{t("duelView.guide.step1Title")}</strong>
-                  {t("duelView.guide.step1Desc")}
+              {/* Opponent Side */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
+                  <span style={{ fontSize: 11.5, color: "#d5c6ad" }}>
+                    {t("duelView.san9.statBrief", {
+                      martial: activeEnemyUnit?.martial ?? 60,
+                      art: activeEnemyUnit?.combatArt ?? 1,
+                    })}
+                  </span>
+                  <strong style={{ fontSize: 14.5, color: "#f8b4a6" }}>
+                    {activeEnemyUnit?.name ?? enemyChar?.name}
+                  </strong>
                 </div>
-                <div className="ir-tactical-guide-item">
-                  <strong>{t("duelView.guide.step2Title")}</strong>
-                  {t("duelView.guide.step2Desc")}
+                <div style={{ height: 11, background: "rgba(255,255,255,0.1)", borderRadius: 3, overflow: "hidden", border: "1px solid rgba(214,178,104,0.35)" }}>
+                  <div
+                    style={{
+                      width: `${enemyHpPct}%`,
+                      height: "100%",
+                      marginLeft: "auto",
+                      background: "linear-gradient(90deg, #9a2626 0%, #d94a3d 100%)",
+                      transition: "width 240ms ease",
+                    }}
+                  />
                 </div>
-                <div className="ir-tactical-guide-item">
-                  <strong>{t("duelView.guide.step3Title")}</strong>
-                  {t("duelView.guide.step3Desc")}
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#e6d8c0" }}>
+                  <span style={{ color: "#f2cf7a" }}>
+                    {t("duelView.san9.spiritLabel", { val: enemySpirit })}
+                  </span>
+                  <span>
+                    {t("duelView.sidebar.hpLabel")}
+                    <strong>{activeEnemyUnit?.hp ?? 0}</strong>/{activeEnemyUnit?.maxHp ?? 0}
+                  </span>
                 </div>
-                <div className="ir-tactical-guide-item">
-                  <strong>{t("duelView.guide.step4Title")}</strong>
-                  {t("duelView.guide.step4Desc")}
+                <div style={{ height: 6, background: "rgba(255,255,255,0.08)", borderRadius: 3, overflow: "hidden" }}>
+                  <div
+                    style={{
+                      width: `${enemySpirit}%`,
+                      height: "100%",
+                      marginLeft: "auto",
+                      background: "linear-gradient(90deg, #c95838 0%, #f5b665 100%)",
+                      transition: "width 240ms ease",
+                    }}
+                  />
                 </div>
-              </div>
-              <div className="ir-tactical-legend-row">
-                <span className="ir-legend-chip">
-                  <span className="ir-legend-swatch" style={{ backgroundColor: "#3b82c4" }} />
-                  {t("duelView.guide.legendBlue")}
-                </span>
-                <span className="ir-legend-chip">
-                  <span className="ir-legend-swatch" style={{ backgroundColor: "#c83b2e" }} />
-                  {t("duelView.guide.legendRed")}
-                </span>
-                <span className="ir-legend-chip">
-                  <span className="ir-legend-swatch" style={{ backgroundColor: "#d49b2f" }} />
-                  {t("duelView.guide.legendGold")}
-                </span>
-              </div>
-              <div style={{ fontSize: 11.5, color: "#5b4f41", fontWeight: 600 }}>
-                {t("duelView.guide.hotkeys")}
               </div>
             </div>
+
+            {/* Center Dramatic Ink-Wash Arena Stage */}
+            <div
+              style={{
+                position: "relative",
+                flex: "1 1 230px",
+                minHeight: 205,
+                maxHeight: 295,
+                border: "1.5px solid #2B251F",
+                borderRadius: 6,
+                overflow: "hidden",
+                background: "#181410",
+              }}
+            >
+              <canvas
+                ref={canvasRef}
+                style={{ width: "100%", height: "100%", display: "block" }}
+                data-testid="duel-arena-canvas"
+              />
+            </div>
+
+            {/* Bottom San9 Command Deck & Live Martial Chronicle */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "minmax(0, 1.55fr) minmax(240px, 0.9fr)",
+                gap: 10,
+                alignItems: "stretch",
+              }}
+              className="ir-san9-deck-grid"
+            >
+              {/* Left: 4 Policies + Learned Martial Finishers + Action Buttons */}
+              <div
+                className="ir-aged-card"
+                style={{
+                  padding: "10px 12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 9,
+                }}
+              >
+                {/* Row 1: San9 Four Directives */}
+                <div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: "#5b4f41",
+                      marginBottom: 5,
+                    }}
+                  >
+                    <span>{t("duelView.san9.policySectionTitle")}</span>
+                    <span style={{ fontWeight: 500 }}>{t("duelView.san9.policyHint")}</span>
+                  </div>
+                  <div className="ir-san9-policy-grid">
+                    {POLICIES.map((p) => {
+                      const active = san9.playerPolicy === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          disabled={duel.outcome !== "ongoing"}
+                          onClick={() => handleSelectPolicy(p.id)}
+                          className={`ir-san9-policy-btn ${active ? "active" : ""}`}
+                          style={{ ["--policy-accent" as string]: p.accent }}
+                          data-testid={`duel-policy-${p.id}`}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
+                            <strong className="ir-san9-policy-title">
+                              {t(`duelView.policies.${p.id}.short`)}
+                            </strong>
+                            <span style={{ fontSize: 10, opacity: 0.7 }}>[{p.hotkey}]</span>
+                          </div>
+                          <div className="ir-san9-policy-desc">
+                            {t(`duelView.policies.${p.id}.desc`)}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Row 2: Learned Martial Arts Finishers (必杀绝学) */}
+                <div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: "#5b4f41",
+                      marginBottom: 5,
+                    }}
+                  >
+                    <span>{t("duelView.san9.finisherSectionTitle")}</span>
+                    {playerUnit && playerUnit.innerArts.length > 0 && (
+                      <span style={{ color: "#2E5B88", fontWeight: 600 }}>
+                        {playerUnit.innerArts
+                          .map((id) => state.innerArts[id]?.name ?? id)
+                          .join(" · ")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="ir-san9-finisher-grid">
+                    {finisherOptions.map((fin) => {
+                      const queued = san9.queuedFinisherCardId === fin.cardId;
+                      return (
+                        <button
+                          key={fin.cardId}
+                          type="button"
+                          disabled={!fin.ready || duel.outcome !== "ongoing"}
+                          onClick={() => handleToggleFinisher(fin.cardId)}
+                          className={`ir-san9-finisher-btn ${fin.ready ? "ready" : ""} ${queued ? "queued" : ""}`}
+                          title={fin.description}
+                          data-testid={`duel-finisher-btn-${fin.cardId}`}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
+                            <strong className="ir-san9-finisher-name">{fin.name}</strong>
+                            <span className="ir-san9-finisher-cost">
+                              {t("duelView.san9.spiritCost", { cost: fin.spiritCost })}
+                            </span>
+                          </div>
+                          <div className="ir-san9-finisher-sub">
+                            {queued
+                              ? t("duelView.san9.finisherQueued")
+                              : fin.isHeal
+                              ? t("duelView.san9.finisherHealTag")
+                              : t("duelView.san9.finisherDmgTag", { dmg: fin.damage })}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Row 3: Bout Execution Bar */}
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    paddingTop: 4,
+                    borderTop: "1px solid rgba(43,37,31,0.18)",
+                  }}
+                >
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className={`ir-ink-btn ${autoClash ? "active" : ""}`}
+                      disabled={duel.outcome !== "ongoing"}
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setAutoClash((prev) => !prev);
+                      }}
+                      data-testid="duel-auto-btn"
+                    >
+                      {autoClash
+                        ? t("duelView.san9.autoStopBtn")
+                        : t("duelView.san9.autoStartBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      className="ir-ink-btn"
+                      disabled={duel.outcome !== "ongoing"}
+                      onClick={handleFastResolve}
+                      data-testid="duel-skip-btn"
+                    >
+                      {t("duelView.san9.skipBtn")}
+                    </button>
+                  </div>
+                  <SealStampButton
+                    label={
+                      san9.queuedFinisherCardId
+                        ? t("duelView.san9.unleashBoutBtn")
+                        : t("duelView.san9.nextBoutBtn")
+                    }
+                    disabled={duel.outcome !== "ongoing" || isAnimatingBout}
+                    onClick={() => handleRunBout()}
+                    testId="duel-bout-btn"
+                  />
+                </div>
+              </div>
+
+              {/* Right: Live Wuxia / San9 Combat Chronicle */}
+              <aside
+                className="ir-aged-card"
+                style={{
+                  padding: "8px 10px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  maxHeight: 235,
+                }}
+                data-testid="duel-log-panel"
+              >
+                <strong
+                  style={{
+                    fontSize: 12.5,
+                    borderBottom: "1px solid rgba(43,37,31,0.2)",
+                    paddingBottom: 4,
+                  }}
+                >
+                  {t("duelView.log.title")}
+                </strong>
+                <div
+                  style={{
+                    flex: 1,
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 5,
+                    fontSize: 11.5,
+                    lineHeight: 1.48,
+                  }}
+                >
+                  {duel.logs
+                    .slice(-14)
+                    .reverse()
+                    .map((line, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          paddingBottom: 4,
+                          borderBottom: "1px dashed rgba(43,37,31,0.16)",
+                          color: idx === 0 ? "#8F221D" : "#3E362E",
+                          fontWeight: idx === 0 ? 700 : 400,
+                        }}
+                      >
+                        {line}
+                      </div>
+                    ))}
+                </div>
+              </aside>
+            </div>
+
+            {/* Full-Modal Victory Fate Overlay (never clipped on any viewport!) */}
+            {duel.outcome === "win" && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  zIndex: 12,
+                  backgroundColor: "rgba(20, 15, 11, 0.82)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: 16,
+                }}
+                data-testid="duel-fate-overlay"
+              >
+                <div
+                  className="ir-aged-card"
+                  style={{
+                    width: "min(560px, 94%)",
+                    padding: 18,
+                    textAlign: "center",
+                  }}
+                >
+                  <h3 style={{ margin: "0 0 6px", color: "#8F221D", fontSize: 19 }}>
+                    {isSpar
+                      ? t("duelView.fateOverlay.sparTitle")
+                      : t("duelView.fateOverlay.title")}
+                  </h3>
+                  <p style={{ margin: "0 0 14px", fontSize: 13, color: "#4E463D" }}>
+                    {isSpar
+                      ? t("duelView.fateOverlay.sparSubtitle")
+                      : t("duelView.fateOverlay.subtitle")}
+                  </p>
+                  {isSpar ? (
+                    <div style={{ display: "flex", justifyContent: "center" }}>
+                      <SealStampButton
+                        label={t("duelView.fateOverlay.sparConclude")}
+                        onClick={() => handleFateChoice("spare")}
+                        testId="duel-fate-spare"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                        gap: 8,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="ir-plaque-btn"
+                        style={{ padding: 12 }}
+                        onClick={() => handleFateChoice("spare")}
+                        data-testid="duel-fate-spare"
+                      >
+                        <strong style={{ color: "#2D4C3E", fontSize: 13 }}>
+                          {t("duelView.fateOverlay.spare")}
+                        </strong>
+                      </button>
+                      <button
+                        type="button"
+                        className="ir-plaque-btn"
+                        style={{ padding: 12 }}
+                        onClick={() => handleFateChoice("cripple")}
+                        data-testid="duel-fate-cripple"
+                      >
+                        <strong style={{ color: "#8A5A1A", fontSize: 13 }}>
+                          {t("duelView.fateOverlay.cripple")}
+                        </strong>
+                      </button>
+                      <button
+                        type="button"
+                        className="ir-plaque-btn"
+                        style={{ padding: 12 }}
+                        onClick={() => handleFateChoice("execute")}
+                        data-testid="duel-fate-execute"
+                      >
+                        <strong style={{ color: "#B8312A", fontSize: 13 }}>
+                          {t("duelView.fateOverlay.execute")}
+                        </strong>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Full-Modal Defeat / Draw Overlay */}
+            {(duel.outcome === "lose" || duel.outcome === "draw") && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  zIndex: 12,
+                  backgroundColor: "rgba(20, 15, 11, 0.82)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: 16,
+                }}
+                data-testid="duel-loss-overlay"
+              >
+                <div
+                  className="ir-aged-card"
+                  style={{ width: "min(440px, 94%)", padding: 18, textAlign: "center" }}
+                >
+                  <h3 style={{ margin: "0 0 6px", color: "#8F221D", fontSize: 19 }}>
+                    {duel.outcome === "draw"
+                      ? t("duelView.lossOverlay.drawTitle")
+                      : isSpar
+                      ? t("duelView.lossOverlay.sparLoseTitle")
+                      : t("duelView.lossOverlay.loseTitle")}
+                  </h3>
+                  <p style={{ margin: "0 0 14px", fontSize: 13, color: "#4E463D" }}>
+                    {duel.outcome === "draw"
+                      ? t("duelView.lossOverlay.drawDesc")
+                      : isSpar
+                      ? t("duelView.lossOverlay.sparLoseDesc")
+                      : t("duelView.lossOverlay.loseDesc")}
+                  </p>
+                  <SealStampButton
+                    label={t("duelView.lossOverlay.concludeBtn")}
+                    onClick={handleConcludeLossOrDraw}
+                    testId="duel-conclude-loss-btn"
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

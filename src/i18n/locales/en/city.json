@@ -122,8 +122,8 @@
       },
       "debateBtn": "Persuade / Debate",
       "leverageBadge": "Leverage: {{label}}",
-      "duelBtn": "7×5 Martial Duel",
-      "assassinateBtn": "Night Assassination (7×5)",
+      "duelBtn": "Martial Duel",
+      "assassinateBtn": "Night Assassination",
       "memoryBtn": "View Bond & Feud Ledger"
     },
     "gov": {
@@ -181,7 +181,7 @@
       "trainBtn": "Practice Swordplay (+35 Combat XP / +1 Martial)",
       "trainFeedback": "Hard training pays off! Combat Rank Tier {{rank}}, Martial raised to {{martial}}.",
       "sparringOption": "{{name}} (MAR {{martial}})",
-      "sparringBtn": "7×5 Arena Sparring"
+      "sparringBtn": "Arena Sparring"
     },
     "blacksmith": {
       "heading": "Blacksmith · Fine Arms & Steeds",

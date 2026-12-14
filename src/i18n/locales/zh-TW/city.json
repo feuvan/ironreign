@@ -122,8 +122,8 @@
       },
       "debateBtn": "遊說 / 舌戰",
       "leverageBadge": "破綻：{{label}}",
-      "duelBtn": "7×5 切磋較量",
-      "assassinateBtn": "夜襲刺殺 (7×5)",
+      "duelBtn": "單挑切磋",
+      "assassinateBtn": "夜襲刺殺",
       "memoryBtn": "察看恩怨圖譜"
     },
     "gov": {
@@ -181,7 +181,7 @@
       "trainBtn": "演武練劍 (+35 武藝經驗 / +1 武力)",
       "trainFeedback": "苦練一番！武藝 {{rank}}階，武力升至 {{martial}}。",
       "sparringOption": "{{name}}（武{{martial}}）",
-      "sparringBtn": "7×5 擂臺切磋"
+      "sparringBtn": "擂臺一騎討"
     },
     "blacksmith": {
       "heading": "鐵匠鋪 · 神兵名駒",

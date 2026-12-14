@@ -96,7 +96,7 @@
     "visitSect": "Enter {{name}} to greet masters & spar",
     "visitCity": "Enter {{name}} to visit the tavern & recruit",
     "goAction": "Go →",
-    "quickSpar": "Quick Duel · Try 7×5 Ink-Wash Combat now",
+    "quickSpar": "Quick Duel · Try Ink-Wash One-on-One Combat",
     "fightAction": "Fight →",
     "scoutRival": "Scout rival {{name}} for trade or conquest",
     "focusAction": "Focus →",
@@ -147,7 +147,7 @@
     "recordsDesc": "Gazette / Roster / Memory Graph",
     "cameraDesc": "Center on Hero / Zoom / Fit Map",
     "quickSaveDesc": "Quick Save / Quick Load",
-    "duelDesc": "7×5 Duel stances & card hotkeys",
+    "duelDesc": "Duel directives (1–4) & Space to clash",
     "tip": "Tip: Pick a top arbitrage route with one click in Market; on the 14×10 battlefield, click enemies in range directly to attack.",
     "viewChangelog": "View Version Changelog",
     "viewCredits": "Credits & Dedication"

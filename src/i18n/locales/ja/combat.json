@@ -65,7 +65,7 @@
     "knockbackParapetFallLog": "{{name}}は胸壁から叩き落とされ、一撃で転落死した！",
     "fallbackPlayer": "若侠",
     "fallbackVip": "護衛対象",
-    "fallbackEnemy": "江湖の好敵手",
+    "fallbackEnemy": "稽古相手",
     "guardNightRaid": "屋敷の夜番護衛",
     "guardEscort": "野盗の頭目",
     "fallbackSelf": "自軍",
@@ -120,10 +120,20 @@
     "fateGenericWin": "見事な大勝を果たし、その名は九州に轟いた。",
     "outcomeDrawSummary": "双方力尽きて刃を収め、ひとまず休戦とした。",
     "outcomeLoseFallback": "力及ばず敗れ、傷を負って撤退した。",
-    "fallbackEnemy": "稽古相手",
     "sparWinLearned": "{{player}}は{{enemy}}との稽古試合を寸止めで制し、互いに一礼して武芸を称え合った（武芸経験 +{{xp}}・技「{{card}}」を会得）！",
     "sparWin": "{{player}}は{{enemy}}との稽古試合に勝利し、寸止めで剣を収めて互いの健闘を称えた（武芸経験 +{{xp}}）！",
-    "sparLose": "{{player}}は稽古試合で{{enemy}}に惜敗したものの、相手が寸止めで技の隙を指南してくれ、傷を負うことなく大きく学んだ（武芸経験 +{{xp}}）！"
+    "sparLose": "{{player}}は稽古試合で{{enemy}}に惜敗したものの、相手が寸止めで技の隙を指南してくれ、傷を負うことなく大きく学んだ（武芸経験 +{{xp}}）！",
+    "san9": {
+      "finisherHeal": "{{actor}}は奥義【{{skill}}】を発動し、気血を +{{heal}} 回復！",
+      "finisherHit": "{{actor}}の必殺奥義【{{skill}}】が炸裂！{{target}}に {{damage}} の大ダメージ！",
+      "guardBreakHit": "{{actor}}の奇策が守りを崩し、{{target}}に {{damage}} のダメージと闘志減退！",
+      "strikeHit": "{{actor}}が【{{policy}}】で切り込み、{{target}}に {{damage}} のダメージ！",
+      "parryCounterHit": "{{actor}}が見事な見切り反撃！{{target}}に {{damage}} の痛撃！",
+      "enemyDown": "{{actor}}の会心の一撃！{{target}}を打ち倒した！",
+      "playerDown": "{{actor}}の猛攻に押され、{{target}}は力尽きた！",
+      "nextChallenger": "{{defeated}}を撃破！すかさず{{next}}が立ちはだかる！",
+      "boutSummary": "第 {{bout}} 合：自【{{playerPolicy}}】 vs 敵【{{enemyPolicy}}】（与 {{playerDmg}} / 被 {{enemyDmg}}）"
+    }
   },
   "battleSim": {
     "tileOccupied": "指定マスにはすでに部隊が布陣している。",
@@ -206,7 +216,7 @@
     "fallbackPlayerCommander": "自軍主将",
     "fallbackEnemyCommander": "敵軍主将",
     "duelChallengeLog": "陣前の一騎討ち！{{challenger}}が馬を駆り、敵将{{target}}に勝負を挑んだ！",
-    "duelChallengeMsg": "{{challenger}}と{{target}}が 7×5 一騎討ちへ突入！",
+    "duelChallengeMsg": "{{challenger}}と{{target}}が陣前の一騎討ちへ突入！",
     "noPendingBattleSync": "中断中の合戦が見つからず、一騎討ち結果を反映できない。",
     "duelDrawFallback": "双方、退き鐘を鳴らして引分とした。",
     "syncExecuteMsg": "陣前にて敵将を討ち取った！敵全軍が恐慌に陥り、士気 -45！",
@@ -231,7 +241,7 @@
       "duel": {
         "title": "真剣勝負・一騎討ち",
         "badge": "一騎討ち",
-        "goal": "敵を倒せば勝利。断崖や胸壁へ吹飛ばせば一撃必殺。"
+        "goal": "交鋒方針を選び闘志を蓄え、必殺奥義で十合以内に強敵を撃破せよ。"
       },
       "spar": {
         "title": "稽古試合・寸止め手合わせ",
@@ -241,17 +251,17 @@
       "brawl": {
         "title": "群雄乱戦・客桟の死闘",
         "badge": "乱戦",
-        "goal": "卓の遮蔽・柱の崩落・篝火の炎を駆使し、敵を全滅させよ。"
+        "goal": "立ちはだかる強敵を連戦で打ち倒せ。"
       },
       "escort_vip": {
         "title": "護衛突破・死線からの脱出",
         "badge": "護衛",
-        "goal": "「護衛対象」を右端の緑の脱出口へ導くか、襲撃者を全滅させよ。"
+        "goal": "要人を守り抜き、立ち塞がる敵将を次々撃破せよ。"
       },
       "night_raid": {
         "title": "王府夜襲・隠密斬首",
         "badge": "夜襲",
-        "goal": "標的を討ち左の撤退点へ脱出するか、護衛を一掃せよ。警戒度上昇による増援に注意！"
+        "goal": "夜襲の先制闘志を活かし、奇策と奥義で一気に決着をつけよ！"
       }
     },
     "stances": {
@@ -269,7 +279,7 @@
       }
     },
     "header": {
-      "gridBadge": "7×5 {{badge}}",
+      "gridBadge": "一騎討ち・{{badge}}",
       "turnBadge": "第 {{turn}} ターン",
       "alertGauge": "警戒 {{level}}/{{threshold}}",
       "reinforcements": "増援×{{count}}"
@@ -436,6 +446,56 @@
       "legendRed": "赤枠：技の射程内の敵",
       "legendGold": "黄枠：机・柱・火鉢などの仕掛け",
       "hotkeys": "キー操作：Q/W/E 三勢・1–8 技選択/再押し発動・Space ターン終了"
+    },
+    "policies": {
+      "aggressive": {
+        "short": "猛攻",
+        "desc": "攻撃重視・奇策に強い"
+      },
+      "defensive": {
+        "short": "固守",
+        "desc": "防御重視・猛攻へ反撃"
+      },
+      "focus": {
+        "short": "蓄勢",
+        "desc": "必殺重視・闘志+36"
+      },
+      "feint": {
+        "short": "奇策",
+        "desc": "崩し妨害・固守蓄勢に強い"
+      }
+    },
+    "san9": {
+      "boutBadge": "第 {{bout}}/{{max}} 合",
+      "waveBadge": "連戦 {{done}}/{{total}}",
+      "statBrief": "武 {{martial}}・武芸 {{art}}段",
+      "spiritLabel": "闘志 {{val}}%",
+      "readyTag": "対峙中",
+      "advantage": {
+        "player": "優勢",
+        "enemy": "劣勢",
+        "even": "拮抗"
+      },
+      "policySectionTitle": "一騎討ち方針（キー 1–4）",
+      "policyHint": "猛攻＞奇策・固守は猛攻へ反撃・奇策は固守と蓄勢を崩す",
+      "finisherSectionTitle": "必殺奥義（闘志が溜まると発動可能）",
+      "spiritCost": "闘志 {{cost}}",
+      "finisherQueued": "発動準備完了！",
+      "finisherHealTag": "調息回復・気血回復",
+      "finisherDmgTag": "奥義威力 {{dmg}}",
+      "autoStartBtn": "自動連戦",
+      "autoStopBtn": "自動停止",
+      "skipBtn": "一閃決着",
+      "nextBoutBtn": "一合交える",
+      "unleashBoutBtn": "奥義発動・交鋒",
+      "critTag": "会心 ",
+      "counterTag": "見切り反撃",
+      "guardBreakTag": "防御崩し",
+      "healTag": "気血回復",
+      "sparWinPrompt": "見事な勝利！礼を交わして武芸心得を収めよ。",
+      "sparConcludeBtn": "剣を収める",
+      "guideTitle": "三國志9 風・一騎討ちガイド：",
+      "guideBody": "マス移動不要！毎合「猛攻・固守・蓄勢・奇策」から方針を選び「一合交える」か「自動連戦」で激突。闘志が溜まれば習得技の必殺奥義を解放できます！"
     }
   },
   "battleView": {
@@ -535,7 +595,7 @@
       "ladder": "雲梯架設",
       "openGate": "決死開門",
       "fire": "火計",
-      "duelCutIn": "一騎討ち (7×5)",
+      "duelCutIn": "陣前の一騎討ち",
       "advisor": "軍師進言",
       "endTurn": "ターン終了"
     },
@@ -565,7 +625,7 @@
       "step2Title": "2. 進軍と敵部隊への攻撃",
       "step2Desc": "「行軍移動」で青枠マスへ進軍。射程内の赤枠敵部隊はそのままクリックで攻撃可能（ホバーで予想損害と相性を表示）。",
       "step3Title": "3. 攻城・順風火計・一騎打ち",
-      "step3Desc": "刀盾で「破城槌」、長槍で「雲梯」、決死隊で内側から「開門」。「順風火計」は風向きに沿って延焼、「一騎打ち」で7×5決闘へ切替！",
+      "step3Desc": "刀盾で「破城槌」、長槍で「雲梯」、決死隊で内側から「開門」。「順風火計」は風向きに沿って延焼、「陣前の一騎討ち」で敵士気を大きく挫け！",
       "step4Title": "4. ターン終了または軍師推演",
       "step4Desc": "全軍の指揮を終えたら「ターン終了」（Space）。「軍師沙盤推演」から勝率確認＆自動決戦も可能です。",
       "legendBlue": "青枠：今ターン移動できるマス",

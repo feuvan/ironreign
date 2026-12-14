@@ -96,10 +96,10 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     await page.locator('[data-testid="compass-quick-spar-btn"]').click();
     await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
     await page.waitForTimeout(220);
-    const duelCanvasBox = await page.locator('[data-testid="duel-tactical-canvas"]').boundingBox();
+    const duelCanvasBox = await page.locator('[data-testid="duel-arena-canvas"]').boundingBox();
     expect(duelCanvasBox, "mobile duel canvas box").not.toBeNull();
     expect(duelCanvasBox!.width, "mobile duel canvas width").toBeGreaterThanOrEqual(300);
-    expect(duelCanvasBox!.height, "mobile duel canvas height").toBeGreaterThanOrEqual(220);
+    expect(duelCanvasBox!.height, "mobile duel canvas height").toBeGreaterThanOrEqual(190);
     await assertNoMobileOverflow(page, "mobile duel");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_08_duel.png") });
 

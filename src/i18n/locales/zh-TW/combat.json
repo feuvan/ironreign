@@ -65,7 +65,7 @@
     "knockbackParapetFallLog": "{{name}}被震退跌落女牆，墜落必殺！",
     "fallbackPlayer": "少俠",
     "fallbackVip": "護鏢要客",
-    "fallbackEnemy": "江湖勁敵",
+    "fallbackEnemy": "切磋對手",
     "guardNightRaid": "府邸巡夜護衛",
     "guardEscort": "劫鏢嘍囉頭目",
     "fallbackSelf": "己方",
@@ -120,10 +120,20 @@
     "fateGenericWin": "此戰大獲全勝，揚威九州。",
     "outcomeDrawSummary": "雙方力竭收兵，暫且罷戰。",
     "outcomeLoseFallback": "不敵敗陣，負傷退走。",
-    "fallbackEnemy": "切磋對手",
     "sparWinLearned": "{{player}}與{{enemy}}點到為止，技高一籌獲勝！雙方抱拳印證武學，武藝心得 +{{xp}}，更從中領悟「{{card}}」！",
     "sparWin": "{{player}}與{{enemy}}切磋得勝、點到為止，雙方抱拳稱善，武藝心得 +{{xp}}！",
-    "sparLose": "{{player}}在切磋中惜敗於{{enemy}}，對方收招點撥破綻，未傷筋骨反倒獲益匪淺（武藝心得 +{{xp}}）！"
+    "sparLose": "{{player}}在切磋中惜敗於{{enemy}}，對方收招點撥破綻，未傷筋骨反倒獲益匪淺（武藝心得 +{{xp}}）！",
+    "san9": {
+      "finisherHeal": "{{actor}}催動絕學【{{skill}}】，調息回血 +{{heal}}！",
+      "finisherHit": "{{actor}}施展必殺絕學【{{skill}}】重創{{target}}，造成 {{damage}} 點傷害！",
+      "guardBreakHit": "{{actor}}奇招突襲識破防線，擊中{{target}}造成 {{damage}} 點傷害並削弱其鬥志！",
+      "strikeHit": "{{actor}}以【{{policy}}】之策搶攻{{target}}，造成 {{damage}} 點傷害！",
+      "parryCounterHit": "{{actor}}沉著卸力順勢反擊，震傷{{target}} {{damage}} 點氣血！",
+      "enemyDown": "{{actor}}一擊定鼎，將{{target}}挑落馬下！",
+      "playerDown": "{{actor}}乘勢猛攻，{{target}}力竭退陣！",
+      "nextChallenger": "{{defeated}}敗退！{{next}}縱身躍入戰團接戰！",
+      "boutSummary": "第 {{bout}} 合：己方【{{playerPolicy}}】對敵【{{enemyPolicy}}】（造成 {{playerDmg}} 傷 / 承受 {{enemyDmg}} 傷）"
+    }
   },
   "battleSim": {
     "tileOccupied": "目標格位已有部隊駐守。",
@@ -206,7 +216,7 @@
     "fallbackPlayerCommander": "己方主將",
     "fallbackEnemyCommander": "敵軍主將",
     "duelChallengeLog": "陣前叫陣！{{challenger}}拍馬出陣，單挑敵帥{{target}}！",
-    "duelChallengeMsg": "{{challenger}}與{{target}}切入 7×5 單挑決勝！",
+    "duelChallengeMsg": "{{challenger}}與{{target}}拍馬入陣，展開一騎討決勝！",
     "noPendingBattleSync": "未找到掛起的大軍戰局，無法同步單挑結果。",
     "duelDrawFallback": "雙方鳴金收兵。",
     "syncExecuteMsg": "陣前斬殺敵帥！敵軍全軍魂飛魄散，士氣驟降 45！",
@@ -231,7 +241,7 @@
       "duel": {
         "title": "生死相搏 · 一對一決鬥",
         "badge": "決鬥",
-        "goal": "擊倒對手即可獲勝；藉懸崖女牆擊退可一擊制勝。"
+        "goal": "擇定交鋒方針、積蓄鬥志施展絕學必殺，十合之內擊敗強敵。"
       },
       "spar": {
         "title": "演武切磋 · 點到為止",
@@ -241,17 +251,17 @@
       "brawl": {
         "title": "群雄混戰 · 客棧廳堂交鋒",
         "badge": "群鬥",
-        "goal": "善用桌案掩體、承重梁柱與火盆，擊潰全部敵手。"
+        "goal": "車輪連戰擊潰來犯眾敵，善用固守反擊與絕學清場。"
       },
       "escort_vip": {
         "title": "護鏢突圍 · 絕境護送",
         "badge": "護鏢",
-        "goal": "護送「要客」抵達右側綠色突圍口，或殲滅全部攔路之敵。"
+        "goal": "護持要客衝殺攔路強敵，逐一擊潰敵將突圍。"
       },
       "night_raid": {
         "title": "王府夜襲 · 潛行斬首",
         "badge": "夜襲",
-        "goal": "伏擊目標並退回左側撤離點，或肅清護衛；慎防警戒值爆表召來援兵！"
+        "goal": "趁夜搶佔先手高鬥志，以奇招與必殺速戰速決！"
       }
     },
     "stances": {
@@ -269,7 +279,7 @@
       }
     },
     "header": {
-      "gridBadge": "7×5 {{badge}}",
+      "gridBadge": "一騎討 · {{badge}}",
       "turnBadge": "第 {{turn}} 回合",
       "alertGauge": "警戒 {{level}}/{{threshold}}",
       "reinforcements": "援軍×{{count}}"
@@ -436,6 +446,56 @@
       "legendRed": "紅框：招式射程內可擊目標",
       "legendGold": "金框：可掀桌案 / 可擊梁柱火盆",
       "hotkeys": "快捷鍵：Q/W/E 三勢 · 1–8 選牌/再按直擊 · Space 結束回合"
+    },
+    "policies": {
+      "aggressive": {
+        "short": "猛攻",
+        "desc": "重視攻擊 · 克奇招"
+      },
+      "defensive": {
+        "short": "固守",
+        "desc": "重視防禦 · 反擊猛攻"
+      },
+      "focus": {
+        "short": "蓄勢",
+        "desc": "重視必殺 · 鬥志+36"
+      },
+      "feint": {
+        "short": "奇招",
+        "desc": "破防打斷 · 克固守蓄勢"
+      }
+    },
+    "san9": {
+      "boutBadge": "第 {{bout}}/{{max}} 合",
+      "waveBadge": "車輪連戰 {{done}}/{{total}}",
+      "statBrief": "武 {{martial}} · 武藝 {{art}}階",
+      "spiritLabel": "鬥志 {{val}}%",
+      "readyTag": "屏息對峙",
+      "advantage": {
+        "player": "己方占優",
+        "enemy": "敵勢占優",
+        "even": "勢均力敵"
+      },
+      "policySectionTitle": "一騎討方針（快捷鍵 1–4）",
+      "policyHint": "猛攻克奇招 · 固守反猛攻 · 奇招破固守與蓄勢",
+      "finisherSectionTitle": "絕學必殺（蓄滿鬥志即可釋放）",
+      "spiritCost": "鬥志 {{cost}}",
+      "finisherQueued": "已蓄勢 · 下合發動！",
+      "finisherHealTag": "運功療傷 · 回覆氣血",
+      "finisherDmgTag": "必殺威力 {{dmg}}",
+      "autoStartBtn": "自動連戰",
+      "autoStopBtn": "暫停連戰",
+      "skipBtn": "一瞬決勝",
+      "nextBoutBtn": "出招交鋒",
+      "unleashBoutBtn": "發動絕學交鋒",
+      "critTag": "暴擊 ",
+      "counterTag": "卸力反擊",
+      "guardBreakTag": "奇招破防",
+      "healTag": "調息回血",
+      "sparWinPrompt": "點到為止、技高一籌！收劍抱拳即可結算武藝心得。",
+      "sparConcludeBtn": "收劍印證",
+      "guideTitle": "三國志9 式一騎討指南：",
+      "guideBody": "無需走格！每合擇定「猛攻 / 固守 / 蓄勢 / 奇招」四大方針，點擊「出招交鋒」（或開「自動連戰」即時切招）；鬥志蓄滿後點亮下方已學絕學，即可觸發全螢幕書法必殺特寫！"
     }
   },
   "battleView": {
@@ -535,7 +595,7 @@
       "ladder": "架設雲梯",
       "openGate": "夜登斬關",
       "fire": "順風火攻",
-      "duelCutIn": "陣前叫陣 (7×5)",
+      "duelCutIn": "陣前單挑 (一騎討)",
       "advisor": "軍師沙盤推演",
       "endTurn": "結束回合"
     },
@@ -565,7 +625,7 @@
       "step2Title": "2. 行軍走位與揮兵接戰",
       "step2Desc": "「行軍移陣」下點擊藍框格行軍；敵軍在射程內可直接點紅框敵軍進攻（懸停可看預計殺傷與克制）。",
       "step3Title": "3. 攻城器具、順風火攻與單挑",
-      "step3Desc": "刀盾可「衝車撞門」、長槍可「架設雲梯」、死士可「夜登斬關」內開城門；「順風火攻」借風向連燒；「陣前叫陣」切入 7×5 單挑挫敵士氣。",
+      "step3Desc": "刀盾可「衝車撞門」、長槍可「架設雲梯」、死士可「夜登斬關」內開城門；「順風火攻」借風向連燒；「陣前單挑」切入一騎討挫敵士氣。",
       "step4Title": "4. 結束回合或軍師自動決勝",
       "step4Desc": "部隊調遣完畢後點「結束回合」（Space）進入敵軍行動；也可隨時點「軍師沙盤推演」查看勝率並一鍵自動決勝。",
       "legendBlue": "藍框：本回合可行軍格",

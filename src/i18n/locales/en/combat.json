@@ -65,7 +65,7 @@
     "knockbackParapetFallLog": "{{name}} is hurled over the parapet—an instant fatal plunge!",
     "fallbackPlayer": "Young Hero",
     "fallbackVip": "Escort VIP",
-    "fallbackEnemy": "Jianghu Rival",
+    "fallbackEnemy": "Sparring Partner",
     "guardNightRaid": "Manor Night-Watch Guard",
     "guardEscort": "Bandit Raider Captain",
     "fallbackSelf": "Our Side",
@@ -120,10 +120,20 @@
     "fateGenericWin": "A resounding victory that echoes across the Nine Provinces.",
     "outcomeDrawSummary": "Both sides withdraw exhausted, calling a temporary truce.",
     "outcomeLoseFallback": "Outmatched and wounded, you are forced to retreat.",
-    "fallbackEnemy": "Sparring Partner",
     "sparWinLearned": "{{player}} bests {{enemy}} in a clean point-to-stop spar! Both bow in respect (+{{xp}} Combat XP, and you grasp '{{card}}'!).",
     "sparWin": "{{player}} prevails over {{enemy}} in a friendly spar! Both sheathe their blades in camaraderie (+{{xp}} Combat XP).",
-    "sparLose": "{{player}} yields to {{enemy}} in a friendly spar. Your partner stays their blade and points out openings—leaving no scars and granting +{{xp}} Combat XP!"
+    "sparLose": "{{player}} yields to {{enemy}} in a friendly spar. Your partner stays their blade and points out openings—leaving no scars and granting +{{xp}} Combat XP!",
+    "san9": {
+      "finisherHeal": "{{actor}} channels Secret Art [{{skill}}], restoring +{{heal}} HP!",
+      "finisherHit": "{{actor}} unleashes Finisher [{{skill}}] on {{target}} for {{damage}} damage!",
+      "guardBreakHit": "{{actor}} feints past the guard, hitting {{target}} for {{damage}} and draining Spirit!",
+      "strikeHit": "{{actor}} presses with [{{policy}}], striking {{target}} for {{damage}} damage!",
+      "parryCounterHit": "{{actor}} parries and ripostes {{target}} for {{damage}} counter damage!",
+      "enemyDown": "{{actor}} strikes decisively and defeats {{target}}!",
+      "playerDown": "{{actor}} overwhelms {{target}} in the clash!",
+      "nextChallenger": "{{defeated}} falls! {{next}} leaps into the duel!",
+      "boutSummary": "Bout {{bout}}: [{{playerPolicy}}] vs [{{enemyPolicy}}] (Dealt {{playerDmg}} / Took {{enemyDmg}})"
+    }
   },
   "battleSim": {
     "tileOccupied": "Target tile is already occupied by a unit.",
@@ -206,7 +216,7 @@
     "fallbackPlayerCommander": "Allied Commander",
     "fallbackEnemyCommander": "Enemy Commander",
     "duelChallengeLog": "Challenge before the lines! {{challenger}} rides forth to duel enemy commander {{target}}!",
-    "duelChallengeMsg": "{{challenger}} and {{target}} clash in a 7×5 commander duel!",
+    "duelChallengeMsg": "{{challenger}} and {{target}} clash in a front-line personal duel!",
     "noPendingBattleSync": "No suspended battlefield found to sync duel results.",
     "duelDrawFallback": "Both commanders sound the retreat.",
     "syncExecuteMsg": "Enemy commander slain before the lines! Panic sweeps their army—Morale -45!",
@@ -231,7 +241,7 @@
       "duel": {
         "title": "Fight to the Finish · 1v1 Duel",
         "badge": "Duel",
-        "goal": "Defeat your opponent to win; knock them off a cliff or parapet for an instant KO."
+        "goal": "Choose your clash directive, build Spirit, and unleash martial Finishers within 10 bouts."
       },
       "spar": {
         "title": "Friendly Spar · Point-to-Stop",
@@ -241,17 +251,17 @@
       "brawl": {
         "title": "Tavern Brawl · Hallway Skirmish",
         "badge": "Brawl",
-        "goal": "Use table cover, load-bearing pillars, and braziers to rout every foe."
+        "goal": "Defeat every challenger in a rapid gauntlet duel."
       },
       "escort_vip": {
         "title": "Escort Breakout · Desperate Defense",
         "badge": "Escort",
-        "goal": "Escort the VIP to the green extraction zone on the right, or eliminate all ambushers."
+        "goal": "Cut down every ambusher standing in the VIP convoy's path."
       },
       "night_raid": {
         "title": "Manor Night Raid · Stealth Strike",
         "badge": "Night Raid",
-        "goal": "Eliminate the target and reach the left exit—or clear all guards. Watch the Alert gauge lest reinforcements arrive!"
+        "goal": "Strike from the shadows with bonus opening Spirit and finish swiftly!"
       }
     },
     "stances": {
@@ -269,7 +279,7 @@
       }
     },
     "header": {
-      "gridBadge": "7×5 {{badge}}",
+      "gridBadge": "Duel · {{badge}}",
       "turnBadge": "Turn {{turn}}",
       "alertGauge": "Alert {{level}}/{{threshold}}",
       "reinforcements": "Reinforcements ×{{count}}"
@@ -436,6 +446,56 @@
       "legendRed": "Red tiles: Targetable foes in range",
       "legendGold": "Gold tiles: Interactive tables, pillars & braziers",
       "hotkeys": "Hotkeys: Q/W/E Stances · 1–8 Cards (press twice to quick-strike) · Space End Turn"
+    },
+    "policies": {
+      "aggressive": {
+        "short": "Assault",
+        "desc": "Heavy offense · beats Feint"
+      },
+      "defensive": {
+        "short": "Guard",
+        "desc": "Parry counter · beats Assault"
+      },
+      "focus": {
+        "short": "Focus",
+        "desc": "Charge Spirit +36 fast"
+      },
+      "feint": {
+        "short": "Feint",
+        "desc": "Guard break · disrupts Focus"
+      }
+    },
+    "san9": {
+      "boutBadge": "Bout {{bout}}/{{max}}",
+      "waveBadge": "Gauntlet {{done}}/{{total}}",
+      "statBrief": "MAR {{martial}} · Art Lv.{{art}}",
+      "spiritLabel": "Spirit {{val}}%",
+      "readyTag": "Face-Off",
+      "advantage": {
+        "player": "Advantage",
+        "enemy": "Pressured",
+        "even": "Even Clash"
+      },
+      "policySectionTitle": "Duel Directive (Keys 1–4)",
+      "policyHint": "Assault > Feint · Guard counters Assault · Feint breaks Guard/Focus",
+      "finisherSectionTitle": "Learned Finishers (Spend Spirit)",
+      "spiritCost": "Spirit {{cost}}",
+      "finisherQueued": "Armed · Next Bout!",
+      "finisherHealTag": "Inner Recovery · Heal HP",
+      "finisherDmgTag": "Power {{dmg}}",
+      "autoStartBtn": "Auto Clash",
+      "autoStopBtn": "Pause Auto",
+      "skipBtn": "Instant Resolve",
+      "nextBoutBtn": "Clash Bout",
+      "unleashBoutBtn": "Unleash Finisher!",
+      "critTag": "CRIT ",
+      "counterTag": "PARRY COUNTER",
+      "guardBreakTag": "GUARD BREAK",
+      "healTag": "RECOVER",
+      "sparWinPrompt": "A crisp victory in friendly sparring! Sheathe your blade to claim Martial XP.",
+      "sparConcludeBtn": "Conclude Spar",
+      "guideTitle": "RTK9-Style Duel Guide:",
+      "guideBody": "No grid walking! Choose Assault, Guard, Focus, or Feint each bout (or toggle Auto Clash and switch live). Build Spirit to unleash learned martial Finishers with ink-brush cut-ins!"
     }
   },
   "battleView": {
@@ -535,7 +595,7 @@
       "ladder": "Deploy Ladder",
       "openGate": "Unbar Gate",
       "fire": "Fire Attack",
-      "duelCutIn": "Duel Challenge (7×5)",
+      "duelCutIn": "Commander Duel",
       "advisor": "Advisor Forecast",
       "endTurn": "End Turn"
     },
@@ -565,7 +625,7 @@
       "step2Title": "2. March & Engage on the Grid",
       "step2Desc": "Click blue tiles to march. Enemies in range highlight red—click them directly to strike (hover for casualty and counter forecasts).",
       "step3Title": "3. Siegecraft, Wind-Fire & Commander Duels",
-      "step3Desc": "Use Sword-Shields to Ram Gates, Halberds for Siege Ladders, or Death Squads to unbar gates from inside. Fire Attacks spread downwind; Duel Challenge cuts into a 7×5 clash!",
+      "step3Desc": "Use Sword-Shields to Ram Gates, Halberds for Siege Ladders, or Death Squads to unbar gates from inside. Fire Attacks spread downwind; Commander Duel cuts into a front-line clash!",
       "step4Title": "4. End Turn or Advisor Auto-Resolve",
       "step4Desc": "Press End Turn (Space) once orders are complete—or open Advisor Forecast anytime to preview odds and auto-resolve.",
       "legendBlue": "Blue tiles: Reachable march range",

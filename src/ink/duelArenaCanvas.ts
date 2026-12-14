@@ -1,0 +1,631 @@
+// Romance of the Three Kingdoms IX (三国志9) style side-by-side ink-wash duel arena renderer.
+// Pure presentation-layer Canvas2D renderer — reads state from src/sim/duel.ts without mutating sim.
+
+import type { DuelBoutExchange, DuelMode, DuelPolicy } from "../sim/duel";
+import { getSceneArt } from "./artAssets";
+
+export interface San9Spark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  size: number;
+}
+
+export interface San9SlashArc {
+  cx: number;
+  cy: number;
+  angle: number;
+  radius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  heavy: boolean;
+}
+
+export interface San9PopupText {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  subtext?: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  scale: number;
+}
+
+export interface San9ArenaAnimState {
+  playerLunge: number; // 0..1 forward lunge
+  enemyLunge: number;  // 0..1 forward lunge
+  playerRecoil: number; // 0..1 hit knockback
+  enemyRecoil: number;  // 0..1 hit knockback
+  playerFlash: number;  // 0..1 hit flash
+  enemyFlash: number;   // 0..1 hit flash
+  shake: number;        // pixels of camera shake
+  finisherBanner: {
+    actor: "player" | "enemy";
+    skillName: string;
+    life: number;
+    maxLife: number;
+  } | null;
+  sparks: San9Spark[];
+  slashes: San9SlashArc[];
+  popups: San9PopupText[];
+}
+
+export function createSan9ArenaAnimState(): San9ArenaAnimState {
+  return {
+    playerLunge: 0,
+    enemyLunge: 0,
+    playerRecoil: 0,
+    enemyRecoil: 0,
+    playerFlash: 0,
+    enemyFlash: 0,
+    shake: 0,
+    finisherBanner: null,
+    sparks: [],
+    slashes: [],
+    popups: [],
+  };
+}
+
+export function triggerSan9ExchangeVfx(
+  anim: San9ArenaAnimState,
+  ex: DuelBoutExchange,
+  width: number,
+  height: number,
+  labels: {
+    critPrefix: string;
+    counterTag: string;
+    guardBreakTag: string;
+    healTag: string;
+  }
+): void {
+  const cy = height * 0.54;
+  const cx = width * 0.5;
+  const leftX = width * 0.28;
+  const rightX = width * 0.72;
+
+  if (ex.kind === "heal") {
+    anim.popups.push({
+      x: ex.actor === "player" ? leftX : rightX,
+      y: cy - 42,
+      vy: -28,
+      text: `+${ex.heal ?? 0}`,
+      subtext: ex.skillName ?? labels.healTag,
+      color: "#5eead4",
+      life: 0,
+      maxLife: 1.15,
+      scale: 1.15,
+    });
+    for (let i = 0; i < 16; i += 1) {
+      const a = (Math.PI * 2 * i) / 16;
+      anim.sparks.push({
+        x: ex.actor === "player" ? leftX : rightX,
+        y: cy,
+        vx: Math.cos(a) * (40 + (i % 4) * 18),
+        vy: Math.sin(a) * (40 + (i % 3) * 16) - 25,
+        life: 0,
+        maxLife: 0.65,
+        color: i % 2 === 0 ? "#6ee7b7" : "#f4d388",
+        size: 3.5,
+      });
+    }
+    return;
+  }
+
+  if (ex.kind === "ko") {
+    anim.shake = 12;
+    return;
+  }
+
+  const isPlayerActor = ex.actor === "player";
+  if (isPlayerActor) {
+    anim.playerLunge = 1;
+    anim.enemyRecoil = ex.kind === "finisher" ? 1 : 0.72;
+    anim.enemyFlash = 1;
+  } else {
+    anim.enemyLunge = 1;
+    anim.playerRecoil = ex.kind === "finisher" ? 1 : 0.72;
+    anim.playerFlash = 1;
+  }
+
+  const isHeavy = ex.kind === "finisher" || Boolean(ex.crit) || ex.kind === "guard_break";
+  anim.shake = ex.kind === "finisher" ? 11 : isHeavy ? 7 : 4;
+
+  const hitX = isPlayerActor ? cx + width * 0.14 : cx - width * 0.14;
+  const slashColor =
+    ex.kind === "finisher"
+      ? "#f6c963"
+      : ex.kind === "counter"
+      ? "#7dd3fc"
+      : ex.kind === "guard_break"
+      ? "#c084fc"
+      : isPlayerActor
+      ? "#f5e6c4"
+      : "#f87171";
+
+  anim.slashes.push({
+    cx: hitX,
+    cy: cy - 8,
+    angle: isPlayerActor ? -0.55 : Math.PI + 0.55,
+    radius: ex.kind === "finisher" ? 96 : 66,
+    color: slashColor,
+    life: 0,
+    maxLife: ex.kind === "finisher" ? 0.52 : 0.36,
+    heavy: isHeavy,
+  });
+  if (isHeavy) {
+    anim.slashes.push({
+      cx: hitX,
+      cy: cy + 6,
+      angle: isPlayerActor ? 0.45 : Math.PI - 0.45,
+      radius: ex.kind === "finisher" ? 84 : 52,
+      color: "#c2352c",
+      life: 0,
+      maxLife: 0.42,
+      heavy: true,
+    });
+  }
+
+  const sparkCount = ex.kind === "finisher" ? 28 : isHeavy ? 18 : 12;
+  for (let i = 0; i < sparkCount; i += 1) {
+    const spread = ((i / sparkCount) - 0.5) * Math.PI * 1.4;
+    const baseDir = isPlayerActor ? 0 : Math.PI;
+    const speed = (ex.kind === "finisher" ? 190 : 125) + (i % 5) * 32;
+    anim.sparks.push({
+      x: cx + (isPlayerActor ? 22 : -22),
+      y: cy - 8 + ((i % 3) - 1) * 14,
+      vx: Math.cos(baseDir + spread) * speed,
+      vy: Math.sin(baseDir + spread) * speed - 35,
+      life: 0,
+      maxLife: 0.38 + (i % 4) * 0.08,
+      color:
+        i % 3 === 0 ? "#fde68a" : i % 3 === 1 ? "#ef4444" : "#f8fafc",
+      size: ex.kind === "finisher" ? 4 : 2.8,
+    });
+  }
+
+  const subtext =
+    ex.kind === "finisher"
+      ? ex.skillName
+      : ex.kind === "counter"
+      ? labels.counterTag
+      : ex.kind === "guard_break"
+      ? labels.guardBreakTag
+      : undefined;
+
+  anim.popups.push({
+    x: isPlayerActor ? rightX - 18 : leftX + 18,
+    y: cy - 48,
+    vy: -36,
+    text: ex.crit ? `${labels.critPrefix}-${ex.damage}` : `-${ex.damage}`,
+    subtext,
+    color: ex.kind === "finisher" ? "#fde047" : ex.crit ? "#fb923c" : "#fca5a5",
+    life: 0,
+    maxLife: 1.05,
+    scale: ex.kind === "finisher" ? 1.38 : ex.crit ? 1.2 : 1.0,
+  });
+
+  if (ex.kind === "finisher" && ex.skillName) {
+    anim.finisherBanner = {
+      actor: ex.actor,
+      skillName: ex.skillName,
+      life: 0,
+      maxLife: 0.95,
+    };
+  }
+}
+
+export function stepSan9ArenaAnim(anim: San9ArenaAnimState, dtSec: number): void {
+  const dt = Math.min(0.05, Math.max(0.001, dtSec));
+  const decay = (v: number, rate: number) => Math.max(0, v - dt * rate);
+
+  anim.playerLunge = decay(anim.playerLunge, 4.2);
+  anim.enemyLunge = decay(anim.enemyLunge, 4.2);
+  anim.playerRecoil = decay(anim.playerRecoil, 3.6);
+  anim.enemyRecoil = decay(anim.enemyRecoil, 3.6);
+  anim.playerFlash = decay(anim.playerFlash, 4.5);
+  anim.enemyFlash = decay(anim.enemyFlash, 4.5);
+  anim.shake = decay(anim.shake, 28);
+
+  if (anim.finisherBanner) {
+    anim.finisherBanner.life += dt;
+    if (anim.finisherBanner.life >= anim.finisherBanner.maxLife) {
+      anim.finisherBanner = null;
+    }
+  }
+
+  for (let i = anim.sparks.length - 1; i >= 0; i -= 1) {
+    const s = anim.sparks[i]!;
+    s.life += dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.vy += 260 * dt;
+    if (s.life >= s.maxLife) anim.sparks.splice(i, 1);
+  }
+
+  for (let i = anim.slashes.length - 1; i >= 0; i -= 1) {
+    const sl = anim.slashes[i]!;
+    sl.life += dt;
+    if (sl.life >= sl.maxLife) anim.slashes.splice(i, 1);
+  }
+
+  for (let i = anim.popups.length - 1; i >= 0; i -= 1) {
+    const p = anim.popups[i]!;
+    p.life += dt;
+    p.y += p.vy * dt;
+    p.vy *= 0.96;
+    if (p.life >= p.maxLife) anim.popups.splice(i, 1);
+  }
+}
+
+const POLICY_AURA: Record<DuelPolicy, string> = {
+  aggressive: "#d94b3d",
+  defensive: "#3b9b7d",
+  focus: "#e5b84b",
+  feint: "#a77cf0",
+};
+
+export interface RenderSan9ArenaOptions {
+  width: number;
+  height: number;
+  timeSec: number;
+  mode: DuelMode;
+  isBattleCutIn: boolean;
+  playerName: string;
+  enemyName: string;
+  playerPolicy: DuelPolicy;
+  enemyPolicy: DuelPolicy;
+  playerPolicyLabel: string;
+  enemyPolicyLabel: string;
+  playerImg: HTMLImageElement | null;
+  enemyImg: HTMLImageElement | null;
+  momentum: number; // -100..+100
+  bout: number;
+  anim: San9ArenaAnimState;
+}
+
+function drawPortraitMedallion(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  img: HTMLImageElement | null,
+  name: string,
+  auraColor: string,
+  facingRight: boolean,
+  flash: number,
+  policyLabel: string,
+  timeSec: number
+): void {
+  ctx.save();
+  // Outer pulsing aura
+  const pulse = 0.85 + Math.sin(timeSec * 3.4) * 0.15;
+  const grad = ctx.createRadialGradient(x, y, r * 0.72, x, y, r * 1.42);
+  grad.addColorStop(0, `${auraColor}66`);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.42 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dynamic ink-brush weapon arc extending toward center
+  ctx.save();
+  ctx.strokeStyle = auraColor;
+  ctx.lineWidth = 4;
+  ctx.globalAlpha = 0.75;
+  ctx.beginPath();
+  if (facingRight) {
+    ctx.arc(x + r * 0.25, y, r * 1.12, -0.75, 0.75);
+  } else {
+    ctx.arc(x - r * 0.25, y, r * 1.12, Math.PI - 0.75, Math.PI + 0.75);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Portrait circle clip
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = "#1c1713";
+  ctx.fill();
+  ctx.clip();
+
+  if (img && img.complete && img.naturalWidth > 0) {
+    const scale = Math.max((r * 2) / img.naturalWidth, (r * 2) / img.naturalHeight);
+    const dw = img.naturalWidth * scale;
+    const dh = img.naturalHeight * scale;
+    ctx.drawImage(img, x - dw / 2, y - dh / 2, dw, dh);
+  } else {
+    ctx.fillStyle = "#f2e5cf";
+    ctx.font = `700 ${Math.round(r * 0.65)}px "Noto Serif SC", "Noto Serif TC", serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(name.slice(0, 1), x, y);
+  }
+
+  if (flash > 0.02) {
+    ctx.fillStyle = `rgba(255, 224, 185, ${flash * 0.65})`;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.restore();
+
+  // Double gold & obsidian frame
+  ctx.strokeStyle = "#d9b773";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = auraColor;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(x, y, r + 4.5, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Policy seal badge below portrait
+  const badgeW = Math.max(66, policyLabel.length * 14 + 22);
+  const badgeH = 22;
+  const bx = x - badgeW / 2;
+  const by = y + r + 10;
+  ctx.fillStyle = "rgba(18, 14, 11, 0.86)";
+  ctx.strokeStyle = auraColor;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, badgeW, badgeH, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#f5ead6";
+  ctx.font = '700 11.5px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(policyLabel, x, by + badgeH / 2 + 0.5);
+
+  ctx.restore();
+}
+
+export function renderSan9DuelArena(
+  ctx: CanvasRenderingContext2D,
+  opts: RenderSan9ArenaOptions
+): void {
+  const { width, height, timeSec, anim, momentum } = opts;
+  ctx.save();
+  ctx.clearRect(0, 0, width, height);
+
+  // Camera shake offset
+  if (anim.shake > 0.2) {
+    const sx = Math.sin(timeSec * 85) * anim.shake;
+    const sy = Math.cos(timeSec * 72) * anim.shake * 0.55;
+    ctx.translate(sx, sy);
+  }
+
+  // 1. Backdrop painted arena art
+  const bg = getSceneArt(opts.isBattleCutIn ? "battle_field" : "duel_arena");
+  if (bg && bg.complete && bg.naturalWidth > 0) {
+    const scale = Math.max(width / bg.naturalWidth, height / bg.naturalHeight);
+    const dw = bg.naturalWidth * scale;
+    const dh = bg.naturalHeight * scale;
+    ctx.drawImage(bg, (width - dw) / 2, (height - dh) / 2, dw, dh);
+  } else {
+    const fallback = ctx.createLinearGradient(0, 0, 0, height);
+    fallback.addColorStop(0, "#231d18");
+    fallback.addColorStop(1, "#3b3025");
+    ctx.fillStyle = fallback;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  // Atmospheric ink vignette & mode tint
+  const veil = ctx.createLinearGradient(0, 0, 0, height);
+  if (opts.mode === "night_raid") {
+    veil.addColorStop(0, "rgba(10, 14, 28, 0.72)");
+    veil.addColorStop(0.55, "rgba(14, 18, 34, 0.42)");
+    veil.addColorStop(1, "rgba(8, 10, 20, 0.85)");
+  } else if (opts.isBattleCutIn) {
+    veil.addColorStop(0, "rgba(28, 14, 10, 0.62)");
+    veil.addColorStop(0.55, "rgba(24, 16, 12, 0.34)");
+    veil.addColorStop(1, "rgba(18, 12, 10, 0.82)");
+  } else {
+    veil.addColorStop(0, "rgba(20, 16, 12, 0.56)");
+    veil.addColorStop(0.55, "rgba(24, 19, 14, 0.28)");
+    veil.addColorStop(1, "rgba(16, 12, 9, 0.78)");
+  }
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, width, height);
+
+  // 2. Ground duel floor horizon & Momentum Tug-of-War Ink Ribbon
+  const floorY = height * 0.84;
+  ctx.strokeStyle = "rgba(214, 178, 104, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(28, floorY);
+  ctx.lineTo(width - 28, floorY);
+  ctx.stroke();
+
+  const barW = Math.min(340, width * 0.56);
+  const barX = (width - barW) / 2;
+  const barY = floorY + 9;
+  const ratio = (momentum + 100) / 200; // 0..1
+  ctx.fillStyle = "rgba(18, 14, 11, 0.78)";
+  ctx.fillRect(barX, barY, barW, 6);
+  ctx.fillStyle = "#d99b38";
+  ctx.fillRect(barX, barY, barW * ratio, 6);
+  ctx.fillStyle = "#b93832";
+  ctx.fillRect(barX + barW * ratio, barY, barW * (1 - ratio), 6);
+  // Center clash marker
+  const markerX = barX + barW * ratio;
+  ctx.fillStyle = "#fff5db";
+  ctx.beginPath();
+  ctx.arc(markerX, barY + 3, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. Drifting ambient ink-ash particles
+  ctx.fillStyle = opts.mode === "night_raid" ? "rgba(180,210,255,0.28)" : "rgba(242,208,136,0.24)";
+  for (let i = 0; i < 14; i += 1) {
+    const px = ((i * 97 + timeSec * (14 + (i % 4) * 5)) % (width + 40)) - 20;
+    const py = ((i * 53 + Math.sin(timeSec + i) * 18) % (height * 0.78)) + 16;
+    ctx.beginPath();
+    ctx.arc(px, py, 1.3 + (i % 2) * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. Center crossed swords subtle emblem
+  const centerX = width * 0.5;
+  const centerY = height * 0.46;
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  ctx.strokeStyle = "rgba(229, 188, 110, 0.22)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-22, -22);
+  ctx.lineTo(22, 22);
+  ctx.moveTo(22, -22);
+  ctx.lineTo(-22, 22);
+  ctx.stroke();
+  ctx.restore();
+
+  // 5. Left & Right Warrior Medallions with lunge / recoil kinematics
+  const radius = Math.max(36, Math.min(58, Math.min(width * 0.105, height * 0.24)));
+  const shift = (momentum / 100) * Math.min(28, width * 0.04);
+  const idleBob = Math.sin(timeSec * 2.6) * 2.5;
+  const dashDist = Math.min(110, width * 0.19);
+
+  const leftX =
+    width * 0.25 +
+    shift +
+    Math.sin(anim.playerLunge * Math.PI) * dashDist -
+    Math.sin(anim.playerRecoil * Math.PI) * 24;
+  const rightX =
+    width * 0.75 +
+    shift -
+    Math.sin(anim.enemyLunge * Math.PI) * dashDist +
+    Math.sin(anim.enemyRecoil * Math.PI) * 24;
+  const leftY = height * 0.46 + idleBob;
+  const rightY = height * 0.46 - idleBob;
+
+  drawPortraitMedallion(
+    ctx,
+    leftX,
+    leftY,
+    radius,
+    opts.playerImg,
+    opts.playerName,
+    POLICY_AURA[opts.playerPolicy],
+    true,
+    anim.playerFlash,
+    opts.playerPolicyLabel,
+    timeSec
+  );
+
+  drawPortraitMedallion(
+    ctx,
+    rightX,
+    rightY,
+    radius,
+    opts.enemyImg,
+    opts.enemyName,
+    POLICY_AURA[opts.enemyPolicy],
+    false,
+    anim.enemyFlash,
+    opts.enemyPolicyLabel,
+    timeSec + 1.2
+  );
+
+  // 6. Calligraphic blade slash arcs
+  for (const sl of anim.slashes) {
+    const tNorm = sl.life / sl.maxLife;
+    const alpha = Math.max(0, 1 - tNorm);
+    ctx.save();
+    ctx.translate(sl.cx, sl.cy);
+    ctx.rotate(sl.angle);
+    ctx.strokeStyle = sl.color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = sl.heavy ? 8 * (1 - tNorm * 0.5) : 5 * (1 - tNorm * 0.5);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(0, 0, sl.radius * (0.75 + tNorm * 0.35), -0.95, 0.95);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 7. Metallic sparks & ink droplets
+  for (const s of anim.sparks) {
+    const alpha = Math.max(0, 1 - s.life / s.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size * alpha + 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 8. Dramatic Finisher Calligraphy Cut-In Banner
+  if (anim.finisherBanner) {
+    const b = anim.finisherBanner;
+    const p = b.life / b.maxLife;
+    const alpha = p < 0.15 ? p / 0.15 : p > 0.78 ? (1 - p) / 0.22 : 1;
+    const bandH = 44;
+    const bandY = height * 0.14;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    const grad = ctx.createLinearGradient(0, bandY, width, bandY);
+    if (b.actor === "player") {
+      grad.addColorStop(0, "rgba(138, 28, 22, 0.92)");
+      grad.addColorStop(0.5, "rgba(180, 44, 34, 0.95)");
+      grad.addColorStop(1, "rgba(24, 16, 12, 0)");
+    } else {
+      grad.addColorStop(0, "rgba(24, 16, 12, 0)");
+      grad.addColorStop(0.5, "rgba(92, 24, 24, 0.95)");
+      grad.addColorStop(1, "rgba(138, 28, 22, 0.92)");
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, bandY, width, bandH);
+    ctx.strokeStyle = "rgba(244, 207, 122, 0.85)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, bandY);
+    ctx.lineTo(width, bandY);
+    ctx.moveTo(0, bandY + bandH);
+    ctx.lineTo(width, bandY + bandH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff4d2";
+    ctx.font = '900 21px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0,0,0,0.85)";
+    ctx.shadowBlur = 6;
+    ctx.fillText(`【${b.skillName}】`, width * 0.5, bandY + bandH / 2 + 1);
+    ctx.restore();
+  }
+
+  // 9. Floating damage / parry / heal callout numbers
+  for (const pop of anim.popups) {
+    const tNorm = pop.life / pop.maxLife;
+    const alpha = tNorm > 0.7 ? (1 - tNorm) / 0.3 : 1;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0,0,0,0.92)";
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = pop.color;
+    ctx.font = `900 ${Math.round(22 * pop.scale)}px "Noto Serif SC", "Noto Serif TC", serif`;
+    ctx.fillText(pop.text, pop.x, pop.y);
+    if (pop.subtext) {
+      ctx.fillStyle = "#f5e8cc";
+      ctx.font = '700 12px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+      ctx.fillText(pop.subtext, pop.x, pop.y - 20);
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+}

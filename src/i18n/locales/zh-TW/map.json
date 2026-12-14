@@ -96,7 +96,7 @@
     "visitSect": "入「{{name}}」拜見師門與切磋",
     "visitCity": "進「{{name}}」巡訪酒樓與招賢",
     "goAction": "前往 →",
-    "quickSpar": "演武試劍 · 立即體驗 7×5 水墨單挑",
+    "quickSpar": "演武試劍 · 立即體驗水墨一騎討",
     "fightAction": "開戰 →",
     "scoutRival": "遙察近鄰「{{name}}」圖謀行商或出師",
     "focusAction": "聚焦 →",
@@ -147,7 +147,7 @@
     "recordsDesc": "邸報 / 人物名錄 / 恩怨圖譜",
     "cameraDesc": "定位己身 / 縮放 / 全圖復位",
     "quickSaveDesc": "快捷存檔 / 快捷讀檔",
-    "duelDesc": "7×5 單挑快選三勢與手牌出招",
+    "duelDesc": "一騎討方針切換（1–4）與空白鍵出招",
     "tip": "貼士：商市中可一鍵選定「最佳套利商路」；14×10 戰場上直接點擊射程內敵軍即可出擊。",
     "viewChangelog": "查看版本更新日誌",
     "viewCredits": "製作錄 · 鳴謝"
