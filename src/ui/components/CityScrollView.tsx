@@ -398,22 +398,6 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           </span>
           <button
             type="button"
-            className="ir-ink-btn"
-            onClick={() => setScrollX((s) => clampScroll(s - 220))}
-            title={t("cityScroll.header.scrollLeftTitle")}
-          >
-            {t("cityScroll.header.scrollLeft")}
-          </button>
-          <button
-            type="button"
-            className="ir-ink-btn"
-            onClick={() => setScrollX((s) => clampScroll(s + 220))}
-            title={t("cityScroll.header.scrollRightTitle")}
-          >
-            {t("cityScroll.header.scrollRight")}
-          </button>
-          <button
-            type="button"
             className={`ir-ink-btn ${isDusk ? "active" : ""}`}
             onClick={() => {
               playCue("wood_clack");
