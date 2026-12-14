@@ -751,35 +751,71 @@ export const App: React.FC = () => {
     commitWorldState,
   ]);
 
-  // World Map 2D Canvas render loop
+  const hasBlockingMapModal = Boolean(
+    showGazette ||
+      showSaveLoad ||
+      showChangelog ||
+      showRosterModal ||
+      manualCouncilOpen ||
+      marketModalTab !== null ||
+      debateSummary ||
+      duelSummary ||
+      battleSummary ||
+      showEndgameModal ||
+      memoryGraphCharId !== undefined ||
+      worldState?.pendingCouncil ||
+      worldState?.pendingDebate ||
+      worldState?.pendingDuel ||
+      worldState?.pendingBattle ||
+      worldState?.pendingEvent ||
+      worldState?.pendingInheritance
+  );
+
+  const mapRenderRef = useRef({
+    worldState,
+    hoveredLocationId,
+    selectedLocationId,
+    seasonPreview,
+    hasBlockingMapModal,
+  });
+  mapRenderRef.current = {
+    worldState,
+    hoveredLocationId,
+    selectedLocationId,
+    seasonPreview,
+    hasBlockingMapModal,
+  };
+
+  // World Map 2D Canvas render loop (stable single RAF — never restarts on hover/state change)
+  const mapLoopActive = Boolean(worldState) && screenMode === "map";
   useEffect(() => {
-    if (!worldState || screenMode !== "map") return;
+    if (!mapLoopActive) return;
     let rafId = 0;
     let lastTs = performance.now();
+    let drewAtLeastOnce = false;
 
     const frame = (ts: number) => {
+      const snap = mapRenderRef.current;
+      const ws = snap.worldState;
       const canvas = mapCanvasRef.current;
-      if (canvas) {
+      if (canvas && ws && (!snap.hasBlockingMapModal || !drewAtLeastOnce)) {
         const rect = canvas.getBoundingClientRect();
         const w = Math.max(320, Math.floor(rect.width));
         const h = Math.max(240, Math.floor(rect.height));
         const dpr = Math.min(2, window.devicePixelRatio || 1);
-        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-          canvas.width = Math.floor(w * dpr);
-          canvas.height = Math.floor(h * dpr);
+        const targetW = Math.floor(w * dpr);
+        const targetH = Math.floor(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
         }
         if (!viewportRef.current) {
-          viewportRef.current = computeFittedViewport(
-            worldState.mapWidth,
-            worldState.mapHeight,
-            w,
-            h
-          );
+          viewportRef.current = computeFittedViewport(ws.mapWidth, ws.mapHeight, w, h);
         }
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const dtSec = (ts - lastTs) / 1000;
+          const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
           lastTs = ts;
           if (targetViewportRef.current && viewportRef.current) {
             const tv = targetViewportRef.current;
@@ -797,23 +833,26 @@ export const App: React.FC = () => {
               targetViewportRef.current = null;
             }
           }
-          renderWorldMap(ctx, worldState, w, h, {
+          renderWorldMap(ctx, ws, w, h, {
             viewport: viewportRef.current,
-            hoveredLocationId,
-            selectedLocationId,
-            seasonOverride: seasonPreview ?? undefined,
+            hoveredLocationId: snap.hoveredLocationId,
+            selectedLocationId: snap.selectedLocationId,
+            seasonOverride: snap.seasonPreview ?? undefined,
             timeSec: ts / 1000,
             dtSec,
             particles: mapParticlesRef.current,
           });
+          drewAtLeastOnce = true;
         }
+      } else {
+        lastTs = ts;
       }
       rafId = requestAnimationFrame(frame);
     };
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [worldState, screenMode, hoveredLocationId, selectedLocationId, seasonPreview]);
+  }, [mapLoopActive]);
 
   const handleMapPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const vp = viewportRef.current;

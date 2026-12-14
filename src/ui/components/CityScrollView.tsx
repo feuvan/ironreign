@@ -111,7 +111,24 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     return ch && ch.alive && ch.locationId === location.id ? ch : null;
   }, [selectedNpcId, state.characters, location.id]);
 
-  // Render animation loop for City Horizontal Scroll
+  const cityRenderRef = useRef({
+    location,
+    scrollX,
+    hoveredHotspot,
+    selectedHotspot,
+    isDusk,
+    season,
+  });
+  cityRenderRef.current = {
+    location,
+    scrollX,
+    hoveredHotspot,
+    selectedHotspot,
+    isDusk,
+    season,
+  };
+
+  // Render animation loop for City Horizontal Scroll (stable single RAF)
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
@@ -119,25 +136,28 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     const draw = (ts: number) => {
       const canvas = canvasRef.current;
       if (canvas) {
+        const snap = cityRenderRef.current;
         const rect = canvas.getBoundingClientRect();
         const w = Math.max(300, Math.floor(rect.width));
         const h = Math.max(200, Math.floor(rect.height));
         const dpr = Math.min(2, window.devicePixelRatio || 1);
-        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-          canvas.width = Math.floor(w * dpr);
-          canvas.height = Math.floor(h * dpr);
+        const targetW = Math.floor(w * dpr);
+        const targetH = Math.floor(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
         }
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const dtSec = (ts - lastTs) / 1000;
+          const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
           lastTs = ts;
-          renderCityScroll(ctx, location, w, h, {
-            scrollX,
-            hoveredHotspot,
-            selectedHotspot,
-            isDusk,
-            season,
+          renderCityScroll(ctx, snap.location, w, h, {
+            scrollX: snap.scrollX,
+            hoveredHotspot: snap.hoveredHotspot,
+            selectedHotspot: snap.selectedHotspot,
+            isDusk: snap.isDusk,
+            season: snap.season,
             timeSec: ts / 1000,
             dtSec,
             particles: particlesRef.current,
@@ -148,7 +168,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     };
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [location, scrollX, hoveredHotspot, selectedHotspot, isDusk, season]);
+  }, []);
 
   const clampScroll = (next: number) => {
     const canvas = canvasRef.current;

@@ -28,7 +28,7 @@ export type PortraitArtKey =
   | "shadow_blade";
 
 const imageCache = new Map<string, HTMLImageElement>();
-const loadListeners = new Set<() => void>();
+const loadListeners = new Set<(relPath: string) => void>();
 
 export function artAssetUrl(relPath: string): string {
   const rawBase =
@@ -38,17 +38,17 @@ export function artAssetUrl(relPath: string): string {
   return `${base}/art/${clean}`;
 }
 
-export function onArtAssetLoaded(listener: () => void): () => void {
+export function onArtAssetLoaded(listener: (relPath: string) => void): () => void {
   loadListeners.add(listener);
   return () => {
     loadListeners.delete(listener);
   };
 }
 
-function notifyLoaded(): void {
+function notifyLoaded(relPath: string): void {
   for (const fn of loadListeners) {
     try {
-      fn();
+      fn(relPath);
     } catch {
       // Ignore individual subscriber errors.
     }
@@ -65,7 +65,7 @@ export function getCachedArtImage(relPath: string): HTMLImageElement | null {
   }
   const img = new Image();
   img.decoding = "async";
-  img.onload = () => notifyLoaded();
+  img.onload = () => notifyLoaded(relPath);
   img.onerror = () => {
     // Keep entry to avoid retry storm; caller falls back gracefully.
   };
@@ -194,5 +194,22 @@ export function preloadCoreArtwork(): void {
   ];
   for (const s of scenes) {
     getSceneArt(s);
+  }
+  const portraits: PortraitArtKey[] = [
+    "shen_qingqiu",
+    "yue_yunfei",
+    "han_shuang",
+    "xiao_jingxuan",
+    "han_tieyi",
+    "lu_canghai",
+    "su_wanchun",
+    "zhou_jin",
+    "tuoba_xiong",
+    "shen_wanjin",
+    "gu_yunxi",
+    "shadow_blade",
+  ];
+  for (const p of portraits) {
+    getCachedArtImage(`portraits/${p}.jpg`);
   }
 }

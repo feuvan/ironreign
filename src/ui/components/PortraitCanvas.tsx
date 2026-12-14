@@ -1,6 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
-import { onArtAssetLoaded } from "../../ink/artAssets";
+import {
+  getCachedArtImage,
+  onArtAssetLoaded,
+  resolvePortraitArtKey,
+} from "../../ink/artAssets";
 import { drawPortrait } from "../../ink/portraitGen";
 import type { Character } from "../../sim/types";
 
@@ -11,7 +15,22 @@ export interface PortraitCanvasProps {
   className?: string;
 }
 
-export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
+function portraitVisualSignature(character: Character): string {
+  const artKey = resolvePortraitArtKey(character);
+  const g = character.portraitGene;
+  const hasScarFace = character.traits.includes("scar_face") || g?.accessory === "scar";
+  const hasScarCheek = character.traits.includes("scar_cheek");
+  const hasBrokenArm =
+    character.traits.includes("broken_arm") || character.traits.includes("broken_arm_master");
+  const hasInternalWound = character.traits.includes("internal_wound");
+  const hasEyepatch = g?.accessory === "eyepatch" || character.traits.includes("eyepatch");
+  const elder = character.age >= 58 ? 1 : 0;
+  const rankHigh = character.rank >= 3 ? 1 : 0;
+  const initial = character.name.slice(0, 1);
+  return `${artKey}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${initial}`;
+}
+
+const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({
   character,
   width = 100,
   height = 120,
@@ -19,20 +38,32 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
 }) => {
   const { t, i18n } = useTranslation("common");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const artKey = resolvePortraitArtKey(character);
+  const portraitPath = `portraits/${artKey}.jpg`;
   const [artTick, setArtTick] = useState(0);
 
+  // Only subscribe to asset load if THIS specific portrait image is not yet decoded.
   useEffect(() => {
-    return onArtAssetLoaded(() => {
-      setArtTick((t) => t + 1);
+    if (getCachedArtImage(portraitPath)) return;
+    return onArtAssetLoaded((loadedPath) => {
+      if (loadedPath === portraitPath) {
+        setArtTick((tick) => tick + 1);
+      }
     });
-  }, []);
+  }, [portraitPath]);
 
-  useEffect(() => {
+  // Draw synchronously before browser paint and NEVER reallocate canvas backing store
+  // unless dimensions actually changed (setting canvas.width unconditionally flashes blank!).
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    const targetW = Math.round(width * dpr);
+    const targetH = Math.round(height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -42,8 +73,6 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      width={width}
-      height={height}
       className={className}
       style={{
         width: `${width}px`,
@@ -52,8 +81,19 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
         boxShadow: "0 4px 12px rgba(0, 0, 0, 0.42)",
         flexShrink: 0,
         display: "block",
+        backgroundColor: "#1a1612",
       }}
       aria-label={t("character.portraitAria", { name: character.name })}
     />
   );
 };
+
+export const PortraitCanvas = React.memo(PortraitCanvasInner, (prev, next) => {
+  return (
+    prev.width === next.width &&
+    prev.height === next.height &&
+    prev.className === next.className &&
+    prev.character.name === next.character.name &&
+    portraitVisualSignature(prev.character) === portraitVisualSignature(next.character)
+  );
+});

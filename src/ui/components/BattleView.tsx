@@ -265,34 +265,57 @@ export const BattleView: React.FC<BattleViewProps> = ({
     return cells;
   }, [state, battle, activeUnit, actionMode, enemyUnits]);
 
-  // Canvas animation loop
+  const battleRenderRef = useRef({
+    state,
+    battle,
+    hoveredCell,
+    selectedCell,
+    validMoveCells,
+    validTargetCells,
+    activeUnitId: activeUnit?.id ?? null,
+  });
+  battleRenderRef.current = {
+    state,
+    battle,
+    hoveredCell,
+    selectedCell,
+    validMoveCells,
+    validTargetCells,
+    activeUnitId: activeUnit?.id ?? null,
+  };
+
+  // Canvas animation loop (stable single RAF — never restarts on cell hover)
+  const battleActive = Boolean(battle);
   useEffect(() => {
-    if (!battle) return;
+    if (!battleActive) return;
     let rafId = 0;
     let lastTs = performance.now();
 
     const draw = (ts: number) => {
+      const snap = battleRenderRef.current;
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && snap.battle) {
         const rect = canvas.getBoundingClientRect();
         const w = Math.max(360, Math.floor(rect.width));
         const h = Math.max(240, Math.floor(rect.height));
         const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
-        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-          canvas.width = Math.floor(w * dpr);
-          canvas.height = Math.floor(h * dpr);
+        const targetW = Math.floor(w * dpr);
+        const targetH = Math.floor(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
         }
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const dtSec = (ts - lastTs) / 1000;
+          const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
           lastTs = ts;
-          renderBattleBoard(ctx, state, battle, w, h, {
-            hoveredCell,
-            selectedCell,
-            validMoveCells,
-            validTargetCells,
-            activeUnitId: activeUnit?.id ?? null,
+          renderBattleBoard(ctx, snap.state, snap.battle, w, h, {
+            hoveredCell: snap.hoveredCell,
+            selectedCell: snap.selectedCell,
+            validMoveCells: snap.validMoveCells,
+            validTargetCells: snap.validTargetCells,
+            activeUnitId: snap.activeUnitId,
             timeSec: ts / 1000,
             dtSec,
             particles: particlesRef.current,
@@ -305,15 +328,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     };
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [
-    state,
-    battle,
-    hoveredCell,
-    selectedCell,
-    validMoveCells,
-    validTargetCells,
-    activeUnit?.id,
-  ]);
+  }, [battleActive]);
 
   const inspectedInfo = useMemo(() => {
     if (!battle) return null;

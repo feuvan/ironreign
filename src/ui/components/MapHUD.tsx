@@ -1057,7 +1057,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                     <PortraitCanvas character={c} width={50} height={60} />
                     <div style={{ fontSize: 12, lineHeight: 1.45 }}>
                       <div style={{ fontWeight: 700 }}>{c.name}</div>
-                      <div style={{ color: "#5B5146" }}>
+                      <div style={{ color: "#d6b268" }}>
                         {state.locations[c.locationId]?.name ?? c.locationId}
                       </div>
                       <div>
@@ -1067,7 +1067,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                           intellect: c.stats.intellect,
                         })}
                       </div>
-                      <div style={{ color: c.affinityToPlayer >= 0 ? "#4B6D5B" : "#B8312A" }}>
+                      <div style={{ color: c.affinityToPlayer >= 0 ? "#8ad8aa" : "#ff8e7e" }}>
                         {t("map:rosterModal.affinity", { value: c.affinityToPlayer })}
                       </div>
                       <button

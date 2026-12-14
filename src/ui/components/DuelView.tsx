@@ -234,34 +234,57 @@ export const DuelView: React.FC<DuelViewProps> = ({
     return cells;
   }, [duel, activeUnit, interactionMode, selectedCardDef, needsStanceCommit]);
 
-  // Canvas animation loop
+  const duelRenderRef = useRef({
+    state,
+    duel,
+    hoveredCell,
+    selectedCell,
+    validMoveCells,
+    validTargetCells,
+    activeUnitId: activeUnit?.id ?? null,
+  });
+  duelRenderRef.current = {
+    state,
+    duel,
+    hoveredCell,
+    selectedCell,
+    validMoveCells,
+    validTargetCells,
+    activeUnitId: activeUnit?.id ?? null,
+  };
+
+  // Canvas animation loop (stable single RAF — never restarts on cell hover)
+  const duelActive = Boolean(duel);
   useEffect(() => {
-    if (!duel) return;
+    if (!duelActive) return;
     let rafId = 0;
     let lastTs = performance.now();
 
     const draw = (ts: number) => {
+      const snap = duelRenderRef.current;
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && snap.duel) {
         const rect = canvas.getBoundingClientRect();
         const w = Math.max(320, Math.floor(rect.width));
         const h = Math.max(220, Math.floor(rect.height));
         const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
-        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-          canvas.width = Math.floor(w * dpr);
-          canvas.height = Math.floor(h * dpr);
+        const targetW = Math.floor(w * dpr);
+        const targetH = Math.floor(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
         }
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const dtSec = (ts - lastTs) / 1000;
+          const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
           lastTs = ts;
-          renderDuelBoard(ctx, state, duel, w, h, {
-            hoveredCell,
-            selectedCell,
-            validMoveCells,
-            validTargetCells,
-            activeUnitId: activeUnit?.id ?? null,
+          renderDuelBoard(ctx, snap.state, snap.duel, w, h, {
+            hoveredCell: snap.hoveredCell,
+            selectedCell: snap.selectedCell,
+            validMoveCells: snap.validMoveCells,
+            validTargetCells: snap.validTargetCells,
+            activeUnitId: snap.activeUnitId,
             timeSec: ts / 1000,
             dtSec,
             particles: particlesRef.current,
@@ -274,15 +297,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
     };
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [
-    state,
-    duel,
-    hoveredCell,
-    selectedCell,
-    validMoveCells,
-    validTargetCells,
-    activeUnit?.id,
-  ]);
+  }, [duelActive]);
 
   const inspectedInfo = useMemo(() => {
     if (!duel) return null;

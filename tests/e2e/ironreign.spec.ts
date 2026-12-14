@@ -301,6 +301,8 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toBeVisible();
 
     await page.locator('[data-testid="tab-custom-workshop"]').click();
+    await expect(page.locator(".ir-title-hero-bg")).toHaveClass(/static/);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01b_custom_workshop.png") });
     await page.locator('[data-testid="custom-name-input"]').fill("顾北溟");
     await selectInkOption(page, "custom-track-select", "court");
     await page.locator('[data-testid="save-custom-char-btn"]').click();
@@ -323,6 +325,8 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="title-new-campaign-btn"]').click();
     await page.locator('[data-testid="scenario-card-epic_crack"]').click();
     await page.locator('[data-testid="tab-roster-picker"]').click();
+    await expect(page.locator('[data-testid="character-picker-grid"]')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01c_roster_picker.png") });
     await page.locator('[data-testid="roster-search-input"]').fill("沈清秋");
     await page.locator('[data-testid="char-pick-char_shen_qingqiu"]').click();
     await page.locator('[data-testid="start-campaign-btn"]').click();

@@ -549,9 +549,9 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
   return (
     <div className="ir-title-screen" data-testid="title-workshop" style={stage === "landing" ? { padding: 0, overflow: "hidden" } : undefined}>
-      {/* Full-bleed animated Northern Song key art backdrop */}
+      {/* Full-bleed Northern Song key art backdrop (animated on landing, static on setup to prevent compositor flicker) */}
       <div
-        className="ir-title-hero-bg"
+        className={`ir-title-hero-bg ${stage !== "landing" ? "static" : ""}`}
         style={{ backgroundImage: `url("${getSceneArtUrl("title_hero")}")` }}
         aria-hidden="true"
       />
@@ -1139,7 +1139,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 </>
               ) : (
                 /* Custom Character Workshop */
-                <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 14, overflowY: "auto" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 14, overflowY: "auto", scrollbarGutter: "stable" }}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
                     <PortraitCanvas character={previewChar} width={180} height={216} />
                     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
