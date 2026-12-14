@@ -416,12 +416,32 @@ describe("M1 Time Engine, Seasonal Rules, Dual Pathfinding, Squads, City Scroll 
     expect(restRes.healed).toBe(25);
     expect(player.health).toBe(85);
 
-    // 2. talkToResident
+    // 2. talkToResident (consumes 8 stamina & enforces per-NPC daily cooldown + minimum health)
     const affBeforeTalk = resident.affinityToPlayer;
+    const healthBeforeTalk = player.health;
     const talkRes = talkToResident(state, resident.id);
+    expect(talkRes.ok).toBe(true);
+    expect(talkRes.staminaCost).toBe(8);
+    expect(player.health).toBe(healthBeforeTalk - 8);
     expect(talkRes.text.length).toBeGreaterThan(0);
     expect(talkRes.text).not.toMatch(/\{[a-zA-Z0-9_]+\}/);
     expect(talkRes.affinity).toBe(affBeforeTalk + 2);
+
+    // Second talk on the same day should be rejected without extra affinity or stamina loss
+    const talkRepeat = talkToResident(state, resident.id);
+    expect(talkRepeat.ok).toBe(false);
+    expect(talkRepeat.alreadyTalkedToday).toBe(true);
+    expect(resident.affinityToPlayer).toBe(affBeforeTalk + 2);
+    expect(player.health).toBe(healthBeforeTalk - 8);
+
+    // Next day with insufficient stamina (<10) should also be rejected
+    state.totalDays += 1;
+    player.health = 5;
+    const talkExhausted = talkToResident(state, resident.id);
+    expect(talkExhausted.ok).toBe(false);
+    expect(resident.affinityToPlayer).toBe(affBeforeTalk + 2);
+    expect(player.health).toBe(5);
+    player.health = healthBeforeTalk - 8;
 
     // 3. giftResident (silver + item -> generous_gift MemoryEdge)
     player.wealth = 2000;

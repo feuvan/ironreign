@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -250,8 +251,40 @@ function ironReignPacksPlugin(): Plugin {
   };
 }
 
+function resolveBuildMetadata(): { version: string; gitSha: string; buildTime: string } {
+  const pkgPath = path.resolve(__dirname, "package.json");
+  let version = "0.4.0";
+  try {
+    const parsed = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as { version?: string };
+    if (typeof parsed.version === "string" && parsed.version.trim()) {
+      version = parsed.version.trim();
+    }
+  } catch {
+    // Fallback to default version
+  }
+
+  let gitSha = (process.env.VITE_GIT_SHA || process.env.GITHUB_SHA || "").trim().slice(0, 7);
+  if (!gitSha) {
+    try {
+      gitSha = execSync("git rev-parse --short HEAD", { cwd: __dirname, encoding: "utf-8" }).trim();
+    } catch {
+      gitSha = "dev";
+    }
+  }
+
+  const buildTime = new Date().toISOString().slice(0, 10);
+  return { version, gitSha, buildTime };
+}
+
+const buildMeta = resolveBuildMetadata();
+
 export default defineConfig({
   base: process.env.VITE_BASE || "/",
+  define: {
+    __APP_VERSION__: JSON.stringify(buildMeta.version),
+    __GIT_SHA__: JSON.stringify(buildMeta.gitSha),
+    __BUILD_TIME__: JSON.stringify(buildMeta.buildTime),
+  },
   plugins: [react(), ironReignPacksPlugin()],
   build: {
     outDir: "dist",

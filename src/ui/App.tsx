@@ -45,6 +45,7 @@ import type {
   WorldState,
 } from "../sim/types";
 import { BattleView } from "./components/BattleView";
+import { ChangelogModal } from "./components/ChangelogModal";
 import { CityScrollView } from "./components/CityScrollView";
 import { CouncilModal } from "./components/CouncilModal";
 import { DuelView } from "./components/DuelView";
@@ -92,6 +93,7 @@ export const App: React.FC = () => {
 
   const [showGazette, setShowGazette] = useState<boolean>(false);
   const [showSaveLoad, setShowSaveLoad] = useState<boolean>(false);
+  const [showChangelog, setShowChangelog] = useState<boolean>(false);
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
   const [manualCouncilOpen, setManualCouncilOpen] = useState<boolean>(false);
   const [marketModalTab, setMarketModalTab] = useState<"trade" | "domestic" | null>(null);
@@ -423,6 +425,7 @@ export const App: React.FC = () => {
       battleSummary !== null ||
       showEndgameModal ||
       showRosterModal ||
+      showChangelog ||
       worldState.pendingInheritance ||
       worldState.endgameResult
     ) {
@@ -472,6 +475,7 @@ export const App: React.FC = () => {
     battleSummary,
     showEndgameModal,
     showRosterModal,
+    showChangelog,
     memoryGraphCharId,
     screenMode,
     runTickDayWithM2Hooks,
@@ -482,18 +486,27 @@ export const App: React.FC = () => {
   // E/C/T/G/R/M/S/H/+/−/0 (map ergonomics)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!worldState || screenMode === "title") return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      // Allow Escape to close Changelog or Save/Load even on Title screen
+      if (e.key === "Escape") {
+        if (showChangelog) {
+          setShowChangelog(false);
+          return;
+        }
+        if (showSaveLoad) {
+          setShowSaveLoad(false);
+          return;
+        }
+      }
+
+      if (!worldState || screenMode === "title") return;
 
       // Never intercept Escape during mandatory sim modals (duel/battle/debate/event/inheritance/pendingCouncil)
       if (e.key === "Escape") {
         if (showGazette) {
           setShowGazette(false);
-          return;
-        }
-        if (showSaveLoad) {
-          setShowSaveLoad(false);
           return;
         }
         if (showRosterModal) {
@@ -555,6 +568,7 @@ export const App: React.FC = () => {
       if (
         showGazette ||
         showSaveLoad ||
+        showChangelog ||
         showRosterModal ||
         manualCouncilOpen ||
         marketModalTab !== null ||
@@ -693,6 +707,7 @@ export const App: React.FC = () => {
     selectedLocationId,
     showGazette,
     showSaveLoad,
+    showChangelog,
     showRosterModal,
     manualCouncilOpen,
     marketModalTab,
@@ -1046,6 +1061,7 @@ export const App: React.FC = () => {
           }}
           onSaveCustomCharacters={handleSaveCustomCharacters}
           onOpenSaveLoad={() => setShowSaveLoad(true)}
+          onOpenChangelog={() => setShowChangelog(true)}
           onStartCampaign={handleStartCampaign}
         />
       ) : screenMode === "city" && activeCityLocation ? (
@@ -1180,6 +1196,7 @@ export const App: React.FC = () => {
             onFocusLocation={handleFocusLocation}
             onZoomMap={handleZoomMap}
             onQuickSpar={handleQuickSpar}
+            onOpenChangelog={() => setShowChangelog(true)}
             onReturnTitle={() => {
               pentatonicSynth.stopAmbient();
               setShowRosterModal(false);
@@ -1377,6 +1394,10 @@ export const App: React.FC = () => {
           onLoadWorld={handleLoadWorld}
           onClose={() => setShowSaveLoad(false)}
         />
+      )}
+
+      {showChangelog && (
+        <ChangelogModal onClose={() => setShowChangelog(false)} />
       )}
     </div>
   );

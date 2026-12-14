@@ -1,4 +1,5 @@
 import { isMyGo } from "mygo-runtime";
+import { APP_VERSION } from "../version";
 import {
   AppService,
   PackService,
@@ -191,7 +192,7 @@ export const platformBridge = {
     }
     return {
       platform: "web",
-      appVersion: "0.1.0",
+      appVersion: APP_VERSION,
       userDataDir: "localStorage",
       modsDir: "/mods",
       smokeTest: false,

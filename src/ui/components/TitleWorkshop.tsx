@@ -3,6 +3,7 @@ import { playCue } from "../../audio/pentatonicSynth";
 import { getSceneArtUrl } from "../../ink/artAssets";
 import { platformBridge, type PackSourceInfo } from "../../platform/bridge";
 import { validateCustomCharacterInput } from "../../sim/interpreter/schema";
+import { APP_VERSION } from "../../version";
 import type {
   Character,
   CharacterArts,
@@ -26,6 +27,7 @@ export interface TitleWorkshopProps {
   onRefreshPacks: () => Promise<void>;
   onSaveCustomCharacters: (packId: string, list: CustomCharacterInput[]) => Promise<void>;
   onOpenSaveLoad: () => void;
+  onOpenChangelog: () => void;
   onStartCampaign: (opts: {
     scenarioId: string;
     seed: number;
@@ -101,6 +103,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   onRefreshPacks,
   onSaveCustomCharacters,
   onOpenSaveLoad,
+  onOpenChangelog,
   onStartCampaign,
 }) => {
   const [mode, setMode] = useState<"roster" | "workshop">("roster");
@@ -369,6 +372,24 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
         </div>
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className="ir-ink-btn"
+            style={{
+              background: "rgba(38, 30, 22, 0.85)",
+              color: "#f2cf84",
+              borderColor: "rgba(216, 186, 124, 0.45)",
+              fontSize: 12.5,
+            }}
+            onClick={() => {
+              playCue("wood_clack");
+              onOpenChangelog();
+            }}
+            data-testid="title-open-changelog-btn"
+            title="查看版本演进与更新日志"
+          >
+            v{APP_VERSION} · 更新日志
+          </button>
           <button
             type="button"
             className="ir-plaque-btn"

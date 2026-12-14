@@ -14,7 +14,7 @@ import (
 //go:embed all:packs
 var embeddedPacks embed.FS
 
-const appVersion = "0.1.0"
+var appVersion = "0.4.0"
 
 func main() {
 	mygo.App.SetName("IronReign")

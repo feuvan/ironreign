@@ -859,24 +859,58 @@ export function restAtHome(state: WorldState): { healed: number; health: number 
   return { healed, health: player.health };
 }
 
+export const TALK_STAMINA_COST = 8;
+export const TALK_MIN_HEALTH = 10;
+
 export function talkToResident(
   state: WorldState,
   targetCharId: string,
   narrative: NarrativeProvider = defaultNarrativeProvider
-): { text: string; affinity: number } {
+): {
+  ok: boolean;
+  text: string;
+  affinity: number;
+  staminaCost: number;
+  alreadyTalkedToday?: boolean;
+} {
   const player = state.characters[state.playerCharId];
   const target = state.characters[targetCharId];
-  if (!player || !target) {
-    return { text: "此人已不在城中。", affinity: 0 };
+  if (!player || !target || !target.alive) {
+    return { ok: false, text: "此人已不在城中。", affinity: 0, staminaCost: 0 };
+  }
+  const talkedKey = `talked_day_${targetCharId}`;
+  if (state.vars[talkedKey] === state.totalDays) {
+    return {
+      ok: false,
+      alreadyTalkedToday: true,
+      staminaCost: 0,
+      text: `今日已与${target.name}把盏叙旧，宾主尽欢，改日再来拜访吧。`,
+      affinity: target.affinityToPlayer,
+    };
+  }
+  if (player.health < TALK_MIN_HEALTH) {
+    return {
+      ok: false,
+      staminaCost: 0,
+      text: `体力不支（当前 ${player.health}/${player.maxHealth}，需至少 ${TALK_MIN_HEALTH} 点），请先回静室休养生息后再行把盏。`,
+      affinity: target.affinityToPlayer,
+    };
   }
   const loc = state.locations[target.locationId];
+  player.health = clamp(player.health - TALK_STAMINA_COST, 1, player.maxHealth);
+  state.vars[talkedKey] = state.totalDays;
   target.affinityToPlayer = clamp(target.affinityToPlayer + 2, -100, 100);
   const text = narrative.renderDialogue(
     "city.talk_greeting",
     { listener: player.name, topic: "九州近况" },
     { state, speaker: target, listener: player, location: loc }
   );
-  return { text, affinity: target.affinityToPlayer };
+  return {
+    ok: true,
+    text,
+    affinity: target.affinityToPlayer,
+    staminaCost: TALK_STAMINA_COST,
+  };
 }
 
 export function giftResident(

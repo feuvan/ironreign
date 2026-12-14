@@ -579,17 +579,36 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   className="ir-aged-card"
                   style={{ padding: 10, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}
                 >
-                  <SealStampButton
-                    label="把盏交谈"
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        const res = talkToResident(draft, selectedNpc.id);
-                        return res.text;
-                      });
-                      setFeedbackMsg(null);
-                    }}
-                    testId="npc-talk-btn"
-                  />
+                  {(() => {
+                    const alreadyTalkedToday =
+                      state.vars[`talked_day_${selectedNpc.id}`] === state.totalDays;
+                    const lowStamina = (player?.health ?? 0) < 10;
+                    return (
+                      <SealStampButton
+                        label={
+                          alreadyTalkedToday
+                            ? "今日已把盏"
+                            : lowStamina
+                            ? "把盏交谈 (体力不足)"
+                            : "把盏交谈 (-8体)"
+                        }
+                        disabled={alreadyTalkedToday || lowStamina}
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const res = talkToResident(draft, selectedNpc.id);
+                            playCue(res.ok ? "wood_clack" : "alert");
+                            setFeedbackMsg(
+                              res.ok
+                                ? `${res.text}（好感 +2 · 消耗体力 ${res.staminaCost}）`
+                                : res.text
+                            );
+                            return res.ok ? res.text : null;
+                          });
+                        }}
+                        testId="npc-talk-btn"
+                      />
+                    );
+                  })()}
 
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <select

@@ -9,6 +9,7 @@ import {
   pathfind,
 } from "../../sim/timeEngine";
 import type { GameSpeed, Location, MovementMode, Season, WorldState } from "../../sim/types";
+import { APP_VERSION } from "../../version";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -39,6 +40,7 @@ export interface MapHUDProps {
   onFocusLocation?: (locationId: string, zoomLevel?: number) => void;
   onZoomMap?: (action: "in" | "out" | "reset") => void;
   onQuickSpar?: () => void;
+  onOpenChangelog?: () => void;
   onReturnTitle: () => void;
 }
 
@@ -83,6 +85,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onFocusLocation,
   onZoomMap,
   onQuickSpar,
+  onOpenChangelog,
   onReturnTitle,
 }) => {
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
@@ -930,6 +933,22 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           >
             贴士：商市中可一键选定「最佳套利商路」；14×10 战场上直接点击射程内敌军即可出击。
           </div>
+          {onOpenChangelog && (
+            <button
+              type="button"
+              className="ir-plaque-btn"
+              style={{ width: "100%", justifyContent: "space-between", fontSize: 12 }}
+              onClick={() => {
+                playCue("wood_clack");
+                setShowHelpPopover(false);
+                onOpenChangelog();
+              }}
+              data-testid="hud-open-changelog-btn"
+            >
+              <span>查看版本更新日志</span>
+              <span style={{ color: "#f2cf84", fontWeight: 700 }}>v{APP_VERSION} →</span>
+            </button>
+          )}
         </aside>
       )}
 

@@ -1,6 +1,6 @@
 {
   "name": "ironreign",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,11 @@
     "build:web": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "version:check": "node scripts/version.mjs --check",
+    "release:patch": "node scripts/version.mjs --bump patch",
+    "release:minor": "node scripts/version.mjs --bump minor",
+    "release:major": "node scripts/version.mjs --bump major"
   },
   "dependencies": {
     "mygo-runtime": "1.0.0-beta.12",

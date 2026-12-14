@@ -252,6 +252,13 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="scenario-card-epic_crack"]').click();
     await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toHaveClass(/selected/);
 
+    // Verify in-game Changelog entry point & version display
+    await page.locator('[data-testid="title-open-changelog-btn"]').click();
+    await expect(page.locator('[data-testid="changelog-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="changelog-current-version"]')).toContainText("v0.4.0");
+    await page.locator('[data-testid="changelog-close-btn"]').click();
+    await expect(page.locator('[data-testid="changelog-modal"]')).toHaveCount(0);
+
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01_title_workshop.png") });
 
     // Verify external mod fixture (mod_jianghu_legends) loads & runs cleanly
