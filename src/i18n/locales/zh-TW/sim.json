@@ -69,7 +69,8 @@
     "imprisonRansomPoor": "私財不足以打點獄吏贖身（需 {{cost}} 兩）。",
     "imprisonRansomOk": "{{player}}散銀 {{cost}} 兩打點上下，得以脫出牢籠重獲自由。",
     "imprisonJailbreakOk": "{{player}}趁夜施展身法破獄脫逃，江湖傳為奇談（名望 +25）！",
-    "imprisonJailbreakFail": "越獄失利遭獄卒圍毆負傷（體力 -15），只得另尋良機。"
+    "imprisonJailbreakFail": "越獄失利遭獄卒圍毆負傷（體力 -15），只得另尋良機。",
+    "talkInvalidTarget": "未尋得可交談之人物。"
   },
   "career": {
     "invalidOrDead": "角色無效或已故。",
@@ -189,7 +190,9 @@
     "endgameChronicle": "{{name}}功業既成，達成終局「{{title}}」，史館勒石立傳。",
     "endgameGazetteFallback": "【九州邸報 · {{year}}年{{month}}月】天下大勢已定！{{name}}成就「{{title}}」，九州傳檄共慶升平。",
     "missionExpired": "主命「{{title}}」已逾期未成，功敗垂成。",
-    "missionNotReady": "主命「{{title}}」尚未達成目標（餘 {{days}} 日），請先赴實地執行後再來複命！"
+    "missionNotReady": "主命「{{title}}」尚未達成目標（餘 {{days}} 日），請先赴實地執行後再來複命！",
+    "missionAbandonedNoPenalty": "已稟明主上：主命「{{title}}」道阻且長或已逾期，特准免罰銷令。",
+    "missionAbandonedPenalty": "已放棄主命「{{title}}」，按例扣除功勳 {{penalty}} 點。"
   },
   "economy": {
     "caravanInvalidRoute": "商隊出發地或目的地無效。",

@@ -1617,7 +1617,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   for (const [k, v] of Object.entries(delta.stats)) {
                     if (typeof v === "number" && v !== 0) {
                       deltaBadges.push({
-                        label: `${t(`common:stats.${k}`)}${v > 0 ? `+${v}` : v}`,
+                        label: `${t(`common:stats.full.${k}`)}${v > 0 ? `+${v}` : v}`,
                         positive: v > 0,
                       });
                     }

@@ -4,9 +4,15 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { getTravelSpeedMultiplier } from "./characterStats";
 import { generateBiographyScroll } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
+import {
+  getCharacterPassAccessOrgIds,
+  getMovementSpeedMultiplier,
+  pathfind,
+} from "./timeEngine";
 import type {
   Character,
   ConcurrentTitle,
@@ -88,6 +94,19 @@ export interface CouncilMission {
   status: "available" | "accepted" | "completed" | "failed";
   issuedYear: number;
   issuedMonth: number;
+}
+
+export interface CouncilMissionEstimate {
+  targetLocationId?: string;
+  targetLocationName?: string;
+  regularTravelDays: number | null;
+  martialTravelDays: number | null;
+  bestTravelDays: number | null;
+  requiresMartialTrail: boolean;
+  reachableInTime: boolean;
+  estimatedSilverCost: number;
+  estimatedStaminaCost: number;
+  deadlineDays: number;
 }
 
 export interface CouncilSession {
@@ -689,6 +708,138 @@ export function changeTrack(
   };
 }
 
+function estimateLocationTravelDays(
+  state: WorldState,
+  actor: Character,
+  targetLocationId: string | undefined
+): {
+  regularTravelDays: number | null;
+  martialTravelDays: number | null;
+  bestTravelDays: number | null;
+  requiresMartialTrail: boolean;
+} {
+  if (!targetLocationId || !state.locations[targetLocationId]) {
+    return {
+      regularTravelDays: 0,
+      martialTravelDays: 0,
+      bestTravelDays: 0,
+      requiresMartialTrail: false,
+    };
+  }
+  if (actor.locationId === targetLocationId) {
+    return {
+      regularTravelDays: 0,
+      martialTravelDays: 0,
+      bestTravelDays: 0,
+      requiresMartialTrail: false,
+    };
+  }
+
+  const passOrgs = getCharacterPassAccessOrgIds(state, actor.id);
+  const dailySpeed = Math.max(
+    1,
+    45 * getMovementSpeedMultiplier(state) * getTravelSpeedMultiplier(state, actor)
+  );
+
+  const regRes = pathfind(
+    state,
+    actor.locationId,
+    targetLocationId,
+    "regular",
+    state.season,
+    actor.orgId,
+    passOrgs
+  );
+  const marRes = pathfind(
+    state,
+    actor.locationId,
+    targetLocationId,
+    "martial",
+    state.season,
+    actor.orgId,
+    passOrgs
+  );
+
+  const regularTravelDays = regRes ? Math.max(1, Math.ceil(regRes.totalDistance / dailySpeed)) : null;
+  const martialTravelDays = marRes ? Math.max(1, Math.ceil(marRes.totalDistance / dailySpeed)) : null;
+  const bestTravelDays =
+    regularTravelDays !== null && martialTravelDays !== null
+      ? Math.min(regularTravelDays, martialTravelDays)
+      : regularTravelDays ?? martialTravelDays;
+  const requiresMartialTrail = regularTravelDays === null && martialTravelDays !== null;
+
+  return {
+    regularTravelDays,
+    martialTravelDays,
+    bestTravelDays,
+    requiresMartialTrail,
+  };
+}
+
+export function estimateCouncilMission(
+  state: WorldState,
+  mission: CouncilMission,
+  charId: string = state.playerCharId
+): CouncilMissionEstimate {
+  const actor = state.characters[charId];
+  const targetLoc = mission.targetLocationId
+    ? state.locations[mission.targetLocationId]
+    : undefined;
+
+  const travel = actor
+    ? estimateLocationTravelDays(state, actor, mission.targetLocationId)
+    : {
+        regularTravelDays: null,
+        martialTravelDays: null,
+        bestTravelDays: null,
+        requiresMartialTrail: false,
+      };
+
+  let estimatedSilverCost = 0;
+  let estimatedStaminaCost = 0;
+  switch (mission.category) {
+    case "domestic":
+      estimatedSilverCost = 150;
+      estimatedStaminaCost = 12;
+      break;
+    case "bandit_hunt":
+    case "sect_trial":
+      estimatedSilverCost = 0;
+      estimatedStaminaCost = 15;
+      break;
+    case "expedition":
+      estimatedSilverCost = 0;
+      estimatedStaminaCost = 20;
+      break;
+    case "trade":
+      estimatedSilverCost = 120;
+      estimatedStaminaCost = 0;
+      break;
+    case "persuade":
+    case "espionage":
+      estimatedSilverCost = 0;
+      estimatedStaminaCost = 0;
+      break;
+  }
+
+  const reachableInTime =
+    travel.bestTravelDays !== null &&
+    travel.bestTravelDays <= Math.max(1, mission.deadlineDays - 1);
+
+  return {
+    targetLocationId: mission.targetLocationId,
+    targetLocationName: targetLoc?.name,
+    regularTravelDays: travel.regularTravelDays,
+    martialTravelDays: travel.martialTravelDays,
+    bestTravelDays: travel.bestTravelDays,
+    requiresMartialTrail: travel.requiresMartialTrail,
+    reachableInTime,
+    estimatedSilverCost,
+    estimatedStaminaCost,
+    deadlineDays: mission.deadlineDays,
+  };
+}
+
 function generateCouncilMissions(
   state: WorldState,
   org: Organization,
@@ -708,12 +859,54 @@ function generateCouncilMissions(
     .sort((a, b) => b.fame - a.fame || a.id.localeCompare(b.id));
 
   const homeLoc =
-    ownedLocs[0] ?? state.locations[org.hqLocationId] ?? state.locations[actor.locationId];
-  const rivalLoc = rng.pick(hostileLocs) ?? rng.pick(nonOwnedLocs) ?? homeLoc;
+    ownedLocs.find((l) => l.id === actor.locationId) ??
+    ownedLocs[0] ??
+    state.locations[org.hqLocationId] ??
+    state.locations[actor.locationId];
+
+  // Prefer nearby reachable targets so monthly missions are feasible instead of cross-continent marches
+  const pickReachableNearbyLoc = (pool: Location[], maxDays = 18): Location | undefined => {
+    const scored = pool
+      .map((loc) => ({
+        loc,
+        days: estimateLocationTravelDays(state, actor, loc.id).bestTravelDays,
+      }))
+      .filter((x): x is { loc: Location; days: number } => x.days !== null)
+      .sort((a, b) => a.days - b.days || a.loc.id.localeCompare(b.loc.id));
+    if (scored.length === 0) return rng.pick(pool);
+    const nearby = scored.filter((x) => x.days <= maxDays);
+    const shortList = (nearby.length > 0 ? nearby : scored).slice(0, 4).map((x) => x.loc);
+    return rng.pick(shortList);
+  };
+
+  const rivalLoc =
+    pickReachableNearbyLoc(hostileLocs) ??
+    pickReachableNearbyLoc(nonOwnedLocs) ??
+    homeLoc;
   const tradeDest =
-    rng.pick(allLocs.filter((l) => l.id !== homeLoc?.id && (l.type === "port" || l.type === "city"))) ??
-    rivalLoc;
-  const persuadeTarget = rng.pick(otherChars.slice(0, 12));
+    pickReachableNearbyLoc(
+      allLocs.filter((l) => l.id !== homeLoc?.id && (l.type === "port" || l.type === "city")),
+      22
+    ) ?? rivalLoc;
+
+  const reachableChars = otherChars
+    .map((ch) => ({
+      ch,
+      days: estimateLocationTravelDays(state, actor, ch.locationId).bestTravelDays,
+    }))
+    .filter((x): x is { ch: Character; days: number } => x.days !== null)
+    .sort((a, b) => a.days - b.days || b.ch.fame - a.ch.fame || a.ch.id.localeCompare(b.ch.id));
+  const nearbyChars = reachableChars.filter((x) => x.days <= 18);
+  const persuadePool = (nearbyChars.length > 0 ? nearbyChars : reachableChars)
+    .slice(0, 6)
+    .map((x) => x.ch);
+  const persuadeTarget = rng.pick(persuadePool.length > 0 ? persuadePool : otherChars.slice(0, 12));
+
+  const dynamicDeadline = (baseDays: number, locId?: string): number => {
+    const travelDays = estimateLocationTravelDays(state, actor, locId).bestTravelDays;
+    if (travelDays === null) return baseDays;
+    return Math.max(baseDays, travelDays * 2 + 12);
+  };
 
   const missions: CouncilMission[] = [];
   const prefix = `cm_${state.year}_${state.month}_${org.id}`;
@@ -951,6 +1144,11 @@ function generateCouncilMissions(
       issuedYear: state.year,
       issuedMonth: state.month,
     });
+  }
+
+  // Scale every mission's deadline to accommodate real round-trip travel time
+  for (const m of missions) {
+    m.deadlineDays = dynamicDeadline(m.deadlineDays, m.targetLocationId);
   }
 
   return missions;
@@ -1216,10 +1414,10 @@ export function checkCouncilMissionStatus(
   const ch = state.characters[charId];
   const atTarget = Boolean(active.targetLocationId && ch?.locationId === active.targetLocationId);
 
-  // Ready if progress explicitly recorded, OR for travel-based categories once player arrived at target
+  // Ready if progress explicitly recorded, OR player physically arrived at target for travel/field missions
   const ready =
     Boolean(active.progressDone) ||
-    (atTarget && (active.category === "trade" || active.category === "espionage"));
+    (atTarget && active.category !== "domestic");
 
   return {
     mission: active,
@@ -1228,6 +1426,69 @@ export function checkCouncilMissionStatus(
     daysRemaining,
     hintKey: expired ? "expired" : ready ? "ready" : active.category,
   };
+}
+
+export function abandonCouncilMission(
+  state: WorldState,
+  charId: string = state.playerCharId
+): { ok: boolean; meritPenalty: number; message: string } {
+  const ch = state.characters[charId];
+  if (!ch) {
+    return { ok: false, meritPenalty: 0, message: t("sim:career.missionInvalidChar") };
+  }
+  const active = getActiveCouncilMission(state, charId);
+  if (!active) {
+    return { ok: false, meritPenalty: 0, message: t("sim:career.missionNoActive") };
+  }
+
+  const status = checkCouncilMissionStatus(state, charId);
+  const est = estimateCouncilMission(state, active, charId);
+  const impossible =
+    status.expired ||
+    !est.reachableInTime ||
+    est.bestTravelDays === null ||
+    est.bestTravelDays > status.daysRemaining;
+
+  const meritPenalty = impossible ? 0 : 15;
+  if (meritPenalty > 0) {
+    addCharacterMerit(state, charId, -meritPenalty);
+  }
+
+  delete state.vars[activeMissionVarKey(charId)];
+
+  if (ch.orgId) {
+    const key = councilVarKey(ch.orgId);
+    const raw = state.vars[key];
+    if (typeof raw === "string") {
+      try {
+        const session = JSON.parse(raw) as CouncilSession;
+        const m = session.missions.find((item) => item.id === active.id);
+        if (m) m.status = "failed";
+        if (session.activeMission?.id === active.id) {
+          session.activeMission = null;
+        }
+        state.vars[key] = JSON.stringify(session);
+      } catch {
+        // ignore malformed cache
+      }
+    }
+  }
+
+  const msg = impossible
+    ? t("sim:career.missionAbandonedNoPenalty", { title: active.title })
+    : t("sim:career.missionAbandonedPenalty", {
+        title: active.title,
+        penalty: meritPenalty,
+      });
+
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: msg,
+  });
+
+  return { ok: true, meritPenalty, message: msg };
 }
 
 export function completeCouncilMission(

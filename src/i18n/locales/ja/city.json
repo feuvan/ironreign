@@ -342,6 +342,34 @@
       "uprising": "蜂起",
       "infiltrate": "潜入",
       "topple_court": "倒幕問鼎"
+    },
+    "abandonBtn": "主命を辞退",
+    "abandonBtnFree": "無罰で返上",
+    "confirmAbandonFree": "返上を確定（無罰）",
+    "confirmAbandonPenalty": "辞退を確定（功績 -15）",
+    "cancelAbandon": "戻る",
+    "missionAbandonedTag": "辞退済",
+    "brief": {
+      "deadline": "期限 {{days}} 日",
+      "travelLocal": "現在地で実施可 (0日)",
+      "travelRoad": "街道 約{{days}}日",
+      "travelTrail": "間道のみ 約{{days}}日",
+      "travelBlocked": "通行不可・到達不能",
+      "costLabel": "所要見積：",
+      "costSilver": "銀 約{{silver}}両",
+      "costStamina": "体力 {{stamina}}",
+      "costNone": "銀消費なし",
+      "howToLabel": "達成条件：",
+      "unreachableWarn": "残り期限（{{days}}日）では到達困難です。無罰で返上できます"
+    },
+    "missionHowTo": {
+      "domestic": "対象拠点の政庁で内政（開墾・商業・築城・巡察）を1回実行する。",
+      "bandit_hunt": "対象拠点へ赴くか、手合せ・一騎討ち・合戦に勝利する。",
+      "sect_trial": "対象拠点へ赴くか、演武手合せ・一騎討ちに勝利する。",
+      "expedition": "対象拠点へ進軍するか、大軍合戦に勝利する。",
+      "trade": "対象商埠へ赴くか、隊商派遣・市場交易を行う。",
+      "persuade": "対象人物と交談・舌戦するか、その滞在拠点へ赴く。",
+      "espionage": "対象拠点へ潜入するか、対象人物と交談・舌戦を行う。"
     }
   },
   "market": {

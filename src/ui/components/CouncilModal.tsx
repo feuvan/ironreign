@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
 import {
+  abandonCouncilMission,
   acceptCouncilMission,
   canPromote,
   changeTrack,
   checkCouncilMissionStatus,
   closeCouncil,
   completeCouncilMission,
+  estimateCouncilMission,
   getActiveCouncilMission,
   getCharacterMerit,
   getPromotionThreshold,
@@ -60,6 +62,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
   const [activeTab, setActiveTab] = useState<"council" | "career">("council");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState<boolean>(false);
+  const [confirmAbandon, setConfirmAbandon] = useState<boolean>(false);
 
   const player = state.characters[state.playerCharId];
   const playerOrg = player?.orgId ? state.organizations[player.orgId] : undefined;
@@ -390,49 +393,127 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                 >
                   {(() => {
                     const mStatus = checkCouncilMissionStatus(state, state.playerCharId);
+                    const est = estimateCouncilMission(state, activeMission, state.playerCharId);
+                    const isImpossible =
+                      mStatus.expired ||
+                      !est.reachableInTime ||
+                      est.bestTravelDays === null ||
+                      est.bestTravelDays > mStatus.daysRemaining;
+                    const travelText =
+                      est.bestTravelDays === 0
+                        ? t("council.brief.travelLocal")
+                        : est.bestTravelDays === null
+                        ? t("council.brief.travelBlocked")
+                        : est.requiresMartialTrail
+                        ? t("council.brief.travelTrail", { days: est.bestTravelDays })
+                        : t("council.brief.travelRoad", { days: est.bestTravelDays });
+
                     return (
                       <>
-                        <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ flex: 1, minWidth: 220 }}>
                           <div style={{ fontWeight: 700, color: "#8F221D", fontSize: 14 }}>
                             {t("council.activeMissionTag", { title: activeMission.title })}
                           </div>
                           <div style={{ fontSize: 13, marginTop: 3 }}>{activeMission.description}</div>
-                          <div style={{ fontSize: 12, color: "#5B5146", marginTop: 3 }}>
-                            {t("council.activeMissionReward", {
-                              merit: activeMission.rewardMerit,
-                              silver: activeMission.rewardSilver,
+                          <div style={{ fontSize: 12, color: "#4E463D", marginTop: 4 }}>
+                            <strong>{t("council.brief.howToLabel")}</strong>
+                            {t(`council.missionHowTo.${activeMission.category}`, {
+                              defaultValue: activeMission.description,
                             })}
+                          </div>
+                          <div style={{ fontSize: 12, color: "#5B5146", marginTop: 3, display: "flex", flexWrap: "wrap", gap: 10 }}>
+                            <span>
+                              {t("council.activeMissionReward", {
+                                merit: activeMission.rewardMerit,
+                                silver: activeMission.rewardSilver,
+                              })}
+                            </span>
+                            <span style={{ color: isImpossible ? "#B8312A" : "#2D4C3E", fontWeight: 600 }}>
+                              {travelText}
+                            </span>
                           </div>
                           <div
                             style={{
                               fontSize: 12,
                               marginTop: 4,
                               fontWeight: 700,
-                              color: mStatus.ready ? "#2D6A4F" : "#8A5A1A",
+                              color: mStatus.ready ? "#2D6A4F" : isImpossible ? "#B8312A" : "#8A5A1A",
                             }}
                             data-testid="council-mission-status"
                           >
                             {mStatus.ready
                               ? t("cityScroll.phase1.councilStatusReady")
+                              : isImpossible
+                              ? t("council.brief.unreachableWarn", { days: mStatus.daysRemaining })
                               : t("cityScroll.phase1.councilStatusPending", {
                                   days: mStatus.daysRemaining,
                                 })}
                           </div>
                         </div>
-                        <SealStampButton
-                          label={t("council.completeMissionBtn")}
-                          disabled={!mStatus.ready && !mStatus.expired}
-                          onClick={() => {
-                            onMutateState((draft) => {
-                              const res = completeCouncilMission(draft, draft.playerCharId);
-                              setFeedbackError(!res.ok);
-                              setFeedback(res.message);
-                              if (!res.ok) playCue("alert");
-                              return res.ok ? res.message : null;
-                            });
-                          }}
-                          testId="council-complete-mission-btn"
-                        />
+                        <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+                          <SealStampButton
+                            label={t("council.completeMissionBtn")}
+                            disabled={!mStatus.ready && !mStatus.expired}
+                            onClick={() => {
+                              setConfirmAbandon(false);
+                              onMutateState((draft) => {
+                                const res = completeCouncilMission(draft, draft.playerCharId);
+                                setFeedbackError(!res.ok);
+                                setFeedback(res.message);
+                                if (!res.ok) playCue("alert");
+                                return res.ok ? res.message : null;
+                              });
+                            }}
+                            testId="council-complete-mission-btn"
+                          />
+                          {!confirmAbandon ? (
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ fontSize: 11.5, padding: "3px 9px", borderColor: "#b8312a", color: "#8F221D" }}
+                              onClick={() => {
+                                playCue("wood_clack");
+                                setConfirmAbandon(true);
+                              }}
+                              data-testid="council-abandon-mission-btn"
+                            >
+                              {isImpossible
+                                ? t("council.abandonBtnFree")
+                                : t("council.abandonBtn")}
+                            </button>
+                          ) : (
+                            <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+                              <button
+                                type="button"
+                                className="ir-ink-btn"
+                                style={{ fontSize: 11.5, padding: "3px 9px", background: "#B8312A", color: "#fff8eb", borderColor: "#8F221D" }}
+                                onClick={() => {
+                                  setConfirmAbandon(false);
+                                  onMutateState((draft) => {
+                                    const res = abandonCouncilMission(draft, draft.playerCharId);
+                                    playCue(res.ok ? "wood_clack" : "alert");
+                                    setFeedbackError(!res.ok);
+                                    setFeedback(res.message);
+                                    return res.ok ? res.message : null;
+                                  });
+                                }}
+                                data-testid="council-confirm-abandon-btn"
+                              >
+                                {isImpossible
+                                  ? t("council.confirmAbandonFree")
+                                  : t("council.confirmAbandonPenalty")}
+                              </button>
+                              <button
+                                type="button"
+                                className="ir-ink-btn"
+                                style={{ fontSize: 11.5, padding: "3px 8px" }}
+                                onClick={() => setConfirmAbandon(false)}
+                              >
+                                {t("council.cancelAbandon")}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </>
                     );
                   })()}
@@ -464,6 +545,26 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                       const isAccepted =
                         m.status === "accepted" || activeMission?.id === m.id;
                       const isCompleted = m.status === "completed";
+                      const isFailed = m.status === "failed";
+                      const est = estimateCouncilMission(state, m, state.playerCharId);
+                      const travelLabel =
+                        est.bestTravelDays === 0
+                          ? t("council.brief.travelLocal")
+                          : est.bestTravelDays === null
+                          ? t("council.brief.travelBlocked")
+                          : est.requiresMartialTrail
+                          ? t("council.brief.travelTrail", { days: est.bestTravelDays })
+                          : t("council.brief.travelRoad", { days: est.bestTravelDays });
+                      const costParts: string[] = [];
+                      if (est.estimatedSilverCost > 0) {
+                        costParts.push(t("council.brief.costSilver", { silver: est.estimatedSilverCost }));
+                      }
+                      if (est.estimatedStaminaCost > 0) {
+                        costParts.push(t("council.brief.costStamina", { stamina: est.estimatedStaminaCost }));
+                      }
+                      const costText =
+                        costParts.length > 0 ? costParts.join(" · ") : t("council.brief.costNone");
+
                       return (
                         <div
                           key={m.id}
@@ -474,8 +575,9 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             flexDirection: "column",
                             justifyContent: "space-between",
                             gap: 8,
-                            borderLeft: `4px solid ${isAccepted ? "#B8312A" : isCompleted ? "#4B6D5B" : "#8A6D44"}`,
+                            borderLeft: `4px solid ${isAccepted ? "#B8312A" : isCompleted ? "#4B6D5B" : isFailed ? "#7a7066" : "#8A6D44"}`,
                             background: isAccepted ? "#fbf2e3" : undefined,
+                            opacity: isFailed ? 0.72 : 1,
                           }}
                           data-testid={`council-mission-${m.id}`}
                         >
@@ -490,6 +592,46 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             </div>
                             <div style={{ fontSize: 12, color: "#4E463D", marginTop: 4, lineHeight: 1.5 }}>
                               {m.description}
+                            </div>
+
+                            {/* Pre-accept Time / Travel / Resource / Completion Briefing */}
+                            <div
+                              style={{
+                                marginTop: 7,
+                                padding: "6px 8px",
+                                borderRadius: 4,
+                                background: "rgba(43,37,31,0.06)",
+                                border: `1px solid ${est.reachableInTime ? "rgba(110,88,58,0.22)" : "rgba(184,49,42,0.45)"}`,
+                                fontSize: 11.5,
+                                lineHeight: 1.5,
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 2,
+                              }}
+                              data-testid={`mission-brief-${m.category}`}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 4 }}>
+                                <span>
+                                  {t("council.brief.deadline", { days: m.deadlineDays })}
+                                </span>
+                                <span
+                                  style={{
+                                    fontWeight: 700,
+                                    color: est.reachableInTime ? "#2D6A4F" : "#B8312A",
+                                  }}
+                                >
+                                  {travelLabel}
+                                </span>
+                              </div>
+                              <div style={{ color: "#5B5146" }}>
+                                {t("council.brief.costLabel")} {costText}
+                              </div>
+                              <div style={{ color: "#3b3229" }}>
+                                <strong>{t("council.brief.howToLabel")}</strong>
+                                {t(`council.missionHowTo.${m.category}`, {
+                                  defaultValue: m.description,
+                                })}
+                              </div>
                             </div>
                           </div>
                           <div
@@ -511,8 +653,9 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             <button
                               type="button"
                               className={`ir-plaque-btn ${isAccepted ? "active" : ""}`}
-                              disabled={isCompleted || isAccepted}
+                              disabled={isCompleted || isAccepted || isFailed}
                               onClick={() => {
+                                setConfirmAbandon(false);
                                 onMutateState((draft) => {
                                   const res = acceptCouncilMission(
                                     draft,
@@ -529,6 +672,8 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             >
                               {isCompleted
                                 ? t("council.missionCompleted")
+                                : isFailed
+                                ? t("council.missionAbandonedTag")
                                 : isAccepted
                                 ? t("council.missionAccepted")
                                 : t("council.missionAcceptBtn")}

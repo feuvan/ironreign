@@ -342,6 +342,34 @@
       "uprising": "Uprising",
       "infiltrate": "Infiltrate",
       "topple_court": "Topple Court"
+    },
+    "abandonBtn": "Abandon",
+    "abandonBtnFree": "Cancel (No Penalty)",
+    "confirmAbandonFree": "Confirm Cancel (Free)",
+    "confirmAbandonPenalty": "Confirm Abandon (-15 Merit)",
+    "cancelAbandon": "Keep",
+    "missionAbandonedTag": "Abandoned",
+    "brief": {
+      "deadline": "Limit {{days}}d",
+      "travelLocal": "Local (0d travel)",
+      "travelRoad": "Road ~{{days}}d",
+      "travelTrail": "Trail only ~{{days}}d",
+      "travelBlocked": "Route blocked",
+      "costLabel": "Est. Cost:",
+      "costSilver": "~{{silver}} silver",
+      "costStamina": "{{stamina}} stamina",
+      "costNone": "No fixed silver cost",
+      "howToLabel": "Objective: ",
+      "unreachableWarn": "Travel exceeds remaining time ({{days}}d left) — cancel penalty-free"
+    },
+    "missionHowTo": {
+      "domestic": "Perform any domestic project at the target stronghold.",
+      "bandit_hunt": "Travel to the target location, or win a spar, duel, or field battle.",
+      "sect_trial": "Visit the target location, or win a dojo spar or personal duel.",
+      "expedition": "March to the target location, or win a tactical army battle.",
+      "trade": "Visit the target market, or dispatch a caravan / complete a trade.",
+      "persuade": "Talk or debate with the target character, or visit their city.",
+      "espionage": "Travel to the target stronghold, or talk/debate with the target."
     }
   },
   "market": {

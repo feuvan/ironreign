@@ -342,6 +342,34 @@
       "uprising": "聚义起事",
       "infiltrate": "渗透",
       "topple_court": "问鼎颠覆"
+    },
+    "abandonBtn": "放弃主命",
+    "abandonBtnFree": "免罚销令",
+    "confirmAbandonFree": "确认放弃（免罚）",
+    "confirmAbandonPenalty": "确认放弃（功勋 -15）",
+    "cancelAbandon": "取消",
+    "missionAbandonedTag": "已放弃",
+    "brief": {
+      "deadline": "限期 {{days}} 日",
+      "travelLocal": "本城即可办理 (0日)",
+      "travelRoad": "官道约 {{days}} 日",
+      "travelTrail": "需走山野密径约 {{days}} 日",
+      "travelBlocked": "路途受阻 / 暂不可达",
+      "costLabel": "预估消耗：",
+      "costSilver": "银约 {{silver}} 两",
+      "costStamina": "体力 {{stamina}}",
+      "costNone": "无硬性耗银",
+      "howToLabel": "达成途径：",
+      "unreachableWarn": "路程超出剩余时限（余 {{days}} 日），可免罚销令放弃"
+    },
+    "missionHowTo": {
+      "domestic": "在目标城池官署执行一次内政举措（垦荒/兴商/修城/巡防）。",
+      "bandit_hunt": "亲赴目标地巡察，或胜出一场切磋 / 一骑讨 / 沙盘交锋即可复命。",
+      "sect_trial": "亲赴目标地游历，或胜出一场演武切磋 / 一骑讨即可复命。",
+      "expedition": "亲赴目标地，或在沙盘大军作战中取胜即可复命。",
+      "trade": "亲赴目标商埠，或派遣商队 / 完成一次市集交易即可复命。",
+      "persuade": "与目标人物交谈 / 舌战，或亲赴其所在城池即可复命。",
+      "espionage": "亲赴目标据点刺探，或与目标人物交谈 / 舌战即可复命。"
     }
   },
   "market": {

@@ -342,6 +342,34 @@
       "uprising": "聚義起事",
       "infiltrate": "滲透",
       "topple_court": "問鼎顛覆"
+    },
+    "abandonBtn": "放棄主命",
+    "abandonBtnFree": "免罰銷令",
+    "confirmAbandonFree": "確認放棄（免罰）",
+    "confirmAbandonPenalty": "確認放棄（功勳 -15）",
+    "cancelAbandon": "取消",
+    "missionAbandonedTag": "已放棄",
+    "brief": {
+      "deadline": "限期 {{days}} 日",
+      "travelLocal": "本城即可辦理 (0日)",
+      "travelRoad": "官道約 {{days}} 日",
+      "travelTrail": "需走山野密徑約 {{days}} 日",
+      "travelBlocked": "路途受阻 / 暫不可達",
+      "costLabel": "預估消耗：",
+      "costSilver": "銀約 {{silver}} 兩",
+      "costStamina": "體力 {{stamina}}",
+      "costNone": "無硬性耗銀",
+      "howToLabel": "達成途徑：",
+      "unreachableWarn": "路程超出剩餘時限（餘 {{days}} 日），可免罰銷令放棄"
+    },
+    "missionHowTo": {
+      "domestic": "在目標城池官署執行一次內政舉措（墾荒/興商/修城/巡防）。",
+      "bandit_hunt": "親赴目標地巡察，或勝出一場切磋 / 一騎討 / 沙盤交鋒即可覆命。",
+      "sect_trial": "親赴目標地遊歷，或勝出一場演武切磋 / 一騎討即可覆命。",
+      "expedition": "親赴目標地，或在沙盤大軍作戰中取勝即可覆命。",
+      "trade": "親赴目標商埠，或派遣商隊 / 完成一次市集交易即可覆命。",
+      "persuade": "與目標人物交談 / 舌戰，或親赴其所在城池即可覆命。",
+      "espionage": "親赴目標據點刺探，或與目標人物交談 / 舌戰即可覆命。"
     }
   },
   "market": {

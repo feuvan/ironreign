@@ -1312,7 +1312,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                               const d = getCharacterBonusDelta(state, player).stats;
                               const fmt = (base: number, delta: number) =>
                                 delta === 0 ? String(base) : `${base}(${delta > 0 ? `+${delta}` : delta})`;
-                              return `${t("common:stats.martial")}${fmt(eff.martial, d.martial)} · ${t("common:stats.command")}${fmt(eff.command, d.command)} · ${t("common:stats.intellect")}${fmt(eff.intellect, d.intellect)} · ${t("common:stats.politics")}${fmt(eff.politics, d.politics)} · ${t("common:stats.charm")}${fmt(eff.charm, d.charm)}`;
+                              return `${t("common:stats.short.martial")}${fmt(eff.martial, d.martial)} · ${t("common:stats.short.command")}${fmt(eff.command, d.command)} · ${t("common:stats.short.intellect")}${fmt(eff.intellect, d.intellect)} · ${t("common:stats.short.politics")}${fmt(eff.politics, d.politics)} · ${t("common:stats.short.charm")}${fmt(eff.charm, d.charm)}`;
                             })()}
                           </div>
                           {(player.swornSiblings ?? []).length > 0 && (

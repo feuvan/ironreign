@@ -123,7 +123,8 @@
       "scar_face": "Intimidating Scar",
       "broken_arm": "One-Armed Master",
       "internal_wound": "Chronic Internal Injury"
-    }
+    },
+    "nameRequired": "Please enter both surname and given name."
   },
   "mods": {
     "ariaLabel": "Scenario Scrolls & Mods",

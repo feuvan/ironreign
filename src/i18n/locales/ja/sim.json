@@ -69,7 +69,8 @@
     "imprisonRansomPoor": "保釈の銀が足りぬ（必要 {{cost}} 両）。",
     "imprisonRansomOk": "{{player}}は銀 {{cost}} 両で獄吏に手を回し、釈放された。",
     "imprisonJailbreakOk": "{{player}}は闇夜に乗じて鮮やかに脱獄し、江湖に名を轟かせた（名声 +25）！",
-    "imprisonJailbreakFail": "脱獄に失敗し負傷した（体力 -15）。次の好機を待て。"
+    "imprisonJailbreakFail": "脱獄に失敗し負傷した（体力 -15）。次の好機を待て。",
+    "talkInvalidTarget": "会話できる人物が見つかりません。"
   },
   "career": {
     "invalidOrDead": "人物が無効、あるいはすでに故人である。",
@@ -189,7 +190,9 @@
     "endgameChronicle": "{{name}}は大業を成し遂げ、終局「{{title}}」を達成。史館の石碑にその名を刻んだ。",
     "endgameGazetteFallback": "【九州邸報・{{year}}年{{month}}月】天下の大勢ここに定まる！{{name}}が「{{title}}」を成し遂げ、九州あまねく太平を祝した。",
     "missionExpired": "主命「{{title}}」は期限切れにより失敗となった。",
-    "missionNotReady": "主命「{{title}}」の目標はまだ未達成である（残り {{days}} 日）。現地で任務を遂行せよ！"
+    "missionNotReady": "主命「{{title}}」の目標はまだ未達成である（残り {{days}} 日）。現地で任務を遂行せよ！",
+    "missionAbandonedNoPenalty": "主君へ上申：主命「{{title}}」は道程困難または期限超過のため、無罰にて返上した。",
+    "missionAbandonedPenalty": "主命「{{title}}」を辞退した（功績 -{{penalty}}）。"
   },
   "economy": {
     "caravanInvalidRoute": "商隊の出発地または目的地が無効である。",

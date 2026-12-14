@@ -123,7 +123,8 @@
       "scar_face": "刀疤威慑",
       "broken_arm": "独臂奇侠",
       "internal_wound": "内伤宿疾"
-    }
+    },
+    "nameRequired": "请先输入姓氏与名字。"
   },
   "mods": {
     "ariaLabel": "剧本卷宗与模组",

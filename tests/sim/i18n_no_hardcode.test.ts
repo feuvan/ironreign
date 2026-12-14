@@ -150,4 +150,51 @@ describe("i18n Zero-Hardcode & 4-Locale Parity Guard", () => {
       setLocale(prev);
     }
   });
+
+  it("ensures every static t(\"...\") key referenced in src/** resolves to a real string in all 4 locales", () => {
+    const files = collectSourceFiles(SRC_DIR);
+    const missing: string[] = [];
+
+    const hasLeaf = (locale: (typeof SUPPORTED_LOCALES)[number], ns: string, keyPath: string) => {
+      const nsDict = (i18nResources[locale] as Record<string, unknown>)[ns];
+      if (!nsDict || typeof nsDict !== "object") return false;
+      let cur: unknown = nsDict;
+      for (const part of keyPath.split(".")) {
+        if (cur && typeof cur === "object" && part in (cur as Record<string, unknown>)) {
+          cur = (cur as Record<string, unknown>)[part];
+        } else {
+          return false;
+        }
+      }
+      return typeof cur === "string";
+    };
+
+    for (const file of files) {
+      const code = stripComments(fs.readFileSync(file, "utf8"));
+      const nsMatch = code.match(/useTranslation\(\s*(?:\[\s*)?["'](\w+)["']/);
+      const defaultNs = nsMatch ? nsMatch[1]! : "common";
+      const re = /\bt\(\s*["']([a-zA-Z0-9_.:-]+)["']/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(code)) !== null) {
+        const raw = m[1]!;
+        let ns = defaultNs;
+        let key = raw;
+        if (raw.includes(":")) {
+          const parts = raw.split(":");
+          ns = parts[0]!;
+          key = parts.slice(1).join(":");
+        }
+        for (const locale of SUPPORTED_LOCALES) {
+          if (!hasLeaf(locale, ns, key)) {
+            missing.push(`${path.relative(ROOT, file)}: [${locale}] missing ${ns}:${key}`);
+          }
+        }
+      }
+    }
+
+    expect(
+      missing,
+      `Found unresolved static i18n keys:\n${missing.slice(0, 30).join("\n")}`
+    ).toEqual([]);
+  });
 });

@@ -69,7 +69,8 @@
     "imprisonRansomPoor": "Insufficient silver to bribe the gaoler (requires {{cost}} taels).",
     "imprisonRansomOk": "{{player}} paid {{cost}} silver in ransom and walked free.",
     "imprisonJailbreakOk": "{{player}} slipped out of prison under cover of darkness (+25 Fame)!",
-    "imprisonJailbreakFail": "The jailbreak failed and the guards battered you (-15 Stamina)."
+    "imprisonJailbreakFail": "The jailbreak failed and the guards battered you (-15 Stamina).",
+    "talkInvalidTarget": "No valid character found to talk with."
   },
   "career": {
     "invalidOrDead": "Character is invalid or deceased.",
@@ -189,7 +190,9 @@
     "endgameChronicle": "{{name}} fulfilled their grand ambition, achieving \"{{title}}\", inscribed forever in the imperial chronicles.",
     "endgameGazetteFallback": "[Realm Gazette · Year {{year}}, Month {{month}}] The fate of the realm is sealed! {{name}} has achieved \"{{title}}\", hailed across the Nine Provinces.",
     "missionExpired": "Mission \"{{title}}\" has expired unfulfilled.",
-    "missionNotReady": "Mission \"{{title}}\" objective is not yet fulfilled ({{days}} days left). Complete it in the field first!"
+    "missionNotReady": "Mission \"{{title}}\" objective is not yet fulfilled ({{days}} days left). Complete it in the field first!",
+    "missionAbandonedNoPenalty": "Reported to leadership: \"{{title}}\" is unreachable or overdue — cancelled with no merit penalty.",
+    "missionAbandonedPenalty": "Abandoned mission \"{{title}}\" (-{{penalty}} merit)."
   },
   "economy": {
     "caravanInvalidRoute": "Invalid caravan origin or destination.",
