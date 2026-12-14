@@ -575,9 +575,21 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     </span>
                   </span>
                   <h1 className="ir-title-brush">
-                    <span className="ir-title-chop" style={{ width: 42, height: 42, fontSize: 15 }} aria-hidden="true">
-                      {t("title:landing.chopSeal")}
-                    </span>
+                    {(() => {
+                      const chars = Array.from(t("title:landing.chopSeal"));
+                      // Traditional 4-char square seal order: right column top->bottom (0,1), left column top->bottom (2,3)
+                      const ordered =
+                        chars.length >= 4
+                          ? [chars[2], chars[0], chars[3], chars[1]]
+                          : chars;
+                      return (
+                        <span className="ir-title-chop-quad" aria-hidden="true">
+                          {ordered.map((ch, idx) => (
+                            <span key={idx}>{ch}</span>
+                          ))}
+                        </span>
+                      );
+                    })()}
                     <span>{t("title:landing.mainTitle")}</span>
                   </h1>
                   <div className="ir-title-subline">{t("title:landing.subline")}</div>
