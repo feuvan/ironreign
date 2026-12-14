@@ -127,6 +127,7 @@ export function injectCustomCharacter(
   const character: Character = {
     id: charId,
     name: d.name,
+    ...(d.surname?.trim() ? { surname: d.surname.trim() } : {}),
     courtesyName: d.courtesyName,
     gender: d.gender,
     age: d.age,
@@ -498,6 +499,9 @@ export function createWorldFromPack(
     crossTrackRules: bundle.organizations.crossTrackRules,
     organizations,
     characters,
+    ...(bundle.roster.compoundSurnames && bundle.roster.compoundSurnames.length > 0
+      ? { compoundSurnames: bundle.roster.compoundSurnames.slice() }
+      : {}),
     squads: {},
     memoryGraph: [],
     gazette: [],

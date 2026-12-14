@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { pentatonicSynth, playCue } from "../../audio/pentatonicSynth";
 import {
+  composeFullName,
   getAppLanguage,
   LOCALE_AUTONYMS,
+  normalizeLocale,
   setAppLanguage,
   SUPPORTED_LOCALES,
   useTranslation,
@@ -82,6 +84,7 @@ function previewCustomAsCharacter(
   return {
     id: input.id ?? "custom_preview",
     name: input.name || defaults.name,
+    ...(input.surname?.trim() ? { surname: input.surname.trim() } : {}),
     courtesyName: input.courtesyName,
     gender: input.gender,
     age: input.age,
@@ -215,7 +218,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   onOpenChangelog,
   onStartCampaign,
 }) => {
-  const { t } = useTranslation(["title", "common"]);
+  const { t, i18n } = useTranslation(["title", "common"]);
   const [stage, setStage] = useState<"landing" | "setup">("landing");
   const [setupMode, setSetupMode] = useState<"legends" | "roster" | "workshop">("legends");
   const [showModsModal, setShowModsModal] = useState<boolean>(false);
@@ -232,7 +235,12 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Custom character workshop form state
-  const [customName, setCustomName] = useState<string>(() => t("title:workshop.defaultName"));
+  const [customSurname, setCustomSurname] = useState<string>(() =>
+    t("title:workshop.defaultSurname")
+  );
+  const [customGivenName, setCustomGivenName] = useState<string>(() =>
+    t("title:workshop.defaultGivenName")
+  );
   const [customCourtesy, setCustomCourtesy] = useState<string>(() =>
     t("title:workshop.defaultCourtesy")
   );
@@ -423,13 +431,19 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     return bundle.geography.locations[0]?.id ?? customLocId;
   }, [bundle, customLocId]);
 
+  const composedCustomName = useMemo(
+    () => composeFullName(customSurname, customGivenName, normalizeLocale(i18n.language)),
+    [customSurname, customGivenName, i18n.language]
+  );
+
   const workshopPreviewInput: CustomCharacterInput = useMemo(
     () => ({
-      id: `custom_${customName.trim() || "hero"}_${customCharacters.length + 1}`.replace(
+      id: `custom_${composedCustomName || "hero"}_${customCharacters.length + 1}`.replace(
         /[^a-zA-Z0-9_-]/g,
         "x"
       ),
-      name: customName.trim() || t("common:character.unnamedHero"),
+      name: composedCustomName || t("common:character.unnamedHero"),
+      surname: customSurname.trim() || undefined,
       courtesyName: customCourtesy.trim() || undefined,
       gender: customGender,
       age: customAge,
@@ -454,7 +468,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
       portraitGene: customGene,
     }),
     [
-      customName,
+      composedCustomName,
+      customSurname,
       customCourtesy,
       customGender,
       customAge,
@@ -1278,15 +1293,29 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   </div>
 
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(124px, 1fr))", gap: 8 }}>
                       <label style={{ fontSize: 12 }}>
-                        {t("title:workshop.nameLabel")}
+                        {t("title:workshop.surnameLabel")}
                         <input
                           className="ir-input"
                           style={{ width: "100%" }}
-                          value={customName}
-                          onChange={(e) => setCustomName(e.target.value)}
-                          data-testid="custom-name-input"
+                          maxLength={12}
+                          placeholder={t("title:workshop.surnamePlaceholder")}
+                          value={customSurname}
+                          onChange={(e) => setCustomSurname(e.target.value)}
+                          data-testid="custom-surname-input"
+                        />
+                      </label>
+                      <label style={{ fontSize: 12 }}>
+                        {t("title:workshop.givenNameLabel")}
+                        <input
+                          className="ir-input"
+                          style={{ width: "100%" }}
+                          maxLength={12}
+                          placeholder={t("title:workshop.givenNamePlaceholder")}
+                          value={customGivenName}
+                          onChange={(e) => setCustomGivenName(e.target.value)}
+                          data-testid="custom-given-name-input"
                         />
                       </label>
                       <label style={{ fontSize: 12 }}>

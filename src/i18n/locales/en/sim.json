@@ -259,6 +259,7 @@
   },
   "agentAi": {
     "nameSurnames": "Wei,Jiang,Chu,You,Xu,He,Lv,Shi,Kong,Cao,Yan,Hua,Jin,Wei,Tao,Jiang,Qi,Xie,Zou,Yu,Bai,Dou,Zhang,Yun,Su,Pan,Ge,Fan,Peng,Lang,Lu,Wei,Chang,Ma,Miao,Feng,Hua,Yu,Ren,Yuan",
+    "nameCompoundSurnames": "Zhangsun,Tuoba,Wenren,Murong,Sima,Shangguan,Ouyang,Dugu,Yuwen,Xiahou,Huangfu,Linghu",
     "nameGivenFirst": "Zi,Zhong,Bo,Ji,Wen,Wu,Jing,Ming,Qing,Xuan,Jing,Yuan,Cheng,De,Zhi,Xing,Huai,Yuan,Zhen,Shou,Chang,An,Ping,Ding,Qing,Song,Ling,Xiao,Jian,Gu",
     "nameGivenSecond": "xuan,yu,heng,ce,yan,lan,feng,shan,hai,yue,chuan,feng,yu,chen,zhou,lin,quan,shi,shuang,xue,yang,ge,xiao,han,ying,zhu,he,long,hu,ying",
     "nameFormatThree": "{{surname}} {{g1}}{{g2}}",

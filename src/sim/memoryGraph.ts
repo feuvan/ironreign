@@ -3,7 +3,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
-import { t } from "../i18n/core";
+import { extractSurname, t } from "../i18n/core";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import type {
@@ -861,9 +861,14 @@ export function getInheritanceCandidates(
   if (candidateMap.size === 0) {
     const activeRng = rng ?? new DeterministicRNG(state.rngState);
     const protegeId = `char_protege_${state.totalDays}_${Object.keys(state.characters).length + 1}`;
+    const inheritedSurname = extractSurname(deceased.name, {
+      explicitSurname: deceased.surname,
+      extraCompoundSurnames: state.compoundSurnames,
+    });
     const protege: Character = {
       id: protegeId,
-      name: t("sim:memory.protegeName", { surname: deceased.name.slice(0, 1) }),
+      name: t("sim:memory.protegeName", { surname: inheritedSurname }),
+      ...(inheritedSurname ? { surname: inheritedSurname } : {}),
       title: t("sim:memory.protegeTitle"),
       gender: "male",
       age: Math.max(18, Math.min(26, deceased.age - 15)),

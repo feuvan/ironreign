@@ -81,6 +81,18 @@ export function getAppLanguage(): AppLocale {
 }
 
 export {
+  COMPOUND_SURNAMES,
+  composeFullName,
+  extractSurname,
+  formatSurnameSeal,
+  splitFullName,
+  type SplitFullNameResult,
+  type SurnameExtractOptions,
+  type SurnameSealInfo,
+  type SurnameSealLayout,
+} from "./surnames";
+
+export {
   detectPreferredLocale,
   i18nCore as i18n,
   LOCALE_AUTONYMS,

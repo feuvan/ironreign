@@ -149,3 +149,15 @@ export function setLocale(locale: AppLocale): void {
 export function t(key: string, options?: TOptions): string {
   return options ? String(i18nCore.t(key, options)) : String(i18nCore.t(key));
 }
+
+export {
+  COMPOUND_SURNAMES,
+  composeFullName,
+  extractSurname,
+  formatSurnameSeal,
+  splitFullName,
+  type SplitFullNameResult,
+  type SurnameExtractOptions,
+  type SurnameSealInfo,
+  type SurnameSealLayout,
+} from "./surnames";

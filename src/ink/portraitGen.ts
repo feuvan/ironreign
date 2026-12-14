@@ -3,7 +3,7 @@
 // dynamic age patina, combat scar / eyepatch / broken-arm overlays, rank gold trim,
 // and vermilion surname seal. Falls back cleanly to classical ink silhouette while loading.
 
-import { t } from "../i18n/core";
+import { formatSurnameSeal, t } from "../i18n/core";
 import type { Character } from "../sim/types";
 import { getPortraitArtImage, resolvePortraitArtKey, type PortraitArtKey } from "./artAssets";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, PAPER_SURFACES } from "./palette";
@@ -756,15 +756,29 @@ export function drawPortrait(
     ctx.fillRect(0, 0, width, height);
   } else {
     // Crisp classical calligraphic monogram fallback before image finishes decoding
+    const seal = formatSurnameSeal(character.name, { explicitSurname: character.surname });
+    const glyph = seal.text || character.name.slice(0, 1);
+    const charLen = Math.max(1, Array.from(glyph).length);
+    const fontScale = seal.isAscii
+      ? charLen >= 2
+        ? 0.27
+        : 0.36
+      : charLen <= 1
+      ? 0.4
+      : charLen === 2
+      ? 0.26
+      : 0.18;
     ctx.fillStyle = hexWithAlpha(accent, 0.14);
     ctx.beginPath();
     ctx.arc(width * 0.5, height * 0.46, Math.min(width, height) * 0.32, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#e6d8be";
-    ctx.font = `700 ${Math.round(Math.min(width, height) * 0.4)}px "Songti SC", "Noto Serif SC", serif`;
+    ctx.font = seal.isAscii
+      ? `700 ${Math.round(Math.min(width, height) * fontScale)}px "Cinzel", "Noto Serif", Georgia, serif`
+      : `700 ${Math.round(Math.min(width, height) * fontScale)}px "Songti SC", "Noto Serif SC", serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(character.name.slice(0, 1), width * 0.5, height * 0.48);
+    ctx.fillText(glyph, width * 0.5, height * 0.48);
   }
 
   const artKey = resolvePortraitArtKey(character);
@@ -870,24 +884,69 @@ export function drawPortrait(
 
   // Vermilion surname chop seal in bottom-right for core heroes (when portrait is large enough)
   if (character.isCore && width >= 64) {
-    const sw = Math.max(15, Math.round(width * 0.16));
-    const sh = Math.max(18, Math.round(width * 0.19));
-    const sx = width - sw - 5;
-    const sy = height - sh - 5;
-    ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.9);
-    ctx.fillRect(sx, sy, sw, sh);
-    ctx.strokeStyle = "rgba(255, 232, 200, 0.7)";
-    ctx.lineWidth = 0.8;
-    ctx.strokeRect(sx + 1, sy + 1, sw - 2, sh - 2);
-    ctx.fillStyle = PAPER_SURFACES.base;
-    const initialChar = character.name.slice(0, 1).toUpperCase();
-    const isAscii = /^[A-Z0-9]$/.test(initialChar);
-    ctx.font = isAscii
-      ? `700 ${Math.max(9, Math.round(sw * 0.56))}px "Cinzel", "Noto Serif", Georgia, serif`
-      : `bold ${Math.max(9, Math.round(sw * 0.62))}px "Songti SC", "Noto Serif SC", serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(initialChar, sx + sw * 0.5, sy + sh * 0.52);
+    const seal = formatSurnameSeal(character.name, { explicitSurname: character.surname });
+    if (seal.text) {
+      const margin = 5;
+      let sw: number;
+      let sh: number;
+      if (seal.layout === "vertical2") {
+        sw = Math.max(15, Math.round(width * 0.158));
+        sh = Math.max(27, Math.round(width * 0.295));
+      } else if (seal.layout === "quad3" || seal.layout === "quad4") {
+        sw = Math.max(22, Math.round(width * 0.235));
+        sh = sw;
+      } else if (seal.layout === "latin" && seal.text.length >= 2) {
+        sw = Math.max(18, Math.round(width * 0.185));
+        sh = Math.max(18, Math.round(width * 0.19));
+      } else {
+        sw = Math.max(15, Math.round(width * 0.16));
+        sh = Math.max(18, Math.round(width * 0.19));
+      }
+
+      const sx = width - sw - margin;
+      const sy = height - sh - margin;
+
+      ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.92);
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = "rgba(255, 232, 200, 0.72)";
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(sx + 1, sy + 1, sw - 2, sh - 2);
+
+      ctx.fillStyle = PAPER_SURFACES.base;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      if (seal.layout === "vertical2") {
+        const fs = Math.max(8.5, Math.round(sw * 0.57));
+        ctx.font = `bold ${fs}px "Songti SC", "Noto Serif SC", serif`;
+        ctx.fillText(seal.chars[0] ?? "", sx + sw * 0.5, sy + sh * 0.3);
+        ctx.fillText(seal.chars[1] ?? "", sx + sw * 0.5, sy + sh * 0.72);
+      } else if (seal.layout === "quad4") {
+        // Traditional 4-char square chop: right column top->bottom (0,1), left column top->bottom (2,3)
+        const fs = Math.max(7.5, Math.round(sw * 0.38));
+        ctx.font = `bold ${fs}px "Songti SC", "Noto Serif SC", serif`;
+        ctx.fillText(seal.chars[0] ?? "", sx + sw * 0.72, sy + sh * 0.3);
+        ctx.fillText(seal.chars[1] ?? "", sx + sw * 0.72, sy + sh * 0.72);
+        ctx.fillText(seal.chars[2] ?? "", sx + sw * 0.28, sy + sh * 0.3);
+        ctx.fillText(seal.chars[3] ?? "", sx + sw * 0.28, sy + sh * 0.72);
+      } else if (seal.layout === "quad3") {
+        // Traditional 3-char square chop: right column top->bottom (0,1), left column centered (2)
+        const fs = Math.max(7.5, Math.round(sw * 0.39));
+        ctx.font = `bold ${fs}px "Songti SC", "Noto Serif SC", serif`;
+        ctx.fillText(seal.chars[0] ?? "", sx + sw * 0.72, sy + sh * 0.3);
+        ctx.fillText(seal.chars[1] ?? "", sx + sw * 0.72, sy + sh * 0.72);
+        ctx.fillText(seal.chars[2] ?? "", sx + sw * 0.28, sy + sh * 0.52);
+      } else if (seal.layout === "latin") {
+        const isTwo = seal.text.length >= 2;
+        const fs = Math.max(isTwo ? 8 : 9, Math.round(sw * (isTwo ? 0.44 : 0.56)));
+        ctx.font = `700 ${fs}px "Cinzel", "Noto Serif", Georgia, serif`;
+        ctx.fillText(seal.text, sx + sw * 0.5, sy + sh * 0.53);
+      } else {
+        const fs = Math.max(9, Math.round(sw * 0.62));
+        ctx.font = `bold ${fs}px "Songti SC", "Noto Serif SC", serif`;
+        ctx.fillText(seal.text, sx + sw * 0.5, sy + sh * 0.52);
+      }
+    }
   }
 
   // Refined antique gold / lacquer double border

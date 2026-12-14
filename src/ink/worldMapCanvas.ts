@@ -3,7 +3,7 @@
 // calligraphic roads, seasonal lighting & drifting mist, animated silk faction banners,
 // dark-lacquer nameplates, and a live portrait medallion for the player squad.
 
-import { t } from "../i18n/core";
+import { formatSurnameSeal, t } from "../i18n/core";
 import type { Location, Organization, Region, Season, Squad, WorldState } from "../sim/types";
 import { getPortraitArtImage, getSceneArt } from "./artAssets";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, SEASON_PALETTES } from "./palette";
@@ -471,13 +471,20 @@ function drawSquadMarker(
     if (portraitImg) {
       ctx.drawImage(portraitImg, -r, -18 + bob - r, r * 2, r * 2);
     } else {
+      const seal = leader
+        ? formatSurnameSeal(leader.name, { explicitSurname: leader.surname })
+        : null;
+      const fallbackText = seal?.text || t("map:canvas.commanderGlyph");
+      const charCount = Math.max(1, Array.from(fallbackText).length);
       ctx.fillStyle = "#b8312a";
       ctx.fillRect(-r, -18 + bob - r, r * 2, r * 2);
       ctx.fillStyle = "#fff5e4";
-      ctx.font = 'bold 13px "Songti SC", serif';
+      ctx.font = seal?.isAscii
+        ? `700 ${charCount >= 2 ? 10 : 12}px "Cinzel", "Noto Serif", serif`
+        : `bold ${charCount >= 3 ? 8 : charCount === 2 ? 10 : 13}px "Songti SC", serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(leader?.name.slice(0, 1) ?? t("map:canvas.commanderGlyph"), 0, -18 + bob);
+      ctx.fillText(fallbackText, 0, -18 + bob);
     }
     ctx.restore();
 

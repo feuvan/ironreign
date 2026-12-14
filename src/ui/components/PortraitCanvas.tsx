@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useTranslation } from "../../i18n";
+import { formatSurnameSeal, useTranslation } from "../../i18n";
 import {
   getCachedArtImage,
   onArtAssetLoaded,
@@ -31,8 +31,10 @@ function portraitVisualSignature(character: Character): string {
     acc === "eyepatch" || acc === "scar_eyepatch" || character.traits.includes("eyepatch");
   const elder = character.age >= 58 ? 1 : 0;
   const rankHigh = character.rank >= 3 ? 1 : 0;
-  const initial = character.name.slice(0, 1);
-  return `${artKey}|${preset}|${inkTone}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${acc}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${initial}`;
+  const sealKey = formatSurnameSeal(character.name, {
+    explicitSurname: character.surname,
+  }).text;
+  return `${artKey}|${preset}|${inkTone}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${acc}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${sealKey}`;
 }
 
 const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({

@@ -411,7 +411,7 @@ function ensureSuccessorsAndRulers(
   }
 }
 
-function generateArchetypeNpc(
+export function generateArchetypeNpc(
   state: WorldState,
   track: TrackId,
   org: Organization | undefined,
@@ -423,14 +423,19 @@ function generateArchetypeNpc(
   const charId = `char_gen_${idx}`;
 
   const surnames = getNamePool("sim:agentAi.nameSurnames");
+  const compoundSurnames = getNamePool("sim:agentAi.nameCompoundSurnames");
   const givenFirst = getNamePool("sim:agentAi.nameGivenFirst");
   const givenSecond = getNamePool("sim:agentAi.nameGivenSecond");
-  const surname = rng.pick(surnames) ?? surnames[0] ?? "";
+  const useCompound = compoundSurnames.length > 0 && rng.next() < 0.14;
+  const surname = useCompound
+    ? rng.pick(compoundSurnames) ?? compoundSurnames[0] ?? ""
+    : rng.pick(surnames) ?? surnames[0] ?? "";
   const g1 = rng.pick(givenFirst) ?? givenFirst[0] ?? "";
   const g2 = rng.pick(givenSecond) ?? givenSecond[0] ?? "";
   const g2Cap = g2.length > 0 ? g2.charAt(0).toUpperCase() + g2.slice(1) : g2;
+  const twoCharGivenChance = useCompound ? 0.45 : 0.72;
   const name =
-    rng.next() < 0.72
+    rng.next() < twoCharGivenChance
       ? t("sim:agentAi.nameFormatThree", { surname, g1, g2 })
       : t("sim:agentAi.nameFormatTwo", { surname, g2: g2Cap });
   const gender: "male" | "female" = rng.next() < 0.25 ? "female" : "male";
@@ -456,6 +461,7 @@ function generateArchetypeNpc(
   return {
     id: charId,
     name,
+    ...(surname ? { surname } : {}),
     title: org
       ? t("sim:agentAi.npcTitleWithOrg", { org: org.name })
       : t("sim:agentAi.npcTitleWanderer"),

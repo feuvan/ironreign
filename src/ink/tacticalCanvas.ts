@@ -3,7 +3,7 @@
 // tile/prop inspection, and ink-splash slash/impact VFX.
 // Structured with reusable grid metrics & VFX helpers for M4 14x10 battlefield expansion.
 
-import { t } from "../i18n/core";
+import { formatSurnameSeal, t } from "../i18n/core";
 import {
   BATTLE_GRID_HEIGHT,
   BATTLE_GRID_WIDTH,
@@ -1101,13 +1101,22 @@ function drawDuelUnitToken(
     // Slightly zoom into upper torso & face so portrait reads crisply at medallion scale
     ctx.drawImage(img, -r * 1.08, -r * 1.02, r * 2.16, r * 2.16);
   } else {
+    const seal = unit.isVip
+      ? null
+      : formatSurnameSeal(unit.name, { explicitSurname: character?.surname });
+    const label = unit.isVip
+      ? t("map:tactical.duel.vipGlyph")
+      : seal?.text || unit.name.slice(0, 2);
+    const charLen = Math.max(1, Array.from(label).length);
+    const fontScale = charLen >= 3 ? 0.44 : charLen === 2 ? 0.62 : 0.78;
     ctx.fillStyle = rimCol;
     ctx.fillRect(-r, -r, r * 2, r * 2);
     ctx.fillStyle = "#FFF8EC";
-    ctx.font = `700 ${Math.max(12, Math.round(r * 0.72))}px 'Noto Serif SC', 'Songti SC', serif`;
+    ctx.font = seal?.isAscii
+      ? `700 ${Math.max(10, Math.round(r * fontScale))}px 'Cinzel', 'Noto Serif', serif`
+      : `700 ${Math.max(10, Math.round(r * fontScale))}px 'Noto Serif SC', 'Songti SC', serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const label = unit.isVip ? t("map:tactical.duel.vipGlyph") : unit.name.slice(0, 2);
     ctx.fillText(label, 0, -1);
   }
   ctx.restore();

@@ -303,7 +303,8 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="tab-custom-workshop"]').click();
     await expect(page.locator(".ir-title-hero-bg")).toHaveClass(/static/);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01b_custom_workshop.png") });
-    await page.locator('[data-testid="custom-name-input"]').fill("顾北溟");
+    await page.locator('[data-testid="custom-surname-input"]').fill("长孙");
+    await page.locator('[data-testid="custom-given-name-input"]').fill("北溟");
     await selectInkOption(page, "custom-track-select", "court");
     await page.locator('[data-testid="save-custom-char-btn"]').click();
 
@@ -311,11 +312,12 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
       localStorage.getItem("ironreign:custom_chars:dayin-core")
     );
     expect(savedCustomRaw).toBeTruthy();
-    expect(savedCustomRaw).toContain("顾北溟");
+    expect(savedCustomRaw).toContain("长孙北溟");
+    expect(savedCustomRaw).toContain('"surname":"长孙"');
 
     await expect(page.locator('[data-testid="start-campaign-btn"]')).toBeEnabled();
     await page.locator('[data-testid="start-campaign-btn"]').click();
-    await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("顾北溟");
+    await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("长孙北溟");
     await page.locator('[data-testid="return-title-btn"]').click();
     await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
 

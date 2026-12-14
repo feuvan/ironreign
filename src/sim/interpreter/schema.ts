@@ -900,6 +900,9 @@ function validateCharacterRecord(
   }
   if (!isNonEmptyString(c.id)) pushErr(errors, `${path}.id`, "expected id");
   if (!isNonEmptyString(c.name)) pushErr(errors, `${path}.name`, "expected name");
+  if (c.surname !== undefined && typeof c.surname !== "string") {
+    pushErr(errors, `${path}.surname`, "expected string");
+  }
   if (!isOneOf(c.gender, ["male", "female"] as const)) {
     pushErr(errors, `${path}.gender`, 'expected "male" | "female"');
   }
@@ -977,6 +980,10 @@ export function validateRosterData(input: unknown): ValidationResult<RosterData>
     }
   }
 
+  if (input.compoundSurnames !== undefined) {
+    validateStringArray(input.compoundSurnames, "roster.compoundSurnames", errors, false);
+  }
+
   return errors.length === 0
     ? { ok: true, data: input as unknown as RosterData, errors }
     : { ok: false, errors };
@@ -1052,6 +1059,9 @@ export function validateCustomCharacterInput(
     return { ok: false, errors };
   }
   if (!isNonEmptyString(input.name)) pushErr(errors, "customCharacter.name", "expected name");
+  if (input.surname !== undefined && typeof input.surname !== "string") {
+    pushErr(errors, "customCharacter.surname", "expected string");
+  }
   if (!isOneOf(input.gender, ["male", "female"] as const)) {
     pushErr(errors, "customCharacter.gender", 'expected "male" | "female"');
   }

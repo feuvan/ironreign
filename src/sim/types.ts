@@ -67,6 +67,7 @@ export interface PortraitGene {
 export interface Character {
   id: string;
   name: string;
+  surname?: string;
   courtesyName?: string;
   title?: string;
   gender: "male" | "female";
@@ -107,6 +108,7 @@ export interface Character {
 export interface CustomCharacterInput {
   id?: string;
   name: string;
+  surname?: string;
   courtesyName?: string;
   gender: "male" | "female";
   age: number;
@@ -257,6 +259,7 @@ export interface InitialMemoryEdgeDef {
 export interface RosterData {
   characters: Character[];
   initialMemoryEdges?: InitialMemoryEdgeDef[];
+  compoundSurnames?: string[];
 }
 
 export interface InnerArtDef {
@@ -841,6 +844,7 @@ export interface WorldState {
   crossTrackRules: CrossTrackRule[];
   organizations: Record<string, Organization>;
   characters: Record<string, Character>;
+  compoundSurnames?: string[];
   squads: Record<string, Squad>;
   memoryGraph: MemoryEdge[];
   gazette: GazetteEntry[];
