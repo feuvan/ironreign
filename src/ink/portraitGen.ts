@@ -5,7 +5,7 @@
 
 import { t } from "../i18n/core";
 import type { Character } from "../sim/types";
-import { getPortraitArtImage } from "./artAssets";
+import { getPortraitArtImage, resolvePortraitArtKey, type PortraitArtKey } from "./artAssets";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, PAPER_SURFACES } from "./palette";
 
 const TRACK_ACCENT: Record<string, string> = {
@@ -21,6 +21,144 @@ interface ImgFrame {
   drawW: number;
   drawH: number;
 }
+
+type UV = readonly [number, number];
+
+interface PortraitAnchor {
+  eyeL: UV;
+  eyeR: UV;
+  noseBridge: UV;
+  chin: UV;
+  cheekL: UV;
+  cheekR: UV;
+  hairpin: UV;
+  pendant: UV;
+}
+
+// Per-portrait anatomical landmarks in normalized [0..1]x[0..1] image UV space
+// calibrated individually to each painted Song portrait's face center, 3/4 turn, and scale.
+const PORTRAIT_ANCHORS: Record<PortraitArtKey, PortraitAnchor> = {
+  shen_qingqiu: {
+    eyeL: [0.438, 0.369],
+    eyeR: [0.560, 0.369],
+    noseBridge: [0.499, 0.406],
+    chin: [0.499, 0.558],
+    cheekL: [0.394, 0.436],
+    cheekR: [0.602, 0.436],
+    hairpin: [0.502, 0.114],
+    pendant: [0.498, 0.680],
+  },
+  yue_yunfei: {
+    eyeL: [0.415, 0.354],
+    eyeR: [0.503, 0.347],
+    noseBridge: [0.454, 0.386],
+    chin: [0.464, 0.508],
+    cheekL: [0.378, 0.410],
+    cheekR: [0.556, 0.404],
+    hairpin: [0.472, 0.156],
+    pendant: [0.468, 0.605],
+  },
+  han_shuang: {
+    eyeL: [0.402, 0.382],
+    eyeR: [0.508, 0.374],
+    noseBridge: [0.445, 0.414],
+    chin: [0.466, 0.538],
+    cheekL: [0.372, 0.444],
+    cheekR: [0.570, 0.436],
+    hairpin: [0.518, 0.132],
+    pendant: [0.495, 0.655],
+  },
+  xiao_jingxuan: {
+    eyeL: [0.372, 0.402],
+    eyeR: [0.488, 0.391],
+    noseBridge: [0.422, 0.435],
+    chin: [0.448, 0.585],
+    cheekL: [0.335, 0.474],
+    cheekR: [0.578, 0.456],
+    hairpin: [0.485, 0.282],
+    pendant: [0.432, 0.728],
+  },
+  han_tieyi: {
+    eyeL: [0.434, 0.340],
+    eyeR: [0.554, 0.340],
+    noseBridge: [0.494, 0.376],
+    chin: [0.494, 0.525],
+    cheekL: [0.388, 0.408],
+    cheekR: [0.602, 0.408],
+    hairpin: [0.495, 0.125],
+    pendant: [0.494, 0.618],
+  },
+  lu_canghai: {
+    eyeL: [0.444, 0.312],
+    eyeR: [0.548, 0.312],
+    noseBridge: [0.496, 0.354],
+    chin: [0.496, 0.490],
+    cheekL: [0.402, 0.380],
+    cheekR: [0.590, 0.380],
+    hairpin: [0.498, 0.128],
+    pendant: [0.482, 0.648],
+  },
+  su_wanchun: {
+    eyeL: [0.418, 0.354],
+    eyeR: [0.518, 0.340],
+    noseBridge: [0.460, 0.382],
+    chin: [0.486, 0.510],
+    cheekL: [0.386, 0.414],
+    cheekR: [0.594, 0.402],
+    hairpin: [0.535, 0.175],
+    pendant: [0.508, 0.645],
+  },
+  zhou_jin: {
+    eyeL: [0.494, 0.290],
+    eyeR: [0.578, 0.294],
+    noseBridge: [0.545, 0.326],
+    chin: [0.530, 0.438],
+    cheekL: [0.456, 0.346],
+    cheekR: [0.608, 0.348],
+    hairpin: [0.490, 0.105],
+    pendant: [0.512, 0.530],
+  },
+  tuoba_xiong: {
+    eyeL: [0.434, 0.348],
+    eyeR: [0.556, 0.348],
+    noseBridge: [0.494, 0.382],
+    chin: [0.494, 0.518],
+    cheekL: [0.386, 0.412],
+    cheekR: [0.604, 0.412],
+    hairpin: [0.486, 0.138],
+    pendant: [0.488, 0.640],
+  },
+  shen_wanjin: {
+    eyeL: [0.412, 0.330],
+    eyeR: [0.512, 0.326],
+    noseBridge: [0.452, 0.365],
+    chin: [0.466, 0.502],
+    cheekL: [0.372, 0.396],
+    cheekR: [0.588, 0.394],
+    hairpin: [0.482, 0.228],
+    pendant: [0.468, 0.635],
+  },
+  gu_yunxi: {
+    eyeL: [0.500, 0.354],
+    eyeR: [0.598, 0.360],
+    noseBridge: [0.558, 0.394],
+    chin: [0.536, 0.518],
+    cheekL: [0.438, 0.418],
+    cheekR: [0.634, 0.416],
+    hairpin: [0.478, 0.146],
+    pendant: [0.525, 0.685],
+  },
+  shadow_blade: {
+    eyeL: [0.412, 0.362],
+    eyeR: [0.530, 0.352],
+    noseBridge: [0.468, 0.392],
+    chin: [0.494, 0.528],
+    cheekL: [0.376, 0.412],
+    cheekR: [0.594, 0.398],
+    hairpin: [0.488, 0.245],
+    pendant: [0.468, 0.690],
+  },
+};
 
 function imgPt(frame: ImgFrame, u: number, v: number): { x: number; y: number } {
   return {
@@ -137,28 +275,45 @@ function drawPainterlyScarSegment(
   ctx.restore();
 }
 
-function drawPainterlyEyepatch(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
-  const eye = imgPt(frame, 0.560, 0.369);
-  // Diagonal strap tucks cleanly into the hair at upper-left forehead & right temple
-  const strapL = imgPt(frame, 0.402, 0.282);
-  const strapMid = imgPt(frame, 0.495, 0.340);
-  const strapR = imgPt(frame, 0.618, 0.366);
-  const rx = frame.drawW * 0.044;
-  const ry = frame.drawH * 0.028;
+function drawPainterlyEyepatch(
+  ctx: CanvasRenderingContext2D,
+  frame: ImgFrame,
+  anchor: PortraitAnchor
+): void {
+  const eyeL = imgPt(frame, anchor.eyeL[0], anchor.eyeL[1]);
+  const eye = imgPt(frame, anchor.eyeR[0], anchor.eyeR[1]);
+  const cheekR = imgPt(frame, anchor.cheekR[0], anchor.cheekR[1]);
+  const eyeDist = Math.max(12, Math.hypot(eye.x - eyeL.x, eye.y - eyeL.y));
+
+  // Diagonal strap tucks cleanly into the hairline above viewer-left brow & right temple
+  const strapL = {
+    x: eyeL.x - eyeDist * 0.28,
+    y: eyeL.y - eyeDist * 0.72,
+  };
+  const strapMid = {
+    x: (strapL.x + eye.x) * 0.52,
+    y: (strapL.y + eye.y) * 0.52,
+  };
+  const strapR = {
+    x: Math.min(cheekR.x, eye.x + eyeDist * 0.48),
+    y: eye.y - eyeDist * 0.02,
+  };
+  const rx = eyeDist * 0.36;
+  const ry = eyeDist * 0.23;
 
   ctx.save();
   // Soft cast shadow under leather strap
   ctx.strokeStyle = "rgba(22, 14, 10, 0.36)";
-  ctx.lineWidth = Math.max(1.6, frame.drawW * 0.011);
+  ctx.lineWidth = Math.max(1.5, eyeDist * 0.09);
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(strapL.x, strapL.y + 1.2);
-  ctx.quadraticCurveTo(strapMid.x, strapMid.y + 1.8, strapR.x, strapR.y + 1.2);
+  ctx.quadraticCurveTo(strapMid.x, strapMid.y + 1.6, strapR.x, strapR.y + 1.2);
   ctx.stroke();
 
   // Dark oiled-leather diagonal cord
   ctx.strokeStyle = "#211a15";
-  ctx.lineWidth = Math.max(1.25, frame.drawW * 0.0085);
+  ctx.lineWidth = Math.max(1.15, eyeDist * 0.068);
   ctx.beginPath();
   ctx.moveTo(strapL.x, strapL.y);
   ctx.quadraticCurveTo(strapMid.x, strapMid.y, strapR.x, strapR.y);
@@ -166,7 +321,7 @@ function drawPainterlyEyepatch(ctx: CanvasRenderingContext2D, frame: ImgFrame): 
 
   // Subtle highlight edge along upper strap
   ctx.strokeStyle = "rgba(182, 152, 110, 0.32)";
-  ctx.lineWidth = Math.max(0.45, frame.drawW * 0.0026);
+  ctx.lineWidth = Math.max(0.45, eyeDist * 0.022);
   ctx.beginPath();
   ctx.moveTo(strapL.x, strapL.y - 0.5);
   ctx.quadraticCurveTo(strapMid.x, strapMid.y - 0.5, strapR.x, strapR.y - 0.5);
@@ -209,45 +364,64 @@ function drawPainterlyEyepatch(ctx: CanvasRenderingContext2D, frame: ImgFrame): 
 
   // Fine antique bronze stitched border
   ctx.strokeStyle = "rgba(172, 138, 86, 0.52)";
-  ctx.lineWidth = Math.max(0.7, frame.drawW * 0.004);
+  ctx.lineWidth = Math.max(0.7, eyeDist * 0.032);
   ctx.stroke();
   ctx.restore();
 }
 
-function drawIronHalfMask(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
-  // Sculpted Song-dynasty forged dark-iron half-face war mask (玄铁护面)
-  // Hugs nose bridge, high cheekbones, and tapered jaw cleanly with faceted armor planes
-  const nosePeak = imgPt(frame, 0.498, 0.405);
-  const underEyeL = imgPt(frame, 0.435, 0.418);
-  const cheekL = imgPt(frame, 0.394, 0.436);
-  const jawL = imgPt(frame, 0.424, 0.514);
-  const chin = imgPt(frame, 0.498, 0.562);
-  const jawR = imgPt(frame, 0.572, 0.514);
-  const cheekR = imgPt(frame, 0.602, 0.436);
-  const underEyeR = imgPt(frame, 0.561, 0.418);
-  const tieL = imgPt(frame, 0.376, 0.426);
-  const tieR = imgPt(frame, 0.618, 0.426);
+function drawIronHalfMask(
+  ctx: CanvasRenderingContext2D,
+  frame: ImgFrame,
+  anchor: PortraitAnchor
+): void {
+  // Sculpted Song-dynasty forged dark-iron half-face war mask calibrated to each portrait's 3/4 pose
+  const nosePeak = imgPt(frame, anchor.noseBridge[0], anchor.noseBridge[1]);
+  const cheekL = imgPt(frame, anchor.cheekL[0], anchor.cheekL[1]);
+  const cheekR = imgPt(frame, anchor.cheekR[0], anchor.cheekR[1]);
+  const chin = imgPt(frame, anchor.chin[0], anchor.chin[1]);
+
+  const maskW = Math.max(16, cheekR.x - cheekL.x);
+  const maskH = Math.max(16, chin.y - nosePeak.y);
+
+  const underEyeL = {
+    x: cheekL.x + (nosePeak.x - cheekL.x) * 0.42,
+    y: nosePeak.y + (cheekL.y - nosePeak.y) * 0.45,
+  };
+  const underEyeR = {
+    x: nosePeak.x + (cheekR.x - nosePeak.x) * 0.58,
+    y: nosePeak.y + (cheekR.y - nosePeak.y) * 0.45,
+  };
+  const jawL = {
+    x: cheekL.x + (chin.x - cheekL.x) * 0.28,
+    y: cheekL.y + (chin.y - cheekL.y) * 0.62,
+  };
+  const jawR = {
+    x: cheekR.x + (chin.x - cheekR.x) * 0.28,
+    y: cheekR.y + (chin.y - cheekR.y) * 0.62,
+  };
+  const tieL = { x: cheekL.x - maskW * 0.07, y: cheekL.y - maskH * 0.06 };
+  const tieR = { x: cheekR.x + maskW * 0.07, y: cheekR.y - maskH * 0.06 };
 
   const buildMaskPath = (ox = 0, oy = 0) => {
     ctx.beginPath();
     ctx.moveTo(nosePeak.x + ox, nosePeak.y + oy);
     ctx.quadraticCurveTo(underEyeL.x + ox, underEyeL.y + oy, cheekL.x + ox, cheekL.y + oy);
     ctx.lineTo(jawL.x + ox, jawL.y + oy);
-    ctx.quadraticCurveTo(chin.x + ox, chin.y + oy + 2, chin.x + ox, chin.y + oy);
-    ctx.quadraticCurveTo(chin.x + ox, chin.y + oy + 2, jawR.x + ox, jawR.y + oy);
+    ctx.quadraticCurveTo(chin.x + ox, chin.y + oy + 1.5, chin.x + ox, chin.y + oy);
+    ctx.quadraticCurveTo(chin.x + ox, chin.y + oy + 1.5, jawR.x + ox, jawR.y + oy);
     ctx.lineTo(cheekR.x + ox, cheekR.y + oy);
     ctx.quadraticCurveTo(underEyeR.x + ox, underEyeR.y + oy, nosePeak.x + ox, nosePeak.y + oy);
     ctx.closePath();
   };
 
   ctx.save();
-  // Dark side cords tucking behind hair/ears
+  // Dark side cords tucking cleanly into hair/ears
   ctx.strokeStyle = "#1c1713";
-  ctx.lineWidth = Math.max(1.2, frame.drawW * 0.008);
+  ctx.lineWidth = Math.max(1.1, maskW * 0.036);
   ctx.beginPath();
   ctx.moveTo(tieL.x, tieL.y);
-  ctx.lineTo(cheekL.x + 2, cheekL.y + 1);
-  ctx.moveTo(cheekR.x - 2, cheekR.y + 1);
+  ctx.lineTo(cheekL.x + 1.5, cheekL.y + 1);
+  ctx.moveTo(cheekR.x - 1.5, cheekR.y + 1);
   ctx.lineTo(tieR.x, tieR.y);
   ctx.stroke();
 
@@ -267,7 +441,7 @@ function drawIronHalfMask(ctx: CanvasRenderingContext2D, frame: ImgFrame): void 
   leftGrad.addColorStop(0.55, "#3a3734");
   leftGrad.addColorStop(1, "#262422");
   ctx.fillStyle = leftGrad;
-  ctx.fillRect(cheekL.x - 2, nosePeak.y - 2, nosePeak.x - cheekL.x + 3, chin.y - nosePeak.y + 8);
+  ctx.fillRect(cheekL.x - 2, nosePeak.y - 2, nosePeak.x - cheekL.x + 3, maskH + 10);
 
   // Right armor plane (deeper gunmetal shadow)
   const rightGrad = ctx.createLinearGradient(nosePeak.x, nosePeak.y, cheekR.x, chin.y);
@@ -275,35 +449,39 @@ function drawIronHalfMask(ctx: CanvasRenderingContext2D, frame: ImgFrame): void 
   rightGrad.addColorStop(0.55, "#232120");
   rightGrad.addColorStop(1, "#161514");
   ctx.fillStyle = rightGrad;
-  ctx.fillRect(nosePeak.x, nosePeak.y - 2, cheekR.x - nosePeak.x + 3, chin.y - nosePeak.y + 8);
+  ctx.fillRect(nosePeak.x, nosePeak.y - 2, cheekR.x - nosePeak.x + 3, maskH + 10);
 
   // Sculpted angular jaw bevel highlight
   ctx.strokeStyle = "rgba(218, 198, 162, 0.24)";
-  ctx.lineWidth = Math.max(0.7, frame.drawW * 0.0045);
+  ctx.lineWidth = Math.max(0.7, maskW * 0.02);
   ctx.beginPath();
-  ctx.moveTo(cheekL.x + 3, cheekL.y + 5);
-  ctx.lineTo(nosePeak.x, nosePeak.y + (chin.y - nosePeak.y) * 0.42);
-  ctx.lineTo(cheekR.x - 3, cheekR.y + 5);
+  ctx.moveTo(cheekL.x + 2, cheekL.y + 4);
+  ctx.lineTo(nosePeak.x, nosePeak.y + maskH * 0.42);
+  ctx.lineTo(cheekR.x - 2, cheekR.y + 4);
   ctx.stroke();
 
-  // Subtle recessed vent slits on lower cheeks
+  // Subtle recessed vent slits on lower cheeks (follows left/right perspective ratio!)
   ctx.strokeStyle = "rgba(10, 8, 7, 0.72)";
-  ctx.lineWidth = Math.max(0.85, frame.drawW * 0.005);
-  for (const side of [-1, 1]) {
-    for (let k = 0; k < 2; k += 1) {
-      const yOff = 0.486 + k * 0.018;
-      const p1 = imgPt(frame, 0.498 + side * 0.024, yOff);
-      const p2 = imgPt(frame, 0.498 + side * 0.056, yOff - 0.009);
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
-    }
+  ctx.lineWidth = Math.max(0.8, maskW * 0.024);
+  const leftSpan = Math.max(6, nosePeak.x - cheekL.x);
+  const rightSpan = Math.max(6, cheekR.x - nosePeak.x);
+  for (let k = 0; k < 2; k += 1) {
+    const yBase = nosePeak.y + maskH * (0.52 + k * 0.13);
+    // Viewer-left slits
+    ctx.beginPath();
+    ctx.moveTo(nosePeak.x - leftSpan * 0.22, yBase);
+    ctx.lineTo(nosePeak.x - leftSpan * 0.56, yBase - maskH * 0.06);
+    ctx.stroke();
+    // Viewer-right slits
+    ctx.beginPath();
+    ctx.moveTo(nosePeak.x + rightSpan * 0.22, yBase);
+    ctx.lineTo(nosePeak.x + rightSpan * 0.56, yBase - maskH * 0.06);
+    ctx.stroke();
   }
 
-  // Center forged spine highlight
+  // Center forged spine highlight following nose bridge -> chin tilt
   ctx.strokeStyle = "rgba(226, 208, 174, 0.46)";
-  ctx.lineWidth = Math.max(0.75, frame.drawW * 0.0045);
+  ctx.lineWidth = Math.max(0.75, maskW * 0.022);
   ctx.beginPath();
   ctx.moveTo(nosePeak.x, nosePeak.y + 1.5);
   ctx.lineTo(chin.x, chin.y - 2);
@@ -314,26 +492,30 @@ function drawIronHalfMask(ctx: CanvasRenderingContext2D, frame: ImgFrame): void 
   // Antique gilt-bronze / dark-iron outer rim
   buildMaskPath(0, 0);
   ctx.strokeStyle = "rgba(182, 150, 98, 0.65)";
-  ctx.lineWidth = Math.max(0.8, frame.drawW * 0.005);
+  ctx.lineWidth = Math.max(0.8, maskW * 0.024);
   ctx.stroke();
   ctx.restore();
 }
 
-function drawJadePendant(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
+function drawJadePendant(
+  ctx: CanvasRenderingContext2D,
+  frame: ImgFrame,
+  anchor: PortraitAnchor
+): void {
   // Warm celadon-jade bi-disc pendant hanging from a crimson silk knot over the collar/chest
-  const knot = imgPt(frame, 0.502, 0.675);
-  const disc = imgPt(frame, 0.502, 0.742);
-  const r = frame.drawW * 0.044;
+  const knot = imgPt(frame, anchor.pendant[0], anchor.pendant[1] - 0.045);
+  const disc = imgPt(frame, anchor.pendant[0], anchor.pendant[1] + 0.022);
+  const r = frame.drawW * 0.042;
 
   ctx.save();
   // Silk suspension cords curving up toward the inner collar
   ctx.strokeStyle = "rgba(138, 34, 28, 0.85)";
   ctx.lineWidth = Math.max(0.9, frame.drawW * 0.0055);
   ctx.beginPath();
-  ctx.moveTo(knot.x - r * 1.4, knot.y - r * 2.1);
-  ctx.quadraticCurveTo(knot.x - r * 0.6, knot.y - r * 0.6, knot.x, knot.y);
-  ctx.moveTo(knot.x + r * 1.4, knot.y - r * 2.1);
-  ctx.quadraticCurveTo(knot.x + r * 0.6, knot.y - r * 0.6, knot.x, knot.y);
+  ctx.moveTo(knot.x - r * 1.4, knot.y - r * 1.9);
+  ctx.quadraticCurveTo(knot.x - r * 0.6, knot.y - r * 0.55, knot.x, knot.y);
+  ctx.moveTo(knot.x + r * 1.4, knot.y - r * 1.9);
+  ctx.quadraticCurveTo(knot.x + r * 0.6, knot.y - r * 0.55, knot.x, knot.y);
   ctx.stroke();
 
   // Crimson silk knot + bottom tassel strands
@@ -402,13 +584,18 @@ function drawJadePendant(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
   ctx.restore();
 }
 
-function drawGoldHairpin(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
+function drawGoldHairpin(
+  ctx: CanvasRenderingContext2D,
+  frame: ImgFrame,
+  anchor: PortraitAnchor
+): void {
   // Ornate Song-dynasty golden phoenix/cloud hairpin with pearl-drop tassels nestled in topknot
-  const pinL = imgPt(frame, 0.392, 0.126);
-  const pinMid = imgPt(frame, 0.502, 0.114);
-  const pinR = imgPt(frame, 0.626, 0.104);
-  const ornament = imgPt(frame, 0.592, 0.108);
-  const scale = frame.drawW * 0.006;
+  const hp = anchor.hairpin;
+  const pinL = imgPt(frame, hp[0] - 0.105, hp[1] + 0.011);
+  const pinMid = imgPt(frame, hp[0], hp[1]);
+  const pinR = imgPt(frame, hp[0] + 0.118, hp[1] - 0.01);
+  const ornament = imgPt(frame, hp[0] + 0.088, hp[1] - 0.006);
+  const scale = frame.drawW * 0.0056;
 
   ctx.save();
   // Drop shadow on dark hair
@@ -433,7 +620,7 @@ function drawGoldHairpin(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
   ctx.stroke();
 
   // Filigree cloud/phoenix gold rosette ornament on right end
-  const r = Math.max(3.6, scale * 4.4);
+  const r = Math.max(3.4, scale * 4.2);
   const rosGrad = ctx.createRadialGradient(
     ornament.x - r * 0.3,
     ornament.y - r * 0.3,
@@ -461,8 +648,8 @@ function drawGoldHairpin(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
 
   // Delicate step-shake (步摇) gold chains with luminous pearl drops
   for (const [dxOff, len] of [
-    [-r * 0.35, r * 2.4],
-    [r * 0.35, r * 3.1],
+    [-r * 0.35, r * 2.2],
+    [r * 0.35, r * 2.8],
   ] as const) {
     const sx = ornament.x + dxOff;
     const sy = ornament.y + r * 0.85;
@@ -476,7 +663,7 @@ function drawGoldHairpin(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
     // Warm freshwater pearl bead
     ctx.fillStyle = "#fbf3e3";
     ctx.beginPath();
-    ctx.arc(sx + dxOff * 0.25, sy + len, Math.max(1.5, scale * 1.7), 0, Math.PI * 2);
+    ctx.arc(sx + dxOff * 0.25, sy + len, Math.max(1.4, scale * 1.6), 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "rgba(182, 148, 92, 0.65)";
     ctx.lineWidth = 0.5;
@@ -580,26 +767,34 @@ export function drawPortrait(
     ctx.fillText(character.name.slice(0, 1), width * 0.5, height * 0.48);
   }
 
-  // Painterly gongbi battle scar overlay (split cleanly across brow & cheekbone, respecting the eye)
+  const artKey = resolvePortraitArtKey(character);
+  const anchor = PORTRAIT_ANCHORS[artKey];
+
+  // Painterly gongbi battle scar overlay calibrated to this portrait's eye & cheekbone landmarks
   if (hasScarFace && img) {
-    const halfW = Math.max(0.75, frame.drawW * 0.0052);
+    const eyeL = imgPt(frame, anchor.eyeL[0], anchor.eyeL[1]);
+    const eyeR = imgPt(frame, anchor.eyeR[0], anchor.eyeR[1]);
+    const eyeDist = Math.max(12, Math.hypot(eyeR.x - eyeL.x, eyeR.y - eyeL.y));
+    const halfW = Math.max(0.72, eyeDist * 0.042);
+
     // Upper segment: forehead notch across outer eyebrow down to brow bone
     drawPainterlyScarSegment(
       ctx,
       [
-        imgPt(frame, 0.543, 0.294),
-        imgPt(frame, 0.556, 0.324),
-        imgPt(frame, 0.562, 0.348),
+        { x: eyeR.x - eyeDist * 0.14, y: eyeR.y - eyeDist * 0.60 },
+        { x: eyeR.x - eyeDist * 0.03, y: eyeR.y - eyeDist * 0.36 },
+        { x: eyeR.x + eyeDist * 0.02, y: eyeR.y - eyeDist * 0.16 },
       ],
       halfW * 0.92,
       1.3
     );
     // Subtle pale eyebrow-break notch where the old blade split the brow hair
     ctx.save();
-    const notch = imgPt(frame, 0.558, 0.328);
-    ctx.fillStyle = "rgba(232, 206, 178, 0.52)";
+    const notchX = eyeR.x - eyeDist * 0.02;
+    const notchY = eyeR.y - eyeDist * 0.33;
+    ctx.fillStyle = "rgba(232, 206, 178, 0.50)";
     ctx.beginPath();
-    ctx.ellipse(notch.x, notch.y, halfW * 1.1, halfW * 1.9, -0.22, 0, Math.PI * 2);
+    ctx.ellipse(notchX, notchY, halfW * 1.05, halfW * 1.85, -0.22, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -607,9 +802,9 @@ export function drawPortrait(
     drawPainterlyScarSegment(
       ctx,
       [
-        imgPt(frame, 0.567, 0.394),
-        imgPt(frame, 0.579, 0.425),
-        imgPt(frame, 0.587, 0.456),
+        { x: eyeR.x + eyeDist * 0.06, y: eyeR.y + eyeDist * 0.21 },
+        { x: eyeR.x + eyeDist * 0.15, y: eyeR.y + eyeDist * 0.46 },
+        { x: eyeR.x + eyeDist * 0.21, y: eyeR.y + eyeDist * 0.70 },
       ],
       halfW,
       2.7
@@ -617,13 +812,17 @@ export function drawPortrait(
   }
 
   if (hasScarCheek && img) {
-    const halfW = Math.max(0.8, frame.drawW * 0.0056);
+    const eyeL = imgPt(frame, anchor.eyeL[0], anchor.eyeL[1]);
+    const eyeR = imgPt(frame, anchor.eyeR[0], anchor.eyeR[1]);
+    const cheekL = imgPt(frame, anchor.cheekL[0], anchor.cheekL[1]);
+    const eyeDist = Math.max(12, Math.hypot(eyeR.x - eyeL.x, eyeR.y - eyeL.y));
+    const halfW = Math.max(0.7, eyeDist * 0.038);
     drawPainterlyScarSegment(
       ctx,
       [
-        imgPt(frame, 0.408, 0.418),
-        imgPt(frame, 0.432, 0.440),
-        imgPt(frame, 0.454, 0.458),
+        { x: cheekL.x + eyeDist * 0.12, y: cheekL.y - eyeDist * 0.10 },
+        { x: cheekL.x + eyeDist * 0.30, y: cheekL.y + eyeDist * 0.08 },
+        { x: cheekL.x + eyeDist * 0.46, y: cheekL.y + eyeDist * 0.22 },
       ],
       halfW,
       4.1
@@ -632,22 +831,22 @@ export function drawPortrait(
 
   // Contoured oiled-leather eyepatch if equipped
   if (hasEyepatch && img) {
-    drawPainterlyEyepatch(ctx, frame);
+    drawPainterlyEyepatch(ctx, frame, anchor);
   }
 
   // Forged dark-iron lower half-mask if equipped
   if (hasIronMask && img) {
-    drawIronHalfMask(ctx, frame);
+    drawIronHalfMask(ctx, frame, anchor);
   }
 
   // Warm celadon-jade pendant on collar if equipped
   if (hasJadePendant && img) {
-    drawJadePendant(ctx, frame);
+    drawJadePendant(ctx, frame, anchor);
   }
 
   // Ornate golden phoenix/cloud hairpin in topknot if equipped
   if (hasGoldHairpin && img) {
-    drawGoldHairpin(ctx, frame);
+    drawGoldHairpin(ctx, frame, anchor);
   }
 
   // Dynamic broken-arm / wounded / elder badge seal (bottom-left)

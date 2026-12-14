@@ -11,6 +11,7 @@ import {
   ALL_PORTRAIT_KEYS,
   artAssetUrl,
   getSceneArtUrl,
+  PORTRAIT_GENDER,
   resolvePortraitArtKey,
 } from "../../ink/artAssets";
 import { platformBridge, type PackSourceInfo } from "../../platform/bridge";
@@ -1177,24 +1178,29 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           {ALL_PORTRAIT_KEYS.map((key) => {
                             const activeKey = resolvePortraitArtKey(previewChar);
                             const isPicked = activeKey === key;
+                            const sameGender = PORTRAIT_GENDER[key] === customGender;
                             return (
                               <button
                                 key={key}
                                 type="button"
                                 onClick={() => {
                                   playCue("wood_clack");
+                                  setCustomGender(PORTRAIT_GENDER[key]);
                                   setCustomGene({ ...customGene, portraitPreset: key });
                                 }}
                                 style={{
                                   padding: 0,
                                   border: isPicked
                                     ? "1.5px solid #f2cf84"
-                                    : "1px solid rgba(214, 178, 104, 0.28)",
+                                    : sameGender
+                                    ? "1px solid rgba(214, 178, 104, 0.34)"
+                                    : "1px solid rgba(214, 178, 104, 0.16)",
                                   borderRadius: 3,
                                   overflow: "hidden",
                                   cursor: "pointer",
                                   aspectRatio: "1 / 1",
                                   background: "#161310",
+                                  opacity: isPicked || sameGender ? 1 : 0.56,
                                   boxShadow: isPicked
                                     ? "0 0 0 1px rgba(194, 53, 44, 0.9), 0 2px 8px rgba(194, 53, 44, 0.45)"
                                     : "none",
@@ -1299,7 +1305,18 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           compact
                           style={{ width: "100%", marginTop: 2 }}
                           value={customGender}
-                          onChange={(val) => setCustomGender(val as "male" | "female")}
+                          onChange={(val) => {
+                            const nextGender = val as "male" | "female";
+                            setCustomGender(nextGender);
+                            if (
+                              customGene.portraitPreset &&
+                              PORTRAIT_GENDER[customGene.portraitPreset as keyof typeof PORTRAIT_GENDER] !==
+                                nextGender
+                            ) {
+                              setCustomGene({ ...customGene, portraitPreset: undefined });
+                            }
+                          }}
+                          testId="custom-gender-select"
                           options={[
                             { value: "male", label: t("title:workshop.genderMale") },
                             { value: "female", label: t("title:workshop.genderFemale") },

@@ -42,6 +42,21 @@ export const ALL_PORTRAIT_KEYS: ReadonlyArray<PortraitArtKey> = [
   "shadow_blade",
 ];
 
+export const PORTRAIT_GENDER: Record<PortraitArtKey, "male" | "female"> = {
+  shen_qingqiu: "male",
+  yue_yunfei: "male",
+  han_shuang: "female",
+  xiao_jingxuan: "male",
+  han_tieyi: "male",
+  lu_canghai: "male",
+  su_wanchun: "female",
+  zhou_jin: "male",
+  tuoba_xiong: "male",
+  shen_wanjin: "male",
+  gu_yunxi: "female",
+  shadow_blade: "male",
+};
+
 const PORTRAIT_KEY_SET = new Set<string>(ALL_PORTRAIT_KEYS);
 
 const imageCache = new Map<string, HTMLImageElement>();
@@ -142,7 +157,10 @@ function hashStr(s: string): number {
 export function resolvePortraitArtKey(char: Character): PortraitArtKey {
   const explicit = char.portraitGene?.portraitPreset;
   if (explicit && PORTRAIT_KEY_SET.has(explicit)) {
-    return explicit as PortraitArtKey;
+    const key = explicit as PortraitArtKey;
+    if (PORTRAIT_GENDER[key] === char.gender) {
+      return key;
+    }
   }
   const direct = DIRECT_PORTRAIT_MAP[char.id];
   if (direct) return direct;
