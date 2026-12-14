@@ -11,6 +11,11 @@ function ensureScreenshotDir(): void {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 }
 
+async function selectInkOption(page: Page, testId: string, value: string): Promise<void> {
+  await page.locator(`[data-testid="${testId}"]`).click();
+  await page.locator(`[data-testid="${testId}-option-${value}"]`).click();
+}
+
 async function assertNoHorizontalOverflowAndBoxVisible(
   page: Page,
   locator: Locator,
@@ -274,9 +279,9 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     // Verify external mod fixture (mod_jianghu_legends) via dedicated Packs & Mods Scroll Modal
     await page.locator('[data-testid="setup-open-mods-btn"]').click();
     await expect(page.locator('[data-testid="mods-modal"]')).toBeVisible();
-    const packSelect = page.locator('[data-testid="pack-selector"]');
-    await expect(packSelect.locator('option[value="mod_jianghu_legends"]')).toHaveCount(1);
-    await packSelect.selectOption("mod_jianghu_legends");
+    await page.locator('[data-testid="pack-selector"]').click();
+    await expect(page.locator('[data-testid="pack-selector-option-mod_jianghu_legends"]')).toHaveCount(1);
+    await page.locator('[data-testid="pack-selector-option-mod_jianghu_legends"]').click();
     await page.locator('[data-testid="mods-confirm-setup-btn"]').click();
     await expect(page.locator('[data-testid="scenario-card-mod_qingfeng_era"]')).toBeVisible();
     await expect(page.locator('[data-testid="pack-error-banner"]')).toHaveCount(0);
@@ -291,13 +296,13 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     // Switch back to dayin-core via Landing -> Packs Modal & test Custom Character Workshop persistence
     await page.locator('[data-testid="title-open-mods-btn"]').click();
     await expect(page.locator('[data-testid="mods-modal"]')).toBeVisible();
-    await page.locator('[data-testid="pack-selector"]').selectOption("dayin-core");
+    await selectInkOption(page, "pack-selector", "dayin-core");
     await page.locator('[data-testid="mods-confirm-setup-btn"]').click();
     await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toBeVisible();
 
     await page.locator('[data-testid="tab-custom-workshop"]').click();
     await page.locator('[data-testid="custom-name-input"]').fill("顾北溟");
-    await page.locator('[data-testid="custom-track-select"]').selectOption("court");
+    await selectInkOption(page, "custom-track-select", "court");
     await page.locator('[data-testid="save-custom-char-btn"]').click();
 
     const savedCustomRaw = await page.evaluate(() =>
@@ -351,7 +356,6 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await dismissAnyBlockingModal(page);
 
     // Cycle & capture all 4 seasons on Kyushu Map
-    const seasonSelect = page.locator('[data-testid="season-preview-select"]');
     const seasonShots: Array<{ season: string; badge: string; file: string }> = [
       { season: "spring", badge: "春", file: "02_map_spring.png" },
       { season: "summer", badge: "夏", file: "03_map_summer.png" },
@@ -359,14 +363,14 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
       { season: "winter", badge: "冬", file: "05_map_winter.png" },
     ];
     for (const s of seasonShots) {
-      await seasonSelect.selectOption(s.season);
+      await selectInkOption(page, "season-preview-select", s.season);
       await expect(page.locator('[data-testid="hud-season-badge"]')).toContainText(s.badge);
       await page.evaluate(
         () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
       );
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, s.file) });
     }
-    await seasonSelect.selectOption("");
+    await selectInkOption(page, "season-preview-select", "");
 
     // Also capture 07_portraits_age_identity_scar.png via Roster Directory Modal
     await page.locator('[data-testid="open-roster-btn"]').click();

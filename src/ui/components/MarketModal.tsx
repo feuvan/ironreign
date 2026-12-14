@@ -11,6 +11,7 @@ import {
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import { buyMarketItem, sellMarketItem } from "../../sim/timeEngine";
 import type { Location, SimHooks, WorldState } from "../../sim/types";
+import { InkSelect } from "./InkSelect";
 import { SealStampButton } from "./SealStampButton";
 
 export interface MarketModalProps {
@@ -366,29 +367,25 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   <label htmlFor="caravan-dest-select" style={{ fontSize: 13, fontWeight: 700 }}>
                     {t("market.destLabel")}
                   </label>
-                  <select
+                  <InkSelect
                     id="caravan-dest-select"
-                    className="ir-select"
+                    variant="paper"
                     value={destLocId}
-                    onChange={(e) => {
-                      playCue("wood_clack");
-                      setDestLocId(e.target.value);
-                    }}
-                    data-testid="market-dest-select"
-                  >
-                    {otherLocations.map((loc) => (
-                      <option key={loc.id} value={loc.id}>
-                        {t("market.destOption", {
-                          region: state.regions[loc.regionId]?.name ?? loc.regionId,
-                          name: loc.name,
-                          specialties:
-                            loc.specialtyGoods
-                              .map((id) => state.items[id]?.name ?? id)
-                              .join(t("shared.listSeparator")) || t("market.destSpecialtyRegular"),
-                        })}
-                      </option>
-                    ))}
-                  </select>
+                    options={otherLocations.map((loc) => ({
+                      value: loc.id,
+                      label: t("market.destOption", {
+                        region: state.regions[loc.regionId]?.name ?? loc.regionId,
+                        name: loc.name,
+                        specialties:
+                          loc.specialtyGoods
+                            .map((id) => state.items[id]?.name ?? id)
+                            .join(t("shared.listSeparator")) || t("market.destSpecialtyRegular"),
+                      }),
+                    }))}
+                    onChange={(v) => setDestLocId(v)}
+                    testId="market-dest-select"
+                    style={{ maxWidth: 340 }}
+                  />
                 </div>
                 <div style={{ fontSize: 12, color: "#4E463D" }}>
                   {marketRows[0]?.estimate?.routeExists
@@ -608,22 +605,20 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   <label htmlFor="domestic-loc-select" style={{ fontSize: 13, fontWeight: 700 }}>
                     {t("market.domesticLocLabel")}
                   </label>
-                  <select
+                  <InkSelect
                     id="domestic-loc-select"
-                    className="ir-select"
+                    variant="paper"
                     value={domesticLoc.id}
-                    onChange={(e) => setDomesticLocId(e.target.value)}
-                    data-testid="domestic-loc-select"
-                  >
-                    {controllableLocations.map((loc) => (
-                      <option key={loc.id} value={loc.id}>
-                        {t("market.domesticLocOption", {
-                          name: loc.name,
-                          region: state.regions[loc.regionId]?.name ?? loc.regionId,
-                        })}
-                      </option>
-                    ))}
-                  </select>
+                    options={controllableLocations.map((loc) => ({
+                      value: loc.id,
+                      label: t("market.domesticLocOption", {
+                        name: loc.name,
+                        region: state.regions[loc.regionId]?.name ?? loc.regionId,
+                      }),
+                    }))}
+                    onChange={(v) => setDomesticLocId(v)}
+                    testId="domestic-loc-select"
+                  />
                 </div>
                 <div style={{ fontSize: 12, color: "#4E463D" }}>
                   {t("market.domesticStats", {

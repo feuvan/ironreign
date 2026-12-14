@@ -22,6 +22,7 @@ import {
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import type { DelegationPolicy, TrackId, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
+import { InkSelect } from "./InkSelect";
 import { SealStampButton } from "./SealStampButton";
 
 export interface CouncilModalProps {
@@ -590,19 +591,17 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   <label htmlFor="concurrent-org-select" style={{ fontSize: 13, fontWeight: 700 }}>
                     {t("council.concurrentOrgLabel")}
                   </label>
-                  <select
+                  <InkSelect
                     id="concurrent-org-select"
-                    className="ir-select"
+                    variant="paper"
                     value={concurrentTargetOrgId}
-                    onChange={(e) => setConcurrentTargetOrgId(e.target.value)}
-                    data-testid="council-concurrent-org-select"
-                  >
-                    {otherOrgs.map((org) => (
-                      <option key={org.id} value={org.id}>
-                        [{t(`shared.tracks.${org.track}`)}] {org.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={otherOrgs.map((org) => ({
+                      value: org.id,
+                      label: `[${t(`shared.tracks.${org.track}`)}] ${org.name}`,
+                    }))}
+                    onChange={(v) => setConcurrentTargetOrgId(v)}
+                    testId="council-concurrent-org-select"
+                  />
                   <SealStampButton
                     label={
                       player.track === "merchant"
@@ -659,22 +658,20 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   <label htmlFor="transition-org-select" style={{ fontSize: 13, fontWeight: 700 }}>
                     {t("council.transitionOrgLabel")}
                   </label>
-                  <select
+                  <InkSelect
                     id="transition-org-select"
-                    className="ir-select"
+                    variant="paper"
                     value={targetOrgId}
-                    onChange={(e) => setTargetOrgId(e.target.value)}
-                    data-testid="council-transition-org-select"
-                  >
-                    {targetTrackOrgs.map((org) => (
-                      <option key={org.id} value={org.id}>
-                        {t("council.transitionOrgOption", {
-                          name: org.name,
-                          hq: state.locations[org.hqLocationId]?.name ?? org.hqLocationId,
-                        })}
-                      </option>
-                    ))}
-                  </select>
+                    options={targetTrackOrgs.map((org) => ({
+                      value: org.id,
+                      label: t("council.transitionOrgOption", {
+                        name: org.name,
+                        hq: state.locations[org.hqLocationId]?.name ?? org.hqLocationId,
+                      }),
+                    }))}
+                    onChange={(v) => setTargetOrgId(v)}
+                    testId="council-transition-org-select"
+                  />
                   <SealStampButton
                     label={t("council.transitionBtn", { label: transitionPreviewMode.label })}
                     disabled={!targetOrgId || targetOrgId === player.orgId}

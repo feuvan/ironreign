@@ -6,7 +6,6 @@ import {
   setAppLanguage,
   SUPPORTED_LOCALES,
   useTranslation,
-  type AppLocale,
 } from "../../i18n";
 import { getSceneArtUrl, resolvePortraitArtKey } from "../../ink/artAssets";
 import { platformBridge, type PackSourceInfo } from "../../platform/bridge";
@@ -21,6 +20,7 @@ import type {
   TrackId,
 } from "../../sim/types";
 import { APP_VERSION } from "../../version";
+import { InkSelect } from "./InkSelect";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -693,22 +693,32 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 >
                   {muted ? t("common:audio.titleOff") : t("common:audio.titleOn")}
                 </button>
-                <select
-                  className="ir-whisper-select"
+                <div
+                  className="ir-locale-bar"
+                  role="group"
                   aria-label={t("common:lang.switchAria")}
-                  value={getAppLanguage()}
-                  onChange={(e) => {
-                    playCue("wood_clack");
-                    setAppLanguage(e.target.value as AppLocale);
-                  }}
                   data-testid="locale-selector"
+                  data-value={getAppLanguage()}
                 >
-                  {SUPPORTED_LOCALES.map((loc) => (
-                    <option key={loc} value={loc}>
-                      {LOCALE_AUTONYMS[loc]}
-                    </option>
-                  ))}
-                </select>
+                  {SUPPORTED_LOCALES.map((loc) => {
+                    const active = getAppLanguage() === loc;
+                    return (
+                      <button
+                        key={loc}
+                        type="button"
+                        className={`ir-locale-pill ${active ? "active" : ""}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          playCue("wood_clack");
+                          setAppLanguage(loc);
+                        }}
+                        data-testid={`locale-btn-${loc}`}
+                      >
+                        {LOCALE_AUTONYMS[loc]}
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
                   className="ir-whisper-btn"
@@ -1044,30 +1054,33 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       style={{ width: 185 }}
                       data-testid="roster-search-input"
                     />
-                    <select
-                      className="ir-select"
+                    <InkSelect
+                      variant="obsidian"
+                      compact
                       value={trackFilter}
-                      onChange={(e) => setTrackFilter(e.target.value as "all" | TrackId)}
-                      data-testid="roster-track-filter"
-                    >
-                      <option value="all">{t("title:roster.allTracks")}</option>
-                      <option value="court">{t("common:tracks.court")}</option>
-                      <option value="sect">{t("common:tracks.sect")}</option>
-                      <option value="merchant">{t("common:tracks.merchant")}</option>
-                      <option value="outlaw">{t("common:tracks.outlaw")}</option>
-                    </select>
-                    <select
-                      className="ir-select"
+                      onChange={(val) => setTrackFilter(val as "all" | TrackId)}
+                      testId="roster-track-filter"
+                      options={[
+                        { value: "all", label: t("title:roster.allTracks") },
+                        { value: "court", label: t("common:tracks.court") },
+                        { value: "sect", label: t("common:tracks.sect") },
+                        { value: "merchant", label: t("common:tracks.merchant") },
+                        { value: "outlaw", label: t("common:tracks.outlaw") },
+                      ]}
+                    />
+                    <InkSelect
+                      variant="obsidian"
+                      compact
                       value={regionFilter}
-                      onChange={(e) => setRegionFilter(e.target.value)}
-                    >
-                      <option value="all">{t("title:roster.allRegions")}</option>
-                      {(bundle?.geography.regions ?? []).map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setRegionFilter(val)}
+                      options={[
+                        { value: "all", label: t("title:roster.allRegions") },
+                        ...(bundle?.geography.regions ?? []).map((r) => ({
+                          value: r.id,
+                          label: r.name,
+                        })),
+                      ]}
+                    />
                     <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 5, color: "rgba(235,222,198,0.85)" }}>
                       <input
                         type="checkbox"
@@ -1132,33 +1145,33 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
                       <label>
                         {t("title:workshop.outfitLabel")}
-                        <select
-                          className="ir-select"
-                          style={{ width: "100%" }}
+                        <InkSelect
+                          variant="obsidian"
+                          compact
+                          style={{ width: "100%", marginTop: 2 }}
                           value={customGene.outfitStyle}
-                          onChange={(e) => setCustomGene({ ...customGene, outfitStyle: e.target.value })}
-                        >
-                          {OUTFIT_VALUES.map((val) => (
-                            <option key={val} value={val}>
-                              {t(`title:workshop.outfits.${val}`)}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => setCustomGene({ ...customGene, outfitStyle: val })}
+                          options={OUTFIT_VALUES.map((val) => ({
+                            value: val,
+                            label: t(`title:workshop.outfits.${val}`),
+                          }))}
+                        />
                       </label>
                       <label>
                         {t("title:workshop.accessoryLabel")}
-                        <select
-                          className="ir-select"
-                          style={{ width: "100%" }}
+                        <InkSelect
+                          variant="obsidian"
+                          compact
+                          style={{ width: "100%", marginTop: 2 }}
                           value={customGene.accessory ?? ""}
-                          onChange={(e) => setCustomGene({ ...customGene, accessory: e.target.value || undefined })}
-                        >
-                          {ACCESSORY_KEYS.map((a) => (
-                            <option key={a.value} value={a.value}>
-                              {t(`title:workshop.accessories.${a.key}`)}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) =>
+                            setCustomGene({ ...customGene, accessory: val || undefined })
+                          }
+                          options={ACCESSORY_KEYS.map((a) => ({
+                            value: a.value,
+                            label: t(`title:workshop.accessories.${a.key}`),
+                          }))}
+                        />
                       </label>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
                         <label>
@@ -1232,15 +1245,17 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       </label>
                       <label style={{ fontSize: 12 }}>
                         {t("title:workshop.genderLabel")}
-                        <select
-                          className="ir-select"
-                          style={{ width: "100%" }}
+                        <InkSelect
+                          variant="obsidian"
+                          compact
+                          style={{ width: "100%", marginTop: 2 }}
                           value={customGender}
-                          onChange={(e) => setCustomGender(e.target.value as "male" | "female")}
-                        >
-                          <option value="male">{t("title:workshop.genderMale")}</option>
-                          <option value="female">{t("title:workshop.genderFemale")}</option>
-                        </select>
+                          onChange={(val) => setCustomGender(val as "male" | "female")}
+                          options={[
+                            { value: "male", label: t("title:workshop.genderMale") },
+                            { value: "female", label: t("title:workshop.genderFemale") },
+                          ]}
+                        />
                       </label>
                       <label style={{ fontSize: 12 }}>
                         {t("title:workshop.ageLabel", { age: customAge })}
@@ -1255,34 +1270,35 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       </label>
                       <label style={{ fontSize: 12 }}>
                         {t("title:workshop.trackLabel")}
-                        <select
-                          className="ir-select"
-                          style={{ width: "100%" }}
+                        <InkSelect
+                          variant="obsidian"
+                          compact
+                          style={{ width: "100%", marginTop: 2 }}
                           value={customTrack}
-                          onChange={(e) => setCustomTrack(e.target.value as TrackId)}
-                          data-testid="custom-track-select"
-                        >
-                          <option value="court">{t("common:tracks.court")}</option>
-                          <option value="sect">{t("common:tracks.sect")}</option>
-                          <option value="merchant">{t("common:tracks.merchant")}</option>
-                          <option value="outlaw">{t("common:tracks.outlaw")}</option>
-                        </select>
+                          onChange={(val) => setCustomTrack(val as TrackId)}
+                          testId="custom-track-select"
+                          options={[
+                            { value: "court", label: t("common:tracks.court") },
+                            { value: "sect", label: t("common:tracks.sect") },
+                            { value: "merchant", label: t("common:tracks.merchant") },
+                            { value: "outlaw", label: t("common:tracks.outlaw") },
+                          ]}
+                        />
                       </label>
                       <label style={{ fontSize: 12 }}>
                         {t("title:workshop.locationLabel")}
-                        <select
-                          className="ir-select"
-                          style={{ width: "100%" }}
+                        <InkSelect
+                          variant="obsidian"
+                          compact
+                          style={{ width: "100%", marginTop: 2 }}
                           value={effectiveWorkshopLoc}
-                          onChange={(e) => setCustomLocId(e.target.value)}
-                          data-testid="custom-location-select"
-                        >
-                          {(bundle?.geography.locations ?? []).map((l) => (
-                            <option key={l.id} value={l.id}>
-                              {l.name}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => setCustomLocId(val)}
+                          testId="custom-location-select"
+                          options={(bundle?.geography.locations ?? []).map((l) => ({
+                            value: l.id,
+                            label: l.name,
+                          }))}
+                        />
                       </label>
                     </div>
 
@@ -1424,28 +1440,24 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   </button>
                 </div>
 
-                <select
-                  className="ir-select"
+                <InkSelect
+                  variant="paper"
+                  style={{ width: "100%" }}
                   value={selectedPackId}
-                  onChange={(e) => {
-                    playCue("wood_clack");
-                    onSelectPack(e.target.value);
-                  }}
-                  data-testid="pack-selector"
-                >
-                  {packs.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {t("title:mods.packOption", {
-                        source:
-                          p.source === "builtin"
-                            ? t("title:mods.sourceBuiltin")
-                            : t("title:mods.sourceMod"),
-                        name: p.name,
-                        version: p.version,
-                      })}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => onSelectPack(val)}
+                  testId="pack-selector"
+                  options={packs.map((p) => ({
+                    value: p.id,
+                    label: t("title:mods.packOption", {
+                      source:
+                        p.source === "builtin"
+                          ? t("title:mods.sourceBuiltin")
+                          : t("title:mods.sourceMod"),
+                      name: p.name,
+                      version: p.version,
+                    }),
+                  }))}
+                />
 
                 <div style={{ fontSize: 12.5, color: "#4E463D", lineHeight: 1.55 }}>
                   {bundle

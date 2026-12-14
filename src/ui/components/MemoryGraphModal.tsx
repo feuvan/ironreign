@@ -9,6 +9,7 @@ import {
   isGrudgeEdge,
 } from "../../sim/memoryGraph";
 import type { MemoryEdge, WorldState } from "../../sim/types";
+import { InkSelect } from "./InkSelect";
 import { PortraitCanvas } from "./PortraitCanvas";
 
 export interface MemoryGraphModalProps {
@@ -171,24 +172,17 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                   <label htmlFor="memory-char-select" style={{ fontWeight: 700, fontSize: 13 }}>
                     {t("memoryGraph.inspectLabel")}
                   </label>
-                  <select
+                  <InkSelect
                     id="memory-char-select"
-                    className="ir-select"
+                    variant="paper"
                     value={targetId}
-                    onChange={(e) => {
-                      playCue("wood_clack");
-                      setSelectedCharId(e.target.value);
-                    }}
-                    data-testid="memory-char-select"
-                  >
-                    {inspectableChars.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                        {c.id === state.playerCharId ? t("memoryGraph.protagonistSuffix") : ""}
-                        {!c.alive ? t("memoryGraph.deceasedSuffix") : ""}
-                      </option>
-                    ))}
-                  </select>
+                    options={inspectableChars.map((c) => ({
+                      value: c.id,
+                      label: `${c.name}${c.id === state.playerCharId ? t("memoryGraph.protagonistSuffix") : ""}${!c.alive ? t("memoryGraph.deceasedSuffix") : ""}`,
+                    }))}
+                    onChange={(v) => setSelectedCharId(v)}
+                    testId="memory-char-select"
+                  />
                 </div>
                 {targetChar && (
                   <div style={{ fontSize: 12, color: "#5B5146", marginTop: 4 }}>

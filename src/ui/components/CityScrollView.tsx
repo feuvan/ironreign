@@ -29,6 +29,7 @@ import {
   visitBlacksmith,
 } from "../../sim/timeEngine";
 import type { Character, Location, Season, SimHooks, WorldState } from "../../sim/types";
+import { InkSelect } from "./InkSelect";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -658,15 +659,16 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   })()}
 
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <select
-                      className="ir-select"
-                      value={giftSilverAmount}
-                      onChange={(e) => setGiftSilverAmount(Number(e.target.value))}
-                    >
-                      <option value={50}>{t("cityScroll.npc.giftSilverOption", { amount: 50 })}</option>
-                      <option value={100}>{t("cityScroll.npc.giftSilverOption", { amount: 100 })}</option>
-                      <option value={200}>{t("cityScroll.npc.giftSilverOption", { amount: 200 })}</option>
-                    </select>
+                    <InkSelect
+                      variant="paper"
+                      value={String(giftSilverAmount)}
+                      onChange={(val) => setGiftSilverAmount(Number(val))}
+                      options={[
+                        { value: "50", label: t("cityScroll.npc.giftSilverOption", { amount: 50 }) },
+                        { value: "100", label: t("cityScroll.npc.giftSilverOption", { amount: 100 }) },
+                        { value: "200", label: t("cityScroll.npc.giftSilverOption", { amount: 200 }) },
+                      ]}
+                    />
                     <button
                       type="button"
                       className="ir-plaque-btn"
@@ -732,16 +734,17 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     {t("cityScroll.npc.scoutBtn")}
                   </button>
 
-                  <select
-                    className="ir-select"
+                  <InkSelect
+                    variant="paper"
                     value={debateStakes}
-                    onChange={(e) => setDebateStakes(e.target.value as DebateStakesKey)}
-                    data-testid="npc-debate-stakes-select"
-                  >
-                    <option value="discourse">{t("cityScroll.npc.stakesOption.discourse")}</option>
-                    <option value="recruit">{t("cityScroll.npc.stakesOption.recruit")}</option>
-                    <option value="alliance">{t("cityScroll.npc.stakesOption.alliance")}</option>
-                  </select>
+                    onChange={(val) => setDebateStakes(val as DebateStakesKey)}
+                    testId="npc-debate-stakes-select"
+                    options={[
+                      { value: "discourse", label: t("cityScroll.npc.stakesOption.discourse") },
+                      { value: "recruit", label: t("cityScroll.npc.stakesOption.recruit") },
+                      { value: "alliance", label: t("cityScroll.npc.stakesOption.alliance") },
+                    ]}
+                  />
 
                   <SealStampButton
                     label={t("cityScroll.npc.debateBtn")}
@@ -977,24 +980,22 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   }}
                 >
                   <strong style={{ fontSize: 13 }}>{t("cityScroll.gov.campaignHeading")}</strong>
-                  <select
-                    className="ir-select"
+                  <InkSelect
+                    variant="paper"
                     value={effectiveBattleTargetLocId}
-                    onChange={(e) => setBattleTargetLocId(e.target.value)}
-                    data-testid="gov-battle-target-select"
-                  >
-                    {hostileLocationTargets.map((targetLoc) => (
-                      <option key={targetLoc.id} value={targetLoc.id}>
-                        {t("cityScroll.gov.battleTargetOption", {
-                          name: targetLoc.name,
-                          org: targetLoc.ownerOrgId
-                            ? state.organizations[targetLoc.ownerOrgId]?.name ?? t("shared.neutral")
-                            : t("shared.neutral"),
-                          garrison: targetLoc.totalGarrison,
-                        })}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setBattleTargetLocId(val)}
+                    testId="gov-battle-target-select"
+                    options={hostileLocationTargets.map((targetLoc) => ({
+                      value: targetLoc.id,
+                      label: t("cityScroll.gov.battleTargetOption", {
+                        name: targetLoc.name,
+                        org: targetLoc.ownerOrgId
+                          ? state.organizations[targetLoc.ownerOrgId]?.name ?? t("shared.neutral")
+                          : t("shared.neutral"),
+                        garrison: targetLoc.totalGarrison,
+                      }),
+                    }))}
+                  />
                   <SealStampButton
                     label={t("cityScroll.gov.launchBattleBtn")}
                     disabled={!effectiveBattleTargetLocId}
@@ -1052,21 +1053,19 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     <span style={{ fontSize: 13, fontWeight: 700 }}>
                       {t("cityScroll.tavern.intelHeading")}
                     </span>
-                    <select
-                      className="ir-select"
+                    <InkSelect
+                      variant="paper"
                       value={effectiveScoutTargetId}
-                      onChange={(e) => setScoutTargetId(e.target.value)}
-                      data-testid="tavern-scout-select"
-                    >
-                      {scoutCandidates.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {t("cityScroll.tavern.scoutCandidateOption", {
-                            name: c.name,
-                            org: state.organizations[c.orgId ?? ""]?.name ?? t("shared.unaffiliated"),
-                          })}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setScoutTargetId(val)}
+                      testId="tavern-scout-select"
+                      options={scoutCandidates.map((c) => ({
+                        value: c.id,
+                        label: t("cityScroll.tavern.scoutCandidateOption", {
+                          name: c.name,
+                          org: state.organizations[c.orgId ?? ""]?.name ?? t("shared.unaffiliated"),
+                        }),
+                      }))}
+                    />
                     <button
                       type="button"
                       className="ir-plaque-btn"
@@ -1238,21 +1237,19 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
 
                 {scoutCandidates.length > 0 && (
                   <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                    <select
-                      className="ir-select"
+                    <InkSelect
+                      variant="paper"
                       value={effectiveDojoOpponentId}
-                      onChange={(e) => setDojoOpponentId(e.target.value)}
-                      data-testid="dojo-sparring-select"
-                    >
-                      {scoutCandidates.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {t("cityScroll.dojo.sparringOption", {
-                            name: c.name,
-                            martial: c.stats.martial,
-                          })}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setDojoOpponentId(val)}
+                      testId="dojo-sparring-select"
+                      options={scoutCandidates.map((c) => ({
+                        value: c.id,
+                        label: t("cityScroll.dojo.sparringOption", {
+                          name: c.name,
+                          martial: c.stats.martial,
+                        }),
+                      }))}
+                    />
                     <SealStampButton
                       label={t("cityScroll.dojo.sparringBtn")}
                       disabled={!effectiveDojoOpponentId}

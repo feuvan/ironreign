@@ -63,7 +63,14 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
       await page.goto("/");
       await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("lang", c.expectedLang);
-      await expect(page.locator('[data-testid="locale-selector"]')).toHaveValue(c.expectedLang);
+      await expect(page.locator('[data-testid="locale-selector"]')).toHaveAttribute(
+        "data-value",
+        c.expectedLang
+      );
+      await expect(page.locator(`[data-testid="locale-btn-${c.expectedLang}"]`)).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
       await expect(page.locator('[data-testid="title-new-campaign-btn"]')).toContainText(
         c.expectedMenuText
       );
@@ -86,17 +93,20 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
     await page.goto("/");
     await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
 
-    // Switch to English, reload, and confirm localStorage persistence
-    await page.locator('[data-testid="locale-selector"]').selectOption("en");
+    // Switch to English via game-native segmented bar, reload, and confirm localStorage persistence
+    await page.locator('[data-testid="locale-btn-en"]').click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.reload();
     await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.locator('[data-testid="locale-selector"]')).toHaveValue("en");
+    await expect(page.locator('[data-testid="locale-selector"]')).toHaveAttribute(
+      "data-value",
+      "en"
+    );
 
     // Audit Title, Setup, Map HUD, City Scroll, and Duel in en, ja, and zh-TW
     for (const locale of ["en", "ja", "zh-TW"] as const) {
-      await page.locator('[data-testid="locale-selector"]').selectOption(locale);
+      await page.locator(`[data-testid="locale-btn-${locale}"]`).click();
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
       await assertNoViewportOverflow(page, `${locale} landing`);
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_01_landing_${locale}.png`) });
@@ -111,6 +121,17 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
       await assertNoViewportOverflow(page, `${locale} map`);
       await assertHudBarFitsCleanly(page, `${locale} map`);
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_03_map_${locale}.png`) });
+
+      if (locale === "ja") {
+        // Verify custom obsidian InkSelect dropdown renders cleanly on Map HUD (zero native popup)
+        await page.locator('[data-testid="locale-selector"]').click();
+        await expect(page.locator('[data-testid="locale-selector-menu"]')).toBeVisible();
+        await page.screenshot({
+          path: path.join(SCREENSHOT_DIR, "i18n_03_map_dropdown_ja.png"),
+        });
+        await page.keyboard.press("Escape");
+        await expect(page.locator('[data-testid="locale-selector-menu"]')).toHaveCount(0);
+      }
 
       // Enter city & verify layout
       await page.locator('[data-testid="enter-current-location-btn"]').click();

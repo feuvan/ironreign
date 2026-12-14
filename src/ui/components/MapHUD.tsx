@@ -18,6 +18,7 @@ import {
 } from "../../sim/timeEngine";
 import type { GameSpeed, Location, MovementMode, Season, WorldState } from "../../sim/types";
 import { APP_VERSION } from "../../version";
+import { InkSelect } from "./InkSelect";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -295,25 +296,23 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             {t(`common:season.hud.${effectiveSeason}`)}
           </span>
 
-          <select
-            className="ir-select"
-            aria-label={t("map:hud.seasonPreviewAria")}
+          <InkSelect
+            variant="obsidian"
+            compact
+            direction="down"
+            ariaLabel={t("map:hud.seasonPreviewAria")}
             title={t("map:hud.seasonPreviewTitle")}
-            style={{ padding: "4px 6px", fontSize: 12 }}
             value={seasonPreview ?? ""}
-            onChange={(e) => {
-              playCue("wood_clack");
-              const v = e.target.value;
-              onSetSeasonPreview(v ? (v as Season) : null);
-            }}
-            data-testid="season-preview-select"
-          >
-            <option value="">{t("map:hud.seasonAuto")}</option>
-            <option value="spring">{t("map:hud.seasonSpring")}</option>
-            <option value="summer">{t("map:hud.seasonSummer")}</option>
-            <option value="autumn">{t("map:hud.seasonAutumn")}</option>
-            <option value="winter">{t("map:hud.seasonWinter")}</option>
-          </select>
+            options={[
+              { value: "", label: t("map:hud.seasonAuto") },
+              { value: "spring", label: t("map:hud.seasonSpring") },
+              { value: "summer", label: t("map:hud.seasonSummer") },
+              { value: "autumn", label: t("map:hud.seasonAutumn") },
+              { value: "winter", label: t("map:hud.seasonWinter") },
+            ]}
+            onChange={(v) => onSetSeasonPreview(v ? (v as Season) : null)}
+            testId="season-preview-select"
+          />
 
           <div style={{ display: "flex", gap: 4 }}>
             {(
@@ -373,23 +372,20 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             {t("map:hud.helpBtn")}
           </button>
 
-          <select
-            className="ir-select"
-            aria-label={t("common:lang.switchAria")}
-            style={{ padding: "4px 6px", fontSize: 12 }}
+          <InkSelect
+            variant="obsidian"
+            compact
+            direction="down"
+            align="right"
+            ariaLabel={t("common:lang.switchAria")}
             value={getAppLanguage()}
-            onChange={(e) => {
-              playCue("wood_clack");
-              setAppLanguage(e.target.value as AppLocale);
-            }}
-            data-testid="locale-selector"
-          >
-            {SUPPORTED_LOCALES.map((loc) => (
-              <option key={loc} value={loc}>
-                {LOCALE_AUTONYMS[loc]}
-              </option>
-            ))}
-          </select>
+            options={SUPPORTED_LOCALES.map((loc) => ({
+              value: loc,
+              label: LOCALE_AUTONYMS[loc],
+            }))}
+            onChange={(loc) => setAppLanguage(loc as AppLocale)}
+            testId="locale-selector"
+          />
 
           <button
             type="button"
