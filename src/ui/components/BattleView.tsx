@@ -132,6 +132,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [hoveredCell, setHoveredCell] = useState<{ x: number; y: number } | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ x: number; y: number } | null>(null);
   const [showAdvisorPreview, setShowAdvisorPreview] = useState<boolean>(false);
+  const [showGuide, setShowGuide] = useState<boolean>(false);
   const [actionHint, setActionHint] = useState<string | null>(null);
   const [clashBanner, setClashBanner] = useState<{ id: number; text: string; tone?: "gold" | "crimson" } | null>(null);
 
@@ -782,6 +783,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         style={
           isSummaryOnly
             ? {
+                position: "relative",
                 width: "min(860px, 95vw)",
                 maxHeight: "92vh",
                 display: "flex",
@@ -789,6 +791,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 overflow: "hidden",
               }
             : {
+                position: "relative",
                 width: "min(1260px, 98vw)",
                 height: "min(94vh, 880px)",
                 display: "flex",
@@ -883,6 +886,18 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   status: t(`shared.commanderStatus.${enemyCmdStatus}`),
                 })}
               </span>
+
+              <button
+                type="button"
+                className={`ir-tactical-help-btn ${showGuide ? "active" : ""}`}
+                onClick={() => {
+                  playCue("wood_clack");
+                  setShowGuide((prev) => !prev);
+                }}
+                data-testid="battle-help-btn"
+              >
+                {t("battleView.guide.helpBtn")}
+              </button>
             </div>
           )}
         </div>
@@ -1428,6 +1443,43 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 </div>
               )}
 
+              {/* Live 4-Step Tactical Command Strip */}
+              <div className="ir-tactical-stepper" data-testid="battle-tactical-stepper">
+                <span className={`ir-tactical-step-pill ${!activeUnit ? "active" : ""}`}>
+                  {t("battleView.guide.step1Short")}
+                </span>
+                <span className="ir-tactical-step-sep">→</span>
+                <span
+                  className={`ir-tactical-step-pill ${
+                    Boolean(activeUnit) &&
+                    !activeUnit?.acted &&
+                    (actionMode === "move" || actionMode === "attack")
+                      ? "active"
+                      : ""
+                  }`}
+                >
+                  {t("battleView.guide.step2Short")}
+                </span>
+                <span className="ir-tactical-step-sep">→</span>
+                <span
+                  className={`ir-tactical-step-pill ${
+                    actionMode === "ram" || actionMode === "ladder" || actionMode === "fire"
+                      ? "active"
+                      : ""
+                  }`}
+                >
+                  {t("battleView.guide.step3Short")}
+                </span>
+                <span className="ir-tactical-step-sep">→</span>
+                <span
+                  className={`ir-tactical-step-pill ${
+                    playerUnits.length > 0 && playerUnits.every((u) => u.acted) ? "active" : ""
+                  }`}
+                >
+                  {t("battleView.guide.step4Short")}
+                </span>
+              </div>
+
               {/* 14x10 Battlefield Canvas */}
               <div
                 className="ir-tactical-canvas-box"
@@ -1602,6 +1654,82 @@ export const BattleView: React.FC<BattleViewProps> = ({
             </aside>
           </div>
         ) : null}
+
+        {battle && showGuide && (
+          <div
+            className="ir-tactical-guide-backdrop"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                playCue("wood_clack");
+                setShowGuide(false);
+              }
+            }}
+          >
+            <div className="ir-tactical-guide-card" data-testid="battle-guide-card">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                  borderBottom: "1px solid rgba(114, 92, 62, 0.3)",
+                  paddingBottom: 6,
+                }}
+              >
+                <strong style={{ fontSize: 15.5, color: "#8f221d" }}>
+                  {t("battleView.guide.modalTitle")}
+                </strong>
+                <button
+                  type="button"
+                  className="ir-seal-btn"
+                  style={{ padding: "4px 12px", fontSize: 12 }}
+                  onClick={() => {
+                    playCue("wood_clack");
+                    setShowGuide(false);
+                  }}
+                  data-testid="battle-guide-close-btn"
+                >
+                  {t("battleView.guide.closeBtn")}
+                </button>
+              </div>
+              <div className="ir-tactical-guide-grid">
+                <div className="ir-tactical-guide-item">
+                  <strong>{t("battleView.guide.step1Title")}</strong>
+                  {t("battleView.guide.step1Desc")}
+                </div>
+                <div className="ir-tactical-guide-item">
+                  <strong>{t("battleView.guide.step2Title")}</strong>
+                  {t("battleView.guide.step2Desc")}
+                </div>
+                <div className="ir-tactical-guide-item">
+                  <strong>{t("battleView.guide.step3Title")}</strong>
+                  {t("battleView.guide.step3Desc")}
+                </div>
+                <div className="ir-tactical-guide-item">
+                  <strong>{t("battleView.guide.step4Title")}</strong>
+                  {t("battleView.guide.step4Desc")}
+                </div>
+              </div>
+              <div className="ir-tactical-legend-row">
+                <span className="ir-legend-chip">
+                  <span className="ir-legend-swatch" style={{ backgroundColor: "#3b82c4" }} />
+                  {t("battleView.guide.legendBlue")}
+                </span>
+                <span className="ir-legend-chip">
+                  <span className="ir-legend-swatch" style={{ backgroundColor: "#c83b2e" }} />
+                  {t("battleView.guide.legendRed")}
+                </span>
+                <span className="ir-legend-chip">
+                  <span className="ir-legend-swatch" style={{ backgroundColor: "#d49b2f" }} />
+                  {t("battleView.guide.legendGold")}
+                </span>
+              </div>
+              <div style={{ fontSize: 11.5, color: "#5b4f41", fontWeight: 600 }}>
+                {t("battleView.guide.counters")}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

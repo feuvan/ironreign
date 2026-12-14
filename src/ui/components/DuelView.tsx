@@ -94,6 +94,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
   const [hoveredCell, setHoveredCell] = useState<{ x: number; y: number } | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ x: number; y: number } | null>(null);
   const [actionHint, setActionHint] = useState<string | null>(null);
+  const [showGuide, setShowGuide] = useState<boolean>(false);
   const [clashBanner, setClashBanner] = useState<{ id: number; text: string; tone?: "gold" | "crimson" } | null>(null);
 
   const showClashBanner = (text: string, tone: "gold" | "crimson" = "gold") => {
@@ -863,6 +864,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
         style={
           isSummaryOnly
             ? {
+                position: "relative",
                 width: "min(840px, 95vw)",
                 maxHeight: "92vh",
                 display: "flex",
@@ -870,6 +872,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 overflow: "hidden",
               }
             : {
+                position: "relative",
                 width: "min(1180px, 98vw)",
                 height: "min(92vh, 840px)",
                 display: "flex",
@@ -928,7 +931,22 @@ export const DuelView: React.FC<DuelViewProps> = ({
               </div>
             )}
           </div>
-          <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.82)" }}>{modeInfo.goal}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.82)" }}>{modeInfo.goal}</div>
+            {duel && (
+              <button
+                type="button"
+                className={`ir-tactical-help-btn ${showGuide ? "active" : ""}`}
+                onClick={() => {
+                  playCue("wood_clack");
+                  setShowGuide((prev) => !prev);
+                }}
+                data-testid="duel-help-btn"
+              >
+                {t("duelView.guide.helpBtn")}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Post-Completion Summary Screen */}
@@ -1444,6 +1462,45 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 )
               )}
 
+              {/* Live 4-Step Tactical Flow Strip */}
+              <div className="ir-tactical-stepper" data-testid="duel-tactical-stepper">
+                <span className={`ir-tactical-step-pill ${needsStanceCommit ? "active" : ""}`}>
+                  {t("duelView.guide.step1Short")}
+                </span>
+                <span className="ir-tactical-step-sep">→</span>
+                <span
+                  className={`ir-tactical-step-pill ${
+                    !needsStanceCommit &&
+                    (activeUnit?.ap ?? 0) > 0 &&
+                    interactionMode !== "flip" &&
+                    interactionMode !== "strike"
+                      ? "active"
+                      : ""
+                  }`}
+                >
+                  {t("duelView.guide.step2Short")}
+                </span>
+                <span className="ir-tactical-step-sep">→</span>
+                <span
+                  className={`ir-tactical-step-pill ${
+                    !needsStanceCommit &&
+                    (interactionMode === "flip" || interactionMode === "strike")
+                      ? "active"
+                      : ""
+                  }`}
+                >
+                  {t("duelView.guide.step3Short")}
+                </span>
+                <span className="ir-tactical-step-sep">→</span>
+                <span
+                  className={`ir-tactical-step-pill ${
+                    !needsStanceCommit && (activeUnit?.ap ?? 0) <= 0 ? "active" : ""
+                  }`}
+                >
+                  {t("duelView.guide.step4Short")}
+                </span>
+              </div>
+
               {/* 7x5 Tactical Canvas Stage */}
               <div
                 className="ir-tactical-canvas-box"
@@ -1894,6 +1951,82 @@ export const DuelView: React.FC<DuelViewProps> = ({
             </aside>
           </div>
         ) : null}
+
+        {duel && showGuide && (
+          <div
+            className="ir-tactical-guide-backdrop"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                playCue("wood_clack");
+                setShowGuide(false);
+              }
+            }}
+          >
+            <div className="ir-tactical-guide-card" data-testid="duel-guide-card">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                  borderBottom: "1px solid rgba(114, 92, 62, 0.3)",
+                  paddingBottom: 6,
+                }}
+              >
+                <strong style={{ fontSize: 15.5, color: "#8f221d" }}>
+                  {t("duelView.guide.modalTitle")}
+                </strong>
+                <button
+                  type="button"
+                  className="ir-seal-btn"
+                  style={{ padding: "4px 12px", fontSize: 12 }}
+                  onClick={() => {
+                    playCue("wood_clack");
+                    setShowGuide(false);
+                  }}
+                  data-testid="duel-guide-close-btn"
+                >
+                  {t("duelView.guide.closeBtn")}
+                </button>
+              </div>
+              <div className="ir-tactical-guide-grid">
+                <div className="ir-tactical-guide-item">
+                  <strong>{t("duelView.guide.step1Title")}</strong>
+                  {t("duelView.guide.step1Desc")}
+                </div>
+                <div className="ir-tactical-guide-item">
+                  <strong>{t("duelView.guide.step2Title")}</strong>
+                  {t("duelView.guide.step2Desc")}
+                </div>
+                <div className="ir-tactical-guide-item">
+                  <strong>{t("duelView.guide.step3Title")}</strong>
+                  {t("duelView.guide.step3Desc")}
+                </div>
+                <div className="ir-tactical-guide-item">
+                  <strong>{t("duelView.guide.step4Title")}</strong>
+                  {t("duelView.guide.step4Desc")}
+                </div>
+              </div>
+              <div className="ir-tactical-legend-row">
+                <span className="ir-legend-chip">
+                  <span className="ir-legend-swatch" style={{ backgroundColor: "#3b82c4" }} />
+                  {t("duelView.guide.legendBlue")}
+                </span>
+                <span className="ir-legend-chip">
+                  <span className="ir-legend-swatch" style={{ backgroundColor: "#c83b2e" }} />
+                  {t("duelView.guide.legendRed")}
+                </span>
+                <span className="ir-legend-chip">
+                  <span className="ir-legend-swatch" style={{ backgroundColor: "#d49b2f" }} />
+                  {t("duelView.guide.legendGold")}
+                </span>
+              </div>
+              <div style={{ fontSize: 11.5, color: "#5b4f41", fontWeight: 600 }}>
+                {t("duelView.guide.hotkeys")}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

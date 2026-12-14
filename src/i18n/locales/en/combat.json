@@ -396,6 +396,27 @@
     },
     "log": {
       "title": "Duel Log"
+    },
+    "guide": {
+      "helpBtn": "? How to Play",
+      "closeBtn": "Got It",
+      "modalTitle": "7×5 Tactical Duel · Field Guide",
+      "step1Short": "1. Pick Stance",
+      "step2Short": "2. Blue Move / Red Strike",
+      "step3Short": "3. Props & Cliffs",
+      "step4Short": "4. End Turn",
+      "step1Title": "1. Commit Your Stance First",
+      "step1Desc": "Start every turn by choosing Breaker / Serpent / Tortoise (Q / W / E). Winning the triangle grants ×1.35 damage and +1 Qi.",
+      "step2Title": "2. Move & Play Martial Cards",
+      "step2Desc": "In Move mode, click any blue tile (1 AP). Select a card below, then click a red-framed foe—or click the card again to quick-strike the nearest foe.",
+      "step3Title": "3. Exploit Cover, Pillars & Cliffs",
+      "step3Desc": "Flip adjacent tables to block projectiles, collapse pillars to stun nearby foes, topple braziers to ignite 5 tiles, or knock enemies off cliffs for an instant KO!",
+      "step4Title": "4. End Turn to Pass to Enemy",
+      "step4Desc": "Click End Turn (Space) when out of AP or conserving Qi. Your Qi regenerates and cards redraw next turn.",
+      "legendBlue": "Blue tiles: Reachable move (1 AP)",
+      "legendRed": "Red tiles: Targetable foes in range",
+      "legendGold": "Gold tiles: Interactive tables, pillars & braziers",
+      "hotkeys": "Hotkeys: Q/W/E Stances · 1–8 Cards (press twice to quick-strike) · Space End Turn"
     }
   },
   "battleView": {
@@ -511,6 +532,27 @@
     },
     "log": {
       "title": "Battle Log"
+    },
+    "guide": {
+      "helpBtn": "? Battle Guide",
+      "closeBtn": "Got It",
+      "modalTitle": "14×10 Siege & Field Battle · Command Guide",
+      "step1Short": "1. Select Unit",
+      "step2Short": "2. Blue March / Red Attack",
+      "step3Short": "3. Siege & Fire",
+      "step4Short": "4. End Turn / Auto",
+      "step1Title": "1. Select an Allied Division",
+      "step1Desc": "Click any blue-shield allied unit on the board (or in the left roster) to command it. Each division may march and attack once per turn.",
+      "step2Title": "2. March & Engage on the Grid",
+      "step2Desc": "Click blue tiles to march. Enemies in range highlight red—click them directly to strike (hover for casualty and counter forecasts).",
+      "step3Title": "3. Siegecraft, Wind-Fire & Commander Duels",
+      "step3Desc": "Use Sword-Shields to Ram Gates, Halberds for Siege Ladders, or Death Squads to unbar gates from inside. Fire Attacks spread downwind; Duel Challenge cuts into a 7×5 clash!",
+      "step4Title": "4. End Turn or Advisor Auto-Resolve",
+      "step4Desc": "Press End Turn (Space) once orders are complete—or open Advisor Forecast anytime to preview odds and auto-resolve.",
+      "legendBlue": "Blue tiles: Reachable march range",
+      "legendRed": "Red tiles: Enemy units in attack range",
+      "legendGold": "Gold tiles: City gate, walls & fire target zone",
+      "counters": "Counters: Sword-Shield > Crossbow > Halberd > Heavy Cavalry > Sword-Shield | Hotkeys: 1 March · 2 Attack · 3 Fire · Space End Turn"
     }
   }
 }

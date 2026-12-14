@@ -2529,3 +2529,146 @@ html[lang="en"] .ir-outcome-chop {
     gap: 8px;
   }
 }
+
+/* =========================================================================
+   Tactical Grid Turn-Flow Stepper & Field Manual Guide Overlay
+   ========================================================================= */
+.ir-tactical-stepper {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  background: linear-gradient(90deg, rgba(28, 22, 17, 0.92) 0%, rgba(42, 33, 24, 0.9) 100%);
+  border: 1px solid rgba(196, 154, 62, 0.35);
+  border-radius: 3px;
+  font-size: 11px;
+  color: rgba(236, 222, 196, 0.78);
+}
+
+.ir-tactical-step-pill {
+  padding: 2px 7px;
+  border-radius: 2px;
+  border: 1px solid rgba(214, 178, 104, 0.22);
+  background: rgba(255, 248, 232, 0.05);
+  white-space: nowrap;
+}
+
+.ir-tactical-step-pill.active {
+  background: linear-gradient(180deg, rgba(188, 48, 38, 0.88) 0%, rgba(138, 28, 22, 0.92) 100%);
+  border-color: #f2cf84;
+  color: #fff7e6;
+  font-weight: 700;
+}
+
+.ir-tactical-step-sep {
+  color: rgba(214, 178, 104, 0.5);
+  font-size: 10px;
+}
+
+.ir-tactical-help-btn {
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 3px;
+  border: 1px solid rgba(242, 207, 132, 0.6);
+  background: rgba(242, 207, 132, 0.14);
+  color: #fae2ad;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ir-tactical-help-btn:hover,
+.ir-tactical-help-btn.active {
+  background: rgba(184, 49, 42, 0.85);
+  border-color: #f5d68e;
+  color: #fff7e6;
+}
+
+.ir-tactical-guide-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(12, 10, 8, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ir-tactical-guide-card {
+  width: min(680px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px 18px;
+  background: linear-gradient(180deg, rgba(250, 245, 234, 0.99) 0%, rgba(238, 228, 208, 0.99) 100%);
+  border: 2px solid #8f221d;
+  border-radius: 4px;
+  box-shadow: 0 14px 36px rgba(10, 8, 6, 0.68);
+  color: #231d17;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.ir-tactical-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ir-tactical-guide-item {
+  padding: 9px 11px;
+  background: rgba(255, 251, 242, 0.9);
+  border: 1px solid rgba(114, 92, 62, 0.3);
+  border-left: 3px solid #b8312a;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ir-tactical-guide-item strong {
+  display: block;
+  color: #8f221d;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+}
+
+.ir-tactical-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 10px;
+  background: rgba(30, 24, 18, 0.06);
+  border-radius: 3px;
+  font-size: 11.5px;
+}
+
+.ir-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.ir-legend-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .ir-tactical-guide-grid {
+    grid-template-columns: 1fr;
+  }
+  .ir-tactical-stepper {
+    font-size: 10.5px;
+    gap: 3px;
+    padding: 4px 6px;
+  }
+  .ir-tactical-step-sep {
+    display: none;
+  }
+}
