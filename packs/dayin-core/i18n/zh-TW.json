@@ -1,0 +1,1948 @@
+{
+  "manifest": {
+    "name": "大胤末年·九州割據",
+    "description": "大胤末年（1126年），朝綱傾頹，邊塵暗動，天下九州群雄並起。廟堂、宗門、商幫、綠林四軌交錯，百餘豪傑共譜亂世長卷。",
+    "scenarios": {
+      "epic_crack": {
+        "name": "蒼天既裂",
+        "subtitle": "史詩劇本 · 九州鼎沸",
+        "description": "大胤王畿權臣擅政，朔方重兵壓境，西蜀宗室自立，江東士族割據，六大門派與天下商幫綠林暗流洶湧。各方恩怨羈絆依史詩初態展開。"
+      },
+      "shuffled_chaos": {
+        "name": "亂世變局",
+        "subtitle": "高重玩洗牌 · 群雄易主",
+        "description": "保留九州三十四處山川險關與官道小徑拓撲，隨機洗牌諸侯疆域、宗門商幫舵主、秘籍藏地與初始恩怨圖譜，每局皆為全新棋局。"
+      }
+    }
+  },
+  "regions": {
+    "shuofang": {
+      "name": "朔方北境",
+      "description": "蒼茫邊塞，胡塵朔風，大河古渡與雁門雄關鎖鑰北方；冬日河水冰封可踏冰奇襲。"
+    },
+    "zhongzhou": {
+      "name": "中州王畿",
+      "description": "洛都皇城所在，函谷潼關扼險，千里平原官道四通八達，乃九州禮樂與逐鹿之中樞。"
+    },
+    "xishu": {
+      "name": "西蜀劍閣",
+      "description": "秦嶺棧道懸絕，劍門一夫當關，成都沃野千里；宗門醫谷隱於幽壑，擅長弩陣機關。"
+    },
+    "jiangnan": {
+      "name": "江南煙雨",
+      "description": "長江天塹橫亙，太湖水網密布，臨安建康繁華冠絕一時；漕幫暗影交錯其間。"
+    },
+    "donghai": {
+      "name": "東海齊魯",
+      "description": "泰岳巍峨入雲，登萊海港巨舶往來，鹽鐵豪商盟會雲集，商稅與百鍊精鋼聞名九州。"
+    }
+  },
+  "locations": {
+    "loc_shuofang_city": {
+      "name": "朔方鎮",
+      "description": "北境西陲重鎮，邊貿馬市興盛，鐵騎雲集。"
+    },
+    "loc_sect_kuangdao": {
+      "name": "塞外狂刀門",
+      "description": "立於朔風黑石崖上的豪邁刀宗，門人皆使厚背重刀，性如烈火。"
+    },
+    "loc_yanmen": {
+      "name": "雁門關",
+      "description": "天下九塞之首，絕壁千仞，守將韓霜率鐵甲拒守要衝。"
+    },
+    "loc_youzhou": {
+      "name": "幽州城",
+      "description": "燕雲雄城，控扼東北商路與草原要津，民風剽悍尚武。"
+    },
+    "loc_taiyuan": {
+      "name": "太原府",
+      "description": "朔方節度府幕府所在，三晉表裡山河，冶鐵鑄甲冠絕北境。"
+    },
+    "loc_huanghe_ferry": {
+      "name": "黃河古渡",
+      "description": "大河九曲扼喉渡口，濁浪滔天，唯冬日嚴寒封凍可縱馬直渡。"
+    },
+    "loc_fengling_ferry": {
+      "name": "風陵渡",
+      "description": "河潼交界古渡，舟楫雲集，乃關中與河東兵馬必爭之水津。"
+    },
+    "loc_changan": {
+      "name": "長安故城",
+      "description": "盛唐遺都，巍峨城垣猶存，今為慕容烈關中鐵騎營大本營。"
+    },
+    "loc_tongguan": {
+      "name": "潼關",
+      "description": "南依秦嶺、北臨大河，城樓如鐵壁鎖關中門戶。"
+    },
+    "loc_hangu": {
+      "name": "函谷關",
+      "description": "古稱一丸泥可封之雄關，護衛洛都西陲，峭壁深谷。"
+    },
+    "loc_luodu": {
+      "name": "洛都皇城",
+      "description": "大胤帝都所在，紫宸殿宇連綿，權臣蕭敬軒挾天子以令諸侯，暗流湧動。"
+    },
+    "loc_bianjing": {
+      "name": "汴京府",
+      "description": "汴水通津，州橋夜市繁華如夢，乃天下漕運與錢莊集散重地。"
+    },
+    "loc_sect_songyang": {
+      "name": "嵩陽書院",
+      "description": "嵩山南麓千年儒俠書院，文風與劍氣並重，世家子弟多負笈求學於此。"
+    },
+    "loc_stronghold_funiu": {
+      "name": "伏牛水寨",
+      "description": "伏牛深山湖泊之間的義軍大寨，蘆葦障目，官軍屢剿難破。"
+    },
+    "loc_xiangyang": {
+      "name": "襄陽重鎮",
+      "description": "漢水南屏，名將岳雲飛築高城深池死守於此，號稱鐵打襄陽。"
+    },
+    "loc_hanzhong": {
+      "name": "漢中府",
+      "description": "巴蜀北門戶，秦嶺巴山環抱，屯糧積草進可攻關中退可守劍閣。"
+    },
+    "loc_jianmen": {
+      "name": "劍門關",
+      "description": "雙劍峭壁夾峙，棧道凌空，名將孟知周坐鎮，萬夫莫開。"
+    },
+    "loc_sect_qingcheng": {
+      "name": "青城劍宗",
+      "description": "青城天下幽，古觀蒼翠雲霧繚繞，門下劍法飄逸靈秀，兼修道家煉氣。"
+    },
+    "loc_chengdu": {
+      "name": "成都府",
+      "description": "天府錦官城，蜀錦鋪陳十里，蜀王趙玄策偏安沃野，自成氣象。"
+    },
+    "loc_sect_yaowang": {
+      "name": "藥王幽谷",
+      "description": "深藏滇蜀瘴林之間的醫毒聖地，善煉神丹妙藥，亦藏絕世寒毒。"
+    },
+    "loc_yuzhou_shu": {
+      "name": "渝州城",
+      "description": "嘉陵與大江交匯水城，蜀錦東運出峽之商埠樞紐。"
+    },
+    "loc_baidi": {
+      "name": "白帝城",
+      "description": "踞瞿塘峽口絕崖之上，鎖巴蜀東出三峽水路，雲霧鎖江。"
+    },
+    "loc_jiangling": {
+      "name": "江陵府",
+      "description": "荊襄水陸樞紐，北接襄陽、西通三峽，向為兵家必爭之地。"
+    },
+    "loc_changsha": {
+      "name": "長沙城",
+      "description": "湘楚名城，稻米魚茶豐饒，書院文風鼎盛。"
+    },
+    "loc_caishi_ferry": {
+      "name": "采石渡",
+      "description": "長江南岸扼險渡口，水師名將周瑾陳列樓船戰艦護衛江東。"
+    },
+    "loc_yangzhou_city": {
+      "name": "揚州城",
+      "description": "淮左名都，運河貫城而過，十里春風之下鹽商豪客雲集。"
+    },
+    "loc_port_yangzhou": {
+      "name": "揚州鹽埠",
+      "description": "淮揚鹽茶幫總舵碼頭，百艘鹽船晝夜裝卸，金銀流轉九州。"
+    },
+    "loc_jiankang": {
+      "name": "建康府",
+      "description": "六朝金粉故都，虎踞龍盤，江東士族盟總樞所在。"
+    },
+    "loc_sect_taihu": {
+      "name": "太湖劍廬",
+      "description": "隱於太湖煙波孤島之上的百年鑄劍劍宗，劍風清冽奇絕。"
+    },
+    "loc_stronghold_taihu": {
+      "name": "太湖漕幫水寨",
+      "description": "縱橫太湖蘆蕩的水師寨柵，裴浪統領數千漕工健兒，劫富濟貧。"
+    },
+    "loc_linan": {
+      "name": "臨安府",
+      "description": "西子湖畔錦繡都會，絲綢名茶甲天下，暗夜煙雨之中影閣潛藏。"
+    },
+    "loc_sect_taiyue": {
+      "name": "泰岳正宗",
+      "description": "五嶽獨尊泰山絕頂之正道大派，門規森嚴，掌門長孫衡望重武林。"
+    },
+    "loc_qingzhou": {
+      "name": "青州府",
+      "description": "齊魯鎮撫司節鎮大城，兼督海鹽礦冶，雄峙東方。"
+    },
+    "loc_port_denglai": {
+      "name": "登萊海港",
+      "description": "東海第一巨港，海舶遠航東瀛南洋，齊魯鹽鐵會聚天下珍奇於此。"
+    }
+  },
+  "tracks": {
+    "court": {
+      "name": "廟堂官軍",
+      "description": "效命大胤朝廷或割據藩鎮，執掌城池兵馬、征伐統御，問鼎天下一統。",
+      "rankTitles": [
+        "隊率",
+        "部將",
+        "太守",
+        "都督",
+        "諸侯"
+      ]
+    },
+    "sect": {
+      "name": "武林門派",
+      "description": "拜入名山古剎或劍廬刀門，參悟內功秘籍、切磋論劍，號令武林同道。",
+      "rankTitles": [
+        "外門弟子",
+        "內門弟子",
+        "真傳弟子",
+        "長老",
+        "掌門"
+      ]
+    },
+    "merchant": {
+      "name": "天下商幫",
+      "description": "往來九州商埠，低買高賣奇貨鹽鐵，資助諸侯或斷敵糧道，富可敵國。",
+      "rankTitles": [
+        "學徒行商",
+        "帳房管事",
+        "掌櫃",
+        "大掌櫃",
+        "會首"
+      ]
+    },
+    "outlaw": {
+      "name": "綠林暗影",
+      "description": "縱橫江湖草莽或隱身煙雨暗影閣，劫鏢截糧、刺探暗殺、聚義揭竿。",
+      "rankTitles": [
+        "遊俠影卒",
+        "堂口頭目",
+        "分舵主",
+        "副魁首",
+        "魁首"
+      ]
+    }
+  },
+  "organizations": {
+    "org_dayin_court": {
+      "name": "大胤朝廷",
+      "description": "居洛都皇城之中，權臣蕭敬軒執朝柄，仍領中州精兵與天下正統名分。"
+    },
+    "org_shuofang_zhen": {
+      "name": "朔方節度府",
+      "description": "韓鐵衣坐鎮太原，握重甲鐵騎數萬，雄視燕雲并州，與中州貌合神離。"
+    },
+    "org_guanzhong_jun": {
+      "name": "關中鐵騎營",
+      "description": "慕容烈據長安潼關之險，兵鋒凌厲，常覬覦洛都天子。"
+    },
+    "org_xishu_wang": {
+      "name": "西蜀宗室府",
+      "description": "大胤皇叔趙玄策保境安民於天府之國，劍門白帝固若金湯。"
+    },
+    "org_jiangdong_meng": {
+      "name": "江東士族盟",
+      "description": "謝清晏聯結江南門閥與水師，據長江天塹，富庶兵精。"
+    },
+    "org_qilu_du": {
+      "name": "齊魯鎮撫司",
+      "description": "高滄瀾鎮守東海齊魯，兼領揚州鹽道稅課，暫奉洛都正朔。"
+    },
+    "org_sect_kuangdao": {
+      "name": "塞外狂刀門",
+      "description": "朔方第一武林豪門，門人重義嗜武，崇尚以霸烈刀法破盡天下玄虛。"
+    },
+    "org_sect_songyang": {
+      "name": "嵩陽書院",
+      "description": "儒俠合流之千年名宗，門人既入朝堂為清流名臣，亦提三尺青鋒衛道。"
+    },
+    "org_sect_qingcheng": {
+      "name": "青城劍宗",
+      "description": "西蜀道家劍脈正宗，與蜀王府相交甚篤，尤重輕靈雲水劍意。"
+    },
+    "org_sect_yaowang": {
+      "name": "藥王幽谷",
+      "description": "醫毒雙絕的隱世奇門，一粒還魂丹可救白骨，一縷寒毒可封百里。"
+    },
+    "org_sect_taihu": {
+      "name": "太湖劍廬",
+      "description": "江南百年鑄劍宗門，兼蓄游龍靈劍與太湖漕幫舊誼。"
+    },
+    "org_sect_taiyue": {
+      "name": "泰岳正宗",
+      "description": "九州武林公認之正道牛耳，門下弟子遍及齊魯中州。"
+    },
+    "org_merchant_qilu": {
+      "name": "齊魯鹽鐵會",
+      "description": "沈萬金統領之北方海貿鹽鐵大盟，巨舶雲集登萊，兼與朔方做邊貿。"
+    },
+    "org_merchant_huaiyang": {
+      "name": "淮揚鹽茶幫",
+      "description": "掌江南漕運、名茶與淮鹽之大商幫，號稱『得淮揚者得半壁財賦』。"
+    },
+    "org_merchant_shujin": {
+      "name": "錦官蜀錦坊",
+      "description": "專營蜀錦與幽谷奇藥之西南大商號，沿三峽水路通聯江南。"
+    },
+    "org_outlaw_caobang": {
+      "name": "太湖漕幫",
+      "description": "雖名綠林水寨，實以義字當先，護持江南水路貧苦舟子。"
+    },
+    "org_outlaw_funiu": {
+      "name": "伏牛義軍",
+      "description": "燕破天聚中州失地流民於伏牛山寨，屢劫貪官糧車，與朝廷勢不兩立。"
+    },
+    "org_outlaw_yanyuge": {
+      "name": "煙雨暗影閣",
+      "description": "隱於天下市井酒肆的刺客諜報秘閣，承接懸賞買兇與密探竊符。"
+    }
+  },
+  "items": {
+    "item_jian_qingfeng": {
+      "name": "青鋒劍",
+      "description": "百鍊精鋼所鑄長劍，劍身泛青，輕靈趁手。"
+    },
+    "item_dao_hanxue": {
+      "name": "寒鐵狂刀",
+      "description": "朔方千年寒鐵鍛造的重背厚刃狂刀，揮舞間煞氣逼人。"
+    },
+    "item_qiang_pojun": {
+      "name": "銀龍破軍槍",
+      "description": "沙場名將佩槍，丈二寒芒可破重甲。"
+    },
+    "item_jian_longyuan": {
+      "name": "龍淵古劍",
+      "description": "太湖劍廬鎮派傳世名劍，霜刃含光，劍氣縱橫。"
+    },
+    "item_bishou_yanyu": {
+      "name": "煙雨淬影匕",
+      "description": "暗影閣制式短匕，刃面烏黑不反光，極利於夜襲。"
+    },
+    "item_jia_mingguang": {
+      "name": "明光重鎧",
+      "description": "大胤軍器監上等魚鱗鐵甲，胸前護心鏡耀若日光。"
+    },
+    "item_pao_yunjin": {
+      "name": "青城雲錦道袍",
+      "description": "內襯天蠶金絲的蜀錦道袍，水火難侵且盡顯名士風度。"
+    },
+    "item_yi_yexing": {
+      "name": "玄綢夜行衣",
+      "description": "輕薄如蟬翼的黑綢勁裝，翻牆越脊毫無聲息。"
+    },
+    "item_ma_shuofang": {
+      "name": "朔方追風馬",
+      "description": "北境良駒，日行五百里而不喘，衝陣極穩。"
+    },
+    "item_ma_zhaoyebai": {
+      "name": "照夜玉獅子",
+      "description": "通體雪白的神駿名駒，縱躍山澗如履平地。"
+    },
+    "item_yin_hufu": {
+      "name": "大胤調兵虎符",
+      "description": "朝廷重器，持之可令諸道兵馬肅然聽令。"
+    },
+    "item_pai_yandao": {
+      "name": "江南鹽道金令",
+      "description": "各大鹽場漕幫共認的金令，見令如見商盟會首。"
+    },
+    "item_yu_ding": {
+      "name": "傳國殘玉璽",
+      "description": "亂世散落的一角螭鈕古玉璽，受命於天之象徵。"
+    },
+    "item_pu_jiuyang": {
+      "name": "九陽真經殘卷",
+      "description": "泰岳古剎秘藏神功秘籍，研讀可悟九陽至剛真氣。"
+    },
+    "item_pu_xuanming": {
+      "name": "玄冥毒譜",
+      "description": "藥王幽谷密藏寒毒真解，可修玄冥寒訣。"
+    },
+    "item_pu_beiming": {
+      "name": "北冥秘錄",
+      "description": "吸納他人內力的神秘帛書。"
+    },
+    "item_pu_yijin": {
+      "name": "洗髓古經",
+      "description": "易筋洗髓無上法門，練成後百病不侵。"
+    },
+    "item_pu_qingcheng": {
+      "name": "青城劍訣",
+      "description": "載有青城雲水劍精要的線裝劍譜。"
+    },
+    "item_pu_kuangdao": {
+      "name": "狂刀八斬譜",
+      "description": "塞外狂刀門秘傳刀譜，招式大開大合。"
+    },
+    "item_tea_longjing": {
+      "name": "江南名茶",
+      "description": "太湖春前新茶，清香幽遠，士大夫最愛。"
+    },
+    "item_brocade_shu": {
+      "name": "錦官蜀錦",
+      "description": "西蜀織造的上品雲紋錦緞，寸錦寸金。"
+    },
+    "item_wine_luoyang": {
+      "name": "洛都杜康",
+      "description": "中州陳釀烈酒，江湖豪客對飲結交之佳品。"
+    },
+    "item_book_songyang": {
+      "name": "嵩陽古籍",
+      "description": "宋刻孤本經史典籍，文臣名士珍若拱璧。"
+    },
+    "item_salt_huai": {
+      "name": "淮揚精鹽",
+      "description": "九州民生軍需之命脈，戰時奇貨可居。"
+    },
+    "item_iron_shuofang": {
+      "name": "朔方寒鐵",
+      "description": "北境開採的高純鐵礦，鑄造甲胄兵刃之良材。"
+    },
+    "item_horse_beijia": {
+      "name": "北境良駒",
+      "description": "耐寒善奔的塞外戰馬，諸侯軍鎮競相求購。"
+    },
+    "item_elixir_yaowang": {
+      "name": "藥王還魂丹",
+      "description": "藥王幽谷秘製傷藥，江湖人視若第二條性命。"
+    },
+    "item_silk_jiangnan": {
+      "name": "姑蘇素綾",
+      "description": "輕柔瑩潤的江南絲綢，行銷海內。"
+    },
+    "item_steel_donghai": {
+      "name": "齊魯百鍊鋼",
+      "description": "東海冶鐵爐百鍊而成的精鋼。"
+    },
+    "item_curio_haiwai": {
+      "name": "登萊海外奇珍",
+      "description": "自登萊海港遠渡重洋而來的珊瑚琉璃珍玩。"
+    },
+    "item_fur_saiwai": {
+      "name": "塞外紫貂裘",
+      "description": "極寒之地獵得的厚實皮裘，冬日禦寒至寶。"
+    }
+  },
+  "innerArts": {
+    "ia_jiuyang": {
+      "name": "九陽神功",
+      "description": "至陽至剛內功心法，周身真氣如烈日護體，免疫擊退並大幅提升真氣上限。"
+    },
+    "ia_xuanming": {
+      "name": "玄冥寒訣",
+      "description": "至陰寒煞內力，掌劍所及透骨奇寒，命中後令敵軍行動滯緩。"
+    },
+    "ia_beiming": {
+      "name": "北冥吸星",
+      "description": "化功納氣之奇學，每擊命中皆可汲取敵手真氣反哺己身。"
+    },
+    "ia_yijin": {
+      "name": "易筋洗髓",
+      "description": "禪武合一之至高內功，吐納間自癒外創內傷，每回合穩固回氣回血。"
+    },
+    "ia_zixia": {
+      "name": "紫霞心法",
+      "description": "名門正宗養氣劍訣，架勢相剋時真氣貫注倍增其威。"
+    },
+    "ia_kuangdao_xin": {
+      "name": "狂沙血氣訣",
+      "description": "塞外苦寒磨礪出的烈性內功，傷勢愈重，刀勢愈發兇悍。"
+    },
+    "ia_taiji_tu": {
+      "name": "太虛吐納術",
+      "description": "江湖流傳最廣的調息根基，立玄武卸力勢時震傷來犯之敵。"
+    },
+    "ia_duanbi_jue": {
+      "name": "獨臂殘陽功",
+      "description": "斷臂絕境中悟出的孤注一擲心法，單手運勁剛猛無匹。"
+    }
+  },
+  "martialCards": {
+    "mc_pifeng_zhan": {
+      "name": "披風斬",
+      "description": "大開大合的軍旅基礎刀法，直劈敵鋒。"
+    },
+    "mc_tujin_ci": {
+      "name": "長驅突進",
+      "description": "踏步急掠二格，槍鋒如電直取敵胸。"
+    },
+    "mc_zhentui_zhang": {
+      "name": "震岳推山掌",
+      "description": "渾厚掌力震退敵手一格，若背後為懸崖女牆可致墜落。"
+    },
+    "mc_kuangdao_liuduan": {
+      "name": "狂風絕刃",
+      "description": "塞外狂刀絕技，烈風捲刃令敵手氣血撕裂。"
+    },
+    "mc_duanliang_chui": {
+      "name": "撼柱裂石",
+      "description": "剛猛重擊，可震塌廳堂梁柱並使敵暈眩。"
+    },
+    "mc_duanbi_canyang": {
+      "name": "斷臂殘陽斬",
+      "description": "殘軀奇俠獨創快劍，以捨命一擊換取絕地反殺。"
+    },
+    "mc_potian_qiang": {
+      "name": "破陣霸王槍",
+      "description": "萬軍從中取上將首級之剛猛槍法，無視尋常護體格擋。"
+    },
+    "mc_feibiao_anqi": {
+      "name": "袖箭飛蝗",
+      "description": "遠程暗器牽制，若隔桌案則可被掀桌擋下。"
+    },
+    "mc_huima_qiang": {
+      "name": "回馬流星刺",
+      "description": "佯敗誘敵回身一刺，隨即輕功後撤拉開身位。"
+    },
+    "mc_qinna_fengxue": {
+      "name": "分筋錯骨手",
+      "description": "專攻周身大穴的陰柔擒拿術，封穴定身一回合。"
+    },
+    "mc_lingshe_chan": {
+      "name": "靈蛇纏絲步",
+      "description": "遊走蓄氣身法，近身掠擊並恢復兩點真氣。"
+    },
+    "mc_dupo_zhen": {
+      "name": "幽谷毒蒺藜",
+      "description": "藥王幽谷秘製暗器，中者經脈受蝕持續損血。"
+    },
+    "mc_yuyin_jian": {
+      "name": "太湖游龍劍",
+      "description": "太湖劍廬絕學，劍意如煙波浩渺，靈動之中藏殺機。"
+    },
+    "mc_yingge_cisha": {
+      "name": "影閣無影刺",
+      "description": "煙雨暗影閣死士絕殺技，悄無聲息直刺要害。"
+    },
+    "mc_xuanwu_dun": {
+      "name": "鐵壁卸力式",
+      "description": "沉肩墜肘穩守門戶，立十五點護體真氣。"
+    },
+    "mc_jinchuang_zhixue": {
+      "name": "金創止血訣",
+      "description": "運功點穴止血，迅速回復自身二十二點氣血。"
+    },
+    "mc_jiehua_fanda": {
+      "name": "借力打力",
+      "description": "以柔克剛牽引敵勁，反震敵手退後並護身。"
+    },
+    "mc_qingcheng_huajian": {
+      "name": "青城雲水劍",
+      "description": "攻守兼備之道門劍訣，劍光如雲水相生。"
+    },
+    "mc_songyang_haoran": {
+      "name": "嵩陽浩然劍",
+      "description": "儒俠浩然正氣所聚，一劍揮出如泰山屹立。"
+    },
+    "mc_taiyue_zhenshan": {
+      "name": "泰岳鎮山印",
+      "description": "泰岳正宗鎮派絕學，重印落下震退敵手二格並使其失神。"
+    },
+    "mc_fan_zhuo": {
+      "name": "掀案借勢",
+      "description": "借身旁桌案火盆為掩體，掀翻重物阻箭推敵。"
+    }
+  },
+  "troopTypes": {
+    "sword_shield": {
+      "name": "刀盾步兵",
+      "description": "中州與齊魯精銳步卒，持厚盾抗矢石，攻城時可穩推衝車撞擊城門。"
+    },
+    "halberd": {
+      "name": "鉤鐮長槍",
+      "description": "長槍鉤鐮結陣，專剋朔方重騎衝陣與江湖死士突襲，攻城可架設雲梯。"
+    },
+    "crossbow": {
+      "name": "勁弩營",
+      "description": "遠程強弩齊射部隊，佔據高地或城垛時壓制力極強，懼鐵騎近身。"
+    },
+    "heavy_cavalry": {
+      "name": "朔方重騎",
+      "description": "披甲鐵騎，平野千里衝鋒勢不可擋，然受困密林渡河且不能登城。"
+    },
+    "dead_squad": {
+      "name": "江湖死士營",
+      "description": "輕功好手編成的奇兵死士，可密林潛伏、飛簷攀越城牆並從內斬開城門。"
+    }
+  },
+  "stratagems": {
+    "strat_fire_attack": {
+      "name": "順風火攻",
+      "description": "借風向縱火連營，夏霖暴雨時火勢受制。"
+    },
+    "strat_forest_ambush": {
+      "name": "密林設伏",
+      "description": "於林野伏兵突擊，令敵陣陷入混亂減半防禦。"
+    },
+    "strat_half_ford": {
+      "name": "半渡而擊",
+      "description": "趁敵軍渡水未穩之際驟起突襲。"
+    },
+    "strat_cut_supply": {
+      "name": "夜襲斷糧",
+      "description": "奇兵繞後焚毀敵營糧草，動搖全軍士氣。"
+    },
+    "strat_duel_taunt": {
+      "name": "陣前叫陣",
+      "description": "猛將拍馬出陣單挑敵帥，斬將奪旗可令敵全軍崩潰。"
+    },
+    "strat_stealth_gate": {
+      "name": "夜登斬關",
+      "description": "死士輕功登城潛入甕城，斬斷門閂放友軍入城。"
+    }
+  },
+  "traits": {
+    "scar_face": {
+      "name": "刀疤威懾",
+      "description": "面上留有百戰刀痕，令宵小聞風喪膽。"
+    },
+    "scar_cheek": {
+      "name": "劍痕凜冽",
+      "description": "頰邊淺淺劍傷，反添幾分江湖英氣。"
+    },
+    "broken_arm": {
+      "name": "獨臂奇俠",
+      "description": "早年斷去一臂，然心志愈堅，行事老辣。"
+    },
+    "broken_arm_master": {
+      "name": "殘軀悟劍",
+      "description": "於斷臂絕境之中另闢蹊徑，劍招凌厲無雙。"
+    },
+    "internal_wound": {
+      "name": "內傷宿疾",
+      "description": "曾受重創未癒，運功過猛易氣血翻湧。"
+    },
+    "imperial_heir": {
+      "name": "天潢貴胄",
+      "description": "身負大胤皇室血脈，號令忠良頗具名分。"
+    },
+    "sect_prodigy": {
+      "name": "宗門麒麟",
+      "description": "自幼得名師真傳，武學悟性遠超常人。"
+    },
+    "salt_tycoon": {
+      "name": "鹽鐵巨賈",
+      "description": "執掌九州鹽茶命脈，富可敵國。"
+    },
+    "shadow_blade": {
+      "name": "無影死士",
+      "description": "精擅夜行潛殺之術，來去如風。"
+    },
+    "iron_will": {
+      "name": "鐵血孤忠",
+      "description": "臨危不亂，守城抗敵絕不言退。"
+    }
+  },
+  "events": {
+    "evt_epic_crack_opening": {
+      "title": "蒼天既裂 · 九州序幕"
+    },
+    "evt_epic_winter_river_freeze": {
+      "title": "大河冰封 · 踏冰奇襲"
+    },
+    "evt_epic_lost_manual_rumor": {
+      "title": "奇光現世 · 秘籍殘卷"
+    },
+    "evt_epic_seal_ch1_rumor": {
+      "title": "傳國玉璽 · 卷一：幽驛密聞"
+    },
+    "evt_epic_seal_ch2_scholar": {
+      "title": "傳國玉璽 · 卷二：金石考辨"
+    },
+    "evt_epic_seal_ch3_climax": {
+      "title": "傳國玉璽 · 卷三：雄關奪璽"
+    },
+    "evt_epic_sword_ch1_smith": {
+      "title": "名劍秘籍 · 卷一：霜刃尋主"
+    },
+    "evt_epic_sword_ch2_sect_trial": {
+      "title": "名劍秘籍 · 卷二：劍閣試招"
+    },
+    "evt_epic_sword_ch3_yijin": {
+      "title": "名劍秘籍 · 卷三：洗髓歸真"
+    },
+    "evt_epic_twin_ch1_crossroads": {
+      "title": "亂世雙雄 · 卷一：雪夜逢俠"
+    },
+    "evt_epic_twin_ch2_recognition": {
+      "title": "亂世雙雄 · 卷二：重逢舊人"
+    },
+    "evt_epic_twin_ch3_showdown": {
+      "title": "亂世雙雄 · 卷三：宿命決斷"
+    },
+    "evt_epic_canal_ch1_smuggle": {
+      "title": "漕運醫毒 · 卷一：鹽船驚變"
+    },
+    "evt_epic_canal_ch2_apothecary": {
+      "title": "漕運醫毒 · 卷二：幽谷求藥"
+    },
+    "evt_epic_canal_ch3_guild_accord": {
+      "title": "漕運醫毒 · 卷三：四軌合流"
+    },
+    "evt_jianghu_tavern_sparring": {
+      "title": "酒樓論劍 · 英雄相惜"
+    },
+    "evt_jianghu_escort_ambush": {
+      "title": "古道劫鏢 · 護鏢突圍"
+    },
+    "evt_jianghu_night_raid": {
+      "title": "王府夜襲 · 探囊取密"
+    },
+    "evt_jianghu_sect_apprenticeship": {
+      "title": "名山拜師 · 問道入室"
+    },
+    "evt_jianghu_sect_tournament": {
+      "title": "宗門大比 · 泰岳論劍"
+    },
+    "evt_jianghu_inn_brawl": {
+      "title": "客棧火併 · 掀案震柱"
+    },
+    "evt_jianghu_vip_escort_mission": {
+      "title": "秘鏢千里 · 護送密使"
+    },
+    "evt_jianghu_manor_assassination": {
+      "title": "暗影夜潛 · 王府刺探"
+    },
+    "evt_jianghu_cliff_duel_enlightenment": {
+      "title": "懸崖棧道 · 絕學頓悟"
+    },
+    "evt_jianghu_vendetta_ambush": {
+      "title": "宿怨追殺 · 血仇伏擊"
+    },
+    "evt_jianghu_scarred_jail_enlightenment": {
+      "title": "殘軀破繭 · 獄中傳功奇遇"
+    },
+    "evt_jianghu_gratitude_aid": {
+      "title": "昔恩重報 · 臨危相助"
+    },
+    "evt_gov_hidden_fields": {
+      "title": "清丈隱田 · 世家反彈"
+    },
+    "evt_gov_autumn_harvest": {
+      "title": "秋熟大稔 · 諸侯動兵"
+    },
+    "evt_gov_spring_drought": {
+      "title": "春旱米貴 · 開倉賑災"
+    },
+    "evt_gov_granary_war_reserve": {
+      "title": "開倉賑災 · 囤糧備戰"
+    },
+    "evt_gov_salt_iron_monopoly": {
+      "title": "鹽鐵官營 · 商幫抗稅"
+    },
+    "evt_gov_outlaw_amnesty": {
+      "title": "朝廷招安 · 授爵改編"
+    },
+    "evt_gov_court_retainer": {
+      "title": "禮聘宗師 · 供奉客卿"
+    },
+    "evt_gov_merchant_donate_office": {
+      "title": "納銀捐官 · 紅頂皇商"
+    },
+    "evt_gov_checkpoint_smuggling": {
+      "title": "雄關盤查 · 鹽茶走私"
+    },
+    "evt_gov_council_policy_clash": {
+      "title": "月朔評定 · 強兵富民之爭"
+    },
+    "evt_gov_rhetoric_defection": {
+      "title": "舌戰調略 · 策反名士"
+    },
+    "evt_gov_caravan_venture": {
+      "title": "九州商隊 · 奇貨利市"
+    },
+    "evt_endgame_court_unify": {
+      "title": "天下一統 · 鼎革定邦"
+    },
+    "evt_endgame_sect_supreme": {
+      "title": "武林至尊 · 止戈劍聖"
+    },
+    "evt_endgame_merchant_hegemon": {
+      "title": "富可敵國 · 商道控局"
+    },
+    "evt_endgame_outlaw_ascend": {
+      "title": "義軍奪鼎 · 影閣翻天"
+    },
+    "evt_war_field_clash": {
+      "title": "諸侯合戰 · 原野決勝"
+    },
+    "evt_war_pass_siege": {
+      "title": "雄關攻城 · 破門奪隘"
+    },
+    "evt_war_ford_ambush": {
+      "title": "半渡而擊 · 河津伏擊"
+    },
+    "evt_war_wind_fire_stratagem": {
+      "title": "順風火攻 · 連營焚糧"
+    },
+    "evt_war_memory_battlefield_defection": {
+      "title": "陣前重逢 · 感恩倒戈"
+    },
+    "evt_war_alliance_grand_coalition": {
+      "title": "盟主合縱 · 九州決戰"
+    }
+  },
+  "characters": {
+    "char_shen_qingqiu": {
+      "name": "沈清秋",
+      "courtesyName": "子佩",
+      "title": "太湖劍廬真傳",
+      "bio": "太湖劍廬門下青年俊彥，師承劍尊陸滄海，身負游龍快劍與紫霞真氣，值天下大亂之際踏出山門歷練九州。"
+    },
+    "char_xiao_jingxuan": {
+      "name": "蕭敬軒",
+      "courtesyName": "伯衡",
+      "title": "當朝太師",
+      "bio": "大胤朝堂權傾天下之太師，老謀深算，手握洛都虎符，對內彈壓清流，對外制衡藩鎮。"
+    },
+    "char_zhao_mingzhe": {
+      "name": "趙明哲",
+      "courtesyName": "景明",
+      "title": "宗室賢王",
+      "bio": "大胤皇室少壯宗親，禮賢下士，暗中積蓄清流與江湖助力以圖中興。"
+    },
+    "char_yue_yunfei": {
+      "name": "岳雲飛",
+      "courtesyName": "鵬舉",
+      "title": "襄陽都督",
+      "bio": "大胤忠勇名將，治軍如山，死守襄陽扼南北要衝，江湖軍伍莫不敬仰。"
+    },
+    "char_lin_shuwen": {
+      "name": "林疏文",
+      "courtesyName": "子墨",
+      "title": "汴京府尹",
+      "bio": "擅理財賦農桑之能臣，治下汴京商賈熙攘，亦暗防權臣斂財誤國。"
+    },
+    "char_han_tieyi": {
+      "name": "韓鐵衣",
+      "courtesyName": "鎮北",
+      "title": "朔方節度使",
+      "bio": "統領朔方鐵騎二十載之邊鎮雄主，久戍苦寒之地，與狂刀門互通有無。"
+    },
+    "char_han_shuang": {
+      "name": "韓霜",
+      "title": "雁門女將",
+      "bio": "韓鐵衣之女，少隨父征戰朔北，銀槍白馬守雁門雄關，巾幗不讓鬚眉。"
+    },
+    "char_murong_lie": {
+      "name": "慕容烈",
+      "courtesyName": "破虜",
+      "title": "關中軍主",
+      "bio": "關中鐵騎統帥，生性驍勇多猜忌，雄踞長安俯瞰中州。"
+    },
+    "char_murong_yan": {
+      "name": "慕容晏",
+      "courtesyName": "仲平",
+      "title": "潼關守備",
+      "bio": "慕容烈族弟，性情沉穩善謀斷，獨守潼關拒天下兵馬。"
+    },
+    "char_zhao_xuance": {
+      "name": "趙玄策",
+      "courtesyName": "守正",
+      "title": "西蜀親王",
+      "bio": "先帝親弟，見權臣亂政遂依劍門固守西蜀，暗懷撥亂反正之志。"
+    },
+    "char_meng_zhizhou": {
+      "name": "孟知周",
+      "title": "劍門大將",
+      "bio": "西蜀柱石良將，深諳山地弩陣之法，守劍門十餘年未嘗敗績。"
+    },
+    "char_xie_qingyan": {
+      "name": "謝清晏",
+      "courtesyName": "安石",
+      "title": "江東都督",
+      "bio": "江南門閥謝氏宗主，風流雅量之中藏經緯天下之略，坐鎮建康俯瞰大江。"
+    },
+    "char_zhou_jin": {
+      "name": "周瑾",
+      "courtesyName": "公瑾",
+      "title": "采石水師統領",
+      "bio": "江東水師奇才，精音律善火攻，常巡弋采石渡，令北兵不敢南窺。"
+    },
+    "char_gao_canglan": {
+      "name": "高滄瀾",
+      "title": "齊魯鎮撫使",
+      "bio": "起於行伍而兼顧海貿鹽政的梟雄人物，握青州與揚州重稅，觀望中原風雲。"
+    },
+    "char_lu_canghai": {
+      "name": "陸滄海",
+      "title": "太湖劍尊",
+      "bio": "太湖劍廬當代廬主，佩龍淵古劍，昔年孤身破七寨而名動江南，乃沈清秋恩師。"
+    },
+    "char_ba_daokui": {
+      "name": "拓跋雄",
+      "title": "狂刀門主",
+      "bio": "人稱『霸刀魁』，出身塞外將門，一柄寒鐵狂刀威震朔北，與泰岳正宗素有刀劍之爭。"
+    },
+    "char_tuoba_qing": {
+      "name": "拓跋晴",
+      "title": "狂刀少主",
+      "bio": "拓跋雄愛女，英姿颯爽卻不喜父輩霸道，常獨自策馬巡遊雁門關內外。"
+    },
+    "char_cheng_haoran": {
+      "name": "程浩然",
+      "courtesyName": "伯淳",
+      "title": "嵩陽山長",
+      "bio": "當代大儒兼劍道宗師，雖任朝廷供奉客卿，卻始終不阿附權臣，桃李滿天下。"
+    },
+    "char_qingyun_zi": {
+      "name": "青雲子",
+      "title": "青城掌教",
+      "bio": "道門劍道翹楚，隱居青城幽谷，一柄雲水劍出神入化。"
+    },
+    "char_su_wanchun": {
+      "name": "蘇晚春",
+      "title": "藥王谷主",
+      "bio": "醫毒雙修之奇女子，救人必索奇珍或人情，傷人則以玄冥寒煞封脈。"
+    },
+    "char_zhangsun_heng": {
+      "name": "長孫衡",
+      "title": "泰岳掌門",
+      "bio": "泰岳正宗掌門，執九陽真經殘卷，以武林盟主之望自期，力抗暗影閣滲透。"
+    },
+    "char_duan_cangshan": {
+      "name": "段蒼山",
+      "title": "獨臂劍魔",
+      "bio": "昔年拒抗權臣遭斷一臂，遂居白帝絕崖悟出殘陽絕劍，守禦三峽門戶。"
+    },
+    "char_wenren_ji": {
+      "name": "聞人寂",
+      "title": "洛都客卿",
+      "bio": "泰岳正宗高足，受聘於洛都充任供奉客卿，雖食官俸而常助江湖同道。"
+    },
+    "char_shen_wanjin": {
+      "name": "沈萬金",
+      "title": "齊魯會首",
+      "bio": "登萊海貿巨擘，兼捐官紅頂皇商，船隊遠航海外，財力足可左右北方戰局。"
+    },
+    "char_gu_yunxi": {
+      "name": "顧雲溪",
+      "title": "淮揚大當家",
+      "bio": "江南奇女子，執掌淮揚鹽茶幫，巧借江東水師與太湖漕幫平衡南北商路。"
+    },
+    "char_tang_jingzhi": {
+      "name": "唐景之",
+      "title": "蜀錦坊主",
+      "bio": "渝州錦官蜀錦坊主人，借三峽船隊往來西蜀江東，兼通藥王谷丹藥生意。"
+    },
+    "char_fan_zhongmou": {
+      "name": "范仲謀",
+      "title": "汴京大掌櫃",
+      "bio": "淮揚商幫駐汴京總管，長袖善舞，深諳災年囤糧與茶馬互市之道。"
+    },
+    "char_lu_qingshan": {
+      "name": "陸青山",
+      "title": "江南絲綢掌櫃",
+      "bio": "太湖劍廬旁支子弟棄劍從商，專營臨安絲綢名茶，兼報江南風聞。"
+    },
+    "char_han_juba": {
+      "name": "韓聚寶",
+      "title": "朔方邊貿大掌櫃",
+      "bio": "替齊魯鹽鐵會經營朔方戰馬寒鐵互市，兼理朔方鎮錢穀事務。"
+    },
+    "char_pei_lang": {
+      "name": "裴浪",
+      "title": "漕幫龍頭",
+      "bio": "太湖漕幫魁首，仗義疏財，曾於水寨接濟無數亂世流民，與太湖劍廬亦敵亦友。"
+    },
+    "char_yan_potian": {
+      "name": "燕破天",
+      "title": "伏牛大當家",
+      "bio": "原為大胤邊軍校尉，因權臣剋扣軍餉逼反落草伏牛水寨，立誓誅奸佞救蒼生。"
+    },
+    "char_ye_wuying": {
+      "name": "葉無影",
+      "title": "煙雨閣主",
+      "bio": "煙雨暗影閣神秘女閣主，身法如鬼魅，精擅北冥吸星與無影刺殺，兼掌臨安地下耳目。"
+    },
+    "char_mo_chen": {
+      "name": "墨塵",
+      "title": "暗影左使",
+      "bio": "煙雨暗影閣駐洛都總樁主，白日為書肆掌櫃，入夜則執暗殺諜報卷宗。"
+    },
+    "char_hua_bufan": {
+      "name": "花不凡",
+      "title": "踏雪遊俠",
+      "bio": "輕功獨步關中的綠林遊俠，常在長安茶肆飲酒聽風，最喜濟弱扶傾。"
+    },
+    "char_tie_li": {
+      "name": "鐵犁",
+      "title": "伏牛副帥",
+      "bio": "原為中州農夫，力大無窮，揮雙斧守伏牛水寨門戶。"
+    },
+    "char_liu_ruyan": {
+      "name": "柳如煙",
+      "title": "漕幫女舵主",
+      "bio": "坐鎮揚州城內主持漕幫水陸暗樁，表面開設茶坊，實則消息靈通八方。"
+    },
+    "char_shuofang_youzhou_guard": {
+      "name": "袁靜姝",
+      "title": "幽州城守將",
+      "bio": "鎮守幽州城的幹練守將，熟知當地地理險要與軍民情勢。"
+    },
+    "char_shuofang_ferry_cmd": {
+      "name": "王玄武",
+      "title": "黃河古渡守將",
+      "bio": "鎮守黃河古渡的幹練守將，熟知當地地理險要與軍民情勢。"
+    },
+    "char_guanzhong_ferry_cmd": {
+      "name": "董破軍",
+      "title": "風陵渡守將",
+      "bio": "鎮守風陵渡的幹練守將，熟知當地地理險要與軍民情勢。"
+    },
+    "char_dayin_hangu_cmd": {
+      "name": "魏青峰",
+      "title": "函谷關守將",
+      "bio": "鎮守函谷關的幹練守將，熟知當地地理險要與軍民情勢。"
+    },
+    "char_xishu_hanzhong_cmd": {
+      "name": "傅驚鴻",
+      "title": "漢中府守將",
+      "bio": "鎮守漢中府的幹練守將，熟知當地地理險要與軍民情勢。"
+    },
+    "char_jiangdong_jiangling_cmd": {
+      "name": "郭破軍",
+      "title": "江陵府守將",
+      "bio": "鎮守江陵府的幹練守將，熟知當地地理險要與軍民情勢。"
+    },
+    "char_jiangdong_changsha_cmd": {
+      "name": "姚清遠",
+      "title": "長沙城守將",
+      "bio": "鎮守長沙城的幹練守將，熟知當地地理險要與軍民情勢。"
+    },
+    "char_qilu_yangzhou_cmd": {
+      "name": "方凌雲",
+      "title": "揚州城守將",
+      "bio": "鎮守揚州城的幹練守將，熟知當地地理險要與軍民情勢。"
+    },
+    "char_npc_001": {
+      "name": "宋驚鴻",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐朔方鎮一帶。"
+    },
+    "char_npc_002": {
+      "name": "范凌雲",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐塞外狂刀門一帶。"
+    },
+    "char_npc_003": {
+      "name": "周伯庸",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐雁門關一帶。"
+    },
+    "char_npc_004": {
+      "name": "曹靜姝",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐幽州城一帶。"
+    },
+    "char_npc_005": {
+      "name": "徐止戈",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐太原府一帶。"
+    },
+    "char_npc_006": {
+      "name": "唐靖川",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐黃河古渡一帶。"
+    },
+    "char_npc_007": {
+      "name": "于婉兒",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐風陵渡一帶。"
+    },
+    "char_npc_008": {
+      "name": "杜重陽",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐長安故城一帶。"
+    },
+    "char_npc_009": {
+      "name": "李志遠",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐潼關一帶。"
+    },
+    "char_npc_010": {
+      "name": "何玉簫",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐函谷關一帶。"
+    },
+    "char_npc_011": {
+      "name": "周擎蒼",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐洛都皇城一帶。"
+    },
+    "char_npc_012": {
+      "name": "袁重陽",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐汴京府一帶。"
+    },
+    "char_npc_013": {
+      "name": "孫驚鴻",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐嵩陽書院一帶。"
+    },
+    "char_npc_014": {
+      "name": "杜滄溟",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐伏牛水寨一帶。"
+    },
+    "char_npc_015": {
+      "name": "鍾鐵山",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐襄陽重鎮一帶。"
+    },
+    "char_npc_016": {
+      "name": "鄧靜姝",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐漢中府一帶。"
+    },
+    "char_npc_017": {
+      "name": "蔣擎蒼",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐劍門關一帶。"
+    },
+    "char_npc_018": {
+      "name": "孫千鈞",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐青城劍宗一帶。"
+    },
+    "char_npc_019": {
+      "name": "楊青蘿",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐成都府一帶。"
+    },
+    "char_npc_020": {
+      "name": "朱止戈",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐藥王幽谷一帶。"
+    },
+    "char_npc_021": {
+      "name": "余玄武",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐渝州城一帶。"
+    },
+    "char_npc_022": {
+      "name": "許驚鴻",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐白帝城一帶。"
+    },
+    "char_npc_023": {
+      "name": "薛重陽",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐江陵府一帶。"
+    },
+    "char_npc_024": {
+      "name": "董擎蒼",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐長沙城一帶。"
+    },
+    "char_npc_025": {
+      "name": "于素心",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐采石渡一帶。"
+    },
+    "char_npc_026": {
+      "name": "蘇千鈞",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐揚州城一帶。"
+    },
+    "char_npc_027": {
+      "name": "杜文淵",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐揚州鹽埠一帶。"
+    },
+    "char_npc_028": {
+      "name": "蘇紅拂",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐建康府一帶。"
+    },
+    "char_npc_029": {
+      "name": "林景行",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐太湖劍廬一帶。"
+    },
+    "char_npc_030": {
+      "name": "吳千鈞",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐太湖漕幫水寨一帶。"
+    },
+    "char_npc_031": {
+      "name": "王明月",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐臨安府一帶。"
+    },
+    "char_npc_032": {
+      "name": "鄭靖川",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐泰岳正宗一帶。"
+    },
+    "char_npc_033": {
+      "name": "李振宇",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐青州府一帶。"
+    },
+    "char_npc_034": {
+      "name": "蘇若雪",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐登萊海港一帶。"
+    },
+    "char_npc_035": {
+      "name": "胡少游",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐朔方鎮一帶。"
+    },
+    "char_npc_036": {
+      "name": "蕭文淵",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐塞外狂刀門一帶。"
+    },
+    "char_npc_037": {
+      "name": "董飛燕",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐雁門關一帶。"
+    },
+    "char_npc_038": {
+      "name": "杜靖川",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐幽州城一帶。"
+    },
+    "char_npc_039": {
+      "name": "彭破軍",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐太原府一帶。"
+    },
+    "char_npc_040": {
+      "name": "傅靈犀",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐黃河古渡一帶。"
+    },
+    "char_npc_041": {
+      "name": "石凌雲",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐風陵渡一帶。"
+    },
+    "char_npc_042": {
+      "name": "馬靖川",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐長安故城一帶。"
+    },
+    "char_npc_043": {
+      "name": "鄧飛燕",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐潼關一帶。"
+    },
+    "char_npc_044": {
+      "name": "田滄溟",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐函谷關一帶。"
+    },
+    "char_npc_045": {
+      "name": "李重陽",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐洛都皇城一帶。"
+    },
+    "char_npc_046": {
+      "name": "周紅拂",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐汴京府一帶。"
+    },
+    "char_npc_047": {
+      "name": "余滄溟",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐嵩陽書院一帶。"
+    },
+    "char_npc_048": {
+      "name": "蕭長風",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐伏牛水寨一帶。"
+    },
+    "char_npc_049": {
+      "name": "許紅拂",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐襄陽重鎮一帶。"
+    },
+    "char_npc_050": {
+      "name": "程振宇",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐漢中府一帶。"
+    },
+    "char_npc_051": {
+      "name": "唐長風",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐劍門關一帶。"
+    },
+    "char_npc_052": {
+      "name": "潘靜姝",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐青城劍宗一帶。"
+    },
+    "char_npc_053": {
+      "name": "周千鈞",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐成都府一帶。"
+    },
+    "char_npc_054": {
+      "name": "呂凌雲",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐藥王幽谷一帶。"
+    },
+    "char_npc_055": {
+      "name": "譚玉簫",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐渝州城一帶。"
+    },
+    "char_npc_056": {
+      "name": "姚少游",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐白帝城一帶。"
+    },
+    "char_npc_057": {
+      "name": "程長風",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐江陵府一帶。"
+    },
+    "char_npc_058": {
+      "name": "趙冷霜",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐長沙城一帶。"
+    },
+    "char_npc_059": {
+      "name": "曹千鈞",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐采石渡一帶。"
+    },
+    "char_npc_060": {
+      "name": "周凌雲",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐揚州城一帶。"
+    },
+    "char_npc_061": {
+      "name": "高若雪",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐揚州鹽埠一帶。"
+    },
+    "char_npc_062": {
+      "name": "汪滄溟",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐建康府一帶。"
+    },
+    "char_npc_063": {
+      "name": "鄭破軍",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐太湖劍廬一帶。"
+    },
+    "char_npc_064": {
+      "name": "董靈犀",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐太湖漕幫水寨一帶。"
+    },
+    "char_npc_065": {
+      "name": "徐志遠",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐臨安府一帶。"
+    },
+    "char_npc_066": {
+      "name": "郭子昂",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐泰岳正宗一帶。"
+    },
+    "char_npc_067": {
+      "name": "姚疏影",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐青州府一帶。"
+    },
+    "char_npc_068": {
+      "name": "廖文淵",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐登萊海港一帶。"
+    },
+    "char_npc_069": {
+      "name": "鍾千鈞",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐朔方鎮一帶。"
+    },
+    "char_npc_070": {
+      "name": "馬驚鴻",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐塞外狂刀門一帶。"
+    },
+    "char_npc_071": {
+      "name": "呂鐵山",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐雁門關一帶。"
+    },
+    "char_npc_072": {
+      "name": "葉伯庸",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐幽州城一帶。"
+    },
+    "char_npc_073": {
+      "name": "張知微",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐太原府一帶。"
+    },
+    "char_npc_074": {
+      "name": "何少游",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐黃河古渡一帶。"
+    },
+    "char_npc_075": {
+      "name": "孫重陽",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐風陵渡一帶。"
+    },
+    "char_npc_076": {
+      "name": "羅凝眉",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐長安故城一帶。"
+    },
+    "char_npc_077": {
+      "name": "張文淵",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐潼關一帶。"
+    },
+    "char_npc_078": {
+      "name": "石文淵",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐函谷關一帶。"
+    },
+    "char_npc_079": {
+      "name": "汪素心",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐洛都皇城一帶。"
+    },
+    "char_npc_080": {
+      "name": "余無忌",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐汴京府一帶。"
+    },
+    "char_npc_081": {
+      "name": "薛少游",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐嵩陽書院一帶。"
+    },
+    "char_npc_082": {
+      "name": "蘇凝眉",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐伏牛水寨一帶。"
+    },
+    "char_npc_083": {
+      "name": "周無忌",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐襄陽重鎮一帶。"
+    },
+    "char_npc_084": {
+      "name": "傅凌雲",
+      "title": "鎮戍偏將",
+      "bio": "出身邊鎮行伍的忠毅將校，熟諳城防操練與隊列戰法。 常駐漢中府一帶。"
+    },
+    "char_npc_085": {
+      "name": "蘇玉簫",
+      "title": "州府參軍",
+      "bio": "科舉出身的幹練文官，長於戶籍農桑與地方錢糧調度。 常駐劍門關一帶。"
+    },
+    "char_npc_086": {
+      "name": "吳志遠",
+      "title": "門派執劍使",
+      "bio": "名山宗門內門翹楚，負劍行遊九州，常與四方同道切磋論武。 常駐青城劍宗一帶。"
+    },
+    "char_npc_087": {
+      "name": "郭振宇",
+      "title": "九州行商",
+      "bio": "攜駝馬舟車穿行各州的精明商賈，善察災年行情與州郡供需。 常駐成都府一帶。"
+    },
+    "char_npc_088": {
+      "name": "余若雪",
+      "title": "江湖遊俠",
+      "bio": "浪跡山林酒肆的草莽俠客，熟知羊腸秘徑，行事全憑一腔快意。 常駐藥王幽谷一帶。"
+    }
+  },
+  "narrative": {
+    "epic.crack_opening.line1": "大胤{year}年{season}，{location}風雷驟起。{speaker}立於高閣遠眺九州山河，長嘆一聲：「天柱將傾，諸侯各懷異志，江湖亦難獨善。」",
+    "epic.crack_opening.line2": "且說朝堂權臣擅政，朔方鐵騎叩關，商幫鹽道縱橫，綠林暗影四伏。壯士乘勢而起，擇一脈以定天下，抑或快意恩仇？",
+    "epic.choice.court_oath": "投效廟堂，整軍經武以靖社稷",
+    "epic.choice.jianghu_roam": "持劍遊歷江湖，尋訪宗師秘籍",
+    "epic.choice.merchant_path": "通商九州，積蓄奇貨以圖大局",
+    "epic.rumor.crack_opening": "【九州邸報 · {year}年{month}月】聞{location}風雲際會，英雄豪傑四方奔走，亂世序幕已然揭開。",
+    "epic.winter_ice.line1": "歲入寒冬，北風朔雪捲地而來。朔方大河千餘里俱已冰封，堅逾鐵石。",
+    "epic.winter_ice.line2": "{speaker}撫劍而笑：「黃河古渡既已冰合，輕騎奇兵正可踏冰直渡，繞關奇襲敵後！」",
+    "epic.rumor.winter_ice": "【九州邸報 · {year}年{month}月】北境天寒河凍，黃河古渡及北津皆可踏冰渡馬，諸鎮烽火戒嚴。",
+    "epic.manual_rumor.line1": "近日江湖茶肆盛傳，{location}一帶夜有奇光隱現，疑有失傳絕學殘卷流落民間。",
+    "epic.manual_rumor.choice.seek": "親往探尋秘籍下落",
+    "epic.manual_rumor.choice.ignore": "不過流言耳，專注當前要務",
+    "epic.manual_rumor.won": "{speaker}披荊斬棘逐退窺伺宵小，果於古碑石匣中得獲先賢劍訣殘篇，武道大進！",
+    "epic.manual_rumor.lost": "對方早有防備，幾番交鋒後{speaker}只得退走，然一番苦鬥亦增幾分江湖閱歷。",
+    "jianghu.tavern_challenge.line1": "{location}酒樓之上，酒氣正酣。{speaker}目光如電掃過席間，忽按刀而起：「久聞閣下身手不凡，今日何不借此廳堂桌案，切磋三招？」",
+    "jianghu.tavern_challenge.choice.accept": "欣然應戰，以武會友",
+    "jianghu.tavern_challenge.choice.toast": "舉杯相敬，化干戈為玉帛",
+    "jianghu.tavern_challenge.win": "數合之後分出高下！{speaker}收兵抱拳：「閣下劍意高妙，此番切磋令在下受益良多，他日必有所報。」",
+    "jianghu.tavern_challenge.lose": "技差一籌落敗，{speaker}並未相逼，反贈金創藥囑咐好生調養。",
+    "jianghu.escort_ambush.line1": "行經{location}山野古道之際，林間忽傳哨響！{speaker}率一眾截道好漢攔住去路：「此路乃我等看守，留下財貨方許過關！」",
+    "jianghu.escort_ambush.choice.fight": "拔劍護鏢，殺出重圍",
+    "jianghu.escort_ambush.choice.bribe": "破財消災，留得銀兩買路",
+    "jianghu.escort_ambush.win": "一番苦鬥擊潰截道歹人，商旅鏢車安然無恙，聲望遠播九州。",
+    "jianghu.escort_ambush.lose": "寡不敵眾為亂兵所傷，隨身盤纏散落林間，僥倖脫身而走。",
+    "jianghu.night_raid.line1": "夜深更靜，{location}府邸燈火漸熄。{speaker}府外守備鬆懈，正宜乘夜潛入試探虛實。",
+    "jianghu.night_raid.choice.infiltrate": "換夜行衣，飛簷潛入府邸",
+    "jianghu.night_raid.choice.abort": "戒備森嚴，暫且罷手",
+    "jianghu.night_raid.win": "夜襲功成，暗樁密信盡入手中，未驚動全城便飄然遠遁。",
+    "jianghu.night_raid.lose": "不慎觸動府內銅鈴警報，只得奮力突圍脫身。",
+    "jianghu.rumor.duel_fame": "【九州邸報 · {year}年{month}月】{location}傳出快意決鬥之聞，豪傑與{actor}以武會友，名動一時。",
+    "gov.hidden_fields.line1": "{speaker}呈上{location}田畝冊簿，低聲稟道：「城中豪族隱匿良田甚眾，若行清丈之法，歲入糧稅可增三成，然恐豪強懷恨生變。」",
+    "gov.hidden_fields.choice.measure": "鐵腕清丈隱田，充實府庫糧倉",
+    "gov.hidden_fields.choice.compromise": "召士紳溫言勸募，穩固城內治安",
+    "gov.hidden_fields.choice.debate": "登堂舌戰群儒，以大義令其自獻",
+    "gov.hidden_fields.debate_win": "{speaker}舌燦蓮花，以社稷大義壓服眾豪族，清丈順利推行而民心不亂！",
+    "gov.hidden_fields.debate_lose": "豪族百般推諉，最終只得暫緩清丈，另圖後策。",
+    "gov.autumn_harvest.line1": "秋風送爽，{location}稻浪千頃。官吏報稱今歲倉廩充實，諸侯整軍備戰之聲日隆。",
+    "gov.rumor.harvest": "【九州邸報 · {year}年{month}月】九州秋熟，{location}倉廩豐盈，各地糧價漸穩而兵戈暗動。",
+    "gov.spring_drought.line1": "春耕方始，{location}一帶卻苦旱少雨，糧價驟漲，鄉野流民日增。",
+    "gov.spring_drought.choice.relief": "開倉放糧平抑糧價（耗銀三百，大增治安）",
+    "gov.spring_drought.choice.levy": "嚴催租稅充軍資（增銀五百，民怨沸騰）",
+    "gov.rumor.famine": "【九州邸報 · {year}年{month}月】{location}春旱米貴，民生艱難，流民四散。",
+    "endgame.court_unify.line1": "九州二十餘重鎮盡歸王化，洛都皇城旌旗重整！四海兵戈止息，{speaker}定鼎中原，萬民拜賀。",
+    "endgame.sect_supreme.line1": "泰岳絕頂群雄俯首，六大宗門共尊{speaker}為武林盟主，止戈定劍，江湖百年風雲一時歸於沉靜。",
+    "endgame.merchant_hegemon.line1": "自登萊海港至西蜀三峽，九州鹽茶絲錦命脈盡操於{speaker}之手，以商道制衡列侯，堪稱當世陶朱公！",
+    "endgame.outlaw_ascend.line1": "伏牛聚義、煙雨暗影與九州義士齊舉義旗，舊朝權臣崩坍，{speaker}率江湖草莽重寫天下新局。",
+    "endgame.rumor.crowned": "【九州邸報 · {year}年{month}月】天下大勢已定！九州傳檄共慶昇平，新篇由此開啟。",
+    "talk.greeting.friendly": "{speaker}含笑拱手：「{listener}賢弟別來無恙？今日得閒，正可把盞共話九州大勢。」",
+    "talk.greeting.neutral": "{speaker}抬目相迎，微拱雙手：「原來是{listener}，不知此來{location}有何貴幹？」",
+    "talk.greeting.hostile": "{speaker}冷哼一聲，按劍而立：「哼，{listener}既敢踏足{location}，莫怪在下不念舊情。」",
+    "gift.thank_you": "{speaker}接過重禮，眉宇舒展：「{listener}如此厚意，教人如何推辭？此情銘記於心！」",
+    "rumor.war_declared": "【九州邸報 · {year}年{month}月】戰鼓驚天！{org}興兵討伐敵鎮，{location}烽煙四起。",
+    "rumor.caravan_arrived": "【九州邸報 · {year}年{month}月】商隊駝鈴遠至{location}，奇貨鹽茶暢通，市井頗見繁華。",
+    "rumor.sect_tournament": "【九州邸報 · {year}年{month}月】{location}舉辦宗門大比，少年劍客輩出，江湖風采更勝往昔。",
+    "rumor.grudge_clash": "【九州邸報 · {year}年{month}月】聞{actor}與宿敵狹路相逢於{location}，刀劍無眼，恩怨愈深。",
+    "council.opening": "月朔評定會議於{location}正堂召開，{org}上下齊聚議事，各領軍政商武主命。",
+    "debate.opening": "堂上論辯既啟，{speaker}神色凝重，全神應對{listener}之言鋒。",
+    "duel.opening": "雙方各報門戶，氣機交感，方寸之間一觸即發！",
+    "battle.opening": "戰鼓三通，玄旗獵獵，兩軍列陣於{location}原野之上！",
+    "biography.footer": "凡此生平列傳，皆錄於九州史館，以鑑後世。",
+    "mem.mentored_by_master": "授業恩師（{detail}）",
+    "mem.proud_disciple": "得意門生（{detail}）",
+    "mem.court_grudge": "廟堂掣肘（{detail}）",
+    "mem.blood_feud": "血海深仇（{detail}）",
+    "mem.broken_arm_feud": "斷臂之恨（{detail}）",
+    "mem.scholar_mentor": "講學知遇（{detail}）",
+    "mem.old_rescue": "救命之恩（{detail}）",
+    "mem.tavern_toast": "酒肆結義（{detail}）",
+    "mem.frontier_aid": "患難相扶（{detail}）",
+    "mem.merchant_patronage": "商政相依（{detail}）",
+    "mem.sect_vendetta": "滅門宿怨（{detail}）",
+    "mem.elixir_trade": "丹藥互濟（{detail}）",
+    "mem.salt_monopoly_feud": "鹽鐵榷酤積怨（{detail}）",
+    "mem.salt_tax_accord": "鹽茶包稅舊誼（{detail}）",
+    "mem.amnesty_commission": "招安授爵舉薦（{detail}）",
+    "mem.court_retainer": "禮聘客卿知遇（{detail}）",
+    "mem.rhetoric_accord": "席間論道相知（{detail}）",
+    "mem.rhetoric_rupture": "言辭相忤結隙（{detail}）",
+    "council.court_dispatch": "月朔大議於{location}正堂，{org}幕僚武將齊聚，議定今月軍政農商諸務。",
+    "council.sect_dispatch": "{location}山門鐘磬齊鳴，{org}長老真傳匯聚議事堂，論劍比武、護鏢尋秘各領其命。",
+    "council.merchant_dispatch": "{location}會館算盤齊響，{org}掌櫃管事分派九州商路，核算鹽茶奇貨盈虧。",
+    "council.outlaw_dispatch": "{location}聚義廳燈火通明，{org}頭目分舵主齊集，議定劫糧伏擊與暗樁密謀。",
+    "council.policy_delegated": "{speaker}頒下令符於{location}，傳諭{org}諸司依既定方略自行運轉。",
+    "debate.scout_success": "{speaker}遣暗樁於酒肆茶寮遍訪，果探得{listener}生平所重把柄與心結所在。",
+    "debate.card_favor": "{speaker}執盞敘舊，以昔日情分相動，{listener}神色微動。",
+    "debate.card_bribe": "{speaker}袖出重利文牒與金銀帳冊，{listener}目光微凝，頗為心動。",
+    "debate.card_intimidate": "{speaker}拍案正色，直陳利害與兵鋒威勢，{listener}心神大震。",
+    "debate.card_righteous": "{speaker}援引春秋大義與社稷民心，言辭慷慨，{listener}一時語塞。",
+    "debate.outcome_win": "三合舌戰既罷，{speaker}言辭犀利切中要害，{listener}終為所動，拱手服膺！",
+    "debate.outcome_lose": "幾番唇槍舌劍之下，{listener}老謀深算不為所動，{speaker}只得罷論退席。",
+    "caravan.profit_dispatch": "{speaker}商隊駝鈴遠至{location}，趁兩州物價懸殊發賣奇貨，淨賺厚利而歸。",
+    "caravan.raid_intercept": "途經{location}山道之際，忽聞林間響箭破空，{speaker}商隊遭綠林伏兵截道！",
+    "caravan.raid_repelled": "{speaker}臨危不亂，率護鏢壯士殺退截道歹人，貨車銀兩安然保住。",
+    "caravan.raid_lost": "眾寡懸殊之下護鏢難支，{speaker}商隊貨箱散落道旁，損折甚重。",
+    "cross_track.gongfeng_keqing": "{speaker}受{org}厚禮聘為朝廷供奉客卿，不廢江湖名分而得官俸通關之便。",
+    "cross_track.juanguan_huangshang": "{speaker}納銀捐授皇商虛銜，兼領{org}鹽茶專營文牒，遊走官商兩界。",
+    "cross_track.zhaoan": "{speaker}率部受{org}招安授爵，山寨健兒改編為官軍勁旅，名動九州。",
+    "cross_track.qiguan_guiyin": "{speaker}掛冠辭印，棄廟堂榮祿而入{org}名山修武，江湖傳為美談。",
+    "cross_track.luocao_ruying": "{speaker}拂袖離朝，遁入{org}暗影綠林，以另一番手段改寫世局。",
+    "gov.granary_war.line1": "{speaker}按劍立於沙盤前，沉聲稟道：「{location}近來飢民群聚，然前線戰雲正緊。此批官糧究竟開倉放賑，抑或封存備戰，請早決斷！」",
+    "gov.granary_war.choice.relief": "開倉放糧安撫流民（耗糧八百，大增治安與民口）",
+    "gov.granary_war.choice.hoard": "封倉囤糧以備軍興（增糧九百，恐激民怨）",
+    "gov.granary_war.choice.debate": "舌戰說服軍將，軍民兼顧調撥糧秣",
+    "gov.granary_war.debate_win": "{speaker}陳明唇亡齒寒之理，令諸將折服，遂分撥軍屯餘粟平抑{location}糧荒，軍民俱安！",
+    "gov.granary_war.debate_lose": "軍將固執前線急需，雙方不歡而散，城中流民愈發惶懼。",
+    "gov.rumor.granary_relief": "【九州邸報 · {year}年{month}月】{location}開倉放糧賑濟流民，百姓感頌仁政，四方流散漸歸。",
+    "gov.rumor.granary_war": "【九州邸報 · {year}年{month}月】聞{location}封倉備戰、厲兵秣馬，米價驟起而烽煙漸近。",
+    "gov.salt_iron.line1": "{speaker}拱手拜見於{location}公廨：「朝廷若強行鹽鐵官營，則南北商旅絕跡；不若由商幫包稅承銷，公私兩利，望明公三思！」",
+    "gov.salt_iron.choice.monopoly": "鐵腕推行鹽鐵官營，充盈官庫（增庫銀千二，商幫怨懟）",
+    "gov.salt_iron.choice.charter": "准商幫包稅承銷，抽二成利（穩固繁榮，結好商幫）",
+    "gov.salt_iron.choice.debate": "升堂舌戰商幫巨賈，另立榷酤新約",
+    "gov.salt_iron.debate_win": "{speaker}巧算榷稅盈虧，令商幫心悅誠服，既保{location}官庫歲入，又不絕商旅往來！",
+    "gov.salt_iron.debate_lose": "商幫抱團罷市抗稅，港埠帆影稀落，府庫稅課大減。",
+    "gov.rumor.salt_monopoly": "【九州邸報 · {year}年{month}月】{location}頒行鹽鐵官營嚴令，豪商多閉肆觀望，私鹽暗道漸盛。",
+    "gov.outlaw_amnesty.envoy_line": "{speaker}捧朝廷敕書至山寨，朗聲道：「{org}惜才若渴，若肯受招安授爵，昔日舊案一筆勾銷，共圖青史功名！」",
+    "gov.outlaw_amnesty.choice.accept": "受招安授爵，改編正規軍效命廟堂",
+    "gov.outlaw_amnesty.choice.debate": "據理舌戰朝使，力爭高官厚賞",
+    "gov.outlaw_amnesty.choice.refuse": "嘯傲山林豈受羈縻，逐出招安使者",
+    "gov.outlaw_amnesty.debate_win": "{speaker}言辭鋒利，折服朝廷使節，不但領授更高官階，更獲軍餉賞銀六百兩！",
+    "gov.outlaw_amnesty.debate_lose": "使節惱羞成怒拂袖而去，招安議和就此擱淺。",
+    "gov.outlaw_amnesty.chief_line": "{speaker}橫刀立於寨門前，冷笑道：「官府屢逼良民落草，今日卻遣使言降，莫非設下鴻門之宴？」",
+    "gov.outlaw_amnesty.choice.pacify_debate": "登寨舌戰義軍魁首，曉以大義招安",
+    "gov.outlaw_amnesty.choice.suppress": "既不肯降，便拔劍一戰擒其首領",
+    "gov.outlaw_amnesty.pacify_win": "{speaker}聞言擲刀長嘆：「既遇明公這般知己，某願率眾歸降！」",
+    "gov.outlaw_amnesty.pacify_lose": "{speaker}大笑拒降，傳令各寨戒備死戰。",
+    "gov.rumor.outlaw_amnesty": "【九州邸報 · {year}年{month}月】綠林豪傑{actor}率部受{org}招安授爵，江湖與廟堂格局為之一變！",
+    "gov.rumor.outlaw_pacified": "【九州邸報 · {year}年{month}月】聞{actor}受大義感召歸順官軍，{location}一帶盜患頓息。",
+    "gov.court_retainer.line1": "{speaker}執禮甚恭，代{org}呈上玉帛聘書：「久仰閣下絕世武功，願聘為供奉客卿，不改山門舊籍，只享官俸禮遇，不知意下如何？」",
+    "gov.court_retainer.choice.accept": "受聘為供奉客卿，兼通江湖與廟堂",
+    "gov.court_retainer.choice.debate": "舌戰使節議定客卿厚俸與錦袍禮遇",
+    "gov.court_retainer.choice.decline": "山野散人不慕榮華，婉言謝絕",
+    "gov.court_retainer.debate_win": "{speaker}不卑不亢與朝使論定客卿體統，果得高額歲俸並獲賜雲錦法袍！",
+    "gov.court_retainer.debate_lose": "使節以朝廷體例推託，客卿之事遂作罷論。",
+    "gov.rumor.court_retainer": "【九州邸報 · {year}年{month}月】武林名宿{actor}受{org}禮聘為供奉客卿，朝野皆嘆「俠武入仕」之盛。",
+    "gov.donate_office.line1": "{speaker}捻鬚微笑：「{org}近來軍費浩繁，若閣下願納銀捐授皇商虛銜，鹽茶採買金令立時頒發，從此官商兩界任君馳騁。」",
+    "gov.donate_office.choice.donate": "納銀六百兩，捐授紅頂皇商文牒",
+    "gov.donate_office.choice.debate": "憑三寸不爛之舌壓低捐銀，智取皇商令",
+    "gov.donate_office.choice.decline": "商賈自有風骨，不買虛銜",
+    "gov.donate_office.debate_win": "{speaker}陳明商路助餉之功，令戶部大幅減免捐銀，僅耗二百五十兩便穩得皇商特許！",
+    "gov.donate_office.debate_lose": "戶部執意索取全額捐銀，商議未能成行。",
+    "gov.rumor.donate_office": "【九州邸報 · {year}年{month}月】豪商{actor}納銀助餉，獲{org}敕封皇商採買金令，商道聲勢大振。",
+    "gov.checkpoint_smuggling.line1": "{speaker}按劍攔住關門：「近來{location}私鹽私鐵屢禁不止，此批貨車夾帶嫌疑甚重，若無明文解釋，一併扣押充公！」",
+    "gov.checkpoint_smuggling.choice.seize": "嚴詞徹查扣押違禁貨箱（充公增庫，整肅關防）",
+    "gov.checkpoint_smuggling.choice.bribe": "暗通茶禮了結盤查（得銀四百八，關防鬆弛）",
+    "gov.checkpoint_smuggling.choice.debate": "憑據律令舌戰守關將領，力保商隊通關",
+    "gov.checkpoint_smuggling.debate_win": "{speaker}援引轉運使舊例與邊貿急需，令{location}守將無言以對，放行商隊並減免稅錢！",
+    "gov.checkpoint_smuggling.debate_lose": "關將盛怒喝令拿人，兵刃已出，只得護鏢突圍！",
+    "gov.rumor.smuggling_seized": "【九州邸報 · {year}年{month}月】{location}關卡查獲大批私鹽軍械，黑市物價應聲波動。",
+    "gov.council_clash.hawk_line": "{speaker}出列奏曰：「四鄰諸侯虎視眈眈，今當傾庫銀募甲士、修關隘，方能立於不敗！」",
+    "gov.council_clash.civil_line": "{speaker}隨即反駁：「連年徵斂民力已竭，當務之急乃勸課農桑、充實倉廩，豈可窮兵黷武！」",
+    "gov.council_clash.choice.military": "採納武官之議：整軍備戰，嚴防外患",
+    "gov.council_clash.choice.civil": "採納文臣之議：減賦興農，休養生息",
+    "gov.council_clash.choice.debate": "舌戰群僚折中調停，兼顧兵食二策",
+    "gov.council_clash.debate_win": "{speaker}條分縷析，將屯田與練兵合為一策，堂上文武盡皆心服！",
+    "gov.council_clash.debate_lose": "兩派爭執愈烈，評定無功而散，地方政令遲滯。",
+    "gov.rumor.council_policy": "【九州邸報 · {year}年{month}月】{location}月朔評定頒布新政，城內軍民氣象一新。",
+    "gov.rhetoric_defection.line1": "{speaker}獨坐燈下，見來客輕笑一聲：「各為其主，不知閣下此番夜訪，欲以何言動我？」",
+    "gov.rhetoric_defection.choice.debate": "運籌縱橫三寸之舌，直擊心防調略說降",
+    "gov.rhetoric_defection.choice.gift": "且贈厚禮結個善緣，不強人所難",
+    "gov.rhetoric_defection.win": "{speaker}長嘆撫掌：「聽君一席話，勝讀十年書！此後願為閣下效犬馬之勞。」",
+    "gov.rhetoric_defection.lose": "{speaker}冷面送客：「道不同不相為謀，請回吧！」",
+    "gov.rumor.defection_accord": "【九州邸報 · {year}年{month}月】聞{actor}與名士密談通夜，似有改弦易轍、另投明主之兆。",
+    "gov.caravan_venture.line1": "{speaker}展開九州輿圖指點道：「眼下{location}奇貨緊缺、市價倍增，若發大隊商旅兼程趕往，必獲奇利！」",
+    "gov.caravan_venture.choice.dispatch": "組隊發往遠埠行商（派出商隊，穩獲利銀）",
+    "gov.caravan_venture.choice.escort": "親率精銳護鏢闖關，迎戰劫道響馬",
+    "gov.caravan_venture.escort_win": "{speaker}一馬當先殺退伏匪，商隊安抵{location}拋售奇貨，大賺七百五十兩！",
+    "gov.caravan_venture.escort_lose": "山道遭響馬劫掠，貨物折損二百二十兩，幸而人員脫險。",
+    "gov.rumor.caravan_profit": "【九州邸報 · {year}年{month}月】{actor}商隊馳抵{location}平抑奇貨，市井商稅大增。",
+    "gov.rumor.caravan_raided": "【九州邸報 · {year}年{month}月】往來{location}商路屢傳劫鏢之警，行商紛紛高價僱請護衛。",
+    "mem.sect_apprentice": "名山拜師授藝（{detail}）",
+    "mem.inn_brawl_bond": "客棧共戰退敵（{detail}）",
+    "mem.vip_escort_saved": "千里護鏢救危（{detail}）",
+    "mem.manor_raid_feud": "王府夜襲結怨（{detail}）",
+    "mem.vendetta_forgiven": "釋嫌止戈和解（{detail}）",
+    "mem.jail_legacy_master": "獄中傳功授藝（{detail}）",
+    "mem.jail_breakout_ally": "患難越獄之交（{detail}）",
+    "duel.intro_brawl": "{location}廳堂之內殺氣驟起，{speaker}環顧四周桌案梁柱，與{listener}各自亮出兵刃！",
+    "duel.intro_escort": "山道林間伏兵四起，{speaker}護住同行要員，直面{listener}攔路之鋒！",
+    "duel.intro_night_raid": "三更月黑，{speaker}潛入{location}府邸深院，忽聞巡夜銅鈴微響，當即與{listener}短兵相接！",
+    "duel.stance_pojun_win": "{speaker}催動破軍猛勢，力壓{listener}靈蛇身法，重創其護體真氣！",
+    "duel.stance_lingshe_win": "{speaker}施展靈蛇詭步繞開鋒芒，反制{listener}玄武重守，真氣盈袖！",
+    "duel.stance_xuanwu_win": "{speaker}立玄武沉穩架勢卸開重劈，借力震退{listener}破軍來勢！",
+    "duel.prop_table_flip": "{speaker}飛腳掀翻廳堂木案，擋下飛蝗暗器並震退身前敵手！",
+    "duel.prop_pillar_collapse": "轟然一聲巨響，承重梁柱被內勁震塌，碎石塵煙籠罩丈餘之地！",
+    "duel.prop_brazier_ignite": "炭火銅盆傾覆四濺，烈焰瞬間封鎖丈內要道！",
+    "duel.prop_cliff_fall": "一聲驚呼墜落絕壁深淵，勝負頃刻立判！",
+    "duel.fate_spare": "{speaker}收劍入鞘，點到為止，扶起{listener}道：「閣下武藝可敬，他日江湖再會！」",
+    "duel.fate_cripple": "{speaker}寒聲落劍，挑斷{listener}兵刃與經脈：「留爾一命，從此莫再妄動干戈！」",
+    "duel.fate_execute": "{speaker}一刀絕塵結果{listener}性命，收繳其隨身寶物，卻恐引來同門故舊尋仇！",
+    "defeat.scarred": "此番敗於{listener}手下，{speaker}雖僥倖脫身，面頰卻留下一道凜冽刀疤，警醒此恥。",
+    "defeat.broken_arm_pivot": "戰敗重傷致右臂折斷，{speaker}絕境之中以單手悟出『獨臂殘陽功』，鋒芒更勝往昔！",
+    "defeat.captured_jailbreak": "{speaker}力竭被擒囚入大牢，幸得獄中奇人指點並趁夜撬鎖逃出生天！",
+    "defeat.exiled": "大勢已去，{speaker}削職去籍流亡{location}之外，隱姓埋名以待東山再起。",
+    "inheritance.opening": "天道輪迴，{speaker}英靈已逝，遺留秘籍寶物與生平恩怨皆待有緣人繼承衣缽。",
+    "inheritance.sworn_sibling": "{listener}撫棺痛哭，接過{speaker}生前佩劍與遺願：「兄長未竟之志與血海深仇，由我接手！」",
+    "inheritance.heir": "後嗣{listener}跪領{speaker}家傳印信與絕學秘籍，立誓重振家聲。",
+    "inheritance.disciple": "親傳弟子{listener}承繼{speaker}薪火衣缽，攜恩師武學與恩怨圖譜再入九州江湖。",
+    "memory.gratitude_stand_down": "兩軍相逢之際，{speaker}認出陣前故人{listener}昔年救命之恩，長嘆收兵退避三舍！",
+    "memory.gratitude_defect": "{speaker}感念{listener}昔日知遇提攜，竟於危急時刻臨陣倒戈相助！",
+    "memory.vendetta_recognized": "仇人相見分外眼紅！{speaker}目眥欲裂盯著{listener}：「今日定要討回昔年血債！」",
+    "jianghu.apprentice.line1": "{speaker}立於{location}石階之上，打量來客笑道：「若欲入我{org}門牆修習上乘武學，須先接下老夫三招試試斤兩！」",
+    "jianghu.apprentice.choice.duel": "拔劍接宗師三招試煉，以武求道",
+    "jianghu.apprentice.choice.humble": "執弟子禮呈獻束脩，誠心拜入門牆",
+    "jianghu.apprentice.win": "{speaker}撫鬚大笑：「好俊的劍法！這門紫霞內功與浩然劍訣，今日便傳授於你！」",
+    "jianghu.apprentice.lose": "{speaker}收劍讚道：「根骨尚佳，惜火候未足。先取此招『鐵壁卸力式』回去勤加修習。」",
+    "jianghu.rumor.apprentice": "【九州邸報 · {year}年{month}月】聞名宿{actor}於{location}收得高徒，親授鎮派心法，江湖矚目。",
+    "jianghu.tournament.line1": "{speaker}於{location}擂臺抱拳高聲道：「宗門大比三年一屆，誰敢上臺與某印證劍法？」",
+    "jianghu.tournament.choice.compete": "登臺奪魁，會獵九州英豪",
+    "jianghu.tournament.choice.observe": "臺下觀摩各派劍意，暗參破綻",
+    "jianghu.tournament.win": "{speaker}抹去劍鋒汗珠，拱手服氣：「閣下力壓群雄奪得魁首，此卷九陽真經殘篇當歸英雄！」",
+    "jianghu.tournament.lose": "{speaker}微笑頷首：「雖敗猶榮，經此一戰閣下武藝已然精進。」",
+    "jianghu.rumor.tournament": "【九州邸報 · {year}年{month}月】{location}宗門大比落幕，群雄折桂敗{actor}，聲名遠揚九州。",
+    "jianghu.inn_brawl.line1": "{speaker}一腳踹翻長凳，冷眼掃向席間：「今日這間客棧某包下了，識相的留下銀兩快滾！」",
+    "jianghu.inn_brawl.choice.fight": "聯手江湖義士掀案迎戰，血戰客棧大堂",
+    "jianghu.inn_brawl.choice.evade": "借柱影煙塵掩護，飛身破窗而去",
+    "jianghu.inn_brawl.win": "{speaker}拾起斷桌一笑：「痛快！兄臺身手過人，這招『掀案借勢』正合我輩江湖夜戰之用！」",
+    "jianghu.inn_brawl.lose": "客棧大堂混亂不堪，激鬥中頰邊被流刃劃破，只得撞窗奪路而逃。",
+    "jianghu.vip_escort.line1": "{speaker}神色倉皇，低聲囑道：「前方古道恐有暗樁埋伏，務請閣下護送某家衝出重圍！」",
+    "jianghu.vip_escort.choice.breakout": "護持密使衝殺突圍，直抵安全渡口",
+    "jianghu.vip_escort.choice.decoy": "設疑兵分道引開追兵，改走山間小徑",
+    "jianghu.vip_escort.win": "{speaker}驚魂甫定，重重拱手：「若非閣下拚死護持，性命早已交代在林間，此恩永世難忘！」",
+    "jianghu.vip_escort.lose": "伏兵如潮湧至，一番血戰勉強保得性命脫身，護鏢功敗垂成。",
+    "jianghu.rumor.vip_escort": "【九州邸報 · {year}年{month}月】有江湖豪俠萬里護送{actor}衝破伏圍，俠名傳遍酒肆茶寮。",
+    "jianghu.manor_raid.line1": "{speaker}遞來夜行衣與府邸圖譜，低聲道：「{actor}府中重寶虎符防衛鬆懈，今夜三更正可探囊取密！」",
+    "jianghu.manor_raid.choice.raid": "乘夜潛入府邸，斬將奪符而歸",
+    "jianghu.manor_raid.choice.recon": "僅抄錄密函便退走，不驚動護衛",
+    "jianghu.manor_raid.win": "黑夜潛行一擊得手，短匕暗樁秘訣與淬影神兵盡入囊中，全城竟無人察覺！",
+    "jianghu.manor_raid.lose": "王府死士突然合圍，突圍時內腑受震，險些陷落重圍。",
+    "jianghu.rumor.manor_raid": "【九州邸報 · {year}年{month}月】昨夜黑衣刺客潛入{actor}府邸盜走密函，全城宵禁搜捕。",
+    "jianghu.cliff_duel.line1": "{speaker}獨坐{location}絕壁棧道邊緣，指劍邀戰：「能踏上這千仞絕壁者寥寥無幾，且接我一戰！」",
+    "jianghu.cliff_duel.choice.duel": "於千仞棧道決生死，在絕境中參悟絕學",
+    "jianghu.cliff_duel.choice.meditate": "靜觀棧道雲海石刻，默記劍痕步法",
+    "jianghu.cliff_duel.win": "{speaker}長笑退步：「竟能於絕壁逼退老夫！這卷北冥吸星心法與震岳掌訣便贈予有緣人！」",
+    "jianghu.cliff_duel.lose": "{speaker}劍尖止於咽喉寸前：「留爾一命，記取這招『回馬流星刺』破綻，明年再來！」",
+    "jianghu.rumor.cliff_duel": "【九州邸報 · {year}年{month}月】聞{location}絕壁棧道昨夜劍氣沖霄，{actor}與奇俠巔峰對決，震動武林。",
+    "jianghu.vendetta_ambush.line1": "{speaker}從暗影中步出，雙目赤紅：「昔年之恥、血海之仇，某一日不敢忘！今日教爾血債血償！」",
+    "jianghu.vendetta_ambush.choice.fight": "恩怨既結何須避戰，拔刃了斷因果",
+    "jianghu.vendetta_ambush.choice.parley": "曉以昔日隱情舌戰調停，化解血仇",
+    "jianghu.vendetta_ambush.win": "一戰擊潰宿敵伏擊，江湖恩怨憑手中三尺劍暫告段落。",
+    "jianghu.vendetta_ambush.lose": "{speaker}冷笑收刃：「這一道刀痕權作利息，他日再取你性命！」",
+    "jianghu.vendetta_ambush.parley_win": "{speaker}聽罷前因後果，長嘆垂刃：「原來其中另有隱情……今日恩怨就此一筆勾銷！」",
+    "jianghu.vendetta_ambush.parley_lose": "{speaker}怒吼道：「休要巧言令色！」拔刀撲面劈來。",
+    "jianghu.rumor.vendetta_resolved": "【九州邸報 · {year}年{month}月】宿敵{actor}於古道設伏截殺未果，江湖血仇傳聞愈演愈烈。",
+    "jianghu.jail_legacy.line1": "{speaker}在幽暗石牢中盤膝而坐，見來人傷痕累累竟撫掌笑道：「不破不立！殘軀受創之時，正是參悟獨門絕學之良機！」",
+    "jianghu.jail_legacy.choice.learn": "凝神受教，於絕境殘軀中另闢劍道",
+    "jianghu.jail_legacy.choice.breakout": "借前輩金針療傷，相約趁夜越獄脫困",
+    "jianghu.rumor.jail_legacy": "【九州邸報 · {year}年{month}月】大牢之中傳出奇聞，有人得奇人{actor}隔牆傳授殘陽絕學，破壁而出！",
+    "jianghu.gratitude_aid.line1": "{speaker}風塵僕僕趕來相見，拱手深揖：「昔日蒙閣下救命知遇之德，今聞閣下旅途艱辛，特攜靈丹秘訣相助！」",
+    "jianghu.gratitude_aid.choice.accept": "感念舊情，收下藥王丹丸與密傳招式",
+    "jianghu.gratitude_aid.choice.swear": "與君把酒盟誓，從此生死同赴！",
+    "jianghu.rumor.sworn_aid": "【九州邸報 · {year}年{month}月】{actor}千里奔赴相助故人，江湖盛讚一諾千金之風骨。",
+    "battle.ram_gate": "刀盾重卒推著包鐵衝車轟然撞向{location}城門，門栓震顫，木屑紛飛！",
+    "battle.scale_ladder": "長槍士卒架起雲梯攀城而上，箭石如雨之中強奪女牆垛口！",
+    "battle.stealth_gate_open": "{speaker}率江湖死士趁夜飛簷登城，悄然斬斷{location}門閂，大開城門迎友軍入城！",
+    "battle.forest_ambush": "密林之中伏兵驟起，{speaker}率部突襲，令{listener}前鋒陣腳大亂！",
+    "battle.wind_fire_spread": "朔風借火勢蔓延連營，濃煙蔽日，敵軍陣中甲士焚傷四散！",
+    "battle.summer_rain_fizzle": "時值夏霖暴雨滂沱，火攻之策受雨水澆熄，火勢未成便即息滅！",
+    "battle.river_ford_ambush": "敵軍渡河未半之際，{speaker}傳令半渡而擊，水畔弓弩齊發收割甚眾！",
+    "battle.duel_cutin_win": "{speaker}陣前單騎斬將奪旗！敵軍全陣士氣瞬間崩盤潰散！",
+    "battle.duel_cutin_lose": "陣前單挑失利，主將負傷退陣，本軍士氣大挫！",
+    "battle.advisor_predict": "軍師立於沙盤前推演兵勢：「敵我眾寡懸殊，此戰大局已定，可速戰決勝。」",
+    "biography.header": "【九州史館 · 列傳定稿】{speaker}生平自大胤{year}年起歷亂世風雨，今勒石傳世。",
+    "biography.military_record": "其一生統率兵馬征戰沙場，屢破雄關大陣，威震{location}內外。",
+    "biography.bonds_summary": "江湖廟堂之中恩仇交織，或一飯報德，或血海尋仇，盡錄於茲。",
+    "endgame.court": "大胤重整乾坤，二十餘重鎮盡歸王化！{speaker}以鐵血與仁政定鼎中原，開啟萬世太平之治。",
+    "endgame.sect": "泰岳之巔群雄拱手，六大宗門共尊{speaker}為武林至尊·止戈劍聖，江湖百年兵戈一時止息。",
+    "endgame.merchant": "自登萊海港至西蜀棧道，九州鹽鐵茶錦命脈盡操於{speaker}之手，以商道制衡諸侯，宛若當世陶朱公！",
+    "endgame.outlaw": "伏牛義旗與煙雨暗影會師中原，舊朝權臣崩坍，{speaker}率天下布衣豪傑重鑄九州新局。",
+    "battle.field_clash.line1": "{speaker}率重甲大軍列陣於{location}原野之外，傳檄叫陣：「天下鹿死誰手，今日野戰可見分曉！」",
+    "battle.field_clash.choice.field": "列陣野戰，正面催垮敵軍本陣",
+    "battle.field_clash.choice.duel_cutin": "陣前叫陣！單騎直取敵帥首級以崩其軍心",
+    "battle.field_clash.choice.hold": "令軍師沙盤推演後固守待援",
+    "battle.field_clash.win": "旌旗漫捲，殺聲震天！{speaker}一舉擊潰敵陣，{location}一帶盡復安寧。",
+    "battle.field_clash.lose": "敵騎衝陣太急，我軍陣腳受挫退保大營，戰局陷入膠著。",
+    "battle.rumor.field_win": "【九州邸報 · {year}年{month}月】{actor}於{location}大破敵軍主力，陣斬千餘，威震九州！",
+    "battle.duel_cutin.win": "{speaker}拍馬突陣斬落敵帥旌旗！敵軍全陣群龍無首，望風潰散！",
+    "battle.duel_cutin.lose": "陣前搏殺失手負傷，幸得親衛拚死救回本陣。",
+    "battle.rumor.duel_cutin": "【九州邸報 · {year}年{month}月】聞{location}兩軍陣前驚現單騎斬將之壯舉，{actor}大敗潰退。",
+    "battle.siege_pass.line1": "{speaker}立於{location}城樓女牆之上，冷笑下瞰：「天險雄關一夫當關，爾等豈能飛渡？」",
+    "battle.siege_pass.choice.siege": "推衝車、架雲梯，強攻雄關城門",
+    "battle.siege_pass.choice.stealth": "遣江湖死士夜登城牆，從內斬開城門鎖鏈",
+    "battle.siege_pass.win": "衝車破門、雲梯登垛！{speaker}率眾踏破{location}關城，天險易主！",
+    "battle.siege_pass.lose": "關上強弩滾木齊下，攻城受挫只得鳴金收兵。",
+    "battle.rumor.siege_taken": "【九州邸報 · {year}年{month}月】{actor}攻克雄關{location}，破門奪隘，天下震動！",
+    "battle.siege_pass.stealth_win": "三更死士飛簷登牆斬開城門鎖鏈，大軍潮水般湧入{location}，未費一兵一卒而定雄關！",
+    "battle.siege_pass.stealth_lose": "潛行途中驚動城頭哨卒，矢石如雨而下，只得翻牆退走。",
+    "battle.rumor.stealth_gate": "【九州邸報 · {year}年{month}月】{actor}遣奇兵夜登{location}斬關迎師，雄關一夜易幟！",
+    "battle.ford_ambush.line1": "{speaker}揮軍搶渡{location}渡口，催促舟筏疾進，豈料水畔葦叢早已伏滿勁弩！",
+    "battle.ford_ambush.choice.strike": "趁敵軍半渡未穩，鳴鼓齊出迎頭痛擊",
+    "battle.ford_ambush.choice.burn_boats": "夜遣死士焚毀渡船，斷敵退路而歸",
+    "battle.ford_ambush.win": "半渡而擊大獲全勝！{location}江水赤紅，敵軍舟覆卒溺潰不成軍。",
+    "battle.ford_ambush.lose": "敵軍強渡登岸拚死反撲，我軍伏擊未能竟全功。",
+    "battle.rumor.ford_ambush": "【九州邸報 · {year}年{month}月】{actor}於{location}半渡而擊大破渡河之師，傳為用兵佳話。",
+    "battle.wind_fire.rain_line": "{speaker}駐軍{location}之外，忽見烏雲壓境、夏霖暴雨傾盆而下，火藥柴草皆濕。",
+    "battle.wind_fire.choice.rain_assault": "夏霖火攻受阻，改以奇兵雨夜強攻",
+    "battle.wind_fire.choice.hold": "既逢暴雨，暫且按兵避鋒",
+    "battle.wind_fire.dry_line": "{speaker}連營屯糧於{location}郊野，夜風正猛，火船火箭蓄勢待發。",
+    "battle.wind_fire.choice.ignite": "借風縱火連營，火燒敵軍糧屯！",
+    "battle.wind_fire.choice.burn_forage": "以少量死士焚其前哨草料後即撤",
+    "battle.wind_fire.win": "夜襲攻破敵營！{location}屯糧焚毀殆盡，敵軍士氣盡喪！",
+    "battle.wind_fire.lose": "敵營早有防火溝塹防備，突襲未能得手。",
+    "battle.rumor.fire_attack": "【九州邸報 · {year}年{month}月】{actor}借順風火攻連營，{location}火光沖天百里，敵糧焚毀一空！",
+    "battle.memory_defect.line1": "兩軍陣前，{speaker}遙望故人身影，長嘆勒馬於{location}外：「昔年救命提攜之恩猶在心頭，今日何忍兵戎相見？」",
+    "battle.memory_defect.choice.defect": "陣前呼喚舊名，感其昔日恩義促其倒戈",
+    "battle.memory_defect.choice.battle": "既各為其主，便在陣上一決勝負",
+    "battle.memory_defect.battle_win": "一番堂堂正正的沙場對決後，敵陣退走，雙方亦無愧平生所守。",
+    "battle.memory_defect.battle_lose": "故人軍法嚴整，交鋒落於下風，只得退避重整。",
+    "battle.rumor.memory_defect": "【九州邸報 · {year}年{month}月】{location}戰場上演義舉！{actor}認出昔年恩人，竟於陣前收兵倒戈！",
+    "battle.grand_coalition.line1": "{speaker}會盟諸鎮於{location}之外，傳話陣前：「亂世既久，九州終須一統，今日決戰以定乾坤！」",
+    "battle.grand_coalition.choice.siege": "揮師圍城決勝，定鼎九州山河！",
+    "battle.grand_coalition.choice.summit": "約會重鎮盟壇，以縱橫雄辯迫敵屈服",
+    "battle.grand_coalition.win": "金鼓齊鳴破重圍！{speaker}登臨{location}城樓，九州版圖大半歸心！",
+    "battle.grand_coalition.lose": "聯軍頑強死守，圍城曠日持久，暫撤軍休整。",
+    "battle.rumor.grand_coalition": "【九州邸報 · {year}年{month}月】{actor}會戰決勝於{location}，九州定鼎大勢已成！",
+    "battle.grand_coalition.debate_win": "{speaker}長揖嘆道：「天下苦兵久矣，閣下既有安邦之才，某願息兵歸附！」",
+    "battle.grand_coalition.debate_lose": "{speaker}冷笑起身：「盟約難成，唯有沙場一戰定高下！」",
+    "mem.seal_scholar": "考辨玉璽知遇（{detail}）",
+    "mem.sword_trial": "爐前試劍授藝（{detail}）",
+    "mem.twin_rescue": "風雪救命生死交（{detail}）",
+    "mem.twin_rivalry": "亭前比劍爭鋒隙（{detail}）",
+    "mem.canal_elixir": "幽谷求藥濟世誼（{detail}）",
+    "epic.seal_ch1.line1": "{speaker}壓低聲音環顧四周，於{location}驛站袖出一紙摹本：「前朝散落的傳國殘玉璽近日竟現蛛絲馬跡，不知閣下敢不敢問鼎這樁秘聞？」",
+    "epic.seal_ch1.choice.buy": "重金購得玉璽圖譜殘卷，誓探古都秘辛",
+    "epic.seal_ch1.choice.stealth": "暗夜潛行探得密信方位，不露聲色",
+    "epic.seal_ch1.rumor": "【九州邸報 · {year}年{month}月】聞{location}暗市流出一角傳國玉璽秘圖，{actor}動向引來各方勢力暗中角逐。",
+    "epic.seal_ch2.line1": "{speaker}在{location}書案前細觀篆文良久，撫案驚嘆：「此乃真品螭鈕拓本！然諸侯皆疑其偽，須在堂上舌戰群儒方能定讞。」",
+    "epic.seal_ch2.choice.debate": "與名士當堂考辨螭鈕篆文，舌戰群疑",
+    "epic.seal_ch2.choice.survey": "攜殘卷暗訪古剎碑林，獨自印證方位",
+    "epic.seal_ch2.win": "{speaker}推盞長嘆：「閣下金石博雅令人折服！傳國殘玉璽真品確藏於皇畿雄關地宮！」",
+    "epic.seal_ch2.lose": "席間眾人各執一詞爭論不休，只得重金另聘古物行家暗查線索。",
+    "epic.seal_ch3.line1": "{speaker}親率重甲列於{location}禁門之外，朗聲喝道：「此地乃大胤重器藏匿之處，欲取殘玉璽者，先問過某手中兵刃！」",
+    "epic.seal_ch3.choice.duel": "親冒矢石挑戰守將，奪取傳國殘玉璽",
+    "epic.seal_ch3.choice.siege": "揮師攻拔重關，兵臨城下索璽！",
+    "epic.seal_ch3.win": "金石開裂，紅綢裹覆的傳國殘玉璽終於重見天日！{speaker}立於{location}，九州風雲為之屏息。",
+    "epic.seal_ch3.lose": "禁地機關重重、守兵死戰不退，只得突圍暫避，然天下已知玉璽現世。",
+    "epic.seal_ch3.rumor": "【九州邸報 · {year}年{month}月】驚天大事！{actor}於{location}奪得大胤傳國殘玉璽，四方諸侯震動！",
+    "epic.sword_ch1.line1": "{speaker}立於{location}鑄劍爐火旁，指尖輕彈劍脊笑道：「青鋒名劍自擇良主，閣下可願接我三招試試劍意？」",
+    "epic.sword_ch1.choice.trial": "接劍試鋒三合，求取名劍淵源",
+    "epic.sword_ch1.choice.wine": "以美酒相敬，細詢太湖劍廬秘聞",
+    "epic.sword_ch1.win": "{speaker}大笑收劍：「好一招快劍！這柄百鍊青鋒劍便贈予閣下，持此可赴名山劍閣問詢古劍真諦！」",
+    "epic.sword_ch1.lose": "{speaker}微頷首道：「劍氣尚欠沉凝，多歷江湖風霜後再赴名山試劍吧。」",
+    "epic.sword_ch2.line1": "{speaker}候於{location}試劍坪上，遙見青鋒寒光一笑：「既得名劍引路，便請踏上劍閣一印絕學！」",
+    "epic.sword_ch2.choice.spar": "登絕壁試劍坪與宗門長老較技",
+    "epic.sword_ch2.choice.inscribe": "於石壁前臨摹劍痕七日，悟出靈動劍意",
+    "epic.sword_ch2.win": "{speaker}拱手讚嘆：「龍淵古劍與游龍劍訣今朝終遇明主，武林正朔可期！」",
+    "epic.sword_ch2.lose": "{speaker}指點劍招破綻，仍將游龍劍訣殘頁相授以資砥礪。",
+    "epic.sword_ch2.rumor": "【九州邸報 · {year}年{month}月】聞{actor}於{location}連勝名宿，佩龍淵古劍下山，劍名噪動九州！",
+    "epic.sword_ch3.line1": "{speaker}盤坐古松之下，目光澄澈如秋水：「劍至極境，不在外物而在內息周天。今日老夫便為你護法參悟洗髓古經！」",
+    "epic.sword_ch3.choice.enlighten": "凝氣內視衝破任督，參悟洗髓至境",
+    "epic.sword_ch3.choice.share": "抄錄心法副卷贈予同道，廣結武林善緣",
+    "epic.sword_ch3.rumor": "【九州邸報 · {year}年{month}月】{actor}於名山參悟《洗髓古經》，內家修為直追絕頂宗師！",
+    "epic.twin_ch1.line1": "風雪夜暗，{speaker}倚亭包紮傷口，見來人駐足冷然道：「亂世草莽各安天命，閣下駐足何為？」",
+    "epic.twin_ch1.choice.rescue": "雪夜傾囊救其危難，約定他日九州再會",
+    "epic.twin_ch1.choice.clash": "拔刃試其鋒芒，各立雄心互不相讓",
+    "epic.twin_ch1.clash_win": "{speaker}抹去嘴角血漬長笑：「痛快！今日之敗他日必十倍討還！」",
+    "epic.twin_ch1.clash_lose": "{speaker}收刃抱拳：「閣下尚需多加磨礪，莫教亂世折了銳氣！」",
+    "epic.twin_ch2.line1": "{speaker}自{location}酒樓隔席望來，舉杯遙敬：「風雪亭別後數載，故人風采更勝往昔！」",
+    "epic.twin_ch2.choice.parley": "登樓對飲論天下大勢，試探對方心意",
+    "epic.twin_ch2.choice.part": "各自揮鞭赴前程，相約沙場見真章",
+    "epic.twin_ch2.win": "{speaker}擊節嘆道：「普天之下能與某並肩論局者，唯閣下一人耳！」",
+    "epic.twin_ch2.lose": "{speaker}默然飲盡杯中殘酒：「志向各異，來日唯憑本事說話。」",
+    "epic.twin_ch3.ally_line": "{speaker}鐵騎踏塵而來，與友軍會師於{location}外：「昔年雪夜一飯之恩未敢忘懷，今日並肩破敵！」",
+    "epic.twin_ch3.choice.campaign": "雙雄並轡合兵，共破強敵重鎮！",
+    "epic.twin_ch3.choice.torch": "相約無論誰先隕落，必當薪火相傳",
+    "epic.twin_ch3.ally_win": "雙雄合璧如虎添翼！{location}強敵望風而潰，捷報傳遍九州！",
+    "epic.twin_ch3.ally_lose": "敵城守備異常堅固，雙雄互掩退軍重整旗鼓。",
+    "epic.twin_ch3.ally_rumor": "【九州邸報 · {year}年{month}月】亂世雙雄與{actor}合兵大破{location}，義薄雲天傳為佳話！",
+    "epic.twin_ch3.rival_line": "{speaker}單騎攔在{location}關道中央，槍鋒直指前方：「天下只容一位雄主，今日便是宿命終局！」",
+    "epic.twin_ch3.choice.duel": "宿命難違，今日唯以巔峰一戰分生死！",
+    "epic.twin_ch3.choice.truce": "收兵罷鬥，各自退守一方",
+    "epic.twin_ch3.rival_win": "塵埃落定，{location}古道風聲咽嗚，一場糾纏數載的雙雄爭鋒終分勝負！",
+    "epic.twin_ch3.rival_lose": "巔峰對決差之毫釐，負傷退避而去。",
+    "epic.twin_ch3.rival_rumor": "【九州邸報 · {year}年{month}月】{location}上演雙雄宿命之戰，與{actor}對決驚動四方豪傑！",
+    "epic.canal_ch1.line1": "{speaker}立於{location}鹽船船頭，冷哼一聲：「南北鹽茶漕道皆有規矩，無金令文牒豈能過境？」",
+    "epic.canal_ch1.choice.escort": "護持鹽茶漕船突破水寨封鎖",
+    "epic.canal_ch1.choice.debate": "以商道利害說服水寨借道通航",
+    "epic.canal_ch1.win": "快刀破浪殺退攔江快船，更奪得一枚江南鹽道金令！",
+    "epic.canal_ch1.lose": "水寨眾船合圍暗礁險灘，商隊略損銀兩勉強脫身。",
+    "epic.canal_ch1.debate_win": "{speaker}聽罷利害權衡，揮旗放行：「既如此爽快，此後航道互通有無！」",
+    "epic.canal_ch1.debate_lose": "{speaker}冷面索要過江買路銀百餘兩，商隊只得破財免災。",
+    "epic.canal_ch2.line1": "{speaker}於{location}藥廬中撥弄百草，抬眼道：「船工染疫非尋常湯藥可治，需幽谷靈丹方能續命，亦可順道傳你幾手毒蒺藜手法。」",
+    "epic.canal_ch2.choice.elixir": "以重金奇珍換取藥王還魂丹，救治染疫舟子",
+    "epic.canal_ch2.choice.poison": "隨奇醫研習暗器毒理，換取江湖絕技",
+    "epic.canal_ch2.rumor": "【九州邸報 · {year}年{month}月】{location}奇醫{actor}出手救治漕運染疫舟子，妙手回春美名遠播。",
+    "epic.canal_ch3.line1": "{speaker}在{location}會館宣讀盟約：「朝廷徵稅、宗門護鏢、商幫通貨、水寨守津，四軌合流方可安度亂世！」",
+    "epic.canal_ch3.choice.pact": "締結商幫、水寨與宗門三方互保之盟，四海通衢",
+    "epic.canal_ch3.choice.monopoly": "趁勢吞併沿途航道與藥材專賣，獨掌財源",
+    "epic.canal_ch3.rumor": "【九州邸報 · {year}年{month}月】{actor}於{location}立定九州漕運藥貿大局，南北商路繁華重振！"
+  },
+  "crossTrackRules": {
+    "rule_gongfeng_keqing": {
+      "name": "供奉客卿",
+      "description": "武林高人或隱士奇俠受諸侯重禮聘為朝廷供奉客卿，不廢原宗門名分而享官俸與調兵通關之便。"
+    },
+    "rule_juanguan_huangshang": {
+      "name": "捐官皇商",
+      "description": "商幫巨賈納銀捐授虛銜紅頂，兼領朝廷採買與鹽茶專營文牒，遊走官商兩界。"
+    },
+    "rule_zhaoan": {
+      "name": "招安授爵",
+      "description": "綠林豪傑受朝廷招安改編正規軍，依原江湖資歷折授軍職，部曲保留為守軍。"
+    },
+    "rule_qiguan_guiyin": {
+      "name": "棄官歸隱",
+      "description": "廟堂文武辭去官印歸隱山林，保留畢生武學修為與寶物，依武望入列宗門。"
+    },
+    "rule_luocao_ruying": {
+      "name": "落草入影",
+      "description": "仕途失意或商道破產後遁入綠林暗影，依輕功暗影造詣另起爐灶。"
+    }
+  },
+  "eventPrompts": {
+    "两军列阵原野，旌旗蔽空，如何破敌？": "兩軍列陣原野，旌旗蔽空，如何破敵？",
+    "雄关峭壁耸立，城门铁裹铜钉，强攻抑或奇袭？": "雄關峭壁聳立，城門鐵裹銅釘，強攻抑或奇襲？",
+    "敌军舟筏方渡江心，兵力首尾不能相顾。": "敵軍舟筏方渡江心，兵力首尾不能相顧。",
+    "天降夏霖暴雨，火攻势弱，如何变通？": "天降夏霖暴雨，火攻勢弱，如何變通？",
+    "夜风骤起直吹敌营草垛，火攻良机千载难逢。": "夜風驟起直吹敵營草垛，火攻良機千載難逢。",
+    "敌军阵前主将竟是昔年故交，战旗相望而踟蹰不前。": "敵軍陣前主將竟是昔年故交，戰旗相望而踟躇不前。",
+    "天下群雄会猎于重镇之外，武伐抑或纵横盟誓？": "天下群雄會獵於重鎮之外，武伐抑或縱橫盟誓？",
+    "乱世将启，阁下欲立何志以行九州？": "亂世將啟，閣下欲立何志以行九州？",
+    "闻讯前去查探，却见已有武林高手守候石碑之前。": "聞訊前去查探，卻見已有武林高手守候石碑之前。",
+    "传说大胤散落的那角传国残玉玺重现尘寰，可要深究？": "傳說大胤散落的那角傳國殘玉璽重現塵寰，可要深究？",
+    "古篆螭纽图谱真伪难辨，须藉硕学名士方能定位藏玺之所。": "古篆螭鈕圖譜真偽難辨，須藉碩學名士方能定位藏璽之所。",
+    "传国残玉玺就藏于重兵把守的禁地之内，抉择在此一举！": "傳國殘玉璽就藏於重兵把守的禁地之內，抉擇在此一舉！",
+    "剑气隐现炉火之间，名师在前，欲何以应之？": "劍氣隱現爐火之間，名師在前，欲何以應之？",
+    "古剑悬于剑庐梁上，名宿静待来者以武印心。": "古劍懸於劍廬樑上，名宿靜待來者以武印心。",
+    "剑道圆满之时，洗髓古经真意已在胸中隐然呼应。": "劍道圓滿之時，洗髓古經真意已在胸中隱然呼應。",
+    "风雪古亭之中，这位雄姿英发的人物正处于落魄危境。": "風雪古亭之中，這位雄姿英發的人物正處於落魄危境。",
+    "昔日亭前一面之缘，今日各自声名鹊起于九州，何以叙旧？": "昔日亭前一面之緣，今日各自聲名鵲起於九州，何以敘舊？",
+    "昔日生死故人率部驰援而至，双雄合璧之势已成！": "昔日生死故人率部馳援而至，雙雄合璧之勢已成！",
+    "宿敌狭路相逢于重镇之外，三千恩怨今日了断！": "宿敵狹路相逢於重鎮之外，三千恩怨今日了斷！",
+    "漕帮快船横江阻航，盐茶商队进退两难。": "漕幫快船橫江阻航，鹽茶商隊進退兩難。",
+    "水路船工染瘴倒伏，幽谷奇医开出两桩求药之途。": "水路船工染瘴倒伏，幽谷奇醫開出兩樁求藥之途。",
+    "商帮、水寨与药谷代表齐聚商埠，欲定百年通航药贸之约。": "商幫、水寨與藥谷代表齊聚商埠，欲定百年通航藥貿之約。",
+    "公堂之上，地方大族代表垂手待命。": "公堂之上，地方大族代表垂手待命。",
+    "米价日涨，府衙前饥民渐聚，如何决断？": "米價日漲，府衙前飢民漸聚，如何決斷？",
+    "军仓余粮有限，前线征伐与城内流民孰轻孰重？": "軍倉餘糧有限，前線征伐與城內流民孰輕孰重？",
+    "盐场灶户停煎，商船滞泊港外，当如何措置？": "鹽場灶戶停煎，商船滯泊港外，當如何措置？",
+    "招安使节手捧敕书银印，山寨众头领目光齐聚。": "招安使節手捧敕書銀印，山寨眾頭領目光齊聚。",
+    "义军啸聚关外，招安抑或进剿？": "義軍嘯聚關外，招安抑或進剿？",
+    "朝廷使者捧玉帛相邀，欲聘阁下为供奉客卿。": "朝廷使者捧玉帛相邀，欲聘閣下為供奉客卿。",
+    "户部官员开出红顶虚衔与盐茶采买文牒价码，是否纳银捐官？": "戶部官員開出紅頂虛銜與鹽茶採買文牒價碼，是否納銀捐官？",
+    "夜色中货车十余辆停于关门前，守军刀戟映火。": "夜色中貨車十餘輛停於關門前，守軍刀戟映火。",
+    "评定大堂文武相争不下，全凭阁下一言定夺。": "評定大堂文武相爭不下，全憑閣下一言定奪。",
+    "对方虽居别阵而心怀顾虑，正宜把握时机游说。": "對方雖居別陣而心懷顧慮，正宜把握時機遊說。",
+    "各地盐茶丝锦市价悬殊，然沿途山道亦颇多响马窥伺。": "各地鹽茶絲錦市價懸殊，然沿途山道亦頗多響馬窺伺。",
+    "酒客四散避让，大堂之中留出空地。": "酒客四散避讓，大堂之中留出空地。",
+    "密林杀气骤起，如何应对？": "密林殺氣驟起，如何應對？",
+    "三更梆子敲过，墙外松影微动。": "三更梆子敲過，牆外松影微動。",
+    "宗师负手立于试剑坪上，欲观阁下筋骨悟性。": "宗師負手立於試劍坪上，欲觀閣下筋骨悟性。",
+    "六派弟子环列擂台，钟鸣三响，大比即启。": "六派弟子環列擂臺，鐘鳴三響，大比即啟。",
+    "客栈灯火摇曳，桌案横陈，一触即发。": "客棧燈火搖曳，桌案橫陳，一觸即發。",
+    "林间箭雨已至，密使身系机要文书，岂容有失？": "林間箭雨已至，密使身繫機要文書，豈容有失？",
+    "深院重门灯火微暗，正是夜行奇袭之机。": "深院重門燈火微暗，正是夜行奇襲之機。",
+    "云雾翻涌绝壁之下，半步之差便是万丈深渊。": "雲霧翻湧絕壁之下，半步之差便是萬丈深淵。",
+    "宿敌寻仇而至，刀锋已指眉心，战或和？": "宿敵尋仇而至，刀鋒已指眉心，戰或和？",
+    "铁窗寒夜之中，白发前辈指尖透出一缕惊人内劲。": "鐵窗寒夜之中，白髮前輩指尖透出一縷驚人內勁。",
+    "故人千里相寻，只为报昔年一饭救命之德。": "故人千里相尋，只為報昔年一飯救命之德。"
+  },
+  "eventStakes": {
+    "九州盟约": "九州盟約",
+    "玉玺真伪": "玉璽真偽",
+    "双雄盟约": "雙雄盟約",
+    "漕运航道": "漕運航道",
+    "清丈隐田": "清丈隱田",
+    "军粮与民食": "軍糧與民食",
+    "盐铁榷酤": "鹽鐵榷酤",
+    "招安官爵": "招安官爵",
+    "招降义军": "招降義軍",
+    "客卿俸禄与礼遇": "客卿俸祿與禮遇",
+    "皇商专营文牒": "皇商專營文牒",
+    "关津验牒通商": "關津驗牒通商",
+    "评定方略折中": "評定方略折中",
+    "弃暗投明": "棄暗投明",
+    "化解宿仇": "化解宿仇"
+  },
+  "memoryDetails": {
+    "太湖剑庐授艺十年": "太湖劍廬授藝十年",
+    "寄望承继太湖衣钵": "寄望承繼太湖衣缽",
+    "屡遭克扣襄阳军饷": "屢遭剋扣襄陽軍餉",
+    "昔年军变部曲尽殁": "昔年軍變部曲盡歿",
+    "潼关外遭慕容骑兵伏击断臂": "潼關外遭慕容騎兵伏擊斷臂",
+    "昔年受教于嵩阳书院": "昔年受教於嵩陽書院",
+    "太湖夜战曾得剑尊相救": "太湖夜戰曾得劍尊相救",
+    "洛都酒肆赠酿结义": "洛都酒肆贈釀結義",
+    "朔北暴雪夜曾相携突围": "朔北暴雪夜曾相攜突圍",
+    "江东开府盐税相助": "江東開府鹽稅相助",
+    "泰岳长老昔年遭暗影阁伏杀": "泰岳長老昔年遭暗影閣伏殺",
+    "三峡商路互济药材": "三峽商路互濟藥材"
+  }
+}

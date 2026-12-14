@@ -1,0 +1,1948 @@
+{
+  "manifest": {
+    "name": "Twilight of Great Yin · Fractured Provinces",
+    "description": "In the waning years of Great Yin (1126), the imperial court falters, frontier dust stirs, and warlords rise across the Nine Provinces. Court, Sects, Guilds, and Greenwoods intertwine as over a hundred heroes forge a grand scroll of turmoil.",
+    "scenarios": {
+      "epic_crack": {
+        "name": "Shattered Firmament",
+        "subtitle": "Epic Scenario · The Nine Provinces Ablaze",
+        "description": "A scheming Grand Preceptor rules Luodu in the emperor's name, Shuofang legions mass on the northern border, Western Shu's royal prince stands defiant, and Jiangdong gentry hold the Yangtze. Six great sects, merchant leagues, and shadow syndicates churn beneath the surface—every feud and bond unfolds from its canonical state."
+      },
+      "shuffled_chaos": {
+        "name": "Shifting Tides of Chaos",
+        "subtitle": "High-Replay Shuffle · Shifted Thrones",
+        "description": "Preserves the topology of all thirty-four mountain passes, strongholds, imperial highways, and hidden trails across the Nine Provinces while randomly shuffling warlord domains, sect and guild leaders, lost manual caches, and starting webs of grievance—a fresh board every campaign."
+      }
+    }
+  },
+  "regions": {
+    "shuofang": {
+      "name": "Northern Shuofang",
+      "description": "A vast frontier of steppe dust and biting northern gales, locked by the Ancient Yellow River Crossing and Yanmen Pass; in deep winter, the frozen river permits daring cavalry raids across the ice."
+    },
+    "zhongzhou": {
+      "name": "Zhongzhou Imperial Domain",
+      "description": "Home to Luodu Imperial City and guarded by the natural citadels of Hangu and Tongguan Passes. Its broad plains and radiating imperial highways form the heart of ritual, legitimacy, and the struggle for the throne."
+    },
+    "xishu": {
+      "name": "Western Shu & Sword Pass",
+      "description": "Clinging plank roads wind through the Qinling cliffs, Jianmen Pass defies armies with a single defender, and Chengdu rests amid fertile plains; hidden in misty ravines lie sword sects and medical vales famed for crossbow arrays and ingenious traps."
+    },
+    "jiangnan": {
+      "name": "Misty Jiangnan",
+      "description": "Shielded by the Yangtze River's vast moat and laced with Lake Tai's waterways, Lin'an and Jiankang rival one another in splendor while canal gangs and shadow agents move unseen through the rain."
+    },
+    "donghai": {
+      "name": "Donghai & Qilu",
+      "description": "Towering Mount Tai pierces the clouds while ocean-going junks crowd Denglai Seaport. Salt and iron magnates convene here, renowned across the Nine Provinces for commercial wealth and hundred-folded steel."
+    }
+  },
+  "locations": {
+    "loc_shuofang_city": {
+      "name": "Shuofang Garrison",
+      "description": "A western bastion of the northern frontier, thriving with border horse markets and teeming with iron cavalry."
+    },
+    "loc_sect_kuangdao": {
+      "name": "Frontier Mad-Blade Sect",
+      "description": "A fierce saber sect perched atop wind-scoured Blackrock Cliff, whose fiery disciples wield heavy-backed broadswords."
+    },
+    "loc_yanmen": {
+      "name": "Yanmen Pass",
+      "description": "Foremost of the nine northern frontier passes, carved into sheer thousand-foot cliffs where the armored garrison under Han Shuang holds the vital choke point."
+    },
+    "loc_youzhou": {
+      "name": "Youzhou City",
+      "description": "A formidable fortress of the northeast commanding trade routes to the steppe; its people are hardy, proud, and steeped in martial spirit."
+    },
+    "loc_taiyuan": {
+      "name": "Taiyuan Prefecture",
+      "description": "Headquarters of the Shuofang Military Command, cradled by mountain ranges and rivers, unmatched in the north for iron smelting and armor forging."
+    },
+    "loc_huanghe_ferry": {
+      "name": "Ancient Yellow River Crossing",
+      "description": "A vital crossing choking the roaring bends of the Yellow River; only when winter frost freezes the current solid can horsemen gallop straight across."
+    },
+    "loc_fengling_ferry": {
+      "name": "Fengling Crossing",
+      "description": "A bustling ancient ferry at the junction of the Yellow River and Tongguan, forever contested by armies marching between Guanzhong and Hedong."
+    },
+    "loc_changan": {
+      "name": "Old Chang'an",
+      "description": "Relic capital of the golden Tang, its towering ramparts still intact—now the main stronghold of Murong Lie's Guanzhong Iron Cavalry."
+    },
+    "loc_tongguan": {
+      "name": "Tongguan Pass",
+      "description": "Backed by the Qinling Mountains to the south and the Yellow River to the north, its battlements lock the gateway to Guanzhong like an iron wall."
+    },
+    "loc_hangu": {
+      "name": "Hangu Pass",
+      "description": "Famed since antiquity as a pass one clod of mud could seal, guarding the western approaches to Luodu between sheer cliffs and deep ravines."
+    },
+    "loc_luodu": {
+      "name": "Luodu Imperial City",
+      "description": "The imperial capital of Great Yin, crowned by the sprawling halls of Zichen Palace. Here Grand Preceptor Xiao Jingxuan commands the realm in the emperor's name amid treacherous undercurrents."
+    },
+    "loc_bianjing": {
+      "name": "Bianjing Prefecture",
+      "description": "A grand canal metropolis whose Zhou Bridge night markets glitter like a dream—the beating heart of grain barges and banking houses across the realm."
+    },
+    "loc_sect_songyang": {
+      "name": "Songyang Academy",
+      "description": "A millennium-old Confucian-chivalric academy at the southern foot of Mount Song, uniting scholarly refinement with swordsmanship; scions of noble houses gather here to study."
+    },
+    "loc_stronghold_funiu": {
+      "name": "Funiu Water Stronghold",
+      "description": "A rebel stronghold hidden among the mountain lakes and dense reed marshes of the Funiu Range, repeatedly defying imperial punitive expeditions."
+    },
+    "loc_xiangyang": {
+      "name": "Xiangyang Bastion",
+      "description": "Southern bulwark of the Han River, fortified with towering walls and deep moats by the famed general Yue Yunfei—hailed across the realm as Iron-Clad Xiangyang."
+    },
+    "loc_hanzhong": {
+      "name": "Hanzhong Prefecture",
+      "description": "Northern gateway to Bashu, ringed by the Qinling and Daba Ranges; stocked with grain, it serves both as a springboard into Guanzhong and a shield for Jianmen."
+    },
+    "loc_jianmen": {
+      "name": "Jianmen Pass",
+      "description": "Twin sword-like crags pinch sky-hung plank roads where veteran general Meng Zhizhou stands watch—a defile no ten thousand men can force."
+    },
+    "loc_sect_qingcheng": {
+      "name": "Qingcheng Sword Sect",
+      "description": "Renowned as the most serene mountain beneath heaven, its mist-veiled ancient abbeys cultivate graceful, nimble swordplay paired with Daoist qi refinement."
+    },
+    "loc_chengdu": {
+      "name": "Chengdu Prefecture",
+      "description": "The Brocade City of the Land of Abundance, draped in ten miles of Shu silk. Here Prince Zhao Xuance governs fertile plains in self-reliant calm."
+    },
+    "loc_sect_yaowang": {
+      "name": "Medicine King Vale",
+      "description": "A sanctuary of healers and poisoners hidden in the miasmic forests between Yunnan and Shu, brewing miraculous elixirs alongside peerless frost venoms."
+    },
+    "loc_yuzhou_shu": {
+      "name": "Yuzhou City",
+      "description": "A river fortress at the confluence of the Jialing and Yangtze, serving as the vital trade port shipping Shu brocades east through the gorges."
+    },
+    "loc_baidi": {
+      "name": "Baidi Citadel",
+      "description": "Perched on sheer cliffs above Qutang Gorge, locking the eastern river passage out of Bashu in swirling clouds and mist."
+    },
+    "loc_jiangling": {
+      "name": "Jiangling Prefecture",
+      "description": "Land-and-water crossroads of Jing-Xiang, linking Xiangyang to the north and the Three Gorges to the west—a perennial prize for every strategist."
+    },
+    "loc_changsha": {
+      "name": "Changsha City",
+      "description": "A celebrated city of Xiang-Chu, abundant in rice, fish, and fine tea, and graced by flourishing academies."
+    },
+    "loc_caishi_ferry": {
+      "name": "Caishi Crossing",
+      "description": "A strategic ferry guarding the southern bank of the Yangtze, where naval commander Zhou Jin arrays towering warships to shield Jiangdong."
+    },
+    "loc_yangzhou_city": {
+      "name": "Yangzhou City",
+      "description": "Famed metropolis north of the Yangtze, bisected by the Grand Canal, where salt magnates and gallant wanderers gather beneath ten miles of spring breeze."
+    },
+    "loc_port_yangzhou": {
+      "name": "Yangzhou Salt Wharf",
+      "description": "Headquarters pier of the Huaiyang Salt & Tea Guild, where hundreds of salt barges load day and night, sending silver flowing across the Nine Provinces."
+    },
+    "loc_jiankang": {
+      "name": "Jiankang Prefecture",
+      "description": "Storied southern capital of six dynasties, coiled like a dragon and crouching like a tiger—seat of the Jiangdong Gentry League."
+    },
+    "loc_sect_taihu": {
+      "name": "Taihu Sword Retreat",
+      "description": "A century-old sword-forging sect hidden upon a mist-shrouded island of Lake Tai, renowned for crisp, unorthodox bladework."
+    },
+    "loc_stronghold_taihu": {
+      "name": "Taihu Canal Gang Stronghold",
+      "description": "A palisaded water fortress winding through the reed marshes of Lake Tai, where Pei Lang commands thousands of boatmen who rob the corrupt to aid the poor."
+    },
+    "loc_linan": {
+      "name": "Lin'an Prefecture",
+      "description": "A resplendent metropolis beside West Lake, peerless in silk and fine tea—yet within its rain-misted alleys lurks the hidden Shadow Pavilion."
+    },
+    "loc_sect_taiyue": {
+      "name": "Mount Tai Orthodox Sect",
+      "description": "A towering righteous sect crowning the summit of Mount Tai, governed by strict precepts under Sect Master Zhangsun Heng, revered throughout the martial world."
+    },
+    "loc_qingzhou": {
+      "name": "Qingzhou Prefecture",
+      "description": "Command fortress of the Qilu Pacification Commission, overseeing coastal saltworks and iron foundries as the eastern anchor of the realm."
+    },
+    "loc_port_denglai": {
+      "name": "Denglai Seaport",
+      "description": "Foremost ocean port of the Eastern Sea, dispatching merchant fleets to Japan and the Southern Seas while the Qilu Salt & Iron League gathers exotic treasures here."
+    }
+  },
+  "tracks": {
+    "court": {
+      "name": "Imperial Court",
+      "description": "Serve the Great Yin throne or a regional warlord, command walled cities and armies, wage campaigns, and contend to unify the realm.",
+      "rankTitles": [
+        "Squad Captain",
+        "Lieutenant",
+        "Prefect",
+        "Military Governor",
+        "Warlord"
+      ]
+    },
+    "sect": {
+      "name": "Martial Sects",
+      "description": "Enter renowned mountain abbeys, sword retreats, or saber halls; fathom inner-art scriptures, duel peers, and rally the martial world.",
+      "rankTitles": [
+        "Outer Disciple",
+        "Inner Disciple",
+        "True Inheritor",
+        "Sect Elder",
+        "Grandmaster"
+      ]
+    },
+    "merchant": {
+      "name": "Merchant Guilds",
+      "description": "Ply the trade hubs of the Nine Provinces, arbitrage salt, iron, and curios, bankroll warlords or starve their supply lines, and rival empires in wealth.",
+      "rankTitles": [
+        "Apprentice Factor",
+        "Ledger Steward",
+        "Shopkeeper",
+        "Chief Factor",
+        "Guild Master"
+      ]
+    },
+    "outlaw": {
+      "name": "Greenwood & Shadows",
+      "description": "Roam the wild greenwoods or slip into the Misty Rain Shadow Pavilion—waylay convoys, intercept grain, spy, assassinate, and raise the banner of defiance.",
+      "rankTitles": [
+        "Shadow Rover",
+        "Hall Captain",
+        "Branch Chief",
+        "Deputy Sovereign",
+        "Outlaw Sovereign"
+      ]
+    }
+  },
+  "crossTrackRules": {
+    "rule_gongfeng_keqing": {
+      "name": "Honored Retainer",
+      "description": "A renowned martial master or wandering hero retained by a lord with court honors—keeping their sect standing while receiving stipend, military passes, and court access."
+    },
+    "rule_juanguan_huangshang": {
+      "name": "Imperial Patent Merchant",
+      "description": "A merchant magnate who purchases a titular court rank in silver, holding imperial procurement and salt-tea monopoly writs across both court and guild."
+    },
+    "rule_zhaoan": {
+      "name": "Imperial Amnesty",
+      "description": "An outlaw chieftain accepts imperial amnesty and reorganizes into regular troops, receiving military rank commensurate with their outlaw standing while keeping their garrison."
+    },
+    "rule_qiguan_guiyin": {
+      "name": "Retire to the Jianghu",
+      "description": "A court official or general resigns their seal to retire into the rivers and lakes, retaining martial mastery and relics to enter a sect by renown."
+    },
+    "rule_luocao_ruying": {
+      "name": "Turn Outlaw",
+      "description": "Disillusioned by court intrigue or ruined in trade, one vanishes into the greenwood shadows and starts anew through stealth and cunning."
+    }
+  },
+  "organizations": {
+    "org_dayin_court": {
+      "name": "Great Yin Imperial Court",
+      "description": "Seated in Luodu Imperial City under the iron grip of Grand Preceptor Xiao Jingxuan, still commanding crack Zhongzhou legions and the mantle of imperial legitimacy."
+    },
+    "org_shuofang_zhen": {
+      "name": "Shuofang Military Command",
+      "description": "Led by Han Tieyi from Taiyuan with tens of thousands of armored cavalry, dominating the northern marches while maintaining only nominal deference to Luodu."
+    },
+    "org_guanzhong_jun": {
+      "name": "Guanzhong Iron Cavalry",
+      "description": "Entrenched behind Chang'an and Tongguan Pass under Murong Lie, wielding a ferocious cavalry force that forever eyes the throne in Luodu."
+    },
+    "org_xishu_wang": {
+      "name": "Western Shu Princely House",
+      "description": "Imperial Uncle Zhao Xuance keeps peace and prosperity within the Land of Abundance, shielded by the impregnable gates of Jianmen and Baidi."
+    },
+    "org_jiangdong_meng": {
+      "name": "Jiangdong Gentry League",
+      "description": "Xie Qingyan unites Jiangnan's great aristocratic clans and river fleets behind the Yangtze barrier—wealthy, refined, and formidably armed."
+    },
+    "org_qilu_du": {
+      "name": "Qilu Pacification Commission",
+      "description": "Gao Canglan holds Donghai and Qilu alongside Yangzhou's lucrative salt revenues, professing loyalty to Luodu for now while biding his time."
+    },
+    "org_sect_kuangdao": {
+      "name": "Frontier Mad-Blade Sect",
+      "description": "The premier martial house of Shuofang; its fierce, fiercely loyal disciples swear by overwhelming saber power to cleave through all subtlety."
+    },
+    "org_sect_songyang": {
+      "name": "Songyang Academy",
+      "description": "A thousand-year-old bastion uniting scholar and knight-errant; its alumni serve as upright ministers at court and draw three-foot blades to defend the righteous."
+    },
+    "org_sect_qingcheng": {
+      "name": "Qingcheng Sword Sect",
+      "description": "Orthodox Daoist sword lineage of Western Shu, closely allied with the Shu Princely House and famed for fluid, cloud-and-water sword intent."
+    },
+    "org_sect_yaowang": {
+      "name": "Medicine King Vale",
+      "description": "A reclusive sect equally supreme in healing and venom—one soul-restoring pill can mend bleached bones, while a wisp of frost poison can seal a hundred miles."
+    },
+    "org_sect_taihu": {
+      "name": "Taihu Sword Retreat",
+      "description": "A century-old sword-forging sect of Jiangnan, renowned for its Wandering Dragon swordplay and enduring old ties with the Taihu Canal Gang."
+    },
+    "org_sect_taiyue": {
+      "name": "Mount Tai Orthodox Sect",
+      "description": "Recognized standard-bearer of the righteous martial world across the Nine Provinces, with disciples spanning Qilu and Zhongzhou."
+    },
+    "org_merchant_qilu": {
+      "name": "Qilu Salt & Iron League",
+      "description": "A northern maritime salt-and-iron syndicate led by Shen Wanjin, anchoring great fleets at Denglai while conducting brisk frontier trade with Shuofang."
+    },
+    "org_merchant_huaiyang": {
+      "name": "Huaiyang Salt & Tea Guild",
+      "description": "The grand commercial guild controlling Jiangnan canal shipping, fine teas, and Huai salt—said to hold half the realm's fiscal lifeblood."
+    },
+    "org_merchant_shujin": {
+      "name": "Jinguan Shu Brocade House",
+      "description": "A premier southwestern trading house dealing in Shu brocades and rare Medicine King Vale elixirs, linked to Jiangnan via Three Gorges fleets."
+    },
+    "org_outlaw_caobang": {
+      "name": "Taihu Canal Gang",
+      "description": "Outlaws in name yet bound by brotherhood and honor, protecting poor boatmen and waterfolk along the bustling waterways of Jiangnan."
+    },
+    "org_outlaw_funiu": {
+      "name": "Funiu Righteous Army",
+      "description": "Dispossessed peasants and drifters rallied at Funiu Mountain by Yan Potian, raiding corrupt officials' grain convoys in irreconcilable defiance of the court."
+    },
+    "org_outlaw_yanyuge": {
+      "name": "Misty Rain Shadow Pavilion",
+      "description": "A covert guild of assassins and spies veiled behind urban taverns and tea shops, taking contracts for blades in the dark and stolen tallies."
+    }
+  },
+  "characters": {
+    "char_shen_qingqiu": {
+      "name": "Shen Qingqiu",
+      "courtesyName": "Zipei",
+      "title": "Direct Disciple of Taihu Sword Retreat",
+      "bio": "A gifted young swordsman of the Taihu Sword Retreat and disciple of Sword Sovereign Lu Canghai. Bearing the Wandering Dragon swordplay and Violet Mist Qi, he steps down from the island sanctuary to temper himself across the turbulent Nine Provinces."
+    },
+    "char_xiao_jingxuan": {
+      "name": "Xiao Jingxuan",
+      "courtesyName": "Boheng",
+      "title": "Grand Preceptor of Great Yin",
+      "bio": "The all-powerful Grand Preceptor of the Great Yin court. Shrewd and calculating, he clutches the Luodu Tiger Tally, suppressing upright officials within while playing regional warlords against one another without."
+    },
+    "char_zhao_mingzhe": {
+      "name": "Zhao Mingzhe",
+      "courtesyName": "Jingming",
+      "title": "Virtuous Imperial Prince",
+      "bio": "A young, spirited prince of the Great Yin royal house who treats scholars and heroes with sincere humility, quietly rallying upright ministers and Jianghu allies to restore the dynasty."
+    },
+    "char_yue_yunfei": {
+      "name": "Yue Yunfei",
+      "courtesyName": "Pengju",
+      "title": "Commander-in-Chief of Xiangyang",
+      "bio": "A fiercely loyal and valiant general of Great Yin whose discipline is immovable as a mountain. Holding Xiangyang at the hinge of north and south, he commands universal reverence across both army camps and the Jianghu."
+    },
+    "char_lin_shuwen": {
+      "name": "Lin Shuwen",
+      "courtesyName": "Zimo",
+      "title": "Prefect of Bianjing",
+      "bio": "An able statesman gifted in finance and agriculture; under his stewardship Bianjing teems with merchants, while he quietly guards against corrupt ministers bleeding the treasury dry."
+    },
+    "char_han_tieyi": {
+      "name": "Han Tieyi",
+      "courtesyName": "Zhenbei",
+      "title": "Military Commissioner of Shuofang",
+      "bio": "A formidable frontier warlord who has led Shuofang's iron cavalry for twenty years across the bitter northern marches, keeping close commercial and martial ties with the Frontier Mad-Blade Sect."
+    },
+    "char_han_shuang": {
+      "name": "Han Shuang",
+      "title": "Lady General of Yanmen",
+      "bio": "Daughter of Han Tieyi, raised campaigning beside her father on the northern frontier. Mounted on a white charger with silver spear in hand, she guards Yanmen Pass as the equal of any male general."
+    },
+    "char_murong_lie": {
+      "name": "Murong Lie",
+      "courtesyName": "Polu",
+      "title": "Lord of the Guanzhong Army",
+      "bio": "Commander of the Guanzhong Iron Cavalry, fierce in battle yet deeply suspicious by nature; from Old Chang'an he casts an ambitious gaze down upon Zhongzhou."
+    },
+    "char_murong_yan": {
+      "name": "Murong Yan",
+      "courtesyName": "Zhongping",
+      "title": "Garrison Commander of Tongguan",
+      "bio": "Cousin to Murong Lie, steady in temperament and incisive in strategy; he holds Tongguan Pass single-handedly against every army in the realm."
+    },
+    "char_zhao_xuance": {
+      "name": "Zhao Xuance",
+      "courtesyName": "Shouzheng",
+      "title": "Prince of Western Shu",
+      "bio": "Younger brother of the late emperor; witnessing treacherous ministers corrupt the throne, he entrenched himself behind Jianmen Pass in Western Shu, privately nursing the ambition to set the realm aright."
+    },
+    "char_meng_zhizhou": {
+      "name": "Meng Zhizhou",
+      "title": "Grand General of Jianmen",
+      "bio": "Pillar of Western Shu and master of mountain crossbow formations, he has defended Jianmen Pass for over a decade without suffering a single defeat."
+    },
+    "char_xie_qingyan": {
+      "name": "Xie Qingyan",
+      "courtesyName": "Anshi",
+      "title": "Grand Governor of Jiangdong",
+      "bio": "Patriarch of the storied Xie clan of Jiangnan; beneath refined poise and scholarly charm lies statecraft capable of ordering the empire, presiding over Jiankang and the mighty Yangtze."
+    },
+    "char_zhou_jin": {
+      "name": "Zhou Jin",
+      "courtesyName": "Gongjin",
+      "title": "Admiral of Caishi",
+      "bio": "A prodigy of Jiangdong naval warfare, refined in music and lethal in fire attacks; his patrols off Caishi Crossing deter northern hosts from daring a southward glance."
+    },
+    "char_gao_canglan": {
+      "name": "Gao Canglan",
+      "title": "Pacification Commissioner of Qilu",
+      "bio": "An ambitious strongman risen from the ranks yet fluent in sea trade and salt administration; holding the rich revenues of Qingzhou and Yangzhou, he watches the gathering storm over the Central Plains."
+    },
+    "char_lu_canghai": {
+      "name": "Lu Canghai",
+      "title": "Taihu Sword Sovereign",
+      "bio": "Master of the Taihu Sword Retreat and wielder of the Ancient Longyuan Sword. Famous across Jiangnan for storming seven strongholds alone in his youth, he is the revered mentor of Shen Qingqiu."
+    },
+    "char_ba_daokui": {
+      "name": "Tuoba Xiong",
+      "title": "Master of the Mad-Blade Sect",
+      "bio": "Known across the frontier as the Overlord of Blades, descended from northern martial nobility; his Cold-Iron Mad Blade awes Shuofang and fuels a bitter blade-versus-sword rivalry with the Mount Tai Orthodox Sect."
+    },
+    "char_tuoba_qing": {
+      "name": "Tuoba Qing",
+      "title": "Young Mistress of the Mad-Blade Sect",
+      "bio": "Beloved daughter of Tuoba Xiong, spirited and bold yet averse to her father's domineering ways; she often rides alone patrolling the passes inside and beyond Yanmen."
+    },
+    "char_cheng_haoran": {
+      "name": "Cheng Haoran",
+      "courtesyName": "Bochun",
+      "title": "Headmaster of Songyang Academy",
+      "bio": "A foremost Confucian sage and sword grandmaster of the age. Though he accepts an honorary court retainer title, he never bends to corrupt ministers, and his students fill the realm."
+    },
+    "char_qingyun_zi": {
+      "name": "Qingyunzi",
+      "title": "Patriarch of Qingcheng",
+      "bio": "A luminary of Daoist swordsmanship living in seclusion amid the misty ravines of Mount Qingcheng, wielding his Cloud-Water Sword with sublime grace."
+    },
+    "char_su_wanchun": {
+      "name": "Su Wanchun",
+      "title": "Mistress of Medicine King Vale",
+      "bio": "An enigmatic woman supreme in both medicine and venom; she demands rare treasures or binding favors to save a life, and seals enemies' meridians with Xuanming frost when crossed."
+    },
+    "char_zhangsun_heng": {
+      "name": "Zhangsun Heng",
+      "title": "Sect Master of Mount Tai",
+      "bio": "Head of the Mount Tai Orthodox Sect and keeper of the Nine Suns Scripture Fragment; aspiring to lead the martial alliance, he fights relentlessly against Shadow Pavilion infiltration."
+    },
+    "char_duan_cangshan": {
+      "name": "Duan Cangshan",
+      "title": "One-Armed Sword Fiend",
+      "bio": "Maimed of an arm years ago for defying corrupt court power, he retreated to the sheer cliffs of Baidi Citadel, where he forged the Dying Sun sword art while guarding the gateway of the Three Gorges."
+    },
+    "char_wenren_ji": {
+      "name": "Wenren Ji",
+      "title": "Honored Retainer of Luodu",
+      "bio": "An elite disciple of the Mount Tai Orthodox Sect retained as an honored guest in Luodu; though drawing an official stipend, he quietly extends aid to fellow Jianghu wanderers."
+    },
+    "char_shen_wanjin": {
+      "name": "Shen Wanjin",
+      "title": "Chairman of Qilu League",
+      "bio": "Maritime trade colossus of Denglai and an Imperial Patent Merchant whose ocean fleets sail to distant shores; his fortune alone can tip the scales of northern wars."
+    },
+    "char_gu_yunxi": {
+      "name": "Gu Yunxi",
+      "title": "Grand Mistress of Huaiyang",
+      "bio": "A remarkable woman commanding the Huaiyang Salt & Tea Guild, adroitly balancing the Jiangdong navy and Taihu Canal Gang to keep north-south trade lanes humming."
+    },
+    "char_tang_jingzhi": {
+      "name": "Tang Jingzhi",
+      "title": "Master of Shu Brocade House",
+      "bio": "Proprietor of the Jinguan Shu Brocade House in Yuzhou, sailing Three Gorges fleets between Western Shu and Jiangdong while brokering prized elixirs from Medicine King Vale."
+    },
+    "char_fan_zhongmou": {
+      "name": "Fan Zhongmou",
+      "title": "Chief Factor of Bianjing",
+      "bio": "Bianjing superintendent for the Huaiyang Guild—urbane, well-connected, and a master of lean-year grain reserves and tea-for-horse frontier trade."
+    },
+    "char_lu_qingshan": {
+      "name": "Lu Qingshan",
+      "title": "Jiangnan Silk Factor",
+      "bio": "A collateral scion of the Taihu Sword Retreat who set down the sword for trade, dealing in Lin'an silks and fine teas while gathering intelligence across Jiangnan."
+    },
+    "char_han_juba": {
+      "name": "Han Jubao",
+      "title": "Shuofang Border-Trade Factor",
+      "bio": "Manages northern warhorse and cold-iron barter for the Qilu Salt & Iron League while overseeing currency and granary affairs in Shuofang Garrison."
+    },
+    "char_pei_lang": {
+      "name": "Pei Lang",
+      "title": "Dragon Head of the Canal Gang",
+      "bio": "Chieftain of the Taihu Canal Gang, open-handed and fierce in brotherhood; he has sheltered countless war refugees in his water stronghold and shares a wary bond of rivalry and friendship with the Taihu Sword Retreat."
+    },
+    "char_yan_potian": {
+      "name": "Yan Potian",
+      "title": "Chief of Funiu Stronghold",
+      "bio": "Once a Great Yin frontier captain driven into rebellion at Funiu Water Stronghold after corrupt ministers embezzled army pay; he has sworn to slay traitors and deliver the common folk."
+    },
+    "char_ye_wuying": {
+      "name": "Ye Wuying",
+      "title": "Mistress of Misty Rain Pavilion",
+      "bio": "The shadowy matriarch of the Misty Rain Shadow Pavilion; swift as a phantom, she masters Beiming Star-Siphon and traceless assassination while pulling the strings of Lin'an's underworld."
+    },
+    "char_mo_chen": {
+      "name": "Mo Chen",
+      "title": "Left Envoy of the Shadows",
+      "bio": "Luodu stationmaster of the Misty Rain Shadow Pavilion; a quiet bookshop keeper by day, keeper of assassination ledgers and spy ciphers by night."
+    },
+    "char_hua_bufan": {
+      "name": "Hua Bufan",
+      "title": "Snow-Treading Gallant",
+      "bio": "A greenwood rogue famed for peerless light-body footwork across Guanzhong, often found sipping wine and catching rumors in Chang'an tea houses, ever eager to champion the weak."
+    },
+    "char_tie_li": {
+      "name": "Tie Li",
+      "title": "Deputy Chief of Funiu",
+      "bio": "A Zhongzhou farmer of prodigious strength who took up twin battleaxes to guard the gates of Funiu Water Stronghold."
+    },
+    "char_liu_ruyan": {
+      "name": "Liu Ruyan",
+      "title": "Helmswoman of the Canal Gang",
+      "bio": "Oversees the Taihu Canal Gang's covert land-and-water network inside Yangzhou; outwardly a graceful teahouse proprietress, she hears whispers from all eight directions."
+    },
+    "char_shuofang_youzhou_guard": {
+      "name": "Yuan Jingshu",
+      "title": "Youzhou City Garrison Commander",
+      "bio": "A seasoned garrison commander holding Youzhou City, well-versed in local terrain, defenses, and civic affairs."
+    },
+    "char_shuofang_ferry_cmd": {
+      "name": "Wang Xuanwu",
+      "title": "Ancient Yellow River Crossing Garrison Commander",
+      "bio": "A seasoned garrison commander holding Ancient Yellow River Crossing, well-versed in local terrain, defenses, and civic affairs."
+    },
+    "char_guanzhong_ferry_cmd": {
+      "name": "Dong Pojun",
+      "title": "Fengling Crossing Garrison Commander",
+      "bio": "A seasoned garrison commander holding Fengling Crossing, well-versed in local terrain, defenses, and civic affairs."
+    },
+    "char_dayin_hangu_cmd": {
+      "name": "Wei Qingfeng",
+      "title": "Hangu Pass Garrison Commander",
+      "bio": "A seasoned garrison commander holding Hangu Pass, well-versed in local terrain, defenses, and civic affairs."
+    },
+    "char_xishu_hanzhong_cmd": {
+      "name": "Fu Jinghong",
+      "title": "Hanzhong Prefecture Garrison Commander",
+      "bio": "A seasoned garrison commander holding Hanzhong Prefecture, well-versed in local terrain, defenses, and civic affairs."
+    },
+    "char_jiangdong_jiangling_cmd": {
+      "name": "Guo Pojun",
+      "title": "Jiangling Prefecture Garrison Commander",
+      "bio": "A seasoned garrison commander holding Jiangling Prefecture, well-versed in local terrain, defenses, and civic affairs."
+    },
+    "char_jiangdong_changsha_cmd": {
+      "name": "Yao Qingyuan",
+      "title": "Changsha City Garrison Commander",
+      "bio": "A seasoned garrison commander holding Changsha City, well-versed in local terrain, defenses, and civic affairs."
+    },
+    "char_qilu_yangzhou_cmd": {
+      "name": "Fang Lingyun",
+      "title": "Yangzhou City Garrison Commander",
+      "bio": "A seasoned garrison commander holding Yangzhou City, well-versed in local terrain, defenses, and civic affairs."
+    },
+    "char_npc_001": {
+      "name": "Song Jinghong",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Shuofang Garrison."
+    },
+    "char_npc_002": {
+      "name": "Fan Lingyun",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Frontier Mad-Blade Sect."
+    },
+    "char_npc_003": {
+      "name": "Zhou Boyong",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Yanmen Pass."
+    },
+    "char_npc_004": {
+      "name": "Cao Jingshu",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Youzhou City."
+    },
+    "char_npc_005": {
+      "name": "Xu Zhige",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Taiyuan Prefecture."
+    },
+    "char_npc_006": {
+      "name": "Tang Jingchuan",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Ancient Yellow River Crossing."
+    },
+    "char_npc_007": {
+      "name": "Yu Wan'er",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Fengling Crossing."
+    },
+    "char_npc_008": {
+      "name": "Du Chongyang",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Old Chang'an."
+    },
+    "char_npc_009": {
+      "name": "Li Zhiyuan",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Tongguan Pass."
+    },
+    "char_npc_010": {
+      "name": "He Yuxiao",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Hangu Pass."
+    },
+    "char_npc_011": {
+      "name": "Zhou Qingcang",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Luodu Imperial City."
+    },
+    "char_npc_012": {
+      "name": "Yuan Chongyang",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Bianjing Prefecture."
+    },
+    "char_npc_013": {
+      "name": "Sun Jinghong",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Songyang Academy."
+    },
+    "char_npc_014": {
+      "name": "Du Cangming",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Funiu Water Stronghold."
+    },
+    "char_npc_015": {
+      "name": "Zhong Tieshan",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Xiangyang Bastion."
+    },
+    "char_npc_016": {
+      "name": "Deng Jingshu",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Hanzhong Prefecture."
+    },
+    "char_npc_017": {
+      "name": "Jiang Qingcang",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Jianmen Pass."
+    },
+    "char_npc_018": {
+      "name": "Sun Qianjun",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Qingcheng Sword Sect."
+    },
+    "char_npc_019": {
+      "name": "Yang Qingluo",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Chengdu Prefecture."
+    },
+    "char_npc_020": {
+      "name": "Zhu Zhige",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Medicine King Vale."
+    },
+    "char_npc_021": {
+      "name": "Yu Xuanwu",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Yuzhou City."
+    },
+    "char_npc_022": {
+      "name": "Xu Jinghong",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Baidi Citadel."
+    },
+    "char_npc_023": {
+      "name": "Xue Chongyang",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Jiangling Prefecture."
+    },
+    "char_npc_024": {
+      "name": "Dong Qingcang",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Changsha City."
+    },
+    "char_npc_025": {
+      "name": "Yu Suxin",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Caishi Crossing."
+    },
+    "char_npc_026": {
+      "name": "Su Qianjun",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Yangzhou City."
+    },
+    "char_npc_027": {
+      "name": "Du Wenyuan",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Yangzhou Salt Wharf."
+    },
+    "char_npc_028": {
+      "name": "Su Hongfu",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Jiankang Prefecture."
+    },
+    "char_npc_029": {
+      "name": "Lin Jingxing",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Taihu Sword Retreat."
+    },
+    "char_npc_030": {
+      "name": "Wu Qianjun",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Taihu Canal Gang Stronghold."
+    },
+    "char_npc_031": {
+      "name": "Wang Mingyue",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Lin'an Prefecture."
+    },
+    "char_npc_032": {
+      "name": "Zheng Jingchuan",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Mount Tai Orthodox Sect."
+    },
+    "char_npc_033": {
+      "name": "Li Zhenyu",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Qingzhou Prefecture."
+    },
+    "char_npc_034": {
+      "name": "Su Ruoxue",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Denglai Seaport."
+    },
+    "char_npc_035": {
+      "name": "Hu Shaoyou",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Shuofang Garrison."
+    },
+    "char_npc_036": {
+      "name": "Xiao Wenyuan",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Frontier Mad-Blade Sect."
+    },
+    "char_npc_037": {
+      "name": "Dong Feiyan",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Yanmen Pass."
+    },
+    "char_npc_038": {
+      "name": "Du Jingchuan",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Youzhou City."
+    },
+    "char_npc_039": {
+      "name": "Peng Pojun",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Taiyuan Prefecture."
+    },
+    "char_npc_040": {
+      "name": "Fu Lingxi",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Ancient Yellow River Crossing."
+    },
+    "char_npc_041": {
+      "name": "Shi Lingyun",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Fengling Crossing."
+    },
+    "char_npc_042": {
+      "name": "Ma Jingchuan",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Old Chang'an."
+    },
+    "char_npc_043": {
+      "name": "Deng Feiyan",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Tongguan Pass."
+    },
+    "char_npc_044": {
+      "name": "Tian Cangming",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Hangu Pass."
+    },
+    "char_npc_045": {
+      "name": "Li Chongyang",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Luodu Imperial City."
+    },
+    "char_npc_046": {
+      "name": "Zhou Hongfu",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Bianjing Prefecture."
+    },
+    "char_npc_047": {
+      "name": "Yu Cangming",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Songyang Academy."
+    },
+    "char_npc_048": {
+      "name": "Xiao Changfeng",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Funiu Water Stronghold."
+    },
+    "char_npc_049": {
+      "name": "Xu Hongfu",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Xiangyang Bastion."
+    },
+    "char_npc_050": {
+      "name": "Cheng Zhenyu",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Hanzhong Prefecture."
+    },
+    "char_npc_051": {
+      "name": "Tang Changfeng",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Jianmen Pass."
+    },
+    "char_npc_052": {
+      "name": "Pan Jingshu",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Qingcheng Sword Sect."
+    },
+    "char_npc_053": {
+      "name": "Zhou Qianjun",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Chengdu Prefecture."
+    },
+    "char_npc_054": {
+      "name": "Lu Lingyun",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Medicine King Vale."
+    },
+    "char_npc_055": {
+      "name": "Tan Yuxiao",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Yuzhou City."
+    },
+    "char_npc_056": {
+      "name": "Yao Shaoyou",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Baidi Citadel."
+    },
+    "char_npc_057": {
+      "name": "Cheng Changfeng",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Jiangling Prefecture."
+    },
+    "char_npc_058": {
+      "name": "Zhao Lengshuang",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Changsha City."
+    },
+    "char_npc_059": {
+      "name": "Cao Qianjun",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Caishi Crossing."
+    },
+    "char_npc_060": {
+      "name": "Zhou Lingyun",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Yangzhou City."
+    },
+    "char_npc_061": {
+      "name": "Gao Ruoxue",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Yangzhou Salt Wharf."
+    },
+    "char_npc_062": {
+      "name": "Wang Cangming",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Jiankang Prefecture."
+    },
+    "char_npc_063": {
+      "name": "Zheng Pojun",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Taihu Sword Retreat."
+    },
+    "char_npc_064": {
+      "name": "Dong Lingxi",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Taihu Canal Gang Stronghold."
+    },
+    "char_npc_065": {
+      "name": "Xu Zhiyuan",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Lin'an Prefecture."
+    },
+    "char_npc_066": {
+      "name": "Guo Zi'ang",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Mount Tai Orthodox Sect."
+    },
+    "char_npc_067": {
+      "name": "Yao Shuying",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Qingzhou Prefecture."
+    },
+    "char_npc_068": {
+      "name": "Liao Wenyuan",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Denglai Seaport."
+    },
+    "char_npc_069": {
+      "name": "Zhong Qianjun",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Shuofang Garrison."
+    },
+    "char_npc_070": {
+      "name": "Ma Jinghong",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Frontier Mad-Blade Sect."
+    },
+    "char_npc_071": {
+      "name": "Lu Tieshan",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Yanmen Pass."
+    },
+    "char_npc_072": {
+      "name": "Ye Boyong",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Youzhou City."
+    },
+    "char_npc_073": {
+      "name": "Zhang Zhiwei",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Taiyuan Prefecture."
+    },
+    "char_npc_074": {
+      "name": "He Shaoyou",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Ancient Yellow River Crossing."
+    },
+    "char_npc_075": {
+      "name": "Sun Chongyang",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Fengling Crossing."
+    },
+    "char_npc_076": {
+      "name": "Luo Ningmei",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Old Chang'an."
+    },
+    "char_npc_077": {
+      "name": "Zhang Wenyuan",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Tongguan Pass."
+    },
+    "char_npc_078": {
+      "name": "Shi Wenyuan",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Hangu Pass."
+    },
+    "char_npc_079": {
+      "name": "Wang Suxin",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Luodu Imperial City."
+    },
+    "char_npc_080": {
+      "name": "Yu Wuji",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Bianjing Prefecture."
+    },
+    "char_npc_081": {
+      "name": "Xue Shaoyou",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Songyang Academy."
+    },
+    "char_npc_082": {
+      "name": "Su Ningmei",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Funiu Water Stronghold."
+    },
+    "char_npc_083": {
+      "name": "Zhou Wuji",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Xiangyang Bastion."
+    },
+    "char_npc_084": {
+      "name": "Fu Lingyun",
+      "title": "Frontier Lieutenant",
+      "bio": "A steadfast officer forged in border garrisons, well-versed in siege defense and formation drills. Usually stationed around Hanzhong Prefecture."
+    },
+    "char_npc_085": {
+      "name": "Su Yuxiao",
+      "title": "Prefectural Counselor",
+      "bio": "An able civil official risen through the imperial examinations, skilled in census keeping, agriculture, and local granary logistics. Usually stationed around Jianmen Pass."
+    },
+    "char_npc_086": {
+      "name": "Wu Zhiyuan",
+      "title": "Sect Sword-Bearer",
+      "bio": "An inner-court prodigy of a renowned martial sect who roams the Nine Provinces, sword in hand, testing blades with peers from all quarters. Usually stationed around Qingcheng Sword Sect."
+    },
+    "char_npc_087": {
+      "name": "Guo Zhenyu",
+      "title": "Itinerant Merchant",
+      "bio": "A shrewd trader crisscrossing the provinces by caravan and barge, quick to read lean-year prices and regional shortages. Usually stationed around Chengdu Prefecture."
+    },
+    "char_npc_088": {
+      "name": "Yu Ruoxue",
+      "title": "Wandering Knight-Errant",
+      "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Medicine King Vale."
+    }
+  },
+  "items": {
+    "item_jian_qingfeng": {
+      "name": "Verdant Edge Sword",
+      "description": "A longsword forged of hundred-folded steel with a cool bluish sheen—light, balanced, and eager in the hand."
+    },
+    "item_dao_hanxue": {
+      "name": "Cold-Iron Mad Blade",
+      "description": "A heavy-backed broadsword tempered from millennia-old Shuofang cold iron, radiating killing chill with every sweep."
+    },
+    "item_qiang_pojun": {
+      "name": "Silver Dragon Breaker Spear",
+      "description": "A veteran commander's war spear whose twelve-foot frost-bright point pierces heavy armor."
+    },
+    "item_jian_longyuan": {
+      "name": "Ancient Longyuan Sword",
+      "description": "Heirloom treasure of the Taihu Sword Retreat; its frosty edge shimmers with inner luster and unleashes sweeping sword qi."
+    },
+    "item_bishou_yanyu": {
+      "name": "Misty Rain Shadow Dagger",
+      "description": "Standard short blade of the Shadow Pavilion, blackened to swallow all glint—ideal for midnight strikes."
+    },
+    "item_jia_mingguang": {
+      "name": "Mingguang Heavy Armor",
+      "description": "Finest fish-scale iron armor from the Great Yin Imperial Armory, its polished breastplate mirror gleaming like the sun."
+    },
+    "item_pao_yunjin": {
+      "name": "Qingcheng Cloud-Brocade Robe",
+      "description": "A Daoist robe of Shu brocade lined with celestial silkworm thread—resistant to fire and water while exuding refined grace."
+    },
+    "item_yi_yexing": {
+      "name": "Ebon Silk Night-Garb",
+      "description": "Fitted black silk attire light as cicada wings, letting the wearer vault walls and rooftops without a whisper."
+    },
+    "item_ma_shuofang": {
+      "name": "Shuofang Wind-Chaser Steed",
+      "description": "A hardy northern charger that covers five hundred li a day without tiring and stays rock-steady in a charge."
+    },
+    "item_ma_zhaoyebai": {
+      "name": "Night-Shining Jade Lion",
+      "description": "A snow-white thoroughbred of legendary pedigree that leaps mountain ravines as though crossing flat ground."
+    },
+    "item_yin_hufu": {
+      "name": "Great Yin Tiger Tally",
+      "description": "A sacred instrument of imperial command; whoever bears it can summon regional garrisons to immediate obedience."
+    },
+    "item_pai_yandao": {
+      "name": "Jiangnan Salt-Road Gold Token",
+      "description": "A gilded warrant honored across every saltworks and canal gang—to behold the token is to face the guildmaster."
+    },
+    "item_yu_ding": {
+      "name": "Chipped Imperial Heirloom Seal",
+      "description": "A fractured corner of the ancient dragon-knopped state seal lost in chaos—the supreme emblem of Heaven's Mandate."
+    },
+    "item_pu_jiuyang": {
+      "name": "Nine Suns Scripture Fragment",
+      "description": "A secret martial scroll hidden in an ancient Mount Tai abbey; studying it awakens the supreme solar qi of Nine Suns."
+    },
+    "item_pu_xuanming": {
+      "name": "Xuanming Venom Manual",
+      "description": "A guarded treatise of Medicine King Vale detailing bone-chilling toxins and the Xuanming Frost Art."
+    },
+    "item_pu_beiming": {
+      "name": "Beiming Secret Scroll",
+      "description": "A mysterious silk scroll recording the forbidden art of siphoning another fighter's internal qi."
+    },
+    "item_pu_yijin": {
+      "name": "Marrow-Washing Ancient Canon",
+      "description": "A peerless scripture of tendon transformation and marrow cleansing; once mastered, no malady can touch the body."
+    },
+    "item_pu_qingcheng": {
+      "name": "Qingcheng Sword Manual",
+      "description": "A thread-bound sword manual setting forth the core forms of the Qingcheng Cloud-Water Sword."
+    },
+    "item_pu_kuangdao": {
+      "name": "Eight Cleaves Mad-Blade Manual",
+      "description": "The secret saber manual of the Frontier Mad-Blade Sect, prized for sweeping, unrestrained strikes."
+    },
+    "item_tea_longjing": {
+      "name": "Jiangnan Fine Tea",
+      "description": "First-flush spring leaves from Lake Tai, fragrant and lingering—treasured above all by scholar-officials."
+    },
+    "item_brocade_shu": {
+      "name": "Jinguan Shu Brocade",
+      "description": "Choice cloud-patterned brocade woven in Western Shu, worth its weight in gold by the inch."
+    },
+    "item_wine_luoyang": {
+      "name": "Luodu Dukang Liquor",
+      "description": "Aged Zhongzhou spirits of fiery clarity, the finest brew for forging brotherhood over cups in the Jianghu."
+    },
+    "item_book_songyang": {
+      "name": "Songyang Rare Editions",
+      "description": "Unique woodblock classics and histories prized like jade treasures by statesmen and literati."
+    },
+    "item_salt_huai": {
+      "name": "Huaiyang Fine Salt",
+      "description": "Lifeblood of both commoners and armies across the Nine Provinces, fetching soaring prices in wartime."
+    },
+    "item_iron_shuofang": {
+      "name": "Shuofang Cold Iron",
+      "description": "High-purity ore mined on the northern frontier, prized material for forging superior blades and armor."
+    },
+    "item_horse_beijia": {
+      "name": "Northern Warhorses",
+      "description": "Cold-hardy, fleet-footed steppe mounts eagerly sought by warlord garrisons across the realm."
+    },
+    "item_elixir_yaowang": {
+      "name": "Medicine King Soul-Restoring Pill",
+      "description": "A secret trauma elixir brewed in Medicine King Vale, treasured by Jianghu fighters as a second life."
+    },
+    "item_silk_jiangnan": {
+      "name": "Gusu Gossamer Silk",
+      "description": "Lustrous, feather-light Jiangnan silk prized in markets throughout the realm."
+    },
+    "item_steel_donghai": {
+      "name": "Qilu Refined Steel",
+      "description": "Fine steel folded a hundred times in the blazing ironworks along the Eastern Sea."
+    },
+    "item_curio_haiwai": {
+      "name": "Denglai Maritime Curios",
+      "description": "Exotic coral and glasswork treasures brought across distant oceans into Denglai Seaport."
+    },
+    "item_fur_saiwai": {
+      "name": "Frontier Sable Cloak",
+      "description": "A plush fur cloak hunted in the bitter northern wastes, an unmatched prize for warding off winter cold."
+    }
+  },
+  "innerArts": {
+    "ia_jiuyang": {
+      "name": "Nine Suns Divine Art",
+      "description": "Supreme yang inner cultivation wrapping the body in solar qi—grants knockback immunity and greatly expands maximum Qi."
+    },
+    "ia_xuanming": {
+      "name": "Xuanming Frost Art",
+      "description": "Utterly yin, bone-piercing frost energy; every palm or blade strike numbs foes and slows their actions."
+    },
+    "ia_beiming": {
+      "name": "Beiming Star-Siphon",
+      "description": "An uncanny qi-draining art that siphons internal energy from enemies on every hit to replenish your own."
+    },
+    "ia_yijin": {
+      "name": "Tendon & Marrow Scripture",
+      "description": "A sublime Chan-martial inner art that mends external wounds and internal trauma with each breath, steadily restoring HP and Qi every turn."
+    },
+    "ia_zixia": {
+      "name": "Violet Mist Canon",
+      "description": "An orthodox sword-cultivation art that channels surging qi to magnify damage whenever your stance counters the foe."
+    },
+    "ia_kuangdao_xin": {
+      "name": "Wild Sand Blood Art",
+      "description": "A fierce inner art tempered in the freezing frontier; the deeper your wounds grow, the more ferocious your blade becomes."
+    },
+    "ia_taiji_tu": {
+      "name": "Grand Void Breathing Art",
+      "description": "The Jianghu's most celebrated breathing foundation; while holding Tortoise stance, its rebounding qi punishes melee attackers."
+    },
+    "ia_duanbi_jue": {
+      "name": "One-Armed Dying Sun Art",
+      "description": "A desperate, all-or-nothing cultivation born from the ruin of a severed arm, pouring peerless ferocity into single-handed strikes."
+    }
+  },
+  "martialCards": {
+    "mc_pifeng_zhan": {
+      "name": "Cloak-Splitting Slash",
+      "description": "A sweeping military saber fundamental that cleaves straight into the enemy's guard."
+    },
+    "mc_tujin_ci": {
+      "name": "Long-Stride Thrust",
+      "description": "Dart forward two tiles in a flash, driving your spearpoint like lightning at the foe's chest."
+    },
+    "mc_zhentui_zhang": {
+      "name": "Mountain-Shaking Palm",
+      "description": "A heavy palm strike that blasts the foe back one tile—sending them plummeting if a cliff or parapet lies behind."
+    },
+    "mc_kuangdao_liuduan": {
+      "name": "Tempest Severing Blade",
+      "description": "Signature art of the Frontier Mad-Blade Sect; gale-force cleaves tear open the enemy's flesh and vitality."
+    },
+    "mc_duanliang_chui": {
+      "name": "Pillar-Shattering Blow",
+      "description": "A thunderous heavy strike capable of toppling hall pillars and stunning the opponent."
+    },
+    "mc_duanbi_canyang": {
+      "name": "One-Armed Dying Sun Slash",
+      "description": "A blinding sword form invented by a maimed master, staking life itself on a desperate reversal."
+    },
+    "mc_potian_qiang": {
+      "name": "Overlord Formation-Breaker Spear",
+      "description": "A ferocious battlefield spear art built to claim an enemy general's head through ten thousand troops, piercing ordinary guard."
+    },
+    "mc_feibiao_anqi": {
+      "name": "Locust Sleeve Darts",
+      "description": "Hidden ranged projectiles to harass foes—though an overturned table can block their flight."
+    },
+    "mc_huima_qiang": {
+      "name": "Backhand Meteor Thrust",
+      "description": "Feign retreat to bait the enemy, whip back with a sudden thrust, then leap clear with agile footwork."
+    },
+    "mc_qinna_fengxue": {
+      "name": "Sinew-Locking Grasp",
+      "description": "A subtle grappling technique targeting major meridians, sealing pressure points to immobilize the foe for one turn."
+    },
+    "mc_lingshe_chan": {
+      "name": "Spirit Serpent Coiling Step",
+      "description": "Fluid weaving footwork that closes in for a grazing strike while restoring two points of Qi."
+    },
+    "mc_dupo_zhen": {
+      "name": "Vale Venom Caltrops",
+      "description": "Secret poisoned darts of Medicine King Vale that corrode meridians and inflict lingering damage."
+    },
+    "mc_yuyin_jian": {
+      "name": "Taihu Wandering Dragon Sword",
+      "description": "Masterwork of the Taihu Sword Retreat, flowing like Lake Tai's misty waves yet concealing lethal precision."
+    },
+    "mc_yingge_cisha": {
+      "name": "Shadow Pavilion Traceless Strike",
+      "description": "Lethal assassination technique of the Misty Rain Shadow Pavilion, sliding soundlessly into vital points."
+    },
+    "mc_xuanwu_dun": {
+      "name": "Iron Wall Deflection",
+      "description": "Sink shoulders and lock elbows to fortify your stance, raising fifteen points of protective Qi shield."
+    },
+    "mc_jinchuang_zhixue": {
+      "name": "Styptic Meridian Technique",
+      "description": "Channel qi to seal bleeding pressure points, swiftly restoring twenty-two points of HP."
+    },
+    "mc_jiehua_fanda": {
+      "name": "Borrow Force to Strike",
+      "description": "Yield to redirect the opponent's momentum, blasting them backward while bolstering your own guard."
+    },
+    "mc_qingcheng_huajian": {
+      "name": "Qingcheng Cloud-Water Sword",
+      "description": "A balanced Daoist sword form blending offense and defense as seamlessly as drifting clouds and flowing water."
+    },
+    "mc_songyang_haoran": {
+      "name": "Songyang Righteous Sword",
+      "description": "Guided by the upright spirit of Confucian knights, its single stroke stands as immovable as Mount Tai."
+    },
+    "mc_taiyue_zhenshan": {
+      "name": "Mount Tai Peak-Quelling Seal",
+      "description": "Supreme signature strike of the Mount Tai Orthodox Sect, driving the enemy back two tiles and leaving them dazed."
+    },
+    "mc_fan_zhuo": {
+      "name": "Overturn Table",
+      "description": "Seize a nearby table or brazier as cover, flipping heavy furniture to block darts and shove enemies back."
+    }
+  },
+  "troopTypes": {
+    "sword_shield": {
+      "name": "Sword & Shield Infantry",
+      "description": "Disciplined infantry of Zhongzhou and Qilu; heavy shields weather arrows and stones while steadily pushing battering rams against city gates."
+    },
+    "halberd": {
+      "name": "Hooked Halberdiers",
+      "description": "Tightly ranked hooked-halberd formations that counter Shuofang heavy cavalry charges and Jianghu death squads, and raise scaling ladders in sieges."
+    },
+    "crossbow": {
+      "name": "Heavy Crossbowmen",
+      "description": "Volley-firing crossbow regiments that dominate from high ground and battlements, though vulnerable if heavy cavalry closes in."
+    },
+    "heavy_cavalry": {
+      "name": "Shuofang Heavy Cavalry",
+      "description": "Armored northern lancers unstoppable on open plains, yet hampered by dense woods and river crossings and unable to scale city walls."
+    },
+    "dead_squad": {
+      "name": "Jianghu Death Squad",
+      "description": "Daring martial adepts skilled in light-body leaping; they ambush from forests, scale fortress walls under cover, and hack open gates from within."
+    }
+  },
+  "stratagems": {
+    "strat_fire_attack": {
+      "name": "Downwind Fire Attack",
+      "description": "Ride the wind to set enemy camps ablaze, though summer downpours dampen the flames."
+    },
+    "strat_forest_ambush": {
+      "name": "Woodland Ambush",
+      "description": "Spring hidden troops from forest cover, throwing enemy ranks into disarray and halving their defense."
+    },
+    "strat_half_ford": {
+      "name": "Strike Mid-Crossing",
+      "description": "Launch a sudden assault while enemy forces are disordered mid-river."
+    },
+    "strat_cut_supply": {
+      "name": "Night Raid on Supplies",
+      "description": "Slip a raiding party behind enemy lines to torch their granaries and shatter army morale."
+    },
+    "strat_duel_taunt": {
+      "name": "Challenge to Duel",
+      "description": "Ride before the lines to challenge the enemy commander—slaying their champion and seizing their banner can rout the entire host."
+    },
+    "strat_stealth_gate": {
+      "name": "Night-Scale Gate Breach",
+      "description": "Infiltrate the barbican via martial wall-scaling, sever the gatebar, and admit allied troops into the city."
+    }
+  },
+  "traits": {
+    "scar_face": {
+      "name": "Battle-Scarred Visage",
+      "description": "A visage etched by a hundred blades that strikes instant dread into petty foes."
+    },
+    "scar_cheek": {
+      "name": "Sword-Scarred Cheek",
+      "description": "A pale blade mark across the cheek that only sharpens a gallant Jianghu air."
+    },
+    "broken_arm": {
+      "name": "One-Armed Gallant",
+      "description": "Lost an arm in youth, yet emerged with iron resolve and ruthless poise."
+    },
+    "broken_arm_master": {
+      "name": "Blade Born of Ruin",
+      "description": "Forged an unorthodox path out of a crippled limb, unleashing swordsmanship without peer."
+    },
+    "internal_wound": {
+      "name": "Lingering Internal Injury",
+      "description": "Old internal trauma never fully mended; overexerting qi risks violent backlash."
+    },
+    "imperial_heir": {
+      "name": "Imperial Bloodline",
+      "description": "Carries the royal blood of Great Yin, lending commanding legitimacy when rallying loyalists."
+    },
+    "sect_prodigy": {
+      "name": "Sect Prodigy",
+      "description": "Trained by grandmasters from childhood, possessing martial intuition far beyond peers."
+    },
+    "salt_tycoon": {
+      "name": "Salt & Iron Magnate",
+      "description": "Commands the salt and tea arteries of the Nine Provinces with wealth rivaling kingdoms."
+    },
+    "shadow_blade": {
+      "name": "Traceless Assassin",
+      "description": "A master of nocturnal infiltration and silent kills, arriving and vanishing like the wind."
+    },
+    "iron_will": {
+      "name": "Unbreakable Loyalty",
+      "description": "Unshaken in extremity, holding walls and facing odds without ever speaking of retreat."
+    }
+  },
+  "events": {
+    "evt_epic_crack_opening": {
+      "title": "Shattered Firmament · Prologue of the Nine Provinces"
+    },
+    "evt_epic_winter_river_freeze": {
+      "title": "Frozen Yellow River · Raid Across the Ice"
+    },
+    "evt_epic_lost_manual_rumor": {
+      "title": "Strange Light Appears · Lost Martial Fragment"
+    },
+    "evt_epic_seal_ch1_rumor": {
+      "title": "Imperial Heirloom Seal · Act I: Whispers at the Posthouse"
+    },
+    "evt_epic_seal_ch2_scholar": {
+      "title": "Imperial Heirloom Seal · Act II: Epigraphic Appraisal"
+    },
+    "evt_epic_seal_ch3_climax": {
+      "title": "Imperial Heirloom Seal · Act III: Showdown at the Pass"
+    },
+    "evt_epic_sword_ch1_smith": {
+      "title": "Famed Blade & Manual · Act I: Frost Edge Seeks a Master"
+    },
+    "evt_epic_sword_ch2_sect_trial": {
+      "title": "Famed Blade & Manual · Act II: Trial at the Sword Pavilion"
+    },
+    "evt_epic_sword_ch3_yijin": {
+      "title": "Famed Blade & Manual · Act III: Marrow-Washing Awakening"
+    },
+    "evt_epic_twin_ch1_crossroads": {
+      "title": "Twin Heroes of Chaos · Act I: Snowy Night Encounter"
+    },
+    "evt_epic_twin_ch2_recognition": {
+      "title": "Twin Heroes of Chaos · Act II: Old Acquaintance Reunited"
+    },
+    "evt_epic_twin_ch3_showdown": {
+      "title": "Twin Heroes of Chaos · Act III: Fateful Reckoning"
+    },
+    "evt_epic_canal_ch1_smuggle": {
+      "title": "Canals & Venoms · Act I: Mutiny on the Salt Barge"
+    },
+    "evt_epic_canal_ch2_apothecary": {
+      "title": "Canals & Venoms · Act II: Seeking Medicine in the Vale"
+    },
+    "evt_epic_canal_ch3_guild_accord": {
+      "title": "Canals & Venoms · Act III: Convergence of Four Paths"
+    },
+    "evt_jianghu_tavern_sparring": {
+      "title": "Tavern Swordplay · Kindred Spirits"
+    },
+    "evt_jianghu_escort_ambush": {
+      "title": "Highway Convoy Ambush · Breaking the Trap"
+    },
+    "evt_jianghu_night_raid": {
+      "title": "Midnight Manor Raid · Snatching Secrets"
+    },
+    "evt_jianghu_sect_apprenticeship": {
+      "title": "Pilgrimage to a Famous Peak · Entering the Inner Gate"
+    },
+    "evt_jianghu_sect_tournament": {
+      "title": "Grand Sect Tournament · Sword Debate on Mount Tai"
+    },
+    "evt_jianghu_inn_brawl": {
+      "title": "Inn Brawl · Overturned Tables and Shaken Pillars"
+    },
+    "evt_jianghu_vip_escort_mission": {
+      "title": "Thousand-Li Secret Escort · Guarding the Envoy"
+    },
+    "evt_jianghu_manor_assassination": {
+      "title": "Shadow Infiltration · Espionage in the Princely Manor"
+    },
+    "evt_jianghu_cliff_duel_enlightenment": {
+      "title": "Cliffside Plank Road · Epiphany in Combat"
+    },
+    "evt_jianghu_vendetta_ambush": {
+      "title": "Old Vendetta · Blood-Feud Ambush"
+    },
+    "evt_jianghu_scarred_jail_enlightenment": {
+      "title": "Shattered Form Reborn · Prison Transmission"
+    },
+    "evt_jianghu_gratitude_aid": {
+      "title": "Old Debt Repaid · Aid in Extremity"
+    },
+    "evt_gov_hidden_fields": {
+      "title": "Surveying Concealed Estates · Gentry Backlash"
+    },
+    "evt_gov_autumn_harvest": {
+      "title": "Bumper Autumn Harvest · Warlords Mobilize"
+    },
+    "evt_gov_spring_drought": {
+      "title": "Spring Drought & Dear Grain · Opening the Granaries"
+    },
+    "evt_gov_granary_war_reserve": {
+      "title": "Famine Relief · Stockpiling Grain for War"
+    },
+    "evt_gov_salt_iron_monopoly": {
+      "title": "State Salt & Iron Monopoly · Guild Tax Defiance"
+    },
+    "evt_gov_outlaw_amnesty": {
+      "title": "Imperial Amnesty · Enfeoffment and Reorganization"
+    },
+    "evt_gov_court_retainer": {
+      "title": "Summoning a Grandmaster · Honored Court Retainer"
+    },
+    "evt_gov_merchant_donate_office": {
+      "title": "Purchasing Rank with Silver · Imperial Patent Merchant"
+    },
+    "evt_gov_checkpoint_smuggling": {
+      "title": "Pass Inspection · Smuggled Salt and Tea"
+    },
+    "evt_gov_council_policy_clash": {
+      "title": "New Moon Council · Military Might vs. Civil Wealth"
+    },
+    "evt_gov_rhetoric_defection": {
+      "title": "War of Words · Winning Over a Renowned Talent"
+    },
+    "evt_gov_caravan_venture": {
+      "title": "Nine Provinces Caravan · Arbitrage of Rare Goods"
+    },
+    "evt_endgame_court_unify": {
+      "title": "Realm Unified · Founding a New Mandate"
+    },
+    "evt_endgame_sect_supreme": {
+      "title": "Supreme of the Martial World · Sword Saint of Peace"
+    },
+    "evt_endgame_merchant_hegemon": {
+      "title": "Wealth Rivaling Empires · Mastery of Trade"
+    },
+    "evt_endgame_outlaw_ascend": {
+      "title": "Rebels Seize the Cauldron · Shadows Overturn the Sky"
+    },
+    "evt_war_field_clash": {
+      "title": "Clash of Warlords · Decisive Battle on the Plains"
+    },
+    "evt_war_pass_siege": {
+      "title": "Siege of the Great Pass · Breaching the Gates"
+    },
+    "evt_war_ford_ambush": {
+      "title": "Strike Mid-Crossing · Ambush at the Ford"
+    },
+    "evt_war_wind_fire_stratagem": {
+      "title": "Downwind Fire Attack · Torching the Supply Camps"
+    },
+    "evt_war_memory_battlefield_defection": {
+      "title": "Reunion on the Battlefield · Defection Out of Gratitude"
+    },
+    "evt_war_alliance_grand_coalition": {
+      "title": "Grand Coalition · Final Reckoning of the Nine Provinces"
+    }
+  },
+  "eventPrompts": {
+    "两军列阵原野，旌旗蔽空，如何破敌？": "Both armies stand arrayed across the open plain beneath a sky of banners. How will you break the foe?",
+    "雄关峭壁耸立，城门铁裹铜钉，强攻抑或奇袭？": "Sheer cliffs tower above iron-sheathed gates studded with bronze. Assault by force or strike by stealth?",
+    "敌军舟筏方渡江心，兵力首尾不能相顾。": "Enemy barges are mid-crossing in the river current, their vanguard and rear unable to support each other.",
+    "天降夏霖暴雨，火攻势弱，如何变通？": "A torrential summer downpour blunts any fire stratagem. How do you adapt?",
+    "夜风骤起直吹敌营草垛，火攻良机千载难逢。": "A sudden night gale sweeps straight toward the enemy's hay stacks—a once-in-a-lifetime opening for a fire attack.",
+    "敌军阵前主将竟是昔年故交，战旗相望而踟蹰不前。": "The opposing commander turns out to be an old companion from years past; beneath facing banners, both sides hesitate.",
+    "天下群雄会猎于重镇之外，武伐抑或纵横盟誓？": "The realm's heroes converge outside the great stronghold. Settle it by arms or forge a grand coalition by statecraft?",
+    "乱世将启，阁下欲立何志以行九州？": "An age of upheaval dawns. What ambition will guide your path across the Nine Provinces?",
+    "闻讯前去查探，却见已有武林高手守候石碑之前。": "Following the rumor to investigate, you find a seasoned martial master already standing guard before the stone stele.",
+    "传说大胤散落的那角传国残玉玺重现尘寰，可要深究？": "Word spreads that the lost corner of Great Yin's Heirloom Jade Seal has resurfaced. Will you pursue its trail?",
+    "古篆螭纽图谱真伪难辨，须藉硕学名士方能定位藏玺之所。": "The ancient seal-script rubbing is impossible to authenticate alone; only a renowned scholar can pinpoint where the relic lies.",
+    "传国残玉玺就藏于重兵把守的禁地之内，抉择在此一举！": "The fractured Heirloom Seal lies hidden inside a heavily guarded precinct. Everything hinges on this choice!",
+    "剑气隐现炉火之间，名师在前，欲何以应之？": "Sword aura glimmers amid the forge fire with a grandmaster watching closely. How will you respond?",
+    "古剑悬于剑庐梁上，名宿静待来者以武印心。": "An ancient blade hangs from the sword lodge rafters while the veteran awaits a challenger to prove their heart in arms.",
+    "剑道圆满之时，洗髓古经真意已在胸中隐然呼应。": "At the summit of swordsmanship, the hidden intent of the Marrow-Cleansing Classic resonates within your breath.",
+    "风雪古亭之中，这位雄姿英发的人物正处于落魄危境。": "Inside a snow-swept roadside pavilion, a figure of rare bearing stands cornered in dire straits.",
+    "昔日亭前一面之缘，今日各自声名鹊起于九州，何以叙旧？": "Once strangers met by chance at a snowy pavilion, you now both command fame across the realm. How will you renew the bond?",
+    "昔日生死故人率部驰援而至，双雄合璧之势已成！": "Your old comrade-in-arms arrives at the head of reinforcements—together, the twin heroes are unstoppable!",
+    "宿敌狭路相逢于重镇之外，三千恩怨今日了断！": "Sworn rivals meet on a narrow road outside the fortress. Years of grievance end today!",
+    "漕帮快船横江阻航，盐茶商队进退两难。": "Canal Guild cutters blockade the waterway, leaving the salt-and-tea convoy stranded with nowhere to turn.",
+    "水路船工染瘴倒伏，幽谷奇医开出两桩求药之途。": "Boatmen collapse with river miasma, and the hermit physician of Medicine Valley offers two paths to secure the cure.",
+    "商帮、水寨与药谷代表齐聚商埠，欲定百年通航药贸之约。": "Envoys from the merchant guild, water stronghold, and Medicine Valley gather at the port to draft a century-long shipping and medicine compact.",
+    "公堂之上，地方大族代表垂手待命。": "Inside the magistracy hall, delegates of the local great clans stand silently awaiting your decree.",
+    "米价日涨，府衙前饥民渐聚，如何决断？": "Grain prices climb daily as starving townsfolk gather outside the yamen gates. What is your ruling?",
+    "军仓余粮有限，前线征伐与城内流民孰轻孰重？": "Granary reserves are nearly spent—will you prioritize frontline rations or the refugees inside the walls?",
+    "盐场灶户停煎，商船滞泊港外，当如何措置？": "Salt-pan workers have downed tools and merchant vessels lie stalled outside the harbor. How will you handle it?",
+    "招安使节手捧敕书银印，山寨众头领目光齐聚。": "The imperial envoy holds forth the amnesty edict and silver seal as every stronghold captain watches intently.",
+    "义军啸聚关外，招安抑或进剿？": "Insurgents have rallied beyond the pass. Offer imperial amnesty or march out to crush them?",
+    "朝廷使者捧玉帛相邀，欲聘阁下为供奉客卿。": "A court emissary arrives bearing jade and silk, inviting you to serve as an Honored Retainer.",
+    "户部官员开出红顶虚衔与盐茶采买文牒价码，是否纳银捐官？": "Treasury officials name their silver price for a titular rank and salt-tea procurement writs. Will you buy the patent?",
+    "夜色中货车十余辆停于关门前，守军刀戟映火。": "Under cover of night, a dozen cargo wagons halt before the pass gate as guards' halberds glint in torchlight.",
+    "评定大堂文武相争不下，全凭阁下一言定夺。": "Civil officials and generals clash fiercely in the council hall; your word alone will decide the course.",
+    "对方虽居别阵而心怀顾虑，正宜把握时机游说。": "Though serving another banner, they harbor doubts—now is the moment to press your persuasion.",
+    "各地盐茶丝锦市价悬殊，然沿途山道亦颇多响马窥伺。": "Salt, tea, and silk prices swing wildly across regions, yet mountain bandits watch every caravan road.",
+    "酒客四散避让，大堂之中留出空地。": "Tavern patrons scatter back against the walls, clearing a circle in the center of the hall.",
+    "密林杀气骤起，如何应对？": "Sudden killing intent erupts from the dense woods. How do you react?",
+    "三更梆子敲过，墙外松影微动。": "The third-watch clapper fades, and pine shadows stir beyond the courtyard wall.",
+    "宗师负手立于试剑坪上，欲观阁下筋骨悟性。": "The grandmaster stands with hands clasped behind his back on the sword terrace, ready to test your mettle and insight.",
+    "六派弟子环列擂台，钟鸣三响，大比即启。": "Disciples of the Six Sects ring the arena; three strikes of the bronze bell open the grand tournament.",
+    "客栈灯火摇曳，桌案横陈，一触即发。": "Lantern light flickers across upturned tables in the inn—steel is a breath away from being drawn.",
+    "林间箭雨已至，密使身系机要文书，岂容有失？": "Arrows rain through the trees—the courier carries vital dispatches that cannot be lost!",
+    "深院重门灯火微暗，正是夜行奇袭之机。": "Dim lanterns glow behind the manor's inner gates—the ideal hour for a midnight raid.",
+    "云雾翻涌绝壁之下，半步之差便是万丈深渊。": "Clouds churn beneath the sheer cliff; half a step astray means a bottomless drop.",
+    "宿敌寻仇而至，刀锋已指眉心，战或和？": "Your sworn foe arrives for vengeance, blade leveled at your brow. Fight or parley?",
+    "铁窗寒夜之中，白发前辈指尖透出一缕惊人内劲。": "In the cold prison night, a subtle thread of astonishing inner force radiates from the white-haired elder's fingertips.",
+    "故人千里相寻，只为报昔年一饭救命之德。": "An old acquaintance has traveled a thousand leagues to repay the life-saving kindness of a single meal long ago."
+  },
+  "eventStakes": {
+    "九州盟约": "Nine Provinces Compact",
+    "玉玺真伪": "Authenticity of the Jade Seal",
+    "双雄盟约": "Twin Heroes Pact",
+    "漕运航道": "Canal Shipping Lanes",
+    "清丈隐田": "Hidden Land Audit",
+    "军粮与民食": "Army Rations vs. Relief",
+    "盐铁榷酤": "Salt & Iron Monopoly",
+    "招安官爵": "Amnesty Rank & Title",
+    "招降义军": "Insurgent Surrender",
+    "客卿俸禄与礼遇": "Retainer Stipend & Honors",
+    "皇商专营文牒": "Imperial Patent Writs",
+    "关津验牒通商": "Pass Permits & Trade",
+    "评定方略折中": "Council Strategy Compromise",
+    "弃暗投明": "Defection to the Cause",
+    "化解宿仇": "Settling an Old Feud"
+  },
+  "memoryDetails": {
+    "太湖剑庐授艺十年": "Ten years of sword tutelage at Lake Tai Sword Lodge",
+    "寄望承继太湖衣钵": "Entrusted with hopes of inheriting Lake Tai's mantle",
+    "屡遭克扣襄阳军饷": "Repeatedly had Xiangyang garrison pay withheld",
+    "昔年军变部曲尽殁": "Lost an entire retainer unit in a past mutiny",
+    "潼关外遭慕容骑兵伏击断臂": "Lost an arm in a Murong cavalry ambush outside Tong Pass",
+    "昔年受教于嵩阳书院": "Once studied under the scholars of Songyang Academy",
+    "太湖夜战曾得剑尊相救": "Saved by the Sword Sovereign during the Lake Tai night skirmish",
+    "洛都酒肆赠酿结义": "Swore brotherhood over fine wine in a Luodu tavern",
+    "朔北暴雪夜曾相携突围": "Fought side by side to break out on a blizzard night in Shuobei",
+    "江东开府盐税相助": "Aided with salt tax revenues during Jiangdong's founding",
+    "泰岳长老昔年遭暗影阁伏杀": "A Mount Tai elder was once ambushed and slain by Shadow Pavilion",
+    "三峡商路互济药材": "Shared medicinal supplies along the Three Gorges trade route"
+  },
+  "narrative": {
+    "epic.crack_opening.line1": "In the {season} of Great Yin Year {year}, storm and thunder broke over {location}. Standing atop a high pavilion gazing across the rivers and mountains of the Nine Provinces, {speaker} let out a long sigh: \"The pillars of Heaven are cracking; the regional lords nurse secret ambitions, and even the Jianghu cannot remain untouched.\"",
+    "epic.crack_opening.line2": "At court, ruthless ministers usurp the throne; along the northern passes, iron cavalry press at the gates; merchant guilds span the salt roads while shadows stir in the greenwoods. Seizing the tide of chaos, will a true hero claim one path to order the realm, or roam free in debt and vengeance?",
+    "epic.choice.court_oath": "Swear fealty to the court, drilling armies to steady the realm",
+    "epic.choice.jianghu_roam": "Walk the Jianghu with blade in hand, seeking grandmasters and secret manuals",
+    "epic.choice.merchant_path": "Trade across the Nine Provinces, amassing rare goods to shape the grand board",
+    "epic.rumor.crack_opening": "[Realm Gazette · Year {year}, Month {month}] Word spreads that storms gather over {location}, drawing heroes from every quarter as the curtain rises on a fractured age.",
+    "epic.winter_ice.line1": "Deep winter descends as northern gales and blinding snow sweep the plains. For a thousand li, the great northern river has frozen solid, harder than forged iron.",
+    "epic.winter_ice.line2": "{speaker} stroked a sword hilt and smiled: \"Now that the Ancient Yellow River Crossing is locked in ice, light cavalry can ride straight across the frozen water, bypassing the passes to strike the enemy's rear!\"",
+    "epic.rumor.winter_ice": "[Realm Gazette · Year {year}, Month {month}] Bitter cold has frozen the northern rivers; cavalry may now cross the ice at the Ancient Yellow River Crossing and Northern Fords, putting every frontier garrison on high alert.",
+    "epic.manual_rumor.line1": "Whispered tales fill the Jianghu teahouses: strange nocturnal glows have been sighted around {location}, rumored to mark lost fragments of an ancient peerless manual.",
+    "epic.manual_rumor.choice.seek": "Venture forth in person to trace the secret manual",
+    "epic.manual_rumor.choice.ignore": "Mere idle rumor; stay focused on pressing affairs",
+    "epic.manual_rumor.won": "Cutting through brambles and driving off lurking opportunists, {speaker} uncovered an ancient stone coffer beside a weathered stele containing lost sword-verse fragments—making a great leap in martial mastery!",
+    "epic.manual_rumor.lost": "Rivals had already laid their watch. After several fierce exchanges, {speaker} was forced to withdraw, yet the hard-fought clash sharpened hard-won Jianghu experience.",
+    "jianghu.tavern_challenge.line1": "Inside the upper gallery of a tavern in {location}, wine fumes hung thick. {speaker} swept a lightning gaze across the tables, then rose with a hand on the saber: \"I have long heard of your martial prowess. Why not clear these hall tables and test three exchanges right here?\"",
+    "jianghu.tavern_challenge.choice.accept": "Accept gladly and forge fellowship through blades",
+    "jianghu.tavern_challenge.choice.toast": "Raise a cup in salute and turn steel into amity",
+    "jianghu.tavern_challenge.win": "Victory was settled within a few brisk exchanges! Sheathing steel and cupping hands, {speaker} declared: \"Your sword-intent is profound. Today's match has taught me much—I shall repay this favor in full one day.\"",
+    "jianghu.tavern_challenge.lose": "Besting you by a hair's breadth, {speaker} did not press the advantage, instead presenting golden-wound salve and urging you to mend well.",
+    "jianghu.escort_ambush.line1": "Along the rugged mountain road near {location}, a shrill whistle pierced the woods! {speaker} stepped forth at the head of highwaymen blocking the pass: \"This road is under our watch—leave your coin and cargo if you wish to pass!\"",
+    "jianghu.escort_ambush.choice.fight": "Draw steel to defend the escort and cut through the ambush",
+    "jianghu.escort_ambush.choice.bribe": "Part with silver to buy safe passage and avoid bloodshed",
+    "jianghu.escort_ambush.win": "After a fierce struggle, the highwaymen were scattered in defeat. The caravan and escort wagons passed unscathed, carrying your renown far across the Nine Provinces.",
+    "jianghu.escort_ambush.lose": "Outnumbered and wounded in the melee, your travel silver spilled across the forest floor as you barely escaped with your life.",
+    "jianghu.night_raid.line1": "Deep into the quiet night watch, lanterns dimmed one by one across the manor in {location}. The outer watch around {speaker}'s estate had grown lax—a rare chance to slip inside and probe its secrets.",
+    "jianghu.night_raid.choice.infiltrate": "Don nightwear and vault the eaves into the manor",
+    "jianghu.night_raid.choice.abort": "The grounds remain perilous; call off the raid for now",
+    "jianghu.night_raid.win": "The night raid succeeded cleanly. Secret letters from hidden informants fell straight into your hands, and you vanished into the dark without waking the city.",
+    "jianghu.night_raid.lose": "A brushed bronze alarm bell rang out through the courtyard, forcing you to fight your way out under heavy pursuit.",
+    "jianghu.rumor.duel_fame": "[Realm Gazette · Year {year}, Month {month}] Talk of a spirited duel rings out from {location}, where a wandering hero crossed blades with {actor} in a clash that captivated the realm.",
+    "gov.hidden_fields.line1": "{speaker} laid the land registers of {location} upon the desk and reported in a low voice: \"Powerful clans conceal vast tracts of fertile farmland. A strict cadastral survey would lift annual grain taxes by three-tenths, yet it risks provoking the gentry to unrest.\"",
+    "gov.hidden_fields.choice.measure": "Enforce an iron-handed land survey to fill treasury and granary",
+    "gov.hidden_fields.choice.compromise": "Summon the gentry for gentle solicitation to preserve civic order",
+    "gov.hidden_fields.choice.debate": "Take the hall and debate the scholars, shaming them into yielding by righteous principle",
+    "gov.hidden_fields.debate_win": "With silver-tongued eloquence, {speaker} overwhelmed the great clans with the righteousness of the realm's survival; the land survey passed smoothly without unsettling the populace!",
+    "gov.hidden_fields.debate_lose": "The entrenched clans dodged and stonewalled at every turn, forcing the land survey to be shelved for another day.",
+    "gov.autumn_harvest.line1": "Crisp autumn winds rolled across a thousand acres of golden rice around {location}. Officials reported overflowing granaries, even as warlords across the realm grew louder in their calls to arms.",
+    "gov.rumor.harvest": "[Realm Gazette · Year {year}, Month {month}] Autumn ripens across the Nine Provinces; the granaries of {location} brim with grain, steadying rice prices even as blades stir in the shadows.",
+    "gov.spring_drought.line1": "Spring plowing had scarcely begun when severe drought parched the fields around {location}. Grain prices surged overnight, and displaced peasants swelled the country roads.",
+    "gov.spring_drought.choice.relief": "Open the granaries to steady rice prices (costs 300 silver, greatly boosts order)",
+    "gov.spring_drought.choice.levy": "Press tax levies relentlessly for war funds (gains 500 silver, sparks bitter unrest)",
+    "gov.rumor.famine": "[Realm Gazette · Year {year}, Month {month}] Spring drought drives rice prices sky-high in {location}; hardship spreads and refugees scatter in every direction.",
+    "endgame.court_unify.line1": "Over twenty great strongholds across the Nine Provinces have returned to imperial rule, and fresh banners fly above Luodu Imperial City! War ceases across the four seas as {speaker} settles the Central Plains to the acclamation of all under Heaven.",
+    "endgame.sect_supreme.line1": "Atop the summit of Mount Taiyue, the heroes of the realm bow as one. The six great sects acclaim {speaker} as Supreme of the Martial World, sheathing the sword to quiet a century of Jianghu storms.",
+    "endgame.merchant_hegemon.line1": "From Denglai Sea Port to the Three Gorges of Western Shu, the lifeblood of salt, tea, and silk across the Nine Provinces rests in {speaker}'s hands—balancing warlords through commerce like a living Master Tao Zhu!",
+    "endgame.outlaw_ascend.line1": "The righteous banners of Funiu, the shadows of Misty Rain, and defiant heroes across the Nine Provinces rise together. The corrupt court collapses as {speaker} leads the greenwoods to forge a new order.",
+    "endgame.rumor.crowned": "[Realm Gazette · Year {year}, Month {month}] The grand destiny of the realm is sealed! Proclamations fly across the Nine Provinces hailing peace as a new era dawns.",
+    "talk.greeting.friendly": "{speaker} cupped hands with a warm smile: \"Have you kept well since we last parted, {listener}? Since we have a moment of leisure today, let us share a cup and speak of the Nine Provinces.\"",
+    "talk.greeting.neutral": "{speaker} looked up with a polite nod and slight salute: \"Ah, it is {listener}. Pray tell, what business brings you to {location}?\"",
+    "talk.greeting.hostile": "{speaker} let out a cold sneer, hand resting on sword hilt: \"Hmph! So {listener} still dares set foot in {location}. Do not blame me if old courtesies are forgotten.\"",
+    "gift.thank_you": "Receiving the generous gift, {speaker}'s brow eased into a smile: \"Such kindness from {listener} leaves me unable to refuse. I shall engrave this favor upon my heart!\"",
+    "rumor.war_declared": "[Realm Gazette · Year {year}, Month {month}] War drums shake the heavens! {org} has mobilized for campaign against rival holdings, lighting signal beacons around {location}.",
+    "rumor.caravan_arrived": "[Realm Gazette · Year {year}, Month {month}] Camel bells announce a merchant caravan reaching {location}; rare goods, salt, and tea flow briskly through bustling markets.",
+    "rumor.sect_tournament": "[Realm Gazette · Year {year}, Month {month}] A grand sect tournament unfolds at {location}, where young sword prodigies shine brighter than ever across the Jianghu.",
+    "rumor.grudge_clash": "[Realm Gazette · Year {year}, Month {month}] Word comes that {actor} crossed paths with a sworn foe in {location}; blades showed no mercy, deepening their blood feud.",
+    "council.opening": "The Monthly Council convenes in the main hall of {location}, gathering {org} from top to bottom to receive military, civic, commercial, and martial commissions.",
+    "debate.opening": "As the hall debate opens, {speaker} wears a solemn expression, bracing every wit against {listener}'s cutting rhetoric.",
+    "duel.opening": "Both fighters declare their lineage as killing intent locks in the narrow space between them—ready to erupt at a breath!",
+    "battle.opening": "Three rolls of war drums thunder beneath whipping dark banners as two armies draw battle lines across the fields of {location}!",
+    "biography.footer": "All these deeds are inscribed within the Grand Archives of the Nine Provinces to instruct generations to come.",
+    "mem.mentored_by_master": "Revered Master ({detail})",
+    "mem.proud_disciple": "Prized Disciple ({detail})",
+    "mem.court_grudge": "Court Obstruction ({detail})",
+    "mem.blood_feud": "Blood Feud ({detail})",
+    "mem.broken_arm_feud": "Grudge of the Severed Arm ({detail})",
+    "mem.scholar_mentor": "Scholarly Patronage ({detail})",
+    "mem.old_rescue": "Life-Saving Debt ({detail})",
+    "mem.tavern_toast": "Tavern Sworn Bond ({detail})",
+    "mem.frontier_aid": "Comrades in Adversity ({detail})",
+    "mem.merchant_patronage": "Merchant-Court Pact ({detail})",
+    "mem.sect_vendetta": "Sect-Slaughter Vendetta ({detail})",
+    "mem.elixir_trade": "Elixir Exchange ({detail})",
+    "mem.salt_monopoly_feud": "Salt & Iron Monopoly Grudge ({detail})",
+    "mem.salt_tax_accord": "Salt-Tea Charter Accord ({detail})",
+    "mem.amnesty_commission": "Amnesty & Enfeoffment Sponsor ({detail})",
+    "mem.court_retainer": "Honored Retainer Patronage ({detail})",
+    "mem.rhetoric_accord": "Kindred Spirits in Debate ({detail})",
+    "mem.rhetoric_rupture": "Bitter Rift of Words ({detail})",
+    "council.court_dispatch": "At the Monthly Council in the main hall of {location}, advisors and generals of {org} assemble to decide military, civic, agricultural, and trade directives for the month.",
+    "council.sect_dispatch": "Bells and stone chimes resound through the mountain gate of {location} as elders and true disciples of {org} gather to take up sword trials, escorts, and secret quests.",
+    "council.merchant_dispatch": "Abacuses clatter in unison inside the guildhall of {location} as factors and stewards of {org} divide trade routes across the Nine Provinces and tally salt, tea, and rare wares.",
+    "council.outlaw_dispatch": "Torches blaze bright in the Oath Hall of {location} as chieftains and branch leaders of {org} plot grain raids, ambushes, and covert schemes.",
+    "council.policy_delegated": "{speaker} issued a command tally at {location}, instructing the offices of {org} to execute the standing policy on their own initiative.",
+    "debate.scout_success": "{speaker} sent hidden agents to scour taverns and teahouses, successfully uncovering {listener}'s deepest vulnerability and secret preoccupation.",
+    "debate.card_favor": "Lifting a cup to reminisce over bygone days, {speaker} appealed to old sentiment; {listener}'s expression visibly softened.",
+    "debate.card_bribe": "{speaker} slipped lucrative trade deeds and silver ledgers from a wide sleeve; {listener}'s gaze lingered, plainly tempted.",
+    "debate.card_intimidate": "{speaker} slapped the table with stern resolve, laying bare the stark stakes and looming blades; {listener} was visibly shaken.",
+    "debate.card_righteous": "{speaker} invoked the grand principles of the classics and the will of the people in ringing tones, leaving {listener} momentarily speechless.",
+    "debate.outcome_win": "When three rounds of verbal swordplay concluded, {speaker}'s incisive arguments struck to the marrow; {listener} yielded at last and cupped hands in admiration!",
+    "debate.outcome_lose": "Through every thrust and parry of words, the wily {listener} remained unmoved, forcing {speaker} to break off the debate and withdraw.",
+    "caravan.profit_dispatch": "Camel bells carried {speaker}'s caravan all the way to {location}; exploiting the price gulf between provinces, they sold rare cargo and returned flush with silver.",
+    "caravan.raid_intercept": "Midway along the mountain road of {location}, whistling arrows tore from the treetops—{speaker}'s caravan had walked into a greenwood ambush!",
+    "caravan.raid_repelled": "Unshaken in crisis, {speaker} rallied the escort guards to drive off the highwaymen, keeping wagons and silver intact.",
+    "caravan.raid_lost": "Hopelessly outnumbered, the escort line buckled; {speaker}'s crates lay strewn along the roadside at a heavy loss.",
+    "cross_track.gongfeng_keqing": "Courted with rich gifts by {org}, {speaker} accepted appointment as an Honored Court Retainer—keeping full Jianghu standing while enjoying official stipend and free passage.",
+    "cross_track.juanguan_huangshang": "Contributing silver to purchase the honorary rank of Imperial Patent Merchant, {speaker} received {org}'s salt-and-tea monopoly patent, moving freely between court and commerce.",
+    "cross_track.zhaoan": "{speaker} led the stronghold to accept Imperial Amnesty & Enfeoffment under {org}, reorganizing mountain fighters into an elite regular force to the awe of the Nine Provinces.",
+    "cross_track.qiguan_guiyin": "Hanging up official cap and seal, {speaker} renounced courtly honors to enter the famed mountains of {org} for martial cultivation—a tale celebrated across the Jianghu.",
+    "cross_track.luocao_ruying": "Flicking sleeves in defiance of the court, {speaker} vanished into the shadow greenwoods of {org}, determined to reshape the age by other means.",
+    "gov.granary_war.line1": "Standing hand-on-hilt before the sand table, {speaker} spoke grimly: \"Starving refugees throng {location}, yet war clouds tighten at the front. Shall we open this official grain for relief, or seal the granaries for war? Decide swiftly!\"",
+    "gov.granary_war.choice.relief": "Open the granaries to soothe the refugees (costs 800 grain, greatly boosts order and population)",
+    "gov.granary_war.choice.hoard": "Seal the granaries to stockpile for war (gains 900 grain, risks fierce popular resentment)",
+    "gov.granary_war.choice.debate": "Debate the generals to balance army rations with civilian relief",
+    "gov.granary_war.debate_win": "{speaker} argued clearly that when the lips perish, the teeth grow cold, winning over the commanders to release garrison surplus and ease {location}'s famine—leaving both army and people secure!",
+    "gov.granary_war.debate_lose": "The generals clung stubbornly to the front's urgent need; the meeting broke up in acrimony as fear deepened among the city's refugees.",
+    "gov.rumor.granary_relief": "[Realm Gazette · Year {year}, Month {month}] {location} threw open its granaries to relieve the starving; the people praise benevolent rule as scattered families return.",
+    "gov.rumor.granary_war": "[Realm Gazette · Year {year}, Month {month}] Rumors say {location} has sealed its granaries and sharpened its spears; rice prices spike as the smoke of war draws near.",
+    "gov.salt_iron.line1": "{speaker} bowed inside the yamen of {location}: \"If the court forces a state monopoly on salt and iron, north-south trade will wither. Better to charter the merchant guilds as tax farmers to enrich both state and commerce—I beg Your Lordship to weigh this carefully!\"",
+    "gov.salt_iron.choice.monopoly": "Enforce a strict state salt-and-iron monopoly (gains 1,200 treasury silver, alienates merchant guilds)",
+    "gov.salt_iron.choice.charter": "Grant merchant guilds a tax-farmed charter for a two-tenths share (steadies prosperity, wins guild favor)",
+    "gov.salt_iron.choice.debate": "Ascend the hall to debate the merchant magnates and forge a new excise compact",
+    "gov.salt_iron.debate_win": "{speaker} dissected the excise margins with razor clarity, winning the guilds' willing assent—securing {location}'s treasury revenue without choking trade!",
+    "gov.salt_iron.debate_lose": "The merchant guilds closed ranks in a market strike against the levy; sails vanished from the wharves and treasury taxes plunged.",
+    "gov.rumor.salt_monopoly": "[Realm Gazette · Year {year}, Month {month}] {location} decrees a strict state monopoly on salt and iron; great merchants shutter their shops as clandestine salt routes flourish.",
+    "gov.outlaw_amnesty.envoy_line": "Holding an imperial edict high before the mountain stronghold, {speaker} declared in ringing tones: \"{org} thirsts for true talent. Accept amnesty and enfeoffment, and every past offense shall be wiped clean as we earn lasting glory in the chronicles!\"",
+    "gov.outlaw_amnesty.choice.accept": "Accept amnesty and enfeoffment, reorganizing as regular troops for the court",
+    "gov.outlaw_amnesty.choice.debate": "Argue firmly with the imperial envoy to bargain for higher rank and richer rewards",
+    "gov.outlaw_amnesty.choice.refuse": "Free spirits of the hills bow to no leash—drive out the amnesty envoy",
+    "gov.outlaw_amnesty.debate_win": "{speaker}'s sharp rhetoric overwhelmed the court envoy, winning not only a higher official rank but also six hundred taels of silver in army pay!",
+    "gov.outlaw_amnesty.debate_lose": "Stung into fury, the envoy flicked wide sleeves and departed, leaving amnesty talks dead in the water.",
+    "gov.outlaw_amnesty.chief_line": "Standing before the stockade gate with saber laid athwart, {speaker} laughed coldly: \"Officials drove honest folk into the hills time and again, and now they send envoys crying peace? Is this not another treacherous banquet?\"",
+    "gov.outlaw_amnesty.choice.pacify_debate": "Enter the stronghold to debate the insurgent chief and win surrender through righteous appeal",
+    "gov.outlaw_amnesty.choice.suppress": "If they refuse submission, draw steel and capture their leader in combat",
+    "gov.outlaw_amnesty.pacify_win": "Hearing those words, {speaker} cast down the saber with a long sigh: \"Having met a kindred lord such as you, I will lead my followers to submit!\"",
+    "gov.outlaw_amnesty.pacify_lose": "{speaker} roared with laughter in defiance and ordered every watchtower ready to fight to the death.",
+    "gov.rumor.outlaw_amnesty": "[Realm Gazette · Year {year}, Month {month}] Greenwood chieftain {actor} has accepted Imperial Amnesty & Enfeoffment under {org}, shifting the balance between court and Jianghu!",
+    "gov.rumor.outlaw_pacified": "[Realm Gazette · Year {year}, Month {month}] Moved by righteous persuasion, {actor} has submitted to official forces, ending bandit raids around {location}.",
+    "gov.court_retainer.line1": "With utmost courtesy, {speaker} presented jade and silk credentials on behalf of {org}: \"Long have we admired your peerless martial skill. We seek to engage you as an Honored Court Retainer—leaving your sect allegiance intact while granting official stipend and privilege. What say you?\"",
+    "gov.court_retainer.choice.accept": "Accept appointment as Honored Court Retainer, bridging court and Jianghu",
+    "gov.court_retainer.choice.debate": "Negotiate with the envoy for a richer retainer stipend and brocade robes",
+    "gov.court_retainer.choice.decline": "A free spirit of hills and wilds covets no courtly splendor—decline politely",
+    "gov.court_retainer.debate_win": "Neither servile nor haughty, {speaker} settled the dignity of a guest retainer with the envoy—securing a generous annual stipend and a cloud-brocade ceremonial robe!",
+    "gov.court_retainer.debate_lose": "Hiding behind court precedent, the envoy stalled until the retainer offer fell through.",
+    "gov.rumor.court_retainer": "[Realm Gazette · Year {year}, Month {month}] Martial luminary {actor} has been courted by {org} as an Honored Court Retainer, sparking admiration at court and in the wilds alike.",
+    "gov.donate_office.line1": "{speaker} smiled gently, stroking a beard: \"Military costs press heavily upon {org}. Should you contribute silver for the honorary title of Imperial Patent Merchant, our gold salt-and-tea procurement tally will be issued at once—letting you roam freely through officialdom and trade.\"",
+    "gov.donate_office.choice.donate": "Contribute 600 taels of silver for the red-button Imperial Patent Merchant charter",
+    "gov.donate_office.choice.debate": "Use silver-tongued persuasion to beat down the fee and secure the patent shrewdly",
+    "gov.donate_office.choice.decline": "A true merchant keeps an unbroken spine—refuse to buy hollow titles",
+    "gov.donate_office.debate_win": "Highlighting how merchant roads sustain military supply, {speaker} persuaded the Revenue Office to slash the contribution—claiming the Imperial Patent for a mere 250 taels!",
+    "gov.donate_office.debate_lose": "The Revenue Office insisted on every last tael of the full donation, and the bargain collapsed.",
+    "gov.rumor.donate_office": "[Realm Gazette · Year {year}, Month {month}] Wealthy merchant {actor} donated silver to aid military supplies and received {org}'s Imperial Patent gold tally, sending their commercial prestige soaring.",
+    "gov.checkpoint_smuggling.line1": "Hand on sword hilt, {speaker} barred the pass gate: \"Smuggled salt and illicit iron run rampant through {location}. These wagons reek of contraband—without clear warrant, every crate shall be seized for the treasury!\"",
+    "gov.checkpoint_smuggling.choice.seize": "Conduct a strict inspection and confiscate contraband crates (fills treasury, tightens border security)",
+    "gov.checkpoint_smuggling.choice.bribe": "Accept discreet tea-money to wave the search through (gains 480 silver, loosens checkpoint discipline)",
+    "gov.checkpoint_smuggling.choice.debate": "Cite statutory precedent to debate the pass commander and defend the caravan's transit",
+    "gov.checkpoint_smuggling.debate_win": "Citing old transport statutes and urgent frontier supply needs, {speaker} left the pass commander of {location} speechless—clearing the caravan and waiving its customs dues!",
+    "gov.checkpoint_smuggling.debate_lose": "Enraged, the pass commander barked orders for arrest; blades cleared scabbards, leaving no choice but to fight the caravan out!",
+    "gov.rumor.smuggling_seized": "[Realm Gazette · Year {year}, Month {month}] Checkpoints at {location} seized a massive cache of contraband salt and weapons, sending black-market prices reeling.",
+    "gov.council_clash.hawk_line": "{speaker} stepped forward to memorialize: \"Rival lords eye us like hungry tigers! We must empty the treasury to levy armored troops and fortify our passes if we are to stand undefeated!\"",
+    "gov.council_clash.civil_line": "{speaker} countered at once: \"Years of exactions have drained the people dry. Our urgent duty is to foster farming and refill the granaries—how can we exhaust the realm in endless war?\"",
+    "gov.council_clash.choice.military": "Adopt the military counsel: drill troops and fortify against external threats",
+    "gov.council_clash.choice.civil": "Adopt the civil counsel: lighten taxes, encourage farming, and let the people recover",
+    "gov.council_clash.choice.debate": "Debate both factions to forge a balanced policy serving sword and plow alike",
+    "gov.council_clash.debate_win": "Point by point, {speaker} wove military farming and troop drills into one unified plan, winning wholehearted acclaim from civil and martial ranks alike!",
+    "gov.council_clash.debate_lose": "The quarrel between hawks and scholars only grew sharper; the council adjourned in deadlock, stalling local edicts.",
+    "gov.rumor.council_policy": "[Realm Gazette · Year {year}, Month {month}] The Monthly Council at {location} has promulgated new decrees, breathing fresh vigor into garrison and populace alike.",
+    "gov.rhetoric_defection.line1": "Seated alone beside a single lamp, {speaker} greeted the midnight visitor with a quiet laugh: \"Each of us serves a different master. Pray tell, what words do you bring tonight to sway my heart?\"",
+    "gov.rhetoric_defection.choice.debate": "Unleash the full art of persuasion to pierce their defenses and win their defection",
+    "gov.rhetoric_defection.choice.gift": "Leave a fine gift to cultivate goodwill without forcing their hand",
+    "gov.rhetoric_defection.win": "{speaker} clapped hands with a long sigh: \"One night's counsel with you surpasses ten years of study! From this day forth, I pledge my loyal service to your cause.\"",
+    "gov.rhetoric_defection.lose": "With an icy expression, {speaker} gestured toward the door: \"Those whose paths diverge cannot take counsel together. Please leave!\"",
+    "gov.rumor.defection_accord": "[Realm Gazette · Year {year}, Month {month}] Rumor has it {actor} held a secret all-night parley with a noted strategist, sparking whispers of a looming change of allegiance.",
+    "gov.caravan_venture.line1": "Unrolling a map of the Nine Provinces, {speaker} tapped a finger firmly: \"Rare goods are scarce in {location} and prices have doubled. Dispatch a major caravan at forced march, and extraordinary profits are ours!\"",
+    "gov.caravan_venture.choice.dispatch": "Organize a distant trading caravan (dispatches caravan for steady profit)",
+    "gov.caravan_venture.choice.escort": "Personally lead elite guards to run the passes and face highway bandits",
+    "gov.caravan_venture.escort_win": "Charging at the vanguard, {speaker} scattered the ambushers; the caravan reached {location} safely and cleared its rare wares for a handsome 750 taels!",
+    "gov.caravan_venture.escort_lose": "Highway raiders struck along the mountain road; 220 taels in goods were lost, though the crew escaped alive.",
+    "gov.rumor.caravan_profit": "[Realm Gazette · Year {year}, Month {month}] {actor}'s caravan rolled into {location}, easing shortages of rare wares and swelling local market taxes.",
+    "gov.rumor.caravan_raided": "[Realm Gazette · Year {year}, Month {month}] Repeated escort raids along the trade roads to {location} have merchants bidding high silver for seasoned guards.",
+    "mem.sect_apprentice": "Apprenticeship on the Sacred Peak ({detail})",
+    "mem.inn_brawl_bond": "Back-to-Back in the Inn Brawl ({detail})",
+    "mem.vip_escort_saved": "Saved on the Thousand-Li Escort ({detail})",
+    "mem.manor_raid_feud": "Grudge of the Manor Night Raid ({detail})",
+    "mem.vendetta_forgiven": "Blades Sheathed in Reconciliation ({detail})",
+    "mem.jail_legacy_master": "Prison Transmission of Secret Arts ({detail})",
+    "mem.jail_breakout_ally": "Prison-Break Blood Bond ({detail})",
+    "duel.intro_brawl": "Killing intent flares across the hall in {location}! Glancing over tables and pillars, {speaker} and {listener} draw steel to face each other!",
+    "duel.intro_escort": "Ambushers erupt from the mountain woods on all sides! Shielding the vital charge, {speaker} steps forward to meet {listener}'s blocking blade!",
+    "duel.intro_night_raid": "Under a moonless third watch, {speaker} slips into the deep courtyard of {location}—only for a patrol's bronze bell to chime softly as steel clashes at once with {listener}!",
+    "duel.stance_pojun_win": "{speaker} unleashes the ferocious Breaker stance, crushing {listener}'s Serpent footwork and shattering their protective Qi!",
+    "duel.stance_lingshe_win": "{speaker} glides past the strike with elusive Serpent steps, countering {listener}'s heavy Tortoise guard as Qi surges through the sleeves!",
+    "duel.stance_xuanwu_win": "{speaker} anchors into the unyielding Tortoise stance, deflecting the heavy blow and driving back {listener}'s Breaker onslaught with its own force!",
+    "duel.prop_table_flip": "{speaker} kicks a heavy timber table upright, blocking flying hidden weapons and shoving the foe back!",
+    "duel.prop_pillar_collapse": "With a thunderous crack, a load-bearing pillar shatters under inner force, burying a wide swath in falling stone and choking dust!",
+    "duel.prop_brazier_ignite": "The bronze coal brazier crashes over in a shower of sparks, sealing the surrounding tiles in roaring flame!",
+    "duel.prop_cliff_fall": "A sharp cry echoes down the sheer abyss—victory is decided in an instant!",
+    "duel.fate_spare": "Sheathing the blade with point-to-stop restraint, {speaker} helps {listener} to their feet: \"Your martial skill commands respect. May we meet again in the Jianghu!\"",
+    "duel.fate_cripple": "With a chilling sweep of the blade, {speaker} shatters {listener}'s weapon and severs their meridians: \"Keep your life—and never raise steel in folly again!\"",
+    "duel.fate_execute": "With one ruthless stroke, {speaker} ends {listener}'s life and claims their prized gear—yet kin and sect-mates will surely come seeking blood!",
+    "defeat.scarred": "Though {speaker} escaped defeat at {listener}'s hands, a stark blade-scar remains etched across the cheek—a grim reminder of this humiliation.",
+    "defeat.broken_arm_pivot": "With the right arm shattered in bitter defeat, {speaker} forged the 'One-Armed Dying Sun Art' single-handedly from sheer desperation—deadlier than ever before!",
+    "defeat.captured_jailbreak": "Overwhelmed and thrown into a dark gaol, {speaker} received secret guidance from a strange fellow prisoner and picked the locks by night to break free!",
+    "defeat.exiled": "With all lost, {speaker} was stripped of rank and driven into exile beyond {location}, living under a false name while awaiting a return to power.",
+    "inheritance.opening": "Heaven's wheel turns without cease. {speaker}'s heroic spirit has passed on, leaving behind secret manuals, relics, and lifelong bonds awaiting a worthy heir.",
+    "inheritance.sworn_sibling": "Weeping beside the coffin, {listener} took up {speaker}'s personal blade and final vow: \"Your unfinished ambitions and blood feuds are mine to carry forward!\"",
+    "inheritance.heir": "Kneeling in solemn oath, the heir {listener} received {speaker}'s family seal and secret manuals, vowing to restore the house's renown.",
+    "inheritance.disciple": "True disciple {listener} took up {speaker}'s mantle and flame, re-entering the Jianghu of the Nine Provinces with master's arts and web of debts in hand.",
+    "memory.gratitude_stand_down": "As the two armies met, {speaker} recognized former savior {listener} across the lines—and with a long sigh, ordered the troops to withdraw thirty li!",
+    "memory.gratitude_defect": "Mindful of {listener}'s past kindness and patronage, {speaker} astounded the field by turning banners mid-battle to fight at their side!",
+    "memory.vendetta_recognized": "Old foes lock eyes in burning rage! Glaring fiercely at {listener}, {speaker} snarled: \"Today I collect the blood debt you owe!\"",
+    "jianghu.apprentice.line1": "Standing atop the stone steps of {location}, {speaker} sized up the visitor with a chuckle: \"Whoever wishes to enter {org} and study supreme martial arts must first withstand three of my moves!\"",
+    "jianghu.apprentice.choice.duel": "Draw sword to meet the grandmaster's three-move trial and seek the Way through steel",
+    "jianghu.apprentice.choice.humble": "Offer a disciple's bow and tuition gift in sincere humility",
+    "jianghu.apprentice.win": "{speaker} stroked a beard and laughed aloud: \"Splendid swordsmanship! Today I impart to you both the Violet Mist Inner Art and the Righteous Spirit Sword Formula!\"",
+    "jianghu.apprentice.lose": "Sheathing the blade with a nod, {speaker} remarked: \"Fine aptitude, though your fire is not yet tempered. Take this 'Iron Wall Deflection Stance' and drill it diligently.\"",
+    "jianghu.rumor.apprentice": "[Realm Gazette · Year {year}, Month {month}] Word spreads that martial luminary {actor} took an exceptional disciple at {location}, imparting the sect's foundational arts before an envious Jianghu.",
+    "jianghu.tournament.line1": "Cupping hands atop the arena stage of {location}, {speaker} called across the crowd: \"The Grand Sect Tournament comes but once every three years—who dares step up to test swords with me?\"",
+    "jianghu.tournament.choice.compete": "Ascend the stage to claim the crown against the heroes of the Nine Provinces",
+    "jianghu.tournament.choice.observe": "Watch from below to study every sect's sword-intent and spot hidden flaws",
+    "jianghu.tournament.win": "Wiping sweat from the blade, {speaker} bowed in genuine admiration: \"You have bested all comers to take the crown—this Nine Suns True Scripture Fragment rightfully belongs to a true hero!\"",
+    "jianghu.tournament.lose": "{speaker} nodded with a warm smile: \"An honorable defeat. Through this bout alone, your martial art has grown sharper.\"",
+    "jianghu.rumor.tournament": "[Realm Gazette · Year {year}, Month {month}] The Grand Sect Tournament at {location} has concluded; a rising champion defeated {actor} to seize the laurels, winning fame across the Nine Provinces.",
+    "jianghu.inn_brawl.line1": "Kicking over a long bench, {speaker} glared coldly across the taproom: \"I've claimed this entire inn today—anyone with sense drops their silver and clears out now!\"",
+    "jianghu.inn_brawl.choice.fight": "Side with Jianghu stalwarts, overturn tables, and fight through the inn hall",
+    "jianghu.inn_brawl.choice.evade": "Use pillar shadows and swirling dust for cover and vault clean through the window",
+    "jianghu.inn_brawl.win": "Righting a splintered table with a grin, {speaker} laughed: \"What a brawl! Your skill is top-notch—this 'Overturn the Table' trick was made for night scraps like ours!\"",
+    "jianghu.inn_brawl.lose": "Chaos engulfed the inn hall; a stray blade nicked your cheek in the crush, forcing you to crash through a window to escape.",
+    "jianghu.vip_escort.line1": "Pale with urgency, {speaker} whispered close: \"Hidden killers lie in wait along the old road ahead—I beg you, escort me safely out of this encirclement!\"",
+    "jianghu.vip_escort.choice.breakout": "Shield the secret envoy and cut straight through to the safe ferry",
+    "jianghu.vip_escort.choice.decoy": "Send decoys to draw off the pursuers and slip away along mountain trails",
+    "jianghu.vip_escort.win": "Catching breath at last, {speaker} bowed deeply: \"Had you not fought tooth and nail to shield me, my life would have ended in those woods. I shall never forget this debt!\"",
+    "jianghu.vip_escort.lose": "Ambushers surged like a tide; after a bloody fight you barely escaped alive, the escort mission shattered.",
+    "jianghu.rumor.vip_escort": "[Realm Gazette · Year {year}, Month {month}] A chivalrous warrior escorted {actor} across perilous roads through deadly ambushes, winning praise in every tavern and teahouse.",
+    "jianghu.manor_raid.line1": "Handing over dark nightwear and a manor floorplan, {speaker} murmured: \"Guards around the tiger tally inside {actor}'s estate are lax tonight. At the third watch, we can lift the secret right from their grasp!\"",
+    "jianghu.manor_raid.choice.raid": "Infiltrate the manor by night, cut down guards, and seize the tally",
+    "jianghu.manor_raid.choice.recon": "Copy the secret dispatches only and slip away without alerting the watch",
+    "jianghu.manor_raid.win": "One silent strike in the dark took it all—short-dagger spy arts and a shadow-tempered blade fell into your grasp while the entire city slept undisturbed!",
+    "jianghu.manor_raid.lose": "The prince's sworn guards snapped the trap shut; breaking free left your inner organs rattled after a brush with certain death.",
+    "jianghu.rumor.manor_raid": "[Realm Gazette · Year {year}, Month {month}] Last night black-clad intruders breached {actor}'s manor and stole secret dispatches, triggering a citywide curfew and manhunt.",
+    "jianghu.cliff_duel.line1": "Seated alone along the sheer cliffside plankway of {location}, {speaker} pointed a blade in challenge: \"Few ever dare set foot upon this thousand-ren precipice—come, cross swords with me!\"",
+    "jianghu.cliff_duel.choice.duel": "Stake life and death on the dizzying plankway to attain enlightenment on the brink",
+    "jianghu.cliff_duel.choice.meditate": "Study the cloud-sea carvings along the cliff face, memorizing ancient blade marks and footwork",
+    "jianghu.cliff_duel.win": "{speaker} stepped back with a booming laugh: \"To force me back upon this sheer cliff! Take this North Abyss Star-Siphon Art and Mountain-Shaking Palm Formula—they belong to the fated!\"",
+    "jianghu.cliff_duel.lose": "{speaker} halted the sword point an inch from your throat: \"I spare your life. Remember the opening in that 'Turning-Steed Meteor Thrust', and return next year!\"",
+    "jianghu.rumor.cliff_duel": "[Realm Gazette · Year {year}, Month {month}] Sword-Qi pierced the clouds last night along the sheer cliffs of {location}, where {actor} fought a peerless duel that shook the martial world.",
+    "jianghu.vendetta_ambush.line1": "Stepping out of the shadows with bloodshot eyes, {speaker} hissed: \"Not a single day have I forgotten that past disgrace and blood feud! Today you pay in blood!\"",
+    "jianghu.vendetta_ambush.choice.fight": "A grudge once forged cannot be fled—draw steel and settle the score",
+    "jianghu.vendetta_ambush.choice.parley": "Lay bare the hidden truth of the past and reason with them to end the blood feud",
+    "jianghu.vendetta_ambush.win": "You shattered your sworn enemy's ambush in battle, laying this Jianghu feud to rest for now by three feet of cold steel.",
+    "jianghu.vendetta_ambush.lose": "Sheathing the blade with a chill smirk, {speaker} sneered: \"Take this scar as interest—I shall come for your head another day!\"",
+    "jianghu.vendetta_ambush.parley_win": "Listening to the whole untold truth, {speaker} lowered the blade with a heavy sigh: \"So there was more behind it all along... From today, every grudge between us is wiped clean!\"",
+    "jianghu.vendetta_ambush.parley_lose": "{speaker} roared in fury: \"Save your honeyed lies!\"—and lunged forward with a fierce downward cleave.",
+    "jianghu.rumor.vendetta_resolved": "[Realm Gazette · Year {year}, Month {month}] Sworn enemy {actor} sprang a failed ambush on the old road, fanning rumors of a simmering Jianghu vendetta.",
+    "jianghu.jail_legacy.line1": "Seated cross-legged inside the dim stone prison, {speaker} saw your battered frame and clapped hands in delight: \"Without ruin, there is no rebirth! When the body is broken lies the truest hour to awaken an unrivaled secret art!\"",
+    "jianghu.jail_legacy.choice.learn": "Focus your spirit and accept instruction, forging a new sword path from ruin",
+    "jianghu.jail_legacy.choice.breakout": "Accept the elder's golden-needle healing and conspire to break out under cover of night",
+    "jianghu.rumor.jail_legacy": "[Realm Gazette · Year {year}, Month {month}] A wondrous tale leaks from the grand gaol: a prisoner received the Dying Sun secret art through the cell wall from the mysterious {actor} and burst free!",
+    "jianghu.gratitude_aid.line1": "Travel-stained from hard riding, {speaker} hurried up and bowed low: \"I have never forgotten your past life-saving kindness. Hearing of your hard road, I brought rare elixirs and secret formulas to aid you!\"",
+    "jianghu.gratitude_aid.choice.accept": "Honor old gratitude and accept the Medicine King's elixirs and secret moves",
+    "jianghu.gratitude_aid.choice.swear": "Share wine and swear an oath of blood kinship—through life and death together!",
+    "jianghu.rumor.sworn_aid": "[Realm Gazette · Year {year}, Month {month}] {actor} rode a thousand li to bring timely aid to an old benefactor, earning acclaim across the Jianghu for unwavering fidelity.",
+    "battle.ram_gate": "Heavy sword-and-shield infantry drive an iron-shod battering ram crashing into the gate of {location}; crossbars shudder and splinters fly!",
+    "battle.scale_ladder": "Halberdiers hoist siege ladders against the walls, storming the parapets through a hail of arrows and boulders!",
+    "battle.stealth_gate_open": "{speaker} leads a Jianghu Death Squad scaling the walls by night, silently severing the gate bar of {location} to swing the doors wide for the main army!",
+    "battle.forest_ambush": "Ambushers erupt from the dense woods as {speaker} strikes suddenly, throwing {listener}'s vanguard into utter disarray!",
+    "battle.wind_fire_spread": "Fierce northern gusts drive flames across the linked encampments; choking smoke blots out the sky as scorched troops scatter in panic!",
+    "battle.summer_rain_fizzle": "A torrential summer downpour drenches the field, snuffing out the fire attack before the blaze can take hold!",
+    "battle.river_ford_ambush": "Catching the enemy halfway across the water, {speaker} springs a mid-crossing strike as riverbank crossbows unleash a devastating volley!",
+    "battle.duel_cutin_win": "Riding out alone before the lines, {speaker} slays the enemy commander and fells their standard—sending the entire enemy host into instant collapse!",
+    "battle.duel_cutin_lose": "Besting our champion before the lines, the enemy leaves our commander wounded and retreating—dealing a heavy blow to army morale!",
+    "battle.advisor_predict": "Studying troop dispositions over the sand table, the military advisor declares: \"The balance of forces is clear—this battle is already decided and may be swiftly resolved.\"",
+    "biography.header": "[Grand Archives of the Nine Provinces · Final Biography] From Great Yin Year {year}, {speaker} weathered the storms of a fractured age; here their deeds are carved in stone.",
+    "biography.military_record": "Throughout life they commanded armies across bloody fields, storming mighty passes and spreading awe far beyond {location}.",
+    "biography.bonds_summary": "Across court and Jianghu, gratitude and vengeance intertwined—a meal repaid tenfold, a blood feud pursued to the end—all preserved herein.",
+    "endgame.court": "Great Yin restores order under Heaven as more than twenty major strongholds return to imperial rule! Through iron resolve and benevolent governance, {speaker} settles the Central Plains and ushers in an era of enduring peace.",
+    "endgame.sect": "Atop the crest of Mount Taiyue, heroes of every school salute as one. The six great sects crown {speaker} as Supreme of the Martial World and Blade of Peace, quieting a century of Jianghu strife.",
+    "endgame.merchant": "From Denglai Sea Port to the mountain plankways of Western Shu, the salt, iron, tea, and brocade lifelines of the Nine Provinces obey {speaker}'s hand—checking warlords through trade like a living Master Tao Zhu!",
+    "endgame.outlaw": "The righteous banners of Funiu join forces with the shadows of Misty Rain in the Central Plains. Corrupt court ministers fall as {speaker} leads the common heroes of the realm to forge a new order.",
+    "battle.field_clash.line1": "Deploying heavy armored legions across the open plain outside {location}, {speaker} sends forth a war challenge: \"Let today's pitched battle decide whose hand claims the realm!\"",
+    "battle.field_clash.choice.field": "Draw battle lines for a pitched engagement and smash their center head-on",
+    "battle.field_clash.choice.duel_cutin": "Issue a duel challenge! Ride forth to claim the enemy commander's head and shatter their morale",
+    "battle.field_clash.choice.hold": "Consult the advisor's sand-table forecast and hold fast for reinforcements",
+    "battle.field_clash.win": "Banners billow and war cries shake the heavens! {speaker} shatters the enemy lines in one sweep, restoring peace to {location}.",
+    "battle.field_clash.lose": "Enemy cavalry crashed too fiercely into our ranks; shaken, our forces fell back to the main camp in a grinding stalemate.",
+    "battle.rumor.field_win": "[Realm Gazette · Year {year}, Month {month}] {actor} crushed the enemy's main host at {location}, cutting down over a thousand and shaking the Nine Provinces!",
+    "battle.duel_cutin.win": "Spurring straight through the front ranks, {speaker} hews down the enemy commander's banner! Leaderless, the hostile host breaks and flees on sight!",
+    "battle.duel_cutin.lose": "Wounded in the fierce clash before the lines, you were dragged back to camp only through the desperate sacrifice of your personal guard.",
+    "battle.rumor.duel_cutin": "[Realm Gazette · Year {year}, Month {month}] Word spreads of a legendary single-handed commander slaying before the lines at {location}, sending {actor} into catastrophic rout.",
+    "battle.siege_pass.line1": "Looking down from the crenellations of {location}, {speaker} laughed scornfully: \"One warrior can hold this heaven-forged pass against ten thousand—do you dream you can fly across?\"",
+    "battle.siege_pass.choice.siege": "Roll up battering rams and siege ladders to storm the pass gate directly",
+    "battle.siege_pass.choice.stealth": "Send Jianghu death-squad fighters up the walls by night to cut the gate chains from within",
+    "battle.siege_pass.win": "Rams splinter the gate and ladders crest the battlements! {speaker} storms through the pass of {location}, claiming the mighty stronghold!",
+    "battle.siege_pass.lose": "Heavy crossbow bolts and rolling logs rained from the parapet, forcing our battered siege lines to sound the retreat.",
+    "battle.rumor.siege_taken": "[Realm Gazette · Year {year}, Month {month}] {actor} has stormed the mighty pass of {location}, shattering its gates and sending shockwaves across the realm!",
+    "battle.siege_pass.stealth_win": "At the third watch, death-squad operatives scaled the ramparts and severed the gate chains; our army poured into {location} like a flood, taking the pass without losing a single soldier!",
+    "battle.siege_pass.stealth_lose": "Wall sentries spotted the infiltrators mid-climb; under a storm of arrows and stones, the squad vaulted back over the ramparts to escape.",
+    "battle.rumor.stealth_gate": "[Realm Gazette · Year {year}, Month {month}] {actor} dispatched covert climbers by night to unbar the gates of {location}, flipping the mighty fortress before dawn!",
+    "battle.ford_ambush.line1": "Driving troops to force the river crossing at {location}, {speaker} urged boats and rafts forward—unaware that riverbank reeds bristled with hidden crossbows!",
+    "battle.ford_ambush.choice.strike": "Sound the drums and strike while the enemy is caught mid-crossing",
+    "battle.ford_ambush.choice.burn_boats": "Dispatch covert fighters by night to torch their ferries and sever their retreat",
+    "battle.ford_ambush.win": "The mid-crossing ambush won a crushing triumph! The waters of {location} ran crimson as enemy boats capsized and troops drowned in total rout.",
+    "battle.ford_ambush.lose": "Enemy troops forced a landing and counterattacked furiously, blunting our ambush before it could finish them.",
+    "battle.rumor.ford_ambush": "[Realm Gazette · Year {year}, Month {month}] {actor} shattered a crossing army mid-stream at {location}, earning acclaim as a textbook stroke of generalship.",
+    "battle.wind_fire.rain_line": "Encamped outside {location}, {speaker} watched black clouds roll low as a torrential summer downpour drenched powder and tinder alike.",
+    "battle.wind_fire.choice.rain_assault": "With fire thwarted by summer rain, launch a surprise night assault through the storm",
+    "battle.wind_fire.choice.hold": "Under such torrential rain, hold the army in camp and wait out the storm",
+    "battle.wind_fire.dry_line": "{speaker}'s linked supply camps stretched across the outskirts of {location}; night winds howled strong as fire-boats and fire-arrows waited for the spark.",
+    "battle.wind_fire.choice.ignite": "Ride the wind to torch their linked camps and incinerate their grain depots!",
+    "battle.wind_fire.choice.burn_forage": "Send a small raiding team to burn their forward fodder and pull back at once",
+    "battle.wind_fire.win": "The night raid tore through the enemy camp! Every granary at {location} went up in ashes, shattering enemy morale completely!",
+    "battle.wind_fire.lose": "The enemy had already dug firebreaks and trenches around their camp, thwarting the raid.",
+    "battle.rumor.fire_attack": "[Realm Gazette · Year {year}, Month {month}] Riding a favorable gale, {actor} launched a wind-fed fire attack at {location}; flames lit the sky for a hundred li as enemy stores burned to ash!",
+    "battle.memory_defect.line1": "Before the clashing lines outside {location}, {speaker} spotted a familiar silhouette and reined in with a long sigh: \"Your past life-saving kindness still weighs upon my heart—how can I bear to meet you in steel today?\"",
+    "battle.memory_defect.choice.defect": "Call out their old name across the lines and appeal to past gratitude to win their defection",
+    "battle.memory_defect.choice.battle": "Each serves a chosen lord—let us settle this honorably upon the field",
+    "battle.memory_defect.battle_win": "After a clean, honorable clash of arms, the opposing line withdrew—both sides true to the duty they upheld.",
+    "battle.memory_defect.battle_lose": "Your old acquaintance maintained iron discipline; worsted in the clash, your troops fell back to regroup.",
+    "battle.rumor.memory_defect": "[Realm Gazette · Year {year}, Month {month}] A remarkable act of loyalty unfolded on the battlefield of {location}: recognizing a past benefactor, {actor} halted the charge and switched banners mid-battle!",
+    "battle.grand_coalition.line1": "Rallying allied garrisons outside {location}, {speaker} sent word before the lines: \"Chaos has endured too long. The Nine Provinces must be united at last—today's decisive clash settles Heaven and Earth!\"",
+    "battle.grand_coalition.choice.siege": "Lead the full host to storm the city and settle the Nine Provinces once and for all!",
+    "battle.grand_coalition.choice.summit": "Convene a parley at the coalition altar and compel surrender through overwhelming rhetoric",
+    "battle.grand_coalition.win": "Gongs and drums roared as the grand siege broke through! Ascending the gate tower of {location}, {speaker} won the allegiance of most of the Nine Provinces!",
+    "battle.grand_coalition.lose": "The coalition defenders held out with fierce tenacity; as the siege dragged on, our army withdrew to recover.",
+    "battle.rumor.grand_coalition": "[Realm Gazette · Year {year}, Month {month}] {actor} triumphed in the grand decisive battle at {location}, sealing the unstoppable tide of unification across the Nine Provinces!",
+    "battle.grand_coalition.debate_win": "Bowing deeply with a sigh, {speaker} spoke: \"The realm has suffered war far too long. With your talent to steady the state, I gladly lay down arms and submit!\"",
+    "battle.grand_coalition.debate_lose": "Rising with a cold laugh, {speaker} declared: \"No treaty can hold—only steel upon the battlefield will decide who stands supreme!\"",
+    "mem.seal_scholar": "Imperial Seal Verification Bond ({detail})",
+    "mem.sword_trial": "Forge-Side Sword Trial ({detail})",
+    "mem.twin_rescue": "Snowstorm Life-Saving Bond ({detail})",
+    "mem.twin_rivalry": "Pavilion Blade Rivalry ({detail})",
+    "mem.canal_elixir": "Hidden Valley Elixir Pact ({detail})",
+    "epic.seal_ch1.line1": "Glancing warily around the relay station of {location}, {speaker} lowered a voice and slipped a rubbing from a sleeve: \"Traces have surfaced of the Fractured Imperial Heirloom Seal lost from the former age. Do you dare reach for such a secret?\"",
+    "epic.seal_ch1.choice.buy": "Pay handsomely for the seal-map fragment and vow to uncover the ancient capital's secret",
+    "epic.seal_ch1.choice.stealth": "Slip through the night to trace the secret letter's whereabouts unseen",
+    "epic.seal_ch1.rumor": "[Realm Gazette · Year {year}, Month {month}] Whispers say a secret chart of the Imperial Heirloom Seal surfaced in the black markets of {location}, drawing every faction to watch {actor}'s next move.",
+    "epic.seal_ch2.line1": "After studying the seal script long at the desk in {location}, {speaker} struck the table in awe: \"This is a genuine coiled-dragon knob rubbing! Yet the lords cry forgery—only by debating the assembled scholars in hall can its authenticity be sealed.\"",
+    "epic.seal_ch2.choice.debate": "Debate the noted scholars in open hall over the ancient dragon-knob seal script",
+    "epic.seal_ch2.choice.survey": "Carry the fragment secretly to ancient temple steles to verify the site alone",
+    "epic.seal_ch2.win": "Setting down a teacup with a sigh, {speaker} marveled: \"Your epigraphic mastery leaves us humbled! The genuine Fractured Imperial Heirloom Seal truly rests inside the subterranean vault of the imperial pass!\"",
+    "epic.seal_ch2.lose": "The scholars argued endlessly without accord, forcing you to spend heavy silver hiring private antiquarians to follow the trail.",
+    "epic.seal_ch3.line1": "At the head of heavy armored troops before the forbidden gate of {location}, {speaker} thundered: \"Here lies the sacred treasure of Great Yin! Whoever seeks the Fractured Imperial Heirloom Seal must first answer to my blade!\"",
+    "epic.seal_ch3.choice.duel": "Brave arrows and stone to duel the guardian commander for the Fractured Imperial Heirloom Seal",
+    "epic.seal_ch3.choice.siege": "March in force to storm the mighty pass and demand the Seal beneath its walls!",
+    "epic.seal_ch3.win": "Stone seals cracked open, and wrapped in crimson silk, the Fractured Imperial Heirloom Seal beheld daylight once more! As {speaker} stood in {location}, the winds of the Nine Provinces held their breath.",
+    "epic.seal_ch3.lose": "Hidden traps and fanatical guards forced a bloody breakout—yet all under Heaven now know the Imperial Seal has resurfaced.",
+    "epic.seal_ch3.rumor": "[Realm Gazette · Year {year}, Month {month}] Earth-shaking tidings! {actor} has claimed Great Yin's Fractured Imperial Heirloom Seal at {location}, sending tremors through every warlord court!",
+    "epic.sword_ch1.line1": "Beside the roaring sword-forge hearth of {location}, {speaker} flicked a blade's spine with a smile: \"A peerless azure sword chooses its own master. Care to test your sword-intent against three of my moves?\"",
+    "epic.sword_ch1.choice.trial": "Meet the three-move blade trial to earn the renowned sword's lineage",
+    "epic.sword_ch1.choice.wine": "Offer fine vintage in salute and inquire into the secrets of Lake Tai Sword Forge",
+    "epic.sword_ch1.win": "Sheathing the blade with a hearty laugh, {speaker} declared: \"What swift swordsmanship! Take this hundred-folded Azure Edge Sword—bear it to the famed mountain sword pavilion to seek the true essence of ancient blades!\"",
+    "epic.sword_ch1.lose": "{speaker} nodded softly: \"Your sword-Qi lacks tempering yet. Weather more Jianghu storms before testing your edge upon the sacred peaks.\"",
+    "epic.sword_ch2.line1": "Waiting upon the Sword-Testing Terrace of {location}, {speaker} smiled at the cold gleam of the azure blade: \"Since a famed sword has guided your steps, ascend the pavilion and prove your mastery!\"",
+    "epic.sword_ch2.choice.spar": "Mount the cliffside Sword-Testing Terrace to match blades with the sect elders",
+    "epic.sword_ch2.choice.inscribe": "Trace ancient sword scars on the cliff wall for seven days to awaken nimble sword-intent",
+    "epic.sword_ch2.win": "Cupping hands in admiration, {speaker} proclaimed: \"The Ancient Dragon Abyss Sword and Wandering Dragon Sword Formula have found their true master at last—the righteous path of the martial world shines bright!\"",
+    "epic.sword_ch2.lose": "Pointing out the openings in your forms, {speaker} still bestowed surviving pages of the Wandering Dragon Sword Formula to sharpen your training.",
+    "epic.sword_ch2.rumor": "[Realm Gazette · Year {year}, Month {month}] Word spreads that {actor} bested renowned masters at {location} and descended the peak bearing the Ancient Dragon Abyss Sword, stirring awe across the Nine Provinces!",
+    "epic.sword_ch3.line1": "Seated cross-legged beneath an ancient pine, {speaker}'s gaze shone clear as autumn water: \"The pinnacle of the sword lies not in steel, but in the inner circulation of breath. Today I shall stand guard while you comprehend the Ancient Marrow-Washing Sutra!\"",
+    "epic.sword_ch3.choice.enlighten": "Turn breath inward to pierce the Ren and Du meridians and attain Marrow-Washing enlightenment",
+    "epic.sword_ch3.choice.share": "Transcribe secondary copies of the formula for fellow warriors to sow broad Jianghu goodwill",
+    "epic.sword_ch3.rumor": "[Realm Gazette · Year {year}, Month {month}] {actor} attained enlightenment in the Ancient Marrow-Washing Sutra atop a sacred peak, their inner cultivation rivaling supreme grandmasters!",
+    "epic.twin_ch1.line1": "In the bitter gloom of a snowstorm night, {speaker} leaned against a wayside pavilion binding fresh wounds and spoke coldly to the halting stranger: \"In a fractured world every wanderer meets their own fate—why do you pause here?\"",
+    "epic.twin_ch1.choice.rescue": "Empty your pack to save them in the snowstorm and pledge to meet again in the Nine Provinces",
+    "epic.twin_ch1.choice.clash": "Draw steel to measure their edge, neither willing to yield an inch of ambition",
+    "epic.twin_ch1.clash_win": "Wiping blood from the corner of a lip, {speaker} laughed loudly: \"Exhilarating! Today's defeat I shall repay tenfold on a future day!\"",
+    "epic.twin_ch1.clash_lose": "Sheathing steel with a cupped-hand salute, {speaker} remarked: \"Hone yourself further—do not let this chaotic age blunt your edge!\"",
+    "epic.twin_ch2.line1": "Gazing across the tavern gallery of {location}, {speaker} raised a wine cup from afar: \"Years have passed since we parted at that snowbound pavilion, yet your bearing shines brighter than ever!\"",
+    "epic.twin_ch2.choice.parley": "Ascend to drink together, debating the realm's fate while sounding out their heart",
+    "epic.twin_ch2.choice.part": "Snap the reins onto separate roads, vowing to prove who stands higher upon the battlefield",
+    "epic.twin_ch2.win": "Beating time upon the table with a sigh, {speaker} exclaimed: \"Under all of Heaven, you alone are worthy to sit beside me and weigh the grand board!\"",
+    "epic.twin_ch2.lose": "Draining the last drop in silence, {speaker} murmured: \"Our ambitions diverge. When next we meet, let deeds alone speak.\"",
+    "epic.twin_ch3.ally_line": "Thundering through the dust at the head of iron cavalry, {speaker} linked armies outside {location}: \"I have never forgotten that night's mercy in the snow—today we smash the foe shoulder to shoulder!\"",
+    "epic.twin_ch3.choice.campaign": "Ride stirrup-to-stirrup as twin heroes to storm the enemy stronghold together!",
+    "epic.twin_ch3.choice.torch": "Swear an oath that whichever falls first, the survivor shall carry the flame onward",
+    "epic.twin_ch3.ally_win": "Like tigers given wings, the twin heroes struck as one! The enemy at {location} collapsed on sight, sending victory dispatches racing across the Nine Provinces!",
+    "epic.twin_ch3.ally_lose": "The fortress walls proved unyielding; covering each other's withdrawal, the twin heroes pulled back to rally anew.",
+    "epic.twin_ch3.ally_rumor": "[Realm Gazette · Year {year}, Month {month}] Twin heroes of a fractured age joined forces with {actor} to smash {location}, their towering brotherhood celebrated across the realm!",
+    "epic.twin_ch3.rival_line": "Blocking the pass road of {location} on a lone charger, {speaker} leveled a spear straight ahead: \"Heaven has room for only one supreme sovereign—today our fated rivalry reaches its end!\"",
+    "epic.twin_ch3.choice.duel": "Destiny cannot be dodged—settle life and death in one supreme duel today!",
+    "epic.twin_ch3.choice.truce": "Hold back the troops and part ways, each guarding their own domain",
+    "epic.twin_ch3.rival_win": "As dust settled along the wind-whipped old road of {location}, the years-long rivalry between twin heroes reached its final verdict!",
+    "epic.twin_ch3.rival_lose": "Separated by a hair's breadth in the supreme duel, you retreated wounded from the field.",
+    "epic.twin_ch3.rival_rumor": "[Realm Gazette · Year {year}, Month {month}] A fated clash of twin heroes erupted at {location}, where the duel with {actor} held warriors from every corner in breathless awe!",
+    "epic.canal_ch1.line1": "Standing at the prow of a salt barge at {location}, {speaker} snorted coldly: \"The north-south salt and tea waterways keep strict rules—without a gold tally warrant, how dare you cross these waters?\"",
+    "epic.canal_ch1.choice.escort": "Escort the salt-and-tea grain barges straight through the water-stronghold blockade",
+    "epic.canal_ch1.choice.debate": "Weigh commercial interests to persuade the water stronghold to grant clear passage",
+    "epic.canal_ch1.win": "Sharp blades clove the waves, driving off the fast interceptors and claiming a Jiangnan Salt-Route Gold Tally as spoil!",
+    "epic.canal_ch1.lose": "Stronghold skiffs hemmed the convoy into jagged shoals; shedding a modest sum of silver, the merchants barely slipped free.",
+    "epic.canal_ch1.debate_win": "Weighing the mutual gain, {speaker} waved the signal flag to clear the river: \"Spoken with rare candor! From this day on, our waterways trade open and free!\"",
+    "epic.canal_ch1.debate_lose": "Cold-faced, {speaker} demanded over a hundred taels in river toll, leaving the caravan no choice but to pay for peace.",
+    "epic.canal_ch2.line1": "Sorting rare herbs inside the apothecary cottage of {location}, {speaker} looked up: \"No ordinary decoction can cure the plague striking your boatmen—it demands a Hidden Valley spirit elixir. While you are here, I could also show you a trick or two with poison caltrops.\"",
+    "epic.canal_ch2.choice.elixir": "Trade heavy silver and rare curios for the Medicine King's Soul-Restoring Elixir to save the stricken boatmen",
+    "epic.canal_ch2.choice.poison": "Study hidden weapons and venom lore with the eccentric physician for a deadly Jianghu art",
+    "epic.canal_ch2.rumor": "[Realm Gazette · Year {year}, Month {month}] Eccentric healer {actor} of {location} stepped in to save plague-stricken canal boatmen, spreading tales of miraculous medicine far and wide.",
+    "epic.canal_ch3.line1": "Reading aloud the covenant inside the guildhall of {location}, {speaker} proclaimed: \"Court collects taxes, sects guard escorts, merchant guilds move cargo, and water strongholds keep the ferries—only when all four paths flow together can we weather a fractured age!\"",
+    "epic.canal_ch3.choice.pact": "Seal a three-way mutual defense pact among guilds, water strongholds, and sects to open every route",
+    "epic.canal_ch3.choice.monopoly": "Seize the moment to swallow waterway franchises and medicinal trade monopolies under one grip",
+    "epic.canal_ch3.rumor": "[Realm Gazette · Year {year}, Month {month}] {actor} has secured the grand canal-shipping and apothecary network at {location}, reviving the bustling prosperity of north-south trade!"
+  }
+}

@@ -802,6 +802,34 @@ export interface PackManifest {
   narrativeFile?: string;
 }
 
+export interface PackLocaleOverlay {
+  manifest?: {
+    name?: string;
+    description?: string;
+    scenarios?: Record<string, { name?: string; subtitle?: string; description?: string }>;
+  };
+  regions?: Record<string, { name?: string; description?: string }>;
+  locations?: Record<string, { name?: string; description?: string }>;
+  tracks?: Record<string, { name?: string; description?: string; rankTitles?: string[] }>;
+  crossTrackRules?: Record<string, { name?: string; description?: string }>;
+  organizations?: Record<string, { name?: string; description?: string }>;
+  characters?: Record<
+    string,
+    { name?: string; courtesyName?: string; title?: string; bio?: string }
+  >;
+  items?: Record<string, { name?: string; description?: string }>;
+  innerArts?: Record<string, { name?: string; description?: string }>;
+  martialCards?: Record<string, { name?: string; description?: string }>;
+  troopTypes?: Record<string, { name?: string; description?: string }>;
+  stratagems?: Record<string, { name?: string; description?: string }>;
+  traits?: Record<string, { name?: string; description?: string }>;
+  events?: Record<string, { title?: string }>;
+  eventPrompts?: Record<string, string>;
+  eventStakes?: Record<string, string>;
+  memoryDetails?: Record<string, string>;
+  narrative?: Record<string, string>;
+}
+
 export interface PackBundle {
   manifest: PackManifest;
   geography: GeographyData;
@@ -810,6 +838,7 @@ export interface PackBundle {
   martialWar: MartialWarData;
   narrative: NarrativeBank;
   eventFiles: Record<string, EventFileData>;
+  locales?: Record<string, PackLocaleOverlay>;
 }
 
 export interface PackSourceInfo {

@@ -2,7 +2,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded character, city, sect, or scenario IDs.
 
-import { t } from "../i18n/core";
+import { getLocale, normalizeLocale, t, type AppLocale } from "../i18n/core";
 import {
   SchemaValidationException,
   validateCustomCharacterInput,
@@ -16,6 +16,7 @@ import type {
   Location,
   Organization,
   PackBundle,
+  PackLocaleOverlay,
   Season,
   Squad,
   TrackDefinition,
@@ -31,6 +32,7 @@ export interface NewWorldOptions {
   playerCharId?: string;
   customCharacter?: CustomCharacterInput;
   customCharacters?: CustomCharacterInput[];
+  locale?: AppLocale;
 }
 
 function deepClone<T>(v: T): T {
@@ -95,7 +97,423 @@ export function buildPackBundleFromRawFiles(
   if (!result.ok || !result.data) {
     throw new SchemaValidationException("Pack bundle failed schema validation", result.errors);
   }
+
+  // Optional zero-hardcode pack localization overlays under i18n/<locale>.json
+  const locales: Record<string, PackLocaleOverlay> = {};
+  for (const [relPath, rawText] of Object.entries(rawFiles)) {
+    const match = /^i18n\/([A-Za-z0-9_-]+)\.json$/.exec(relPath);
+    if (!match || !match[1]) continue;
+    try {
+      const parsed = JSON.parse(rawText) as PackLocaleOverlay;
+      if (parsed && typeof parsed === "object") {
+        locales[match[1]] = parsed;
+      }
+    } catch (err) {
+      throw new SchemaValidationException(`Invalid locale JSON in "${relPath}"`, [
+        { path: relPath, message: err instanceof Error ? err.message : String(err) },
+      ]);
+    }
+  }
+  if (Object.keys(locales).length > 0) {
+    result.data.locales = locales;
+  }
   return result.data;
+}
+
+function localizeStatementsInPlace(
+  stmts: unknown,
+  eventPrompts?: Record<string, string>,
+  eventStakes?: Record<string, string>
+): void {
+  if (!Array.isArray(stmts)) return;
+  for (const raw of stmts) {
+    if (!raw || typeof raw !== "object") continue;
+    const stmt = raw as Record<string, unknown>;
+    if (typeof stmt.prompt === "string" && eventPrompts?.[stmt.prompt]) {
+      stmt.prompt = eventPrompts[stmt.prompt];
+    }
+    if (typeof stmt.stakes === "string" && eventStakes?.[stmt.stakes]) {
+      stmt.stakes = eventStakes[stmt.stakes];
+    }
+    if (Array.isArray(stmt.then)) {
+      localizeStatementsInPlace(stmt.then, eventPrompts, eventStakes);
+    }
+    if (Array.isArray(stmt.else)) {
+      localizeStatementsInPlace(stmt.else, eventPrompts, eventStakes);
+    }
+    if (Array.isArray(stmt.options)) {
+      for (const opt of stmt.options) {
+        if (opt && typeof opt === "object") {
+          localizeStatementsInPlace(
+            (opt as Record<string, unknown>).effects,
+            eventPrompts,
+            eventStakes
+          );
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Returns a localized copy of a PackBundle for the requested AppLocale.
+ * Falls back gracefully to the pack's base (zh-CN) text for any omitted keys.
+ */
+export function localizePackBundle(
+  baseBundle: PackBundle,
+  localeInput: string | AppLocale = getLocale()
+): PackBundle {
+  const locale = normalizeLocale(localeInput);
+  const overlay = baseBundle.locales?.[locale];
+  if (!overlay) return baseBundle;
+
+  const localized = deepClone(baseBundle);
+
+  if (overlay.manifest) {
+    if (overlay.manifest.name) localized.manifest.name = overlay.manifest.name;
+    if (overlay.manifest.description) localized.manifest.description = overlay.manifest.description;
+    if (overlay.manifest.scenarios) {
+      for (const sc of localized.manifest.scenarios) {
+        const scOv = overlay.manifest.scenarios[sc.id];
+        if (!scOv) continue;
+        if (scOv.name) sc.name = scOv.name;
+        if (scOv.subtitle !== undefined) sc.subtitle = scOv.subtitle;
+        if (scOv.description) sc.description = scOv.description;
+      }
+    }
+  }
+
+  if (overlay.regions) {
+    for (const r of localized.geography.regions) {
+      const ov = overlay.regions[r.id];
+      if (!ov) continue;
+      if (ov.name) r.name = ov.name;
+      if (ov.description) r.description = ov.description;
+    }
+  }
+
+  if (overlay.locations) {
+    for (const l of localized.geography.locations) {
+      const ov = overlay.locations[l.id];
+      if (!ov) continue;
+      if (ov.name) l.name = ov.name;
+      if (ov.description) l.description = ov.description;
+    }
+  }
+
+  if (overlay.tracks) {
+    for (const tr of localized.organizations.tracks) {
+      const ov = overlay.tracks[tr.id];
+      if (!ov) continue;
+      if (ov.name) tr.name = ov.name;
+      if (ov.description) tr.description = ov.description;
+      if (Array.isArray(ov.rankTitles) && ov.rankTitles.length === tr.ranks.length) {
+        tr.ranks = tr.ranks.map((rk, i) => ({
+          ...rk,
+          title: ov.rankTitles?.[i] ?? rk.title,
+        }));
+      }
+    }
+  }
+
+  const crossTrackNameMap = new Map<string, string>();
+  if (overlay.crossTrackRules) {
+    for (const rule of localized.organizations.crossTrackRules) {
+      const baseName = rule.name;
+      const ov = overlay.crossTrackRules[rule.id];
+      if (!ov) continue;
+      if (ov.name) {
+        rule.name = ov.name;
+        crossTrackNameMap.set(baseName, ov.name);
+      }
+      if (ov.description) rule.description = ov.description;
+    }
+  }
+
+  if (overlay.organizations) {
+    for (const o of localized.organizations.organizations) {
+      const ov = overlay.organizations[o.id];
+      if (!ov) continue;
+      if (ov.name) o.name = ov.name;
+      if (ov.description) o.description = ov.description;
+    }
+  }
+
+  for (const c of localized.roster.characters) {
+    const ov = overlay.characters?.[c.id];
+    if (ov) {
+      if (ov.name) c.name = ov.name;
+      if (ov.courtesyName !== undefined) c.courtesyName = ov.courtesyName;
+      if (ov.title !== undefined) c.title = ov.title;
+      if (ov.bio) c.bio = ov.bio;
+    }
+    if (c.concurrentTitles && crossTrackNameMap.size > 0) {
+      for (const ct of c.concurrentTitles) {
+        const mapped = crossTrackNameMap.get(ct.titleName);
+        if (mapped) ct.titleName = mapped;
+      }
+    }
+  }
+
+  if (overlay.memoryDetails && Array.isArray(localized.roster.initialMemoryEdges)) {
+    for (const edge of localized.roster.initialMemoryEdges) {
+      const detail = edge.params?.detail;
+      if (typeof detail === "string" && overlay.memoryDetails[detail]) {
+        edge.params = { ...edge.params, detail: overlay.memoryDetails[detail] };
+      }
+    }
+  }
+
+  if (overlay.items) {
+    for (const it of localized.martialWar.items) {
+      const ov = overlay.items[it.id];
+      if (!ov) continue;
+      if (ov.name) it.name = ov.name;
+      if (ov.description) it.description = ov.description;
+    }
+  }
+
+  if (overlay.innerArts) {
+    for (const ia of localized.martialWar.innerArts) {
+      const ov = overlay.innerArts[ia.id];
+      if (!ov) continue;
+      if (ov.name) ia.name = ov.name;
+      if (ov.description) ia.description = ov.description;
+    }
+  }
+
+  if (overlay.martialCards) {
+    for (const mc of localized.martialWar.martialCards) {
+      const ov = overlay.martialCards[mc.id];
+      if (!ov) continue;
+      if (ov.name) mc.name = ov.name;
+      if (ov.description) mc.description = ov.description;
+    }
+  }
+
+  if (overlay.troopTypes) {
+    for (const tt of localized.martialWar.troopTypes) {
+      const ov = overlay.troopTypes[tt.id];
+      if (!ov) continue;
+      if (ov.name) tt.name = ov.name;
+      if (ov.description) tt.description = ov.description;
+    }
+  }
+
+  if (overlay.stratagems) {
+    for (const st of localized.martialWar.stratagems) {
+      const ov = overlay.stratagems[st.id];
+      if (!ov) continue;
+      if (ov.name) st.name = ov.name;
+      if (ov.description) st.description = ov.description;
+    }
+  }
+
+  if (overlay.traits) {
+    for (const tr of localized.martialWar.traits) {
+      const ov = overlay.traits[tr.id];
+      if (!ov) continue;
+      if (ov.name) tr.name = ov.name;
+      if (ov.description) tr.description = ov.description;
+    }
+  }
+
+  if (overlay.events || overlay.eventPrompts || overlay.eventStakes) {
+    for (const file of Object.values(localized.eventFiles)) {
+      for (const ev of file.events) {
+        const ov = overlay.events?.[ev.id];
+        if (ov?.title) ev.title = ov.title;
+        if (overlay.eventPrompts || overlay.eventStakes) {
+          localizeStatementsInPlace(ev.steps, overlay.eventPrompts, overlay.eventStakes);
+        }
+      }
+    }
+  }
+
+  if (overlay.narrative) {
+    for (const [k, v] of Object.entries(overlay.narrative)) {
+      if (typeof v === "string" && v.length > 0) {
+        localized.narrative.templates[k] = v;
+      }
+    }
+  }
+
+  return localized;
+}
+
+/**
+ * Updates all pack-defined text fields inside an active WorldState when switching languages live,
+ * while preserving dynamic campaign progress and player-created custom character names/bios.
+ */
+export function applyPackLocaleToWorldState(
+  state: WorldState,
+  baseBundle: PackBundle,
+  localeInput: string | AppLocale = getLocale()
+): void {
+  const localized = localizePackBundle(baseBundle, localeInput);
+
+  for (const r of localized.geography.regions) {
+    const target = state.regions[r.id];
+    if (target) {
+      target.name = r.name;
+      target.description = r.description;
+    }
+  }
+
+  for (const l of localized.geography.locations) {
+    const target = state.locations[l.id];
+    if (target) {
+      target.name = l.name;
+      target.description = l.description;
+    }
+  }
+
+  for (const tr of localized.organizations.tracks) {
+    const target = state.tracks[tr.id];
+    if (target) {
+      target.name = tr.name;
+      target.description = tr.description;
+      target.ranks = target.ranks.map((rk, i) => ({
+        ...rk,
+        title: tr.ranks[i]?.title ?? rk.title,
+      }));
+    }
+  }
+
+  state.crossTrackRules = deepClone(localized.organizations.crossTrackRules);
+
+  // Build reverse maps across all known locales so mid-game switching works bidirectionally
+  const crossTitleToTarget = new Map<string, string>();
+  for (const baseRule of baseBundle.organizations.crossTrackRules) {
+    const targetRule = localized.organizations.crossTrackRules.find((r) => r.id === baseRule.id);
+    if (!targetRule) continue;
+    crossTitleToTarget.set(baseRule.name, targetRule.name);
+    if (baseBundle.locales) {
+      for (const locOv of Object.values(baseBundle.locales)) {
+        const alias = locOv.crossTrackRules?.[baseRule.id]?.name;
+        if (alias) crossTitleToTarget.set(alias, targetRule.name);
+      }
+    }
+  }
+
+  const memDetailToTarget = new Map<string, string>();
+  const targetLocale = normalizeLocale(localeInput);
+  const targetOverlay = baseBundle.locales?.[targetLocale];
+  if (Array.isArray(baseBundle.roster.initialMemoryEdges)) {
+    for (const edge of baseBundle.roster.initialMemoryEdges) {
+      const baseDetail = edge.params?.detail;
+      if (typeof baseDetail !== "string") continue;
+      const targetDetail = targetOverlay?.memoryDetails?.[baseDetail] ?? baseDetail;
+      memDetailToTarget.set(baseDetail, targetDetail);
+      if (baseBundle.locales) {
+        for (const locOv of Object.values(baseBundle.locales)) {
+          const alias = locOv.memoryDetails?.[baseDetail];
+          if (alias) memDetailToTarget.set(alias, targetDetail);
+        }
+      }
+    }
+  }
+
+  for (const o of localized.organizations.organizations) {
+    const target = state.organizations[o.id];
+    if (target) {
+      target.name = o.name;
+      target.description = o.description;
+    }
+  }
+
+  for (const c of localized.roster.characters) {
+    const target = state.characters[c.id];
+    if (target) {
+      target.name = c.name;
+      if (c.courtesyName !== undefined) target.courtesyName = c.courtesyName;
+      if (c.title !== undefined) target.title = c.title;
+      target.bio = c.bio;
+    }
+  }
+
+  if (crossTitleToTarget.size > 0) {
+    for (const ch of Object.values(state.characters)) {
+      if (!ch.concurrentTitles) continue;
+      for (const ct of ch.concurrentTitles) {
+        const mapped = crossTitleToTarget.get(ct.titleName);
+        if (mapped) ct.titleName = mapped;
+      }
+    }
+  }
+
+  if (memDetailToTarget.size > 0) {
+    for (const edge of state.memoryGraph) {
+      const detail = edge.params?.detail;
+      if (typeof detail === "string") {
+        const mapped = memDetailToTarget.get(detail);
+        if (mapped) {
+          edge.params = { ...edge.params, detail: mapped };
+        }
+      }
+    }
+  }
+
+  for (const it of localized.martialWar.items) {
+    const target = state.items[it.id];
+    if (target) {
+      target.name = it.name;
+      target.description = it.description;
+    }
+  }
+
+  for (const ia of localized.martialWar.innerArts) {
+    const target = state.innerArts[ia.id];
+    if (target) {
+      target.name = ia.name;
+      target.description = ia.description;
+    }
+  }
+
+  for (const mc of localized.martialWar.martialCards) {
+    const target = state.martialCards[mc.id];
+    if (target) {
+      target.name = mc.name;
+      target.description = mc.description;
+    }
+  }
+
+  for (const tt of localized.martialWar.troopTypes) {
+    const target = state.troopTypes[tt.id];
+    if (target) {
+      target.name = tt.name;
+      target.description = tt.description;
+    }
+  }
+
+  for (const st of localized.martialWar.stratagems) {
+    const target = state.stratagems[st.id];
+    if (target) {
+      target.name = st.name;
+      target.description = st.description;
+    }
+  }
+
+  for (const tr of localized.martialWar.traits) {
+    const target = state.traits[tr.id];
+    if (target) {
+      target.name = tr.name;
+      target.description = tr.description;
+    }
+  }
+
+  const localizedEventMap = new Map<string, EventScript>();
+  for (const file of Object.values(localized.eventFiles)) {
+    for (const ev of file.events) {
+      localizedEventMap.set(ev.id, ev);
+    }
+  }
+  state.events = state.events.map((ev) => {
+    const locEv = localizedEventMap.get(ev.id);
+    return locEv ? deepClone(locEv) : ev;
+  });
+
+  state.narrativeTemplates = { ...localized.narrative.templates };
 }
 
 export function injectCustomCharacter(
@@ -419,7 +837,9 @@ export function createWorldFromPack(
   if (!validation.ok || !validation.data) {
     throw new SchemaValidationException("Invalid PackBundle", validation.errors);
   }
-  const bundle = deepClone(validation.data);
+  const bundle = deepClone(
+    localizePackBundle(validation.data, options.locale ?? getLocale())
+  );
   const manifest = bundle.manifest;
 
   const scenario =
