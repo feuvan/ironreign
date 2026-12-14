@@ -505,7 +505,12 @@
       "sparWinPrompt": "見事な勝利！礼を交わして武芸心得を収めよ。",
       "sparConcludeBtn": "剣を収める",
       "guideTitle": "三國志9 風・一騎討ちガイド：",
-      "guideBody": "マス移動不要！毎合「猛攻・固守・蓄勢・奇策」から方針を選び「一合交える」か「自動連戦」で激突。闘志が溜まれば習得技の必殺奥義を解放できます！"
+      "guideBody": "マス移動不要！毎合「猛攻・固守・蓄勢・奇策」から方針を選び「一合交える」か「自動連戦」で激突。闘志が溜まれば習得技の必殺奥義を解放できます！",
+      "policyCounterDiagram": "猛攻 ⚔▶ 奇策 ⚡▶ 固守 🛡▶ 猛攻 ・ 蓄勢 +36闘志(攻/奇に弱)",
+      "enemyLastPolicy": "敵前回：{{policy}}",
+      "spiritDeficit": "{{cur}}/{{cost}}志",
+      "finisherEstDmgTag": "予測 ~{{dmg}} 傷",
+      "finisherHealAmount": "回復 +{{heal}}"
     }
   },
   "battleView": {
@@ -540,7 +545,9 @@
       "estLossValue": "約 {{loss}} 兵",
       "willWipe": "★ 殲滅可能！",
       "remaining": "（敵残存 約 {{left}}）",
-      "clickToAttack": "このマスをクリックして即時攻撃"
+      "clickToAttack": "このマスをクリックして即時攻撃",
+      "noCounterTag": "反撃なし",
+      "estLossRange": "{{min}}–{{max}}名"
     },
     "hints": {
       "enemyTurn": "現在は敵軍の行動ターンである。",
@@ -611,7 +618,8 @@
       "advisor": "軍師進言",
       "endTurn": "ターン終了",
       "endTurnPending": "ターン終了 (残{{count}}隊)",
-      "confirmEndTurn": "終了を確定 (未行動{{count}})"
+      "confirmEndTurn": "終了を確定 (未行動{{count}})",
+      "nextUnitBtn": "次の部隊 [Tab]"
     },
     "advisor": {
       "estMorale": "予測士気：攻撃側 {{attacker}} / 守備側 {{defender}}",

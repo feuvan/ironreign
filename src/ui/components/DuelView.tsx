@@ -78,6 +78,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
   const [, setArtTick] = useState(0);
 
   const [autoClash, setAutoClash] = useState(false);
+  const [animSpeed2x, setAnimSpeed2x] = useState(false);
   const [isAnimatingBout, setIsAnimatingBout] = useState(false);
   const [displayVitals, setDisplayVitals] = useState<{
     playerHp: number;
@@ -228,6 +229,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
       healTag: t("duelView.san9.healTag"),
     };
 
+    const stepMs = animSpeed2x ? 110 : 230;
     setIsAnimatingBout(true);
     boutRes.exchanges.forEach((ex, idx) => {
       const tid = window.setTimeout(() => {
@@ -239,7 +241,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
           enemySpirit: ex.enemySpiritAfter,
         });
         playCue(ex.kind === "finisher" || ex.kind === "ko" ? "seal_stamp" : "blade_clash");
-      }, idx * 230);
+      }, idx * stepMs);
       vfxTimersRef.current.push(tid);
     });
     const endTid = window.setTimeout(() => {
@@ -247,7 +249,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
       setDisplayVitals(null);
       if (boutRes.outcome === "win") playCue("gong_victory");
       else if (boutRes.outcome === "lose") playCue("xiao_defeat");
-    }, Math.max(280, boutRes.exchanges.length * 230 + 220));
+    }, Math.max(180, boutRes.exchanges.length * stepMs + (animSpeed2x ? 120 : 220)));
     vfxTimersRef.current.push(endTid);
   };
 
@@ -338,22 +340,28 @@ export const DuelView: React.FC<DuelViewProps> = ({
     setIsAnimatingBout(false);
   };
 
-  // Keyboard shortcuts: 1-4 select policies, Space/Enter executes next bout (or fast-finishes active animation)
+  // Keyboard shortcuts: 1-4 select policies, Q/W/E/R toggle finishers, Space/Enter runs bout or fast-finishes animation
   const keyRef = useRef<{
     select: (p: DuelPolicy) => void;
     bout: () => void;
     fastFinish: () => void;
+    toggleFinisherIdx: (idx: number) => void;
     animating: boolean;
   }>({
     select: handleSelectPolicy,
     bout: () => handleRunBout(),
     fastFinish: fastFinishBoutAnimation,
+    toggleFinisherIdx: () => {},
     animating: isAnimatingBout,
   });
   keyRef.current = {
     select: handleSelectPolicy,
     bout: () => handleRunBout(),
     fastFinish: fastFinishBoutAnimation,
+    toggleFinisherIdx: (idx: number) => {
+      const fin = finisherOptions[idx];
+      if (fin && fin.ready) handleToggleFinisher(fin.cardId);
+    },
     animating: isAnimatingBout,
   };
 
@@ -363,10 +371,15 @@ export const DuelView: React.FC<DuelViewProps> = ({
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (duel.outcome !== "ongoing") return;
+      const lower = e.key.toLowerCase();
       if (e.key === "1") keyRef.current.select("aggressive");
       else if (e.key === "2") keyRef.current.select("defensive");
       else if (e.key === "3") keyRef.current.select("focus");
       else if (e.key === "4") keyRef.current.select("feint");
+      else if (lower === "q") keyRef.current.toggleFinisherIdx(0);
+      else if (lower === "w") keyRef.current.toggleFinisherIdx(1);
+      else if (lower === "e") keyRef.current.toggleFinisherIdx(2);
+      else if (lower === "r") keyRef.current.toggleFinisherIdx(3);
       else if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         if (keyRef.current.animating) {
@@ -884,7 +897,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
             >
               <canvas
                 ref={canvasRef}
-                style={{ width: "100%", height: "100%", display: "block" }}
+                style={{ width: "100%", height: "100%", display: "block", cursor: isAnimatingBout ? "pointer" : "default" }}
+                onClick={() => {
+                  if (isAnimatingBout) fastFinishBoutAnimation();
+                }}
                 data-testid="duel-arena-canvas"
               />
             </div>
@@ -915,6 +931,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 6,
                       fontSize: 11.5,
                       fontWeight: 700,
                       color: "#5b4f41",
@@ -922,7 +941,36 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     }}
                   >
                     <span>{t("duelView.san9.policySectionTitle")}</span>
-                    <span style={{ fontWeight: 500 }}>{t("duelView.san9.policyHint")}</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          fontSize: 11,
+                          padding: "1px 7px",
+                          borderRadius: 3,
+                          background: "rgba(43,37,31,0.08)",
+                          color: "#3d3328",
+                        }}
+                      >
+                        {t("duelView.san9.policyCounterDiagram")}
+                      </span>
+                      {san9.lastBout && (
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: "1px 7px",
+                            borderRadius: 3,
+                            background: "rgba(184,49,42,0.12)",
+                            color: "#8F221D",
+                          }}
+                        >
+                          {t("duelView.san9.enemyLastPolicy", {
+                            policy: t(`duelView.policies.${san9.lastBout.enemyPolicy}.short`),
+                          })}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="ir-san9-policy-grid">
                     {POLICIES.map((p) => {
@@ -974,30 +1022,64 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     )}
                   </div>
                   <div className="ir-san9-finisher-grid">
-                    {finisherOptions.map((fin) => {
+                    {finisherOptions.map((fin, fIdx) => {
                       const queued = san9.queuedFinisherCardId === fin.cardId;
+                      const shownSpirit = displayVitals?.playerSpirit ?? san9.playerSpirit;
+                      const visuallyReady = shownSpirit >= fin.spiritCost;
+                      const spiritPct = Math.min(100, Math.round((shownSpirit / Math.max(1, fin.spiritCost)) * 100));
+                      const deficit = Math.max(0, fin.spiritCost - shownSpirit);
+                      const estDmg = Math.round(
+                        fin.damage * 1.4 +
+                          (playerChar?.stats.martial ?? 65) * 0.35 +
+                          (playerChar?.arts.combat ?? 1) * 5
+                      );
+                      const hotkey = ["Q", "W", "E", "R"][fIdx] ?? "";
                       return (
                         <button
                           key={fin.cardId}
                           type="button"
-                          disabled={!fin.ready || duel.outcome !== "ongoing"}
+                          disabled={!visuallyReady || duel.outcome !== "ongoing"}
                           onClick={() => handleToggleFinisher(fin.cardId)}
-                          className={`ir-san9-finisher-btn ${fin.ready ? "ready" : ""} ${queued ? "queued" : ""}`}
+                          className={`ir-san9-finisher-btn ${visuallyReady ? "ready" : ""} ${queued ? "queued" : ""}`}
                           title={fin.description}
                           data-testid={`duel-finisher-btn-${fin.cardId}`}
                         >
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
-                            <strong className="ir-san9-finisher-name">{fin.name}</strong>
+                            <strong className="ir-san9-finisher-name">
+                              {hotkey && <span style={{ fontSize: 10, opacity: 0.72, marginRight: 3 }}>[{hotkey}]</span>}
+                              {fin.name}
+                            </strong>
                             <span className="ir-san9-finisher-cost">
-                              {t("duelView.san9.spiritCost", { cost: fin.spiritCost })}
+                              {deficit > 0
+                                ? t("duelView.san9.spiritDeficit", { cur: shownSpirit, cost: fin.spiritCost })
+                                : t("duelView.san9.spiritCost", { cost: fin.spiritCost })}
                             </span>
                           </div>
                           <div className="ir-san9-finisher-sub">
                             {queued
                               ? t("duelView.san9.finisherQueued")
                               : fin.isHeal
-                              ? t("duelView.san9.finisherHealTag")
-                              : t("duelView.san9.finisherDmgTag", { dmg: fin.damage })}
+                              ? t("duelView.san9.finisherHealAmount", { heal: fin.heal })
+                              : t("duelView.san9.finisherEstDmgTag", { dmg: estDmg })}
+                          </div>
+                          <div
+                            style={{
+                              width: "100%",
+                              height: 3,
+                              marginTop: 4,
+                              borderRadius: 2,
+                              background: "rgba(43,37,31,0.16)",
+                              overflow: "hidden",
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: `${spiritPct}%`,
+                                height: "100%",
+                                background: visuallyReady ? "#d64237" : "#c89d42",
+                                transition: "width 140ms ease",
+                              }}
+                            />
                           </div>
                         </button>
                       );
@@ -1031,6 +1113,18 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       {autoClash
                         ? t("duelView.san9.autoStopBtn")
                         : t("duelView.san9.autoStartBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`ir-ink-btn ${animSpeed2x ? "active" : ""}`}
+                      disabled={duel.outcome !== "ongoing"}
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setAnimSpeed2x((v) => !v);
+                      }}
+                      data-testid="duel-speed-btn"
+                    >
+                      {animSpeed2x ? "2×" : "1×"}
                     </button>
                     <button
                       type="button"

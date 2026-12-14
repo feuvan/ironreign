@@ -485,7 +485,13 @@
         "proud": "傲骨",
         "benevolent": "仁厚"
       }
-    }
+    },
+    "winRuleHint": "胜负规则：敌方心防归零，或三合后辩势 > 0 即胜",
+    "cardDepletedTag": "已用尽",
+    "matchLeverageReason": "破绽「{{leverage}}」×{{mult}}",
+    "matchScarReason": "威名震慑 ×{{mult}}",
+    "matchTraitReason": "投其心性 ×{{mult}}",
+    "cardEstDmg": "预计破防 ~{{dmg}}"
   },
   "memoryGraph": {
     "edgeTypes": {

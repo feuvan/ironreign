@@ -5,6 +5,7 @@ import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
   doesCardMatchTarget,
   playDebateCard,
+  previewDebateCard,
   type DebateCardType,
   type DebateOutcomeResult,
 } from "../../sim/rhetoric";
@@ -107,6 +108,10 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                 target: target?.name ?? t("rhetoric.fallbackTarget"),
                 player: player?.name ?? t("rhetoric.fallbackPlayer"),
               }),
+          lastSpoken:
+            res.playerLine && res.opponentLine
+              ? { round: res.round, playerLine: res.playerLine, opponentLine: res.opponentLine }
+              : null,
         };
         return {
           notice: summaryObj.summary,
@@ -123,7 +128,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
     debate && Array.isArray(debate.spokenHistory)
       ? (debate.spokenHistory as Array<{ round: number; playerLine: string; opponentLine: string }>)
       : [];
-  const latestSpoken = spokenHistory[spokenHistory.length - 1] ?? null;
+  const latestSpoken = spokenHistory[spokenHistory.length - 1] ?? outcomeSummary?.lastSpoken ?? null;
 
   const temperamentSeals = target
     ? (() => {
@@ -344,21 +349,40 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
           {/* 4 Playable Card Types */}
           {debate ? (
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                {t("rhetoric.chooseCardPrompt", { rhetoric: player?.arts.rhetoric ?? 1 })}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>
+                  {t("rhetoric.chooseCardPrompt", { rhetoric: player?.arts.rhetoric ?? 1 })}
+                </span>
+                <span style={{ fontSize: 11.5, color: "#5B5146" }}>
+                  {t("rhetoric.winRuleHint")}
+                </span>
               </div>
               <div className="ir-rhetoric-cards-grid">
                 {CARD_TYPES.map((cardType, idx) => {
                   const countInHand = debate.hand.filter((c) => c === cardType).length;
+                  const preview = previewDebateCard(state, cardType);
                   const isMatch =
-                    target !== undefined &&
-                    doesCardMatchTarget(cardType, debate.discoveredLeverage, target);
+                    preview?.matched ??
+                    (target !== undefined &&
+                      doesCardMatchTarget(cardType, debate.discoveredLeverage, target));
                   const playable = countInHand > 0 || debate.hand.length === 0;
+                  const highlightMatch = isMatch && playable;
+                  const matchReasonLabel = preview?.matchedLeverage
+                    ? t("rhetoric.matchLeverageReason", {
+                        leverage: t(`shared.leverage.${preview.matchedLeverage}`),
+                        mult: preview.multiplier.toFixed(1),
+                      })
+                    : preview?.hasScarFearBoost
+                    ? t("rhetoric.matchScarReason", { mult: preview.multiplier.toFixed(1) })
+                    : t("rhetoric.matchTraitReason", {
+                        mult: (preview?.multiplier ?? 2).toFixed(1),
+                      });
+
                   return (
                     <button
                       key={cardType}
                       type="button"
-                      className={`ir-plaque-btn ${isMatch ? "active" : ""}`}
+                      className="ir-plaque-btn"
                       style={{
                         flexDirection: "column",
                         alignItems: "flex-start",
@@ -366,29 +390,55 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                         whiteSpace: "normal",
                         textAlign: "left",
                         gap: 4,
+                        borderColor: highlightMatch ? "#f2cf84" : undefined,
+                        boxShadow: highlightMatch
+                          ? "0 0 0 1.5px rgba(242,207,132,0.85), 0 6px 16px rgba(184,49,42,0.42)"
+                          : undefined,
+                        background: highlightMatch
+                          ? "linear-gradient(180deg, rgba(138,40,32,0.94) 0%, rgba(74,24,20,0.96) 100%)"
+                          : undefined,
                       }}
                       disabled={!playable}
                       onClick={() => handlePlayCard(cardType)}
                       data-testid={`debate-card-${cardType}`}
                     >
-                      <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
+                      <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
                         <strong style={{ fontSize: 16 }}>
                           <span style={{ fontSize: 11, opacity: 0.8, marginRight: 4 }}>[{idx + 1}]</span>
                           {t(`rhetoric.cards.${cardType}.label`)}
                         </strong>
                         <span
+                          className="ir-badge"
                           style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: isMatch ? "#ffdf8c" : "inherit",
-                            opacity: isMatch ? 1 : 0.85,
+                            fontSize: 10.5,
+                            color: playable ? "#f6dfaa" : "#c0b29e",
+                            borderColor: playable ? "rgba(242,207,132,0.45)" : "rgba(180,165,140,0.25)",
                           }}
                         >
-                          {isMatch
-                            ? t("rhetoric.cardMatchTag")
-                            : t("rhetoric.cardCountTag", { count: countInHand })}
+                          {playable
+                            ? t("rhetoric.cardCountTag", { count: countInHand })
+                            : t("rhetoric.cardDepletedTag")}
                         </span>
                       </div>
+                      {highlightMatch && (
+                        <div
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 800,
+                            color: "#ffe49e",
+                            background: "rgba(242,207,132,0.16)",
+                            padding: "1px 6px",
+                            borderRadius: 3,
+                          }}
+                        >
+                          ★ {matchReasonLabel}
+                        </div>
+                      )}
+                      {preview && playable && (
+                        <div style={{ fontSize: 11, color: highlightMatch ? "#a6e6bf" : "#e5c39c", fontWeight: 600 }}>
+                          {t("rhetoric.cardEstDmg", { dmg: preview.estDamage })}
+                        </div>
+                      )}
                       <span style={{ fontSize: 12, opacity: 0.9 }}>
                         {t(`rhetoric.cards.${cardType}.subtitle`)}
                       </span>
@@ -487,18 +537,23 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               }}
               data-testid="rhetoric-clash-log"
             >
-              {logs.map((line, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    borderBottom:
-                      idx < logs.length - 1 ? "1px dashed rgba(43,37,31,0.22)" : "none",
-                    paddingBottom: idx < logs.length - 1 ? 5 : 0,
-                  }}
-                >
-                  {line}
-                </div>
-              ))}
+              {logs
+                .slice()
+                .reverse()
+                .map((line, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      borderBottom:
+                        idx < logs.length - 1 ? "1px dashed rgba(43,37,31,0.22)" : "none",
+                      borderLeft: idx === 0 ? "3px solid #B8312A" : "none",
+                      paddingLeft: idx === 0 ? 8 : 0,
+                      paddingBottom: idx < logs.length - 1 ? 5 : 0,
+                    }}
+                  >
+                    {line}
+                  </div>
+                ))}
             </div>
           </div>
         </div>

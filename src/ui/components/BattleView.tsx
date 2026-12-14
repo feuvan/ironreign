@@ -29,6 +29,7 @@ import {
   moveBattleUnit,
   openGateFromInside,
   predictBattleOutcome,
+  previewBattleAttack,
   ramGate,
   resolveBattleRecognition,
   stepBattleAiTurn,
@@ -211,7 +212,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (battle.activeTeam !== battle.playerTeam) return [];
 
     const cells: Array<{ x: number; y: number }> = [];
-    if (actionMode === "attack") {
+    if (actionMode === "attack" || actionMode === "move") {
       if (activeUnit.acted) return [];
       const range = state.troopTypes[activeUnit.troopType]?.range ?? 1;
       for (const e of enemyUnits) {
@@ -271,6 +272,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
     return cells;
   }, [state, battle, activeUnit, actionMode, enemyUnits]);
 
+  const targetHighlightTone: "crimson" | "gold" =
+    actionMode === "ram" || actionMode === "ladder" ? "gold" : "crimson";
+
   const battleRenderRef = useRef({
     state,
     battle,
@@ -278,6 +282,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     selectedCell,
     validMoveCells,
     validTargetCells,
+    targetHighlightTone,
     activeUnitId: activeUnit?.id ?? null,
   });
   battleRenderRef.current = {
@@ -287,6 +292,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     selectedCell,
     validMoveCells,
     validTargetCells,
+    targetHighlightTone,
     activeUnitId: activeUnit?.id ?? null,
   };
 
@@ -321,6 +327,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             selectedCell: snap.selectedCell,
             validMoveCells: snap.validMoveCells,
             validTargetCells: snap.validTargetCells,
+            targetHighlightTone: snap.targetHighlightTone,
             activeUnitId: snap.activeUnitId,
             timeSec: ts / 1000,
             dtSec,
@@ -343,7 +350,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     return inspectBattleCell(state, battle, c.x, c.y);
   }, [state, battle, hoveredCell, selectedCell]);
 
-  // Live tactical attack forecast when hovering (desktop) or inspecting/tapping (touch) an enemy in range
+  // Live tactical attack forecast driven by sim-exact previewBattleAttack()
   const battleForecast = useMemo(() => {
     if (!battle || !activeUnit || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return null;
     if (battle.activeTeam !== battle.playerTeam || activeUnit.acted) return null;
@@ -356,27 +363,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
     );
     if (!target) return null;
 
+    const preview = previewBattleAttack(state, activeUnit.id, target.x, target.y);
+    if (!preview) return null;
+
     const atkDef = state.troopTypes[activeUnit.troopType];
     const defDef = state.troopTypes[target.troopType];
-    const range = atkDef?.range ?? 1;
-    if (manhattan(activeUnit.x, activeUnit.y, target.x, target.y) > range) return null;
-
-    const atkTile = battle.grid[activeUnit.y]?.[activeUnit.x] ?? null;
-    const defTile = battle.grid[target.y]?.[target.x] ?? null;
-    const atkMorale =
-      activeUnit.team === "attacker" ? battle.attackerMorale : battle.defenderMorale;
-    const baseAtk = atkDef?.attack ?? 25;
-    const baseDef = defDef?.defense ?? 20;
-    let dmg =
-      Math.sqrt(Math.max(50, activeUnit.troops)) *
-      6.5 *
-      (baseAtk / Math.max(10, baseDef * 0.72 + 12)) *
-      (0.75 + atkMorale / 250) *
-      1.18;
-
     const tags: Array<{ text: string; tone: "good" | "bad" | "neutral" }> = [];
     if (atkDef?.strongAgainst.includes(target.troopType)) {
-      dmg *= 1.3;
       tags.push({
         text: t("battleView.forecast.counterTag", {
           attacker: atkDef.name,
@@ -385,49 +378,44 @@ export const BattleView: React.FC<BattleViewProps> = ({
         tone: "good",
       });
     } else if (atkDef?.weakAgainst.includes(target.troopType)) {
-      dmg *= 0.75;
       tags.push({ text: t("battleView.forecast.weakTag"), tone: "bad" });
     }
+    if (preview.hasChargeBonus) tags.push({ text: t("battleView.forecast.plainChargeTag"), tone: "good" });
+    if (preview.hasRiverBonus) tags.push({ text: t("battleView.forecast.halfCrossingTag"), tone: "good" });
+    if (preview.hasConfusionBonus) tags.push({ text: t("battleView.forecast.confusedTag"), tone: "good" });
+    if (preview.hasHighGroundCover) tags.push({ text: t("battleView.forecast.highGroundTag"), tone: "bad" });
+    tags.push({ text: t("battleView.forecast.noCounterTag"), tone: "good" });
 
-    if (
-      activeUnit.troopType === "crossbow" &&
-      (atkTile?.terrain === "high_ground" || atkTile?.terrain === "wall")
-    ) {
-      dmg *= 1.25;
-      tags.push({ text: t("battleView.forecast.highGroundTag"), tone: "good" });
-    }
-    if (activeUnit.troopType === "heavy_cavalry" && atkTile?.terrain === "plain") {
-      dmg *= 1.2;
-      tags.push({ text: t("battleView.forecast.plainChargeTag"), tone: "good" });
-    } else if (
-      activeUnit.troopType === "heavy_cavalry" &&
-      (atkTile?.terrain === "forest" || atkTile?.terrain === "river" || atkTile?.terrain === "ford")
-    ) {
-      dmg *= 0.7;
-      tags.push({ text: t("battleView.forecast.cavalryImpededTag"), tone: "bad" });
-    }
-    if (defTile?.terrain === "river" || defTile?.terrain === "ford") {
-      dmg *= 1.35;
-      tags.push({ text: t("battleView.forecast.halfCrossingTag"), tone: "good" });
-    }
-    if (target.confusedTurns > 0) {
-      dmg *= 1.45;
-      tags.push({ text: t("battleView.forecast.confusedTag"), tone: "good" });
-    }
-
-    const estLoss = Math.max(30, Math.round(dmg));
-    const willWipe = estLoss >= target.troops;
     return {
-      attackerName: activeUnit.name,
-      targetName: target.name,
+      attackerName: preview.attackerName,
+      targetName: preview.targetName,
       targetTroops: target.troops,
-      estLoss,
-      willWipe,
+      targetX: target.x,
+      estLoss: preview.expectedLoss,
+      minLoss: preview.minLoss,
+      maxLoss: preview.maxLoss,
+      willWipe: preview.willWipe,
       tags,
     };
   }, [state, battle, activeUnit, actionMode, hoveredCell, touchPreviewCell, selectedCell, enemyUnits, t]);
 
+  const cycleReadyUnit = (dir: 1 | -1 = 1) => {
+    const ready = playerUnits.filter((u) => !u.acted || u.moveBudget > 0);
+    if (ready.length === 0) return;
+    const curIdx = ready.findIndex((u) => u.id === activeUnit?.id);
+    const nextIdx = curIdx < 0 ? 0 : (curIdx + dir + ready.length) % ready.length;
+    const nextUnit = ready[nextIdx]!;
+    playCue("wood_clack");
+    setSelectedUnitId(nextUnit.id);
+    setSelectedCell({ x: nextUnit.x, y: nextUnit.y });
+    setTouchPreviewCell(null);
+    setActionHint(t("battleView.hints.switchedUnit", { name: nextUnit.name }));
+  };
+
   const battleEndTurnRef = useRef<() => void>(() => {});
+  const cycleReadyUnitRef = useRef<(dir: 1 | -1) => void>(() => {});
+  cycleReadyUnitRef.current = cycleReadyUnit;
+
   useEffect(() => {
     if (!battle || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -439,6 +427,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
         setActionMode("attack");
       } else if (e.key === "3") {
         setActionMode("fire");
+      } else if (e.key === "4" && battle.isSiege && !battle.gateOpen) {
+        setActionMode("ram");
+      } else if (e.key === "5" && battle.isSiege) {
+        setActionMode("ladder");
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        cycleReadyUnitRef.current(e.shiftKey ? -1 : 1);
       } else if (e.code === "Space") {
         e.preventDefault();
         battleEndTurnRef.current();
@@ -506,11 +501,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
       return;
     }
 
-    // Switch active player unit if clicking an allied unit in move mode
+    // Switch active player unit if clicking an allied unit in ANY mode
     const clickedAlly = battle.units.find(
       (u) => u.alive && u.isPlayerTeam && u.x === cell.x && u.y === cell.y
     );
-    if (clickedAlly && actionMode === "move" && clickedAlly.id !== activeUnit.id) {
+    if (clickedAlly && clickedAlly.id !== activeUnit.id) {
       playCue("wood_clack");
       setTouchPreviewCell(null);
       setSelectedUnitId(clickedAlly.id);
@@ -1475,6 +1470,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   >
                     {t("battleView.toolbar.advisor")}
                   </button>
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || unactedCount === 0}
+                    onClick={() => cycleReadyUnit(1)}
+                    data-testid="battle-next-unit-btn"
+                  >
+                    {t("battleView.toolbar.nextUnitBtn")}
+                  </button>
                   <SealStampButton
                     label={
                       confirmEndTurn
@@ -1591,7 +1595,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 )}
 
                 {battleForecast && (
-                  <div className="ir-tactical-forecast" data-testid="battle-damage-forecast">
+                  <div
+                    className="ir-tactical-forecast"
+                    style={
+                      battleForecast.targetX < 7
+                        ? { left: "auto", right: 10 }
+                        : { left: 10, right: "auto" }
+                    }
+                    data-testid="battle-damage-forecast"
+                  >
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <strong style={{ color: "#f2cf84" }}>{battleForecast.attackerName}</strong>
                       <span>→ {battleForecast.targetName}</span>
@@ -1599,7 +1611,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     <div style={{ marginTop: 2 }}>
                       {t("battleView.forecast.estLossLabel")}
                       <strong style={{ color: "#ff8c78", fontSize: 13.5 }}>
-                        {t("battleView.forecast.estLossValue", { loss: battleForecast.estLoss })}
+                        {t("battleView.forecast.estLossRange", {
+                          min: battleForecast.minLoss,
+                          max: battleForecast.maxLoss,
+                        })}
                       </strong>
                       {battleForecast.willWipe ? (
                         <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>

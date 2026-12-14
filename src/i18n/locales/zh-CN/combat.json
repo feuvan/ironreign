@@ -505,7 +505,12 @@
       "sparWinPrompt": "点到为止、技高一筹！收剑抱拳即可结算武艺心得。",
       "sparConcludeBtn": "收剑印证",
       "guideTitle": "三国志9 式一骑讨指南：",
-      "guideBody": "无需走格！每合择定「猛攻 / 固守 / 蓄势 / 奇招」四大方针，点击「出招交锋」（或开「自动连战」实时切招）；斗志蓄满后点亮下方已学绝学，即可触发全屏书法必杀特写！"
+      "guideBody": "无需走格！每合择定「猛攻 / 固守 / 蓄势 / 奇招」四大方针，点击「出招交锋」（或开「自动连战」实时切招）；斗志蓄满后点亮下方已学绝学，即可触发全屏书法必杀特写！",
+      "policyCounterDiagram": "猛攻 ⚔▶ 奇招 ⚡▶ 固守 🛡▶ 猛攻 · 蓄势 +36志(惧攻/奇)",
+      "enemyLastPolicy": "敌上合：{{policy}}",
+      "spiritDeficit": "{{cur}}/{{cost}}志",
+      "finisherEstDmgTag": "预计 ~{{dmg}} 伤",
+      "finisherHealAmount": "回血 +{{heal}}"
     }
   },
   "battleView": {
@@ -540,7 +545,9 @@
       "estLossValue": "约 {{loss}} 兵",
       "willWipe": "★ 可一举全歼！",
       "remaining": "（敌余约 {{left}}）",
-      "clickToAttack": "点击此格直接挥兵出击"
+      "clickToAttack": "点击此格直接挥兵出击",
+      "noCounterTag": "无反击",
+      "estLossRange": "{{min}}–{{max}} 人"
     },
     "hints": {
       "enemyTurn": "当前为敌军调遣回合。",
@@ -611,7 +618,8 @@
       "advisor": "军师沙盘推演",
       "endTurn": "结束回合",
       "endTurnPending": "结束回合 ({{count}}营待命)",
-      "confirmEndTurn": "确认结束 ({{count}}营未动)"
+      "confirmEndTurn": "确认结束 ({{count}}营未动)",
+      "nextUnitBtn": "下一待命营 [Tab]"
     },
     "advisor": {
       "estMorale": "预计士气：攻方 {{attacker}} / 守方 {{defender}}",

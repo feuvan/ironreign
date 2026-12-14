@@ -485,7 +485,13 @@
         "proud": "Proud",
         "benevolent": "Benevolent"
       }
-    }
+    },
+    "winRuleHint": "Win: Break enemy composure to 0, or hold Momentum > 0 after 3 rounds",
+    "cardDepletedTag": "Empty",
+    "matchLeverageReason": "Exploits {{leverage}} ×{{mult}}",
+    "matchScarReason": "Dread Intimidation ×{{mult}}",
+    "matchTraitReason": "Matches Temperament ×{{mult}}",
+    "cardEstDmg": "Est. Break ~{{dmg}}"
   },
   "memoryGraph": {
     "edgeTypes": {

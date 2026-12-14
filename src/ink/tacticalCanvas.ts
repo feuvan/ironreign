@@ -1490,6 +1490,7 @@ export interface BattleRenderOptions {
   selectedCell?: { x: number; y: number } | null;
   validMoveCells?: Array<{ x: number; y: number }>;
   validTargetCells?: Array<{ x: number; y: number }>;
+  targetHighlightTone?: "crimson" | "gold";
   activeUnitId?: string | null;
   seasonOverride?: Season;
   timeSec: number;
@@ -2085,9 +2086,16 @@ function drawBattleUnitToken(
 
   const shieldGrad = ctx.createLinearGradient(-r, -r, r, r);
   if (unit.isPlayerTeam) {
-    shieldGrad.addColorStop(0, "#467fa6");
-    shieldGrad.addColorStop(0.55, "#264e70");
-    shieldGrad.addColorStop(1, "#163047");
+    if (unit.acted) {
+      ctx.globalAlpha = 0.64;
+      shieldGrad.addColorStop(0, "#566875");
+      shieldGrad.addColorStop(0.55, "#3a4954");
+      shieldGrad.addColorStop(1, "#242e36");
+    } else {
+      shieldGrad.addColorStop(0, "#467fa6");
+      shieldGrad.addColorStop(0.55, "#264e70");
+      shieldGrad.addColorStop(1, "#163047");
+    }
   } else {
     shieldGrad.addColorStop(0, "#d44b3c");
     shieldGrad.addColorStop(0.55, "#9c281e");
@@ -2242,14 +2250,18 @@ export function renderBattleBoard(
     }
   }
   if (options.validTargetCells) {
+    const targetColor =
+      options.targetHighlightTone === "gold"
+        ? MINERAL_PIGMENTS.tenghuang
+        : MINERAL_PIGMENTS.zhusha;
     for (const c of options.validTargetCells) {
       const tx = originX + c.x * cellWidth;
       const ty = originY + c.y * cellHeight;
       ctx.save();
-      ctx.fillStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.18);
+      ctx.fillStyle = hexWithAlpha(targetColor, 0.2);
       ctx.fillRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
-      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.84);
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = hexWithAlpha(targetColor, 0.88);
+      ctx.lineWidth = 1.9;
       ctx.strokeRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
       ctx.restore();
     }

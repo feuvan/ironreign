@@ -60,6 +60,63 @@ export interface DebateOutcomeResult {
   affinityDelta: number;
   logs: string[];
   summary: string;
+  lastSpoken?: { round: number; playerLine: string; opponentLine: string } | null;
+}
+
+export interface DebateCardPreview {
+  card: DebateCardType;
+  matched: boolean;
+  multiplier: number;
+  matchedLeverage?: DebateLeverage;
+  hasScarFearBoost: boolean;
+  estDamage: number;
+}
+
+export function previewDebateCard(
+  state: WorldState,
+  card: DebateCardType
+): DebateCardPreview | null {
+  const debate = state.pendingDebate;
+  if (!debate) return null;
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[debate.targetCharId];
+  if (!player || !target) return null;
+
+  const discovered = (debate.discoveredLeverage ?? []) as DebateLeverage[];
+  const matched = doesCardMatchTarget(card, discovered, target);
+  const matchedLeverage = discovered.find((lev) => {
+    if (card === "bribe") return lev === "greed" || lev === "manual_lust";
+    if (card === "favor") return lev === "old_favor";
+    if (card === "intimidate") return lev === "rival_fear";
+    return false;
+  });
+
+  let multiplier = matched ? 2.0 : 0.5;
+  let hasScarFearBoost = false;
+  if (card === "intimidate") {
+    const scarIntim = Number(state.vars[`intimidation_bonus_${player.id}`] ?? 0);
+    const feared = state.vars[`feared_${target.id}_${player.id}`] === 1;
+    if (scarIntim > 0 || feared) {
+      hasScarFearBoost = true;
+      multiplier = Number((multiplier * (feared ? 1.35 : 1.2)).toFixed(2));
+    }
+  }
+
+  const effPlayerStats = getEffectiveStats(state, player);
+  const effPlayerArts = getEffectiveArts(state, player);
+  const effTargetStats = getEffectiveStats(state, target);
+  const basePower = 18 + effPlayerStats.intellect * 0.14 + effPlayerStats.charm * 0.12 + effPlayerArts.rhetoric * 4;
+  const defResist = 1 - Math.min(0.35, effTargetStats.intellect / 320);
+  const estDamage = Math.max(6, Math.round(basePower * multiplier * defResist));
+
+  return {
+    card,
+    matched,
+    multiplier,
+    matchedLeverage,
+    hasScarFearBoost,
+    estDamage,
+  };
 }
 
 function getCardLabel(card: DebateCardType): string {
@@ -477,6 +534,8 @@ export function resolveDebateOutcome(
   const finalComposure = debate.composure;
   const finalMomentum = debate.playerMomentum;
   const targetCharId = debate.targetCharId;
+  const spokenArr = Array.isArray(debate.spokenHistory) ? debate.spokenHistory : [];
+  const lastSpoken = spokenArr.length > 0 ? spokenArr[spokenArr.length - 1]! : null;
 
   debate.outcome = won ? "win" : "lose";
   state.pendingDebate = null;
@@ -505,6 +564,7 @@ export function resolveDebateOutcome(
     affinityDelta,
     logs: logs.slice(),
     summary,
+    lastSpoken,
   };
 }
 

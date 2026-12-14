@@ -505,7 +505,12 @@
       "sparWinPrompt": "A crisp victory in friendly sparring! Sheathe your blade to claim Martial XP.",
       "sparConcludeBtn": "Conclude Spar",
       "guideTitle": "RTK9-Style Duel Guide:",
-      "guideBody": "No grid walking! Choose Assault, Guard, Focus, or Feint each bout (or toggle Auto Clash and switch live). Build Spirit to unleash learned martial Finishers with ink-brush cut-ins!"
+      "guideBody": "No grid walking! Choose Assault, Guard, Focus, or Feint each bout (or toggle Auto Clash and switch live). Build Spirit to unleash learned martial Finishers with ink-brush cut-ins!",
+      "policyCounterDiagram": "Fury ⚔▶ Feint ⚡▶ Guard 🛡▶ Fury · Focus +36 Spirit (weak to Fury/Feint)",
+      "enemyLastPolicy": "Enemy Last: {{policy}}",
+      "spiritDeficit": "{{cur}}/{{cost}} SP",
+      "finisherEstDmgTag": "Est. ~{{dmg}} DMG",
+      "finisherHealAmount": "Heal +{{heal}} HP"
     }
   },
   "battleView": {
@@ -540,7 +545,9 @@
       "estLossValue": "~{{loss}} troops",
       "willWipe": "★ Lethal—Full Rout!",
       "remaining": " (~{{left}} left)",
-      "clickToAttack": "Click tile to attack directly"
+      "clickToAttack": "Click tile to attack directly",
+      "noCounterTag": "No Counter",
+      "estLossRange": "{{min}}–{{max}}"
     },
     "hints": {
       "enemyTurn": "It is currently the enemy army's turn.",
@@ -611,7 +618,8 @@
       "advisor": "Advisor Forecast",
       "endTurn": "End Turn",
       "endTurnPending": "End Turn ({{count}} ready)",
-      "confirmEndTurn": "Confirm End ({{count}} ready)"
+      "confirmEndTurn": "Confirm End ({{count}} ready)",
+      "nextUnitBtn": "Next Unit [Tab]"
     },
     "advisor": {
       "estMorale": "Est. Morale: Attacker {{attacker}} / Defender {{defender}}",

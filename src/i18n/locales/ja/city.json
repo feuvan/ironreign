@@ -485,7 +485,13 @@
         "proud": "気位高い",
         "benevolent": "仁厚"
       }
-    }
+    },
+    "winRuleHint": "勝敗条件：敵の心防を0にするか、3合後に弁勢 > 0 で勝利",
+    "cardDepletedTag": "残0",
+    "matchLeverageReason": "弱点「{{leverage}}」×{{mult}}",
+    "matchScarReason": "威圧効果 ×{{mult}}",
+    "matchTraitReason": "気質合致 ×{{mult}}",
+    "cardEstDmg": "予測破防 ~{{dmg}}"
   },
   "memoryGraph": {
     "edgeTypes": {

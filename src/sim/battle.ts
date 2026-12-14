@@ -725,6 +725,79 @@ function computeUnitDamage(
   return Math.max(15, Math.round(dmg));
 }
 
+export interface BattleAttackPreview {
+  attackerId: string;
+  attackerName: string;
+  targetId: string;
+  targetName: string;
+  expectedLoss: number;
+  minLoss: number;
+  maxLoss: number;
+  willWipe: boolean;
+  counterDamage: number;
+  isRanged: boolean;
+  hasChargeBonus: boolean;
+  hasRiverBonus: boolean;
+  hasConfusionBonus: boolean;
+  hasHighGroundCover: boolean;
+}
+
+export function previewBattleAttack(
+  state: WorldState,
+  attackerUnitId: string,
+  targetX: number,
+  targetY: number
+): BattleAttackPreview | null {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") return null;
+  const attacker = battle.units.find((u) => u.id === attackerUnitId && u.alive);
+  if (!attacker || attacker.acted) return null;
+  const defender = battle.units.find(
+    (u) => u.alive && u.team !== attacker.team && !u.hidden && u.x === targetX && u.y === targetY
+  );
+  if (!defender) return null;
+
+  const atkDef = state.troopTypes[attacker.troopType];
+  const range = atkDef?.range ?? 1;
+  const dist = Math.abs(attacker.x - defender.x) + Math.abs(attacker.y - defender.y);
+  if (dist > range) return null;
+
+  const atkTile = getBattleTile(battle, attacker.x, attacker.y);
+  const defTile = getBattleTile(battle, defender.x, defender.y);
+  const didChargeMove = attacker.troopType === "heavy_cavalry" && attacker.moveBudget < attacker.maxMove;
+  const expectedLoss = computeUnitDamage(
+    state,
+    battle,
+    attacker,
+    defender,
+    atkTile,
+    defTile,
+    didChargeMove
+  );
+  const minLoss = Math.max(15, Math.round(expectedLoss * 0.92));
+  const maxLoss = Math.max(15, Math.round(expectedLoss * 1.08));
+
+  return {
+    attackerId: attacker.id,
+    attackerName: attacker.name,
+    targetId: defender.id,
+    targetName: defender.name,
+    expectedLoss,
+    minLoss,
+    maxLoss,
+    willWipe: minLoss >= defender.troops,
+    counterDamage: 0,
+    isRanged: range > 1,
+    hasChargeBonus: didChargeMove,
+    hasRiverBonus: defTile?.terrain === "river" || defTile?.terrain === "ford",
+    hasConfusionBonus: defender.confusedTurns > 0 || defender.scalingWall,
+    hasHighGroundCover:
+      (defTile?.terrain === "high_ground" || defTile?.terrain === "wall") &&
+      !defender.scalingWall &&
+      defender.confusedTurns <= 0,
+  };
+}
+
 export function startBattle(
   state: WorldState,
   spec: BattleSpec,

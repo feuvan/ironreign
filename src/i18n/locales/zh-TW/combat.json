@@ -505,7 +505,12 @@
       "sparWinPrompt": "點到為止、技高一籌！收劍抱拳即可結算武藝心得。",
       "sparConcludeBtn": "收劍印證",
       "guideTitle": "三國志9 式一騎討指南：",
-      "guideBody": "無需走格！每合擇定「猛攻 / 固守 / 蓄勢 / 奇招」四大方針，點擊「出招交鋒」（或開「自動連戰」即時切招）；鬥志蓄滿後點亮下方已學絕學，即可觸發全螢幕書法必殺特寫！"
+      "guideBody": "無需走格！每合擇定「猛攻 / 固守 / 蓄勢 / 奇招」四大方針，點擊「出招交鋒」（或開「自動連戰」即時切招）；鬥志蓄滿後點亮下方已學絕學，即可觸發全螢幕書法必殺特寫！",
+      "policyCounterDiagram": "猛攻 ⚔▶ 奇招 ⚡▶ 固守 🛡▶ 猛攻 · 蓄勢 +36志(懼攻/奇)",
+      "enemyLastPolicy": "敵上合：{{policy}}",
+      "spiritDeficit": "{{cur}}/{{cost}}志",
+      "finisherEstDmgTag": "預計 ~{{dmg}} 傷",
+      "finisherHealAmount": "回血 +{{heal}}"
     }
   },
   "battleView": {
@@ -540,7 +545,9 @@
       "estLossValue": "約 {{loss}} 兵",
       "willWipe": "★ 可一舉全殲！",
       "remaining": "（敵餘約 {{left}}）",
-      "clickToAttack": "點擊此格直接揮兵出擊"
+      "clickToAttack": "點擊此格直接揮兵出擊",
+      "noCounterTag": "無反擊",
+      "estLossRange": "{{min}}–{{max}} 人"
     },
     "hints": {
       "enemyTurn": "當前為敵軍調遣回合。",
@@ -611,7 +618,8 @@
       "advisor": "軍師沙盤推演",
       "endTurn": "結束回合",
       "endTurnPending": "結束回合 ({{count}}營待命)",
-      "confirmEndTurn": "確認結束 ({{count}}營未動)"
+      "confirmEndTurn": "確認結束 ({{count}}營未動)",
+      "nextUnitBtn": "下一待命營 [Tab]"
     },
     "advisor": {
       "estMorale": "預計士氣：攻方 {{attacker}} / 守方 {{defender}}",
