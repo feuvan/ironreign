@@ -230,19 +230,36 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     });
 
     // =========================================================================
-    // FLOW 1: Title, Both Scenarios, External Mod Load & Custom Hero Workshop
+    // FLOW 1: Atmospheric Game Title Landing, Guided Setup, External Mod & Custom Hero
     // =========================================================================
     await page.goto("/");
     await expect(page.locator('[data-testid="title-workshop"]')).toBeVisible();
     await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
     await expect(page.locator('[data-testid="pack-error-banner"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="start-campaign-btn"]')).toBeEnabled();
+    await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
+    await expect(page.locator('[data-testid="title-new-campaign-btn"]')).toBeEnabled();
 
     await assertNoHorizontalOverflowAndBoxVisible(
       page,
-      page.locator('[data-testid="start-campaign-btn"]'),
-      "Title start button"
+      page.locator('[data-testid="title-new-campaign-btn"]'),
+      "Title main menu start button"
     );
+
+    // Capture full-bleed atmospheric Game Title Landing screen
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01_title_landing.png") });
+
+    // Verify in-game Changelog entry point & version display
+    await page.locator('[data-testid="title-open-changelog-btn"]').click();
+    await expect(page.locator('[data-testid="changelog-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="changelog-current-version"]')).toContainText("v0.5.0");
+    await page.locator('[data-testid="changelog-close-btn"]').click();
+    await expect(page.locator('[data-testid="changelog-modal"]')).toHaveCount(0);
+
+    // Enter Guided Campaign Setup ("踏入九州")
+    await page.locator('[data-testid="title-new-campaign-btn"]').click();
+    await expect(page.locator('[data-testid="campaign-setup-stage"]')).toBeVisible();
+    await expect(page.locator('[data-testid="curated-legends-grid"]')).toBeVisible();
+    await expect(page.locator('[data-testid="start-campaign-btn"]')).toBeEnabled();
 
     // Verify both canonical and shuffled scenarios in dayin-core
     await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toBeVisible();
@@ -252,19 +269,15 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="scenario-card-epic_crack"]').click();
     await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toHaveClass(/selected/);
 
-    // Verify in-game Changelog entry point & version display
-    await page.locator('[data-testid="title-open-changelog-btn"]').click();
-    await expect(page.locator('[data-testid="changelog-modal"]')).toBeVisible();
-    await expect(page.locator('[data-testid="changelog-current-version"]')).toContainText("v0.4.0");
-    await page.locator('[data-testid="changelog-close-btn"]').click();
-    await expect(page.locator('[data-testid="changelog-modal"]')).toHaveCount(0);
-
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01_title_workshop.png") });
 
-    // Verify external mod fixture (mod_jianghu_legends) loads & runs cleanly
+    // Verify external mod fixture (mod_jianghu_legends) via dedicated Packs & Mods Scroll Modal
+    await page.locator('[data-testid="setup-open-mods-btn"]').click();
+    await expect(page.locator('[data-testid="mods-modal"]')).toBeVisible();
     const packSelect = page.locator('[data-testid="pack-selector"]');
     await expect(packSelect.locator('option[value="mod_jianghu_legends"]')).toHaveCount(1);
     await packSelect.selectOption("mod_jianghu_legends");
+    await page.locator('[data-testid="mods-confirm-setup-btn"]').click();
     await expect(page.locator('[data-testid="scenario-card-mod_qingfeng_era"]')).toBeVisible();
     await expect(page.locator('[data-testid="pack-error-banner"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="start-campaign-btn"]')).toBeEnabled();
@@ -273,10 +286,13 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
     await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("林逍遥");
     await page.locator('[data-testid="return-title-btn"]').click();
-    await expect(page.locator('[data-testid="title-workshop"]')).toBeVisible();
+    await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
 
-    // Switch back to dayin-core & test Custom Character Workshop persistence
+    // Switch back to dayin-core via Landing -> Packs Modal & test Custom Character Workshop persistence
+    await page.locator('[data-testid="title-open-mods-btn"]').click();
+    await expect(page.locator('[data-testid="mods-modal"]')).toBeVisible();
     await page.locator('[data-testid="pack-selector"]').selectOption("dayin-core");
+    await page.locator('[data-testid="mods-confirm-setup-btn"]').click();
     await expect(page.locator('[data-testid="scenario-card-epic_crack"]')).toBeVisible();
 
     await page.locator('[data-testid="tab-custom-workshop"]').click();
@@ -294,12 +310,14 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="start-campaign-btn"]').click();
     await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("顾北溟");
     await page.locator('[data-testid="return-title-btn"]').click();
-    await expect(page.locator('[data-testid="title-workshop"]')).toBeVisible();
+    await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
 
     // =========================================================================
     // FLOW 2: Start Canonical Campaign (Shen Qingqiu at Taihu), Time Controls & 4 Seasons
     // =========================================================================
+    await page.locator('[data-testid="title-new-campaign-btn"]').click();
     await page.locator('[data-testid="scenario-card-epic_crack"]').click();
+    await page.locator('[data-testid="tab-roster-picker"]').click();
     await page.locator('[data-testid="roster-search-input"]').fill("沈清秋");
     await page.locator('[data-testid="char-pick-char_shen_qingqiu"]').click();
     await page.locator('[data-testid="start-campaign-btn"]').click();

@@ -95,6 +95,13 @@ export const App: React.FC = () => {
   const [showSaveLoad, setShowSaveLoad] = useState<boolean>(false);
   const [showChangelog, setShowChangelog] = useState<boolean>(false);
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
+  const [openingCurtain, setOpeningCurtain] = useState<{
+    id: number;
+    era: string;
+    headline: string;
+    subline: string;
+  } | null>(null);
+  const openingCurtainTimerRef = useRef<number | null>(null);
   const [manualCouncilOpen, setManualCouncilOpen] = useState<boolean>(false);
   const [marketModalTab, setMarketModalTab] = useState<"trade" | "domestic" | null>(null);
   const [debateSummary, setDebateSummary] = useState<DebateOutcomeResult | null>(null);
@@ -368,6 +375,20 @@ export const App: React.FC = () => {
       setScreenMode("map");
       viewportRef.current = null;
       pentatonicSynth.startAmbient();
+      const locName = player ? ws.locations[player.locationId]?.name ?? "九州" : "九州";
+      const trackName = player ? ws.tracks[player.track]?.name ?? "江湖" : "江湖";
+      if (openingCurtainTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(openingCurtainTimerRef.current);
+      }
+      setOpeningCurtain({
+        id: Date.now(),
+        era: `大胤 ${ws.year}年 · ${ws.season === "spring" ? "春" : ws.season === "summer" ? "夏" : ws.season === "autumn" ? "秋" : "冬"}`,
+        headline: `${player?.name ?? "无名豪杰"} · 踏入九州`,
+        subline: `立身${locName}（${trackName}），风云由此而始`,
+      });
+      if (typeof window !== "undefined") {
+        openingCurtainTimerRef.current = window.setTimeout(() => setOpeningCurtain(null), 3300);
+      }
     },
     [bundle, commitWorldState]
   );
@@ -1200,9 +1221,29 @@ export const App: React.FC = () => {
             onReturnTitle={() => {
               pentatonicSynth.stopAmbient();
               setShowRosterModal(false);
+              setOpeningCurtain(null);
               setScreenMode("title");
             }}
           />
+
+          {openingCurtain && (
+            <div
+              key={openingCurtain.id}
+              className="ir-opening-curtain"
+              aria-hidden="true"
+              data-testid="opening-chronicle-curtain"
+            >
+              <div style={{ fontSize: 12, letterSpacing: "0.24em", color: "#f2cf84", marginBottom: 4 }}>
+                {openingCurtain.era}
+              </div>
+              <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "0.18em", color: "#fff8eb" }}>
+                {openingCurtain.headline}
+              </div>
+              <div style={{ fontSize: 13, letterSpacing: "0.1em", color: "rgba(235, 222, 198, 0.88)", marginTop: 4 }}>
+                {openingCurtain.subline}
+              </div>
+            </div>
+          )}
         </main>
       )}
 

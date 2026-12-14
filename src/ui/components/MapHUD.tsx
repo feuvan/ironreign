@@ -288,7 +288,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
           <select
             className="ir-select"
-            aria-label="季候预览"
+            aria-label="季候观览"
+            title="四时天光观览"
+            style={{ padding: "4px 6px", fontSize: 12 }}
             value={seasonPreview ?? ""}
             onChange={(e) => {
               playCue("wood_clack");
@@ -297,11 +299,11 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             }}
             data-testid="season-preview-select"
           >
-            <option value="">跟随天时</option>
-            <option value="spring">预览·春</option>
-            <option value="summer">预览·夏</option>
-            <option value="autumn">预览·秋</option>
-            <option value="winter">预览·冬</option>
+            <option value="">天时流转</option>
+            <option value="spring">赏春光</option>
+            <option value="summer">观夏霖</option>
+            <option value="autumn">望秋风</option>
+            <option value="winter">踏冬雪</option>
           </select>
 
           <div style={{ display: "flex", gap: 4 }}>
