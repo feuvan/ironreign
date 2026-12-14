@@ -361,6 +361,8 @@
     "roundBadge": "第 {{round}}/{{maxRounds}} 合",
     "wonBadge": "舌战告捷",
     "lostBadge": "舌战惜败",
+    "sealWin": "捷",
+    "sealLose": "折",
     "stakesBadge": "所争：{{stakes}}",
     "closeBtn": "封卷退席",
     "opponentStats": "纵横 {{rhetoric}} 阶 · 智谋 {{intellect}} · 交情 {{affinity}}",

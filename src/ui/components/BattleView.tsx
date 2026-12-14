@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
+import { getSceneArtUrl } from "../../ink/artAssets";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import {
   createCombatJuice,
@@ -39,6 +40,7 @@ import {
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import { DeterministicRNG } from "../../sim/rng";
 import type { SimHooks, WorldState } from "../../sim/types";
+import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
 export interface BattleViewProps {
@@ -117,7 +119,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   onMutateState,
   onDismissSummary,
 }) => {
-  const { t } = useTranslation("combat");
+  const { t } = useTranslation(["combat", "common", "city"]);
   const battle = getActiveBattle(state);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(40, 880, 560, 4040));
@@ -741,6 +743,31 @@ export const BattleView: React.FC<BattleViewProps> = ({
       ? battle.defenderCommanderStatus
       : battle.attackerCommanderStatus
     : "active";
+  const isSummaryOnly = !battle && Boolean(outcomeSummary);
+
+  const summaryAttackerLeader = useMemo(() => {
+    if (!outcomeSummary) return undefined;
+    const org = state.organizations[outcomeSummary.attackerOrgId];
+    if (org?.leaderId && state.characters[org.leaderId]) {
+      return state.characters[org.leaderId];
+    }
+    const player = state.characters[state.playerCharId];
+    if (player && player.orgId === outcomeSummary.attackerOrgId) return player;
+    return player;
+  }, [outcomeSummary, state.organizations, state.characters, state.playerCharId]);
+
+  const summaryDefenderLeader = useMemo(() => {
+    if (!outcomeSummary) return undefined;
+    const org = state.organizations[outcomeSummary.defenderOrgId];
+    if (org?.leaderId && state.characters[org.leaderId]) {
+      return state.characters[org.leaderId];
+    }
+    const loc = state.locations[outcomeSummary.locationId];
+    if (loc?.rulerCharId && state.characters[loc.rulerCharId]) {
+      return state.characters[loc.rulerCharId];
+    }
+    return undefined;
+  }, [outcomeSummary, state.organizations, state.locations, state.characters]);
 
   return (
     <div
@@ -752,13 +779,23 @@ export const BattleView: React.FC<BattleViewProps> = ({
     >
       <div
         className="ir-woodblock-panel"
-        style={{
-          width: "min(1260px, 98vw)",
-          height: "min(94vh, 880px)",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
+        style={
+          isSummaryOnly
+            ? {
+                width: "min(860px, 95vw)",
+                maxHeight: "92vh",
+                display: "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+              }
+            : {
+                width: "min(1260px, 98vw)",
+                height: "min(94vh, 880px)",
+                display: "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+              }
+        }
       >
         {/* Top Bar: Morale, Wind, Season, Gate HP, Commander Status */}
         <div className="ir-modal-header" style={{ flexWrap: "wrap", gap: 8 }}>
@@ -853,59 +890,190 @@ export const BattleView: React.FC<BattleViewProps> = ({
         {/* Post-Completion Summary Screen */}
         {!battle && outcomeSummary ? (
           <div
-            className="ir-modal-body"
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 16,
-              padding: 28,
-            }}
+            className="ir-modal-body ir-outcome-scroll-body"
             data-testid="battle-outcome-summary"
           >
-            <h3
-              style={{
-                margin: 0,
-                fontSize: 22,
-                color: outcomeSummary.playerWon ? "#4B6D5B" : "#8F221D",
-              }}
-            >
-              {outcomeSummary.playerWon
-                ? t("battleView.summary.titleWin")
-                : t("battleView.summary.titleLose")}
-            </h3>
-            <div
-              className="ir-aged-card"
-              style={{ padding: "14px 18px", maxWidth: 640, fontSize: 15, lineHeight: 1.75 }}
-            >
-              {outcomeSummary.summary}
+            {/* Painted Atmospheric Battlefield Victory/Defeat Banner */}
+            <div className="ir-outcome-hero-banner">
+              <img
+                src={getSceneArtUrl("battle_field")}
+                alt=""
+                aria-hidden="true"
+                className="ir-outcome-hero-bg"
+              />
+              <div
+                className={`ir-outcome-side ${
+                  outcomeSummary.outcome !== "attacker_win" ? "defeated" : ""
+                }`}
+              >
+                {summaryAttackerLeader && (
+                  <PortraitCanvas character={summaryAttackerLeader} width={78} height={94} />
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span className="ir-outcome-side-role">
+                    {t("battleView.summary.attackerRole")}
+                  </span>
+                  <span className="ir-outcome-side-name">
+                    {summaryAttackerLeader?.name ?? atkOrgName}
+                  </span>
+                  <span className="ir-outcome-side-org">{atkOrgName}</span>
+                </div>
+              </div>
+
+              <div className="ir-outcome-center">
+                <div
+                  className={`ir-outcome-chop ${
+                    outcomeSummary.playerWon ? "victory" : "defeat"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {outcomeSummary.playerWon
+                    ? t("battleView.summary.sealWin")
+                    : t("battleView.summary.sealLose")}
+                </div>
+                <h3
+                  className={`ir-outcome-title ${
+                    outcomeSummary.playerWon ? "victory" : "defeat"
+                  }`}
+                >
+                  {outcomeSummary.playerWon
+                    ? t("battleView.summary.titleWin")
+                    : t("battleView.summary.titleLose")}
+                </h3>
+                <div className="ir-outcome-meta">
+                  {t("city:shared.dateYMD", {
+                    year: state.year,
+                    month: state.month,
+                    day: state.day,
+                  })}{" "}
+                  · {locName}
+                </div>
+              </div>
+
+              <div
+                className={`ir-outcome-side ${
+                  outcomeSummary.outcome === "attacker_win" ? "defeated" : ""
+                }`}
+              >
+                {summaryDefenderLeader && (
+                  <PortraitCanvas character={summaryDefenderLeader} width={78} height={94} />
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span className="ir-outcome-side-role">
+                    {t("battleView.summary.defenderRole")}
+                  </span>
+                  <span className="ir-outcome-side-name">
+                    {summaryDefenderLeader?.name ?? defOrgName}
+                  </span>
+                  <span className="ir-outcome-side-org">{defOrgName}</span>
+                </div>
+              </div>
             </div>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 13 }}>
-              <span className="ir-badge">
-                {t("battleView.summary.attackerSurvivors", {
-                  count: outcomeSummary.attackerRemainingTroops,
-                })}
-              </span>
-              <span className="ir-badge">
-                {t("battleView.summary.defenderSurvivors", {
-                  count: outcomeSummary.defenderRemainingTroops,
-                })}
-              </span>
-              <span className="ir-badge">
-                {t("battleView.summary.turnsElapsed", { turns: outcomeSummary.turnsElapsed })}
-              </span>
-              {outcomeSummary.conquered && (
-                <span className="ir-badge" style={{ borderColor: "#B8312A", color: "#B8312A" }}>
-                  {t("battleView.summary.conqueredBadge")}
-                </span>
-              )}
+
+            {/* Classical War Dispatch & Ledger Cards */}
+            <div className="ir-outcome-content">
+              <div
+                className={`ir-outcome-dispatch ${outcomeSummary.playerWon ? "victory" : ""}`}
+              >
+                <div className="ir-outcome-dispatch-label">
+                  {t("battleView.summary.dispatchHeading")}
+                </div>
+                <div>{outcomeSummary.summary}</div>
+              </div>
+
+              <div className="ir-outcome-stat-grid">
+                <div className="ir-outcome-stat-card">
+                  <span className="ir-outcome-stat-label">{atkOrgName}</span>
+                  <span className="ir-outcome-stat-val">
+                    {t("battleView.summary.attackerSurvivors", {
+                      count: outcomeSummary.attackerRemainingTroops,
+                    })}
+                  </span>
+                  <div className="ir-outcome-morale-bar">
+                    <div
+                      className="ir-outcome-morale-fill"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, outcomeSummary.attackerMorale))}%`,
+                        backgroundColor: "#3d86b8",
+                      }}
+                    />
+                  </div>
+                  <span className="ir-outcome-stat-label">
+                    {t("battleView.summary.moraleLabel", {
+                      morale: outcomeSummary.attackerMorale,
+                    })}
+                  </span>
+                </div>
+
+                <div className="ir-outcome-stat-card">
+                  <span className="ir-outcome-stat-label">{defOrgName}</span>
+                  <span className="ir-outcome-stat-val">
+                    {t("battleView.summary.defenderSurvivors", {
+                      count: outcomeSummary.defenderRemainingTroops,
+                    })}
+                  </span>
+                  <div className="ir-outcome-morale-bar">
+                    <div
+                      className="ir-outcome-morale-fill"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, outcomeSummary.defenderMorale))}%`,
+                        backgroundColor: "#c94438",
+                      }}
+                    />
+                  </div>
+                  <span className="ir-outcome-stat-label">
+                    {t("battleView.summary.moraleLabel", {
+                      morale: outcomeSummary.defenderMorale,
+                    })}
+                  </span>
+                </div>
+
+                <div className="ir-outcome-stat-card">
+                  <span className="ir-outcome-stat-label">
+                    {outcomeSummary.isSiege
+                      ? t("battleView.header.siegeBadge")
+                      : t("battleView.header.fieldBadge")}
+                  </span>
+                  <span className="ir-outcome-stat-val">
+                    {t("battleView.summary.turnsElapsed", {
+                      turns: outcomeSummary.turnsElapsed,
+                    })}
+                  </span>
+                  <span className="ir-outcome-stat-label">{locName}</span>
+                </div>
+
+                <div
+                  className={`ir-outcome-stat-card ${
+                    outcomeSummary.conquered ? "highlight" : "jade"
+                  }`}
+                >
+                  <span className="ir-outcome-stat-label">
+                    {t("battleView.summary.territoryLabel")}
+                  </span>
+                  <span
+                    className="ir-outcome-stat-val"
+                    style={{
+                      color: outcomeSummary.conquered ? "#8F221D" : "#2D4C3E",
+                    }}
+                  >
+                    {outcomeSummary.conquered
+                      ? t("battleView.summary.conqueredBadge")
+                      : t("battleView.summary.heldBadge")}
+                  </span>
+                  <span className="ir-outcome-stat-label">
+                    {outcomeSummary.outcome === "attacker_win" ? atkOrgName : defOrgName}
+                  </span>
+                </div>
+              </div>
+
+              <div className="ir-outcome-footer">
+                <SealStampButton
+                  label={t("battleView.summary.dismissBtn")}
+                  onClick={onDismissSummary}
+                  testId="battle-dismiss-summary-btn"
+                />
+              </div>
             </div>
-            <SealStampButton
-              label={t("battleView.summary.dismissBtn")}
-              onClick={onDismissSummary}
-              testId="battle-dismiss-summary-btn"
-            />
           </div>
         ) : battle ? (
           <div className="ir-battle-body-grid">

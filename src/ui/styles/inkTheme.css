@@ -2190,3 +2190,342 @@ html[lang="zh-TW"] .ir-title-brush {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================================
+   Song-Dynasty Combat / Duel / Debate Outcome Dispatch Scrolls
+   ========================================================================= */
+.ir-outcome-scroll-body {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #f6efe2 0%, #ede2cd 100%);
+}
+
+.ir-outcome-hero-banner {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 22px 26px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(240px, 1.45fr) minmax(150px, 1fr);
+  align-items: center;
+  gap: 18px;
+  border-bottom: 2px solid rgba(196, 154, 62, 0.55);
+  background-color: #171310;
+  color: #f6eedc;
+}
+
+.ir-outcome-hero-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(212, 168, 86, 0.14) 0%, rgba(16, 13, 10, 0.72) 78%),
+    linear-gradient(180deg, rgba(16, 13, 10, 0.52) 0%, rgba(18, 14, 11, 0.86) 100%);
+  z-index: 1;
+}
+
+.ir-outcome-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.42;
+  filter: saturate(0.88) contrast(1.06);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ir-outcome-side {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.ir-outcome-side.defeated canvas {
+  filter: grayscale(72%) brightness(0.76);
+}
+
+.ir-outcome-side-role {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: rgba(235, 214, 168, 0.78);
+  text-transform: uppercase;
+}
+
+.ir-outcome-side-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fbf3e3;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.ir-outcome-side-org {
+  font-size: 11.5px;
+  color: #e6c67e;
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ir-outcome-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.ir-outcome-chop {
+  width: 54px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 26px;
+  letter-spacing: 0.04em;
+  border: 2.5px solid #e6a89c;
+  background: linear-gradient(155deg, rgba(188, 44, 34, 0.96) 0%, rgba(132, 24, 18, 0.96) 100%);
+  color: #fff6e6;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 2px rgba(255, 232, 198, 0.48);
+  transform: rotate(-4deg);
+  border-radius: 3px;
+}
+
+.ir-outcome-chop.victory {
+  border-color: #f3cf86;
+  background: linear-gradient(155deg, #c6362b 0%, #8c1e16 100%);
+}
+
+.ir-outcome-chop.draw {
+  border-color: #d8c298;
+  background: linear-gradient(155deg, #746246 0%, #4b3d2b 100%);
+}
+
+.ir-outcome-chop.defeat {
+  border-color: #9e8f84;
+  background: linear-gradient(155deg, #4b3d39 0%, #2a211e 100%);
+}
+
+html[lang="en"] .ir-outcome-chop {
+  font-family: var(--font-en-display);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+
+.ir-outcome-title {
+  margin: 0;
+  font-size: clamp(20px, 2.5vw, 26px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fbf2dd;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
+}
+
+.ir-outcome-title.victory {
+  color: #fce2a6;
+}
+
+.ir-outcome-title.defeat {
+  color: #f4b2a8;
+}
+
+.ir-outcome-meta {
+  font-size: 12px;
+  color: rgba(235, 222, 196, 0.84);
+  letter-spacing: 0.04em;
+}
+
+.ir-outcome-content {
+  flex-shrink: 0;
+  padding: 20px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ir-outcome-dispatch {
+  position: relative;
+  padding: 14px 18px 14px 20px;
+  background: linear-gradient(180deg, #fcf8f0 0%, #f3ead8 100%);
+  border: 1px solid rgba(114, 92, 62, 0.34);
+  border-left: 4px solid #b8312a;
+  border-radius: 3px;
+  box-shadow: 0 4px 14px rgba(24, 18, 12, 0.08);
+  font-size: 15px;
+  line-height: 1.78;
+  color: #241e18;
+}
+
+.ir-outcome-dispatch.victory {
+  border-left-color: #4b6d5b;
+}
+
+.ir-outcome-dispatch-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #7b664c;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+
+.ir-outcome-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 10px;
+}
+
+.ir-outcome-stat-card {
+  padding: 11px 13px;
+  background: linear-gradient(180deg, rgba(252, 247, 238, 0.96) 0%, rgba(239, 229, 210, 0.94) 100%);
+  border: 1px solid rgba(114, 92, 62, 0.32);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ir-outcome-stat-card.highlight {
+  border-color: rgba(184, 49, 42, 0.65);
+  background: linear-gradient(180deg, #fdf3ec 0%, #f4ded4 100%);
+}
+
+.ir-outcome-stat-card.jade {
+  border-color: rgba(75, 109, 91, 0.58);
+  background: linear-gradient(180deg, #f2f8f4 0%, #e1ece5 100%);
+}
+
+.ir-outcome-stat-label {
+  font-size: 11px;
+  color: #6b5d4c;
+  font-weight: 600;
+}
+
+.ir-outcome-stat-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: #231d17;
+}
+
+.ir-outcome-morale-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(43, 37, 31, 0.14);
+  overflow: hidden;
+}
+
+.ir-outcome-morale-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.ir-outcome-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-top: 6px;
+}
+
+/* Illustrated narrative event strip */
+.ir-event-scene-strip {
+  position: relative;
+  height: 64px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(196, 154, 62, 0.42);
+  background-color: #191512;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+}
+
+.ir-event-scene-strip img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.36;
+  filter: sepia(0.25) contrast(1.06);
+  pointer-events: none;
+}
+
+.ir-event-scene-strip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(18, 14, 11, 0.88) 0%, rgba(18, 14, 11, 0.45) 55%, rgba(18, 14, 11, 0.85) 100%);
+  pointer-events: none;
+}
+
+.ir-empty-scroll {
+  padding: 32px 20px;
+  text-align: center;
+  color: #66594a;
+  background: radial-gradient(ellipse at center, rgba(251, 246, 236, 0.95) 0%, rgba(238, 228, 209, 0.88) 100%);
+  border: 1px dashed rgba(114, 92, 62, 0.38);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 720px) {
+  .ir-outcome-hero-banner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px 12px;
+    gap: 10px 8px;
+  }
+  .ir-outcome-center {
+    grid-column: 1 / -1;
+    order: -1;
+    gap: 5px;
+  }
+  .ir-outcome-chop {
+    width: 44px;
+    height: 44px;
+    font-size: 21px;
+  }
+  .ir-outcome-side {
+    flex-direction: row;
+    justify-content: center;
+    text-align: left;
+    gap: 8px;
+  }
+  .ir-outcome-side canvas {
+    width: 52px !important;
+    height: 62px !important;
+  }
+  .ir-outcome-side-name {
+    font-size: 13.5px;
+  }
+  .ir-outcome-side-org {
+    max-width: 96px;
+    font-size: 10.5px;
+  }
+  .ir-outcome-content {
+    padding: 12px 12px 14px;
+    gap: 10px;
+  }
+  .ir-outcome-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}

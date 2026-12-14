@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
+import { getSceneArtUrl } from "../../ink/artAssets";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import {
   createCombatJuice,
@@ -79,7 +80,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
   onMutateState,
   onDismissSummary,
 }) => {
-  const { t } = useTranslation("combat");
+  const { t } = useTranslation(["combat", "common", "city"]);
   const duel = getActiveDuel(state);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(36, 760, 480, 3030));
@@ -843,6 +844,11 @@ export const DuelView: React.FC<DuelViewProps> = ({
     duel && duel.mode === "night_raid"
       ? Math.min(100, Math.round((duel.alertLevel / Math.max(1, duel.alertThreshold)) * 100))
       : 0;
+  const isSummaryOnly = !duel && Boolean(outcomeSummary);
+  const summaryPlayerChar = state.characters[state.playerCharId];
+  const summaryEnemyChar = outcomeSummary?.enemyCharIds[0]
+    ? state.characters[outcomeSummary.enemyCharIds[0]]
+    : undefined;
 
   return (
     <div
@@ -854,13 +860,23 @@ export const DuelView: React.FC<DuelViewProps> = ({
     >
       <div
         className="ir-woodblock-panel"
-        style={{
-          width: "min(1180px, 98vw)",
-          height: "min(92vh, 840px)",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
+        style={
+          isSummaryOnly
+            ? {
+                width: "min(840px, 95vw)",
+                maxHeight: "92vh",
+                display: "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+              }
+            : {
+                width: "min(1180px, 98vw)",
+                height: "min(92vh, 840px)",
+                display: "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+              }
+        }
       >
         {/* Top Header */}
         <div className="ir-modal-header">
@@ -918,75 +934,226 @@ export const DuelView: React.FC<DuelViewProps> = ({
         {/* Post-Completion Summary Screen */}
         {!duel && outcomeSummary ? (
           <div
-            className="ir-modal-body"
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 16,
-              padding: 28,
-            }}
+            className="ir-modal-body ir-outcome-scroll-body"
             data-testid="duel-outcome-summary"
           >
-            <h3 style={{ margin: 0, fontSize: 22, color: outcomeSummary.outcome === "win" ? "#4B6D5B" : "#8F221D" }}>
-              {outcomeSummary.outcome === "win"
-                ? t("duelView.summary.titleWin")
-                : outcomeSummary.outcome === "draw"
-                ? t("duelView.summary.titleDraw")
-                : t("duelView.summary.titleLose")}
-            </h3>
-            <div
-              className="ir-aged-card"
-              style={{ padding: "14px 18px", maxWidth: 620, fontSize: 15, lineHeight: 1.75 }}
-            >
-              {outcomeSummary.summary}
-            </div>
-            {outcomeSummary.learnedCardId && (
-              <div className="ir-badge" style={{ fontSize: 13, color: "#2E5B88", padding: "4px 10px" }}>
-                {t("duelView.summary.learnedCard", {
-                  card:
-                    state.martialCards[outcomeSummary.learnedCardId]?.name ??
-                    outcomeSummary.learnedCardId,
-                })}
-              </div>
-            )}
-            {outcomeSummary.lootedItems.length > 0 && (
-              <div className="ir-badge" style={{ fontSize: 13, color: "#8F221D", padding: "4px 10px" }}>
-                {t("duelView.summary.lootedItems", {
-                  items: outcomeSummary.lootedItems
-                    .map((id) => state.items[id]?.name ?? id)
-                    .join(t("shared.listSeparator")),
-                })}
-                {outcomeSummary.silverLooted > 0
-                  ? t("duelView.summary.silverSuffix", { silver: outcomeSummary.silverLooted })
-                  : ""}
-              </div>
-            )}
-            {outcomeSummary.defeatAdventure && (
+            {/* Painted Duel Arena Hero Banner */}
+            <div className="ir-outcome-hero-banner">
+              <img
+                src={getSceneArtUrl("duel_arena")}
+                alt=""
+                aria-hidden="true"
+                className="ir-outcome-hero-bg"
+              />
               <div
-                className="ir-aged-card"
-                style={{ padding: "10px 14px", maxWidth: 620, fontSize: 13, borderColor: "#B8312A" }}
-                data-testid="defeat-adventure-box"
+                className={`ir-outcome-side ${
+                  outcomeSummary.outcome === "lose" ? "defeated" : ""
+                }`}
               >
-                <strong>{t("duelView.summary.defeatAdventureLabel")}</strong>
-                {outcomeSummary.defeatAdventure.message}
-                {outcomeSummary.defeatAdventure.cardUnlocked && (
-                  <span style={{ marginLeft: 8, color: "#2E5B88" }}>
-                    {t("duelView.summary.defeatUnlockedCard", {
-                      card:
-                        state.martialCards[outcomeSummary.defeatAdventure.cardUnlocked]?.name ??
-                        outcomeSummary.defeatAdventure.cardUnlocked,
+                {summaryPlayerChar && (
+                  <PortraitCanvas character={summaryPlayerChar} width={78} height={94} />
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span className="ir-outcome-side-role">
+                    {summaryPlayerChar
+                      ? t(`common:tracks.${summaryPlayerChar.track}`)
+                      : modeInfo.badge}
+                  </span>
+                  <span className="ir-outcome-side-name">
+                    {summaryPlayerChar?.name ?? ""}
+                  </span>
+                  {summaryPlayerChar?.orgId && state.organizations[summaryPlayerChar.orgId] && (
+                    <span className="ir-outcome-side-org">
+                      {state.organizations[summaryPlayerChar.orgId]?.name}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="ir-outcome-center">
+                <div
+                  className={`ir-outcome-chop ${
+                    outcomeSummary.outcome === "win"
+                      ? "victory"
+                      : outcomeSummary.outcome === "draw"
+                      ? "draw"
+                      : "defeat"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {outcomeSummary.outcome === "win"
+                    ? t("duelView.summary.sealWin")
+                    : outcomeSummary.outcome === "draw"
+                    ? t("duelView.summary.sealDraw")
+                    : t("duelView.summary.sealLose")}
+                </div>
+                <h3
+                  className={`ir-outcome-title ${
+                    outcomeSummary.outcome === "win"
+                      ? "victory"
+                      : outcomeSummary.outcome === "lose"
+                      ? "defeat"
+                      : ""
+                  }`}
+                >
+                  {outcomeSummary.outcome === "win"
+                    ? t("duelView.summary.titleWin")
+                    : outcomeSummary.outcome === "draw"
+                    ? t("duelView.summary.titleDraw")
+                    : t("duelView.summary.titleLose")}
+                </h3>
+                <div className="ir-outcome-meta">
+                  {t("city:shared.dateYMD", {
+                    year: state.year,
+                    month: state.month,
+                    day: state.day,
+                  })}{" "}
+                  · {t("duelView.header.gridBadge", { badge: modeInfo.badge })}
+                </div>
+              </div>
+
+              <div
+                className={`ir-outcome-side ${
+                  outcomeSummary.outcome === "win" ? "defeated" : ""
+                }`}
+              >
+                {summaryEnemyChar && (
+                  <PortraitCanvas character={summaryEnemyChar} width={78} height={94} />
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span className="ir-outcome-side-role">
+                    {t("duelView.summary.vsLabel")}
+                  </span>
+                  <span className="ir-outcome-side-name">
+                    {summaryEnemyChar?.name ?? modeInfo.badge}
+                  </span>
+                  {summaryEnemyChar?.orgId && state.organizations[summaryEnemyChar.orgId] && (
+                    <span className="ir-outcome-side-org">
+                      {state.organizations[summaryEnemyChar.orgId]?.name}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Martial Chronicle, Spoils & Defeat Adventure Body */}
+            <div className="ir-outcome-content">
+              <div
+                className={`ir-outcome-dispatch ${
+                  outcomeSummary.outcome === "win" ? "victory" : ""
+                }`}
+              >
+                <div>{outcomeSummary.summary}</div>
+              </div>
+
+              <div className="ir-outcome-stat-grid">
+                <div className="ir-outcome-stat-card">
+                  <span className="ir-outcome-stat-label">
+                    {t("duelView.summary.turnsLabel")}
+                  </span>
+                  <span className="ir-outcome-stat-val">
+                    {t("duelView.summary.turnsValue", { turns: outcomeSummary.turnsElapsed })}
+                  </span>
+                </div>
+
+                <div className="ir-outcome-stat-card">
+                  <span className="ir-outcome-stat-label">
+                    {t("duelView.summary.foesLabel")}
+                  </span>
+                  <span className="ir-outcome-stat-val">
+                    {t("duelView.summary.foesValue", {
+                      defeated: outcomeSummary.defeatedEnemyIds.length,
+                      total: Math.max(1, outcomeSummary.enemyCharIds.length),
                     })}
                   </span>
+                </div>
+
+                {outcomeSummary.fate && (
+                  <div className="ir-outcome-stat-card jade">
+                    <span className="ir-outcome-stat-label">
+                      {t("duelView.summary.fateLabel")}
+                    </span>
+                    <span className="ir-outcome-stat-val" style={{ color: "#2D4C3E" }}>
+                      {t(`duelView.summary.fateNames.${outcomeSummary.fate}`)}
+                    </span>
+                  </div>
                 )}
+
+                {outcomeSummary.mode === "escort_vip" && outcomeSummary.vipSurvived && (
+                  <div className="ir-outcome-stat-card jade">
+                    <span className="ir-outcome-stat-label">{modeInfo.badge}</span>
+                    <span className="ir-outcome-stat-val" style={{ color: "#2D4C3E" }}>
+                      {t("duelView.summary.vipSurvived")}
+                    </span>
+                  </div>
+                )}
+
+                {outcomeSummary.learnedCardId && (
+                  <div className="ir-outcome-stat-card jade">
+                    <span className="ir-outcome-stat-val" style={{ color: "#2E5B88", fontSize: 13.5 }}>
+                      {t("duelView.summary.learnedCard", {
+                        card:
+                          state.martialCards[outcomeSummary.learnedCardId]?.name ??
+                          outcomeSummary.learnedCardId,
+                      })}
+                    </span>
+                  </div>
+                )}
+
+                {outcomeSummary.lootedItems.length > 0 ? (
+                  <div className="ir-outcome-stat-card highlight">
+                    <span className="ir-outcome-stat-val" style={{ color: "#8F221D", fontSize: 13.5 }}>
+                      {t("duelView.summary.lootedItems", {
+                        items: outcomeSummary.lootedItems
+                          .map((id) => state.items[id]?.name ?? id)
+                          .join(t("shared.listSeparator")),
+                      })}
+                      {outcomeSummary.silverLooted > 0
+                        ? t("duelView.summary.silverSuffix", { silver: outcomeSummary.silverLooted })
+                        : ""}
+                    </span>
+                  </div>
+                ) : outcomeSummary.silverLooted > 0 ? (
+                  <div className="ir-outcome-stat-card highlight">
+                    <span className="ir-outcome-stat-val" style={{ color: "#8F221D", fontSize: 13.5 }}>
+                      {t("duelView.summary.silverOnly", { silver: outcomeSummary.silverLooted })}
+                    </span>
+                  </div>
+                ) : null}
               </div>
-            )}
-            <SealStampButton
-              label={t("duelView.summary.dismissBtn")}
-              onClick={onDismissSummary}
-              testId="duel-dismiss-summary-btn"
-            />
+
+              {outcomeSummary.defeatAdventure && (
+                <div
+                  className="ir-outcome-dispatch"
+                  style={{
+                    borderColor: "rgba(184, 49, 42, 0.55)",
+                    background: "linear-gradient(180deg, #fdf4ed 0%, #f5e2d5 100%)",
+                    fontSize: 13.5,
+                  }}
+                  data-testid="defeat-adventure-box"
+                >
+                  <strong>{t("duelView.summary.defeatAdventureLabel")}</strong>
+                  {outcomeSummary.defeatAdventure.message}
+                  {outcomeSummary.defeatAdventure.cardUnlocked && (
+                    <span style={{ marginLeft: 8, color: "#2E5B88", fontWeight: 700 }}>
+                      {t("duelView.summary.defeatUnlockedCard", {
+                        card:
+                          state.martialCards[outcomeSummary.defeatAdventure.cardUnlocked]?.name ??
+                          outcomeSummary.defeatAdventure.cardUnlocked,
+                      })}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="ir-outcome-footer">
+                <SealStampButton
+                  label={t("duelView.summary.dismissBtn")}
+                  onClick={onDismissSummary}
+                  testId="duel-dismiss-summary-btn"
+                />
+              </div>
+            </div>
           </div>
         ) : duel ? (
           <div className="ir-duel-body-grid">

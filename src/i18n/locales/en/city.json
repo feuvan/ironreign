@@ -361,6 +361,8 @@
     "roundBadge": "Round {{round}} / {{maxRounds}}",
     "wonBadge": "Debate Won",
     "lostBadge": "Debate Lost",
+    "sealWin": "WIN",
+    "sealLose": "END",
     "stakesBadge": "Stakes: {{stakes}}",
     "closeBtn": "Close & Depart",
     "opponentStats": "Rhetoric Tier {{rhetoric}} · INT {{intellect}} · Affinity {{affinity}}",

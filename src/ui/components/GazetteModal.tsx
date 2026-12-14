@@ -64,8 +64,15 @@ export const GazetteModal: React.FC<GazetteModalProps> = ({ state, onClose }) =>
           </div>
 
           {entries.length === 0 ? (
-            <div className="ir-aged-card" style={{ padding: 20, textAlign: "center", color: "#5B5146" }}>
-              {t("gazette.empty")}
+            <div className="ir-empty-scroll">
+              <div
+                style={{
+                  width: 34,
+                  height: 2,
+                  background: "linear-gradient(90deg, transparent, #b8312a, transparent)",
+                }}
+              />
+              <div>{t("gazette.empty")}</div>
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

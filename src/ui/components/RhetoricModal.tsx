@@ -347,33 +347,54 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
           ) : (
             outcomeSummary && (
               <div
-                className="ir-aged-card"
+                className={`ir-outcome-dispatch ${outcomeSummary.won ? "victory" : ""}`}
                 style={{
-                  padding: "12px 14px",
-                  borderColor: outcomeSummary.won ? "#4B6D5B" : "#B8312A",
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  gap: 12,
+                  flexWrap: "wrap",
+                  gap: 14,
+                  padding: "14px 16px",
                 }}
                 data-testid="rhetoric-outcome-banner"
               >
-                <div>
-                  <strong
-                    style={{
-                      fontSize: 15,
-                      color: outcomeSummary.won ? "#2D4C3E" : "#8F221D",
-                    }}
+                <div style={{ display: "flex", alignItems: "center", gap: 14, flex: 1, minWidth: 220 }}>
+                  <div
+                    className={`ir-outcome-chop ${outcomeSummary.won ? "victory" : "defeat"}`}
+                    style={{ width: 44, height: 44, fontSize: 20, flexShrink: 0 }}
+                    aria-hidden="true"
                   >
-                    {outcomeSummary.summary}
-                  </strong>
-                  <div style={{ fontSize: 12, color: "#4E463D", marginTop: 4 }}>
-                    {t("rhetoric.affinityChange", {
-                      delta:
-                        outcomeSummary.affinityDelta >= 0
-                          ? `+${outcomeSummary.affinityDelta}`
-                          : outcomeSummary.affinityDelta,
-                    })}
+                    {outcomeSummary.won ? t("rhetoric.sealWin") : t("rhetoric.sealLose")}
+                  </div>
+                  <div>
+                    <strong
+                      style={{
+                        fontSize: 15.5,
+                        color: outcomeSummary.won ? "#2D4C3E" : "#8F221D",
+                        display: "block",
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      {outcomeSummary.summary}
+                    </strong>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+                      <span
+                        className="ir-badge"
+                        style={{
+                          color: outcomeSummary.won ? "#2D4C3E" : "#8F221D",
+                          borderColor: outcomeSummary.won
+                            ? "rgba(75, 109, 91, 0.5)"
+                            : "rgba(184, 49, 42, 0.5)",
+                        }}
+                      >
+                        {t("rhetoric.affinityChange", {
+                          delta:
+                            outcomeSummary.affinityDelta >= 0
+                              ? `+${outcomeSummary.affinityDelta}`
+                              : outcomeSummary.affinityDelta,
+                        })}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <button
