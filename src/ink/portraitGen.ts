@@ -37,6 +37,8 @@ interface PortraitAnchor {
   cheekL: UV;
   cheekR: UV;
   hairpin: UV;
+  hairpinSide?: "left" | "right";
+  hairpinAngle?: number;
   pendant: UV;
 }
 
@@ -70,7 +72,9 @@ const PORTRAIT_ANCHORS: Record<PortraitArtKey, PortraitAnchor> = {
     chin: [0.466, 0.538],
     cheekL: [0.372, 0.444],
     cheekR: [0.570, 0.436],
-    hairpin: [0.518, 0.132],
+    hairpin: [0.584, 0.152],
+    hairpinSide: "right",
+    hairpinAngle: -0.34,
     pendant: [0.495, 0.655],
   },
   xiao_jingxuan: {
@@ -110,7 +114,9 @@ const PORTRAIT_ANCHORS: Record<PortraitArtKey, PortraitAnchor> = {
     chin: [0.486, 0.510],
     cheekL: [0.386, 0.414],
     cheekR: [0.594, 0.402],
-    hairpin: [0.535, 0.175],
+    hairpin: [0.398, 0.212],
+    hairpinSide: "left",
+    hairpinAngle: 0.32,
     pendant: [0.508, 0.645],
   },
   zhou_jin: {
@@ -150,7 +156,9 @@ const PORTRAIT_ANCHORS: Record<PortraitArtKey, PortraitAnchor> = {
     chin: [0.536, 0.518],
     cheekL: [0.438, 0.418],
     cheekR: [0.634, 0.416],
-    hairpin: [0.478, 0.146],
+    hairpin: [0.602, 0.218],
+    hairpinSide: "right",
+    hairpinAngle: -0.26,
     pendant: [0.525, 0.685],
   },
   shadow_blade: {
@@ -290,43 +298,43 @@ function drawPainterlyEyepatch(
   const cheekR = imgPt(frame, anchor.cheekR[0], anchor.cheekR[1]);
   const eyeDist = Math.max(12, Math.hypot(eye.x - eyeL.x, eye.y - eyeL.y));
 
-  // Diagonal strap tucks cleanly into the hairline above viewer-left brow & right temple
+  // Diagonal oiled-leather strap tucks cleanly into the forehead hairline & right temple
   const strapL = {
-    x: eyeL.x - eyeDist * 0.28,
-    y: eyeL.y - eyeDist * 0.72,
+    x: eyeL.x - eyeDist * 0.22,
+    y: eyeL.y - eyeDist * 0.62,
   };
   const strapMid = {
     x: (strapL.x + eye.x) * 0.52,
     y: (strapL.y + eye.y) * 0.52,
   };
   const strapR = {
-    x: Math.min(cheekR.x, eye.x + eyeDist * 0.48),
-    y: eye.y - eyeDist * 0.02,
+    x: Math.min(cheekR.x, eye.x + eyeDist * 0.46),
+    y: eye.y - eyeDist * 0.03,
   };
-  const rx = eyeDist * 0.36;
-  const ry = eyeDist * 0.23;
+  const rx = eyeDist * 0.35;
+  const ry = eyeDist * 0.225;
 
   ctx.save();
-  // Soft cast shadow under leather strap
+  // Soft multiply shadow under strap
   ctx.strokeStyle = "rgba(22, 14, 10, 0.36)";
-  ctx.lineWidth = Math.max(1.5, eyeDist * 0.09);
+  ctx.lineWidth = Math.max(1.5, eyeDist * 0.088);
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(strapL.x, strapL.y + 1.2);
-  ctx.quadraticCurveTo(strapMid.x, strapMid.y + 1.6, strapR.x, strapR.y + 1.2);
+  ctx.quadraticCurveTo(strapMid.x, strapMid.y + 1.5, strapR.x, strapR.y + 1.2);
   ctx.stroke();
 
-  // Dark oiled-leather diagonal cord
-  ctx.strokeStyle = "#211a15";
-  ctx.lineWidth = Math.max(1.15, eyeDist * 0.068);
+  // Warm dark oiled-leather diagonal cord
+  ctx.strokeStyle = "#281f19";
+  ctx.lineWidth = Math.max(1.1, eyeDist * 0.064);
   ctx.beginPath();
   ctx.moveTo(strapL.x, strapL.y);
   ctx.quadraticCurveTo(strapMid.x, strapMid.y, strapR.x, strapR.y);
   ctx.stroke();
 
-  // Subtle highlight edge along upper strap
-  ctx.strokeStyle = "rgba(182, 152, 110, 0.32)";
-  ctx.lineWidth = Math.max(0.45, eyeDist * 0.022);
+  // Subtle parchment-bronze upper sheen along strap
+  ctx.strokeStyle = "rgba(182, 150, 108, 0.32)";
+  ctx.lineWidth = Math.max(0.45, eyeDist * 0.02);
   ctx.beginPath();
   ctx.moveTo(strapL.x, strapL.y - 0.5);
   ctx.quadraticCurveTo(strapMid.x, strapMid.y - 0.5, strapR.x, strapR.y - 0.5);
@@ -339,37 +347,56 @@ function drawPainterlyEyepatch(
     const w = rx * s;
     const h = ry * s;
     ctx.beginPath();
-    ctx.moveTo(cx - w * 0.92, cy - h * 0.35);
-    ctx.quadraticCurveTo(cx, cy - h * 0.92, cx + w * 0.96, cy - h * 0.28);
-    ctx.quadraticCurveTo(cx + w * 0.92, cy + h * 0.85, cx + w * 0.06, cy + h * 1.05);
-    ctx.quadraticCurveTo(cx - w * 0.88, cy + h * 0.82, cx - w * 0.92, cy - h * 0.35);
+    ctx.moveTo(cx - w * 0.92, cy - h * 0.34);
+    ctx.quadraticCurveTo(cx, cy - h * 0.90, cx + w * 0.94, cy - h * 0.26);
+    ctx.quadraticCurveTo(cx + w * 0.90, cy + h * 0.84, cx + w * 0.05, cy + h * 1.02);
+    ctx.quadraticCurveTo(cx - w * 0.86, cy + h * 0.80, cx - w * 0.92, cy - h * 0.34);
     ctx.closePath();
   };
 
   // Cast shadow onto cheekbone
-  buildShield(0.8, 1.8, 1.04);
-  ctx.fillStyle = "rgba(18, 12, 9, 0.42)";
+  buildShield(0.8, 1.7, 1.04);
+  ctx.fillStyle = "rgba(20, 14, 10, 0.40)";
   ctx.fill();
 
-  // Oiled-leather shield gradient
+  // Hand-burnished oiled-leather shield gradient
   const grad = ctx.createRadialGradient(
-    eye.x - rx * 0.25,
-    eye.y - ry * 0.25,
+    eye.x - rx * 0.26,
+    eye.y - ry * 0.26,
     rx * 0.08,
     eye.x,
     eye.y,
-    rx * 1.2
+    rx * 1.18
   );
-  grad.addColorStop(0, "#3d3127");
-  grad.addColorStop(0.58, "#221b16");
-  grad.addColorStop(1, "#130f0c");
+  grad.addColorStop(0, "#4c3c2f");
+  grad.addColorStop(0.55, "#2b221b");
+  grad.addColorStop(1, "#18120e");
   buildShield(0, 0, 1);
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // Fine antique bronze stitched border
-  ctx.strokeStyle = "rgba(172, 138, 86, 0.52)";
-  ctx.lineWidth = Math.max(0.7, eyeDist * 0.032);
+  // Fine gongbi sepia-ink outer outline
+  ctx.strokeStyle = "rgba(22, 16, 12, 0.86)";
+  ctx.lineWidth = Math.max(0.85, eyeDist * 0.036);
+  ctx.stroke();
+
+  // Delicate antique-bronze stitched inner rim
+  buildShield(0, 0, 0.83);
+  ctx.setLineDash([1.6, 1.5]);
+  ctx.strokeStyle = "rgba(182, 146, 94, 0.56)";
+  ctx.lineWidth = Math.max(0.55, eyeDist * 0.022);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Small burnished bronze rivet where strap meets patch
+  const rivetX = eye.x + rx * 0.72;
+  const rivetY = eye.y - ry * 0.16;
+  ctx.fillStyle = "#b89150";
+  ctx.beginPath();
+  ctx.arc(rivetX, rivetY, Math.max(0.9, eyeDist * 0.045), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(32, 22, 14, 0.78)";
+  ctx.lineWidth = 0.5;
   ctx.stroke();
   ctx.restore();
 }
@@ -379,7 +406,7 @@ function drawIronHalfMask(
   frame: ImgFrame,
   anchor: PortraitAnchor
 ): void {
-  // Sculpted Song-dynasty forged dark-iron half-face war mask calibrated to each portrait's 3/4 pose
+  // Sculpted Song-dynasty forged dark-iron & gilt-filigree warrior half-mask (玄铁饕餮半面)
   const nosePeak = imgPt(frame, anchor.noseBridge[0], anchor.noseBridge[1]);
   const cheekL = imgPt(frame, anchor.cheekL[0], anchor.cheekL[1]);
   const cheekR = imgPt(frame, anchor.cheekR[0], anchor.cheekR[1]);
@@ -388,105 +415,144 @@ function drawIronHalfMask(
   const maskW = Math.max(16, cheekR.x - cheekL.x);
   const maskH = Math.max(16, chin.y - nosePeak.y);
 
+  // Tapered cheekbones hugging the face organically (less blocky than a surgical mask)
+  const edgeL = {
+    x: cheekL.x + maskW * 0.03,
+    y: cheekL.y + maskH * 0.04,
+  };
+  const edgeR = {
+    x: cheekR.x - maskW * 0.03,
+    y: cheekR.y + maskH * 0.04,
+  };
   const underEyeL = {
-    x: cheekL.x + (nosePeak.x - cheekL.x) * 0.42,
-    y: nosePeak.y + (cheekL.y - nosePeak.y) * 0.45,
+    x: edgeL.x + (nosePeak.x - edgeL.x) * 0.45,
+    y: nosePeak.y + (edgeL.y - nosePeak.y) * 0.54,
   };
   const underEyeR = {
-    x: nosePeak.x + (cheekR.x - nosePeak.x) * 0.58,
-    y: nosePeak.y + (cheekR.y - nosePeak.y) * 0.45,
+    x: nosePeak.x + (edgeR.x - nosePeak.x) * 0.55,
+    y: nosePeak.y + (edgeR.y - nosePeak.y) * 0.54,
   };
   const jawL = {
-    x: cheekL.x + (chin.x - cheekL.x) * 0.28,
-    y: cheekL.y + (chin.y - cheekL.y) * 0.62,
+    x: edgeL.x + (chin.x - edgeL.x) * 0.34,
+    y: edgeL.y + (chin.y - edgeL.y) * 0.60,
   };
   const jawR = {
-    x: cheekR.x + (chin.x - cheekR.x) * 0.28,
-    y: cheekR.y + (chin.y - cheekR.y) * 0.62,
+    x: edgeR.x + (chin.x - edgeR.x) * 0.34,
+    y: edgeR.y + (chin.y - edgeR.y) * 0.60,
   };
-  const tieL = { x: cheekL.x - maskW * 0.07, y: cheekL.y - maskH * 0.06 };
-  const tieR = { x: cheekR.x + maskW * 0.07, y: cheekR.y - maskH * 0.06 };
+  const tieL = { x: cheekL.x - maskW * 0.05, y: edgeL.y - maskH * 0.05 };
+  const tieR = { x: cheekR.x + maskW * 0.05, y: edgeR.y - maskH * 0.05 };
 
   const buildMaskPath = (ox = 0, oy = 0) => {
     ctx.beginPath();
     ctx.moveTo(nosePeak.x + ox, nosePeak.y + oy);
-    ctx.quadraticCurveTo(underEyeL.x + ox, underEyeL.y + oy, cheekL.x + ox, cheekL.y + oy);
-    ctx.lineTo(jawL.x + ox, jawL.y + oy);
-    ctx.quadraticCurveTo(chin.x + ox, chin.y + oy + 1.5, chin.x + ox, chin.y + oy);
-    ctx.quadraticCurveTo(chin.x + ox, chin.y + oy + 1.5, jawR.x + ox, jawR.y + oy);
-    ctx.lineTo(cheekR.x + ox, cheekR.y + oy);
+    ctx.quadraticCurveTo(underEyeL.x + ox, underEyeL.y + oy, edgeL.x + ox, edgeL.y + oy);
+    ctx.quadraticCurveTo(jawL.x + ox, jawL.y + oy, chin.x + ox, chin.y + oy);
+    ctx.quadraticCurveTo(jawR.x + ox, jawR.y + oy, edgeR.x + ox, edgeR.y + oy);
     ctx.quadraticCurveTo(underEyeR.x + ox, underEyeR.y + oy, nosePeak.x + ox, nosePeak.y + oy);
     ctx.closePath();
   };
 
   ctx.save();
-  // Dark side cords tucking cleanly into hair/ears
-  ctx.strokeStyle = "#1c1713";
-  ctx.lineWidth = Math.max(1.1, maskW * 0.036);
+  // Fine dark silk/leather cords tucking into hair/ears
+  ctx.strokeStyle = "#241d18";
+  ctx.lineWidth = Math.max(0.95, maskW * 0.03);
   ctx.beginPath();
   ctx.moveTo(tieL.x, tieL.y);
-  ctx.lineTo(cheekL.x + 1.5, cheekL.y + 1);
-  ctx.moveTo(cheekR.x - 1.5, cheekR.y + 1);
+  ctx.lineTo(edgeL.x + 1.5, edgeL.y + 1);
+  ctx.moveTo(edgeR.x - 1.5, edgeR.y + 1);
   ctx.lineTo(tieR.x, tieR.y);
   ctx.stroke();
 
-  // Cast shadow onto face under mask
-  buildMaskPath(0.6, 2.0);
-  ctx.fillStyle = "rgba(16, 12, 10, 0.45)";
+  // Soft cast shadow onto lower cheeks/chin
+  buildMaskPath(0.6, 1.9);
+  ctx.fillStyle = "rgba(18, 13, 10, 0.40)";
   ctx.fill();
 
-  // Clip inside sculpted mask silhouette for multi-plane forged-iron shading
+  // Clip inside sculpted mask silhouette for warm forged iron-bronze shading
   buildMaskPath(0, 0);
   ctx.save();
   ctx.clip();
 
-  // Left armor plane (catches warm skylight)
-  const leftGrad = ctx.createLinearGradient(cheekL.x, nosePeak.y, nosePeak.x, chin.y);
-  leftGrad.addColorStop(0, "#504d49");
-  leftGrad.addColorStop(0.55, "#3a3734");
-  leftGrad.addColorStop(1, "#262422");
+  // Left armor plane (warm antique gunmetal catching skylight)
+  const leftGrad = ctx.createLinearGradient(edgeL.x, nosePeak.y, nosePeak.x, chin.y);
+  leftGrad.addColorStop(0, "#59524a");
+  leftGrad.addColorStop(0.52, "#3f3a34");
+  leftGrad.addColorStop(1, "#292521");
   ctx.fillStyle = leftGrad;
-  ctx.fillRect(cheekL.x - 2, nosePeak.y - 2, nosePeak.x - cheekL.x + 3, maskH + 10);
+  ctx.fillRect(edgeL.x - 2, nosePeak.y - 2, nosePeak.x - edgeL.x + 3, maskH + 10);
 
-  // Right armor plane (deeper gunmetal shadow)
-  const rightGrad = ctx.createLinearGradient(nosePeak.x, nosePeak.y, cheekR.x, chin.y);
-  rightGrad.addColorStop(0, "#343230");
-  rightGrad.addColorStop(0.55, "#232120");
-  rightGrad.addColorStop(1, "#161514");
+  // Right armor plane (deeper forged shadow)
+  const rightGrad = ctx.createLinearGradient(nosePeak.x, nosePeak.y, edgeR.x, chin.y);
+  rightGrad.addColorStop(0, "#38342f");
+  rightGrad.addColorStop(0.55, "#25221f");
+  rightGrad.addColorStop(1, "#171513");
   ctx.fillStyle = rightGrad;
-  ctx.fillRect(nosePeak.x, nosePeak.y - 2, cheekR.x - nosePeak.x + 3, maskH + 10);
+  ctx.fillRect(nosePeak.x, nosePeak.y - 2, edgeR.x - nosePeak.x + 3, maskH + 10);
 
-  // Sculpted angular jaw bevel highlight
-  ctx.strokeStyle = "rgba(218, 198, 162, 0.24)";
-  ctx.lineWidth = Math.max(0.7, maskW * 0.02);
+  // Classical Song cloud-scroll / taotie antique-gold inlay on both cheeks
+  const leftSpan = Math.max(6, nosePeak.x - edgeL.x);
+  const rightSpan = Math.max(6, edgeR.x - nosePeak.x);
+  ctx.strokeStyle = "rgba(196, 162, 102, 0.52)";
+  ctx.lineWidth = Math.max(0.6, maskW * 0.018);
+  ctx.lineCap = "round";
+
+  // Viewer-left cloud scroll
   ctx.beginPath();
-  ctx.moveTo(cheekL.x + 2, cheekL.y + 4);
-  ctx.lineTo(nosePeak.x, nosePeak.y + maskH * 0.42);
-  ctx.lineTo(cheekR.x - 2, cheekR.y + 4);
+  ctx.moveTo(nosePeak.x - leftSpan * 0.16, nosePeak.y + maskH * 0.36);
+  ctx.quadraticCurveTo(
+    nosePeak.x - leftSpan * 0.56,
+    nosePeak.y + maskH * 0.24,
+    nosePeak.x - leftSpan * 0.72,
+    nosePeak.y + maskH * 0.44
+  );
+  ctx.quadraticCurveTo(
+    nosePeak.x - leftSpan * 0.58,
+    nosePeak.y + maskH * 0.62,
+    nosePeak.x - leftSpan * 0.34,
+    nosePeak.y + maskH * 0.52
+  );
   ctx.stroke();
 
-  // Subtle recessed vent slits on lower cheeks (follows left/right perspective ratio!)
-  ctx.strokeStyle = "rgba(10, 8, 7, 0.72)";
-  ctx.lineWidth = Math.max(0.8, maskW * 0.024);
-  const leftSpan = Math.max(6, nosePeak.x - cheekL.x);
-  const rightSpan = Math.max(6, cheekR.x - nosePeak.x);
-  for (let k = 0; k < 2; k += 1) {
-    const yBase = nosePeak.y + maskH * (0.52 + k * 0.13);
-    // Viewer-left slits
-    ctx.beginPath();
-    ctx.moveTo(nosePeak.x - leftSpan * 0.22, yBase);
-    ctx.lineTo(nosePeak.x - leftSpan * 0.56, yBase - maskH * 0.06);
-    ctx.stroke();
-    // Viewer-right slits
-    ctx.beginPath();
-    ctx.moveTo(nosePeak.x + rightSpan * 0.22, yBase);
-    ctx.lineTo(nosePeak.x + rightSpan * 0.56, yBase - maskH * 0.06);
-    ctx.stroke();
-  }
+  // Viewer-right cloud scroll
+  ctx.beginPath();
+  ctx.moveTo(nosePeak.x + rightSpan * 0.16, nosePeak.y + maskH * 0.36);
+  ctx.quadraticCurveTo(
+    nosePeak.x + rightSpan * 0.56,
+    nosePeak.y + maskH * 0.24,
+    nosePeak.x + rightSpan * 0.72,
+    nosePeak.y + maskH * 0.44
+  );
+  ctx.quadraticCurveTo(
+    nosePeak.x + rightSpan * 0.58,
+    nosePeak.y + maskH * 0.62,
+    nosePeak.x + rightSpan * 0.34,
+    nosePeak.y + maskH * 0.52
+  );
+  ctx.stroke();
+
+  // Subtle lower cheek filigree curve
+  ctx.strokeStyle = "rgba(186, 152, 94, 0.34)";
+  ctx.beginPath();
+  ctx.moveTo(nosePeak.x - leftSpan * 0.18, nosePeak.y + maskH * 0.68);
+  ctx.quadraticCurveTo(
+    nosePeak.x - leftSpan * 0.44,
+    nosePeak.y + maskH * 0.74,
+    nosePeak.x - leftSpan * 0.56,
+    nosePeak.y + maskH * 0.64
+  );
+  ctx.moveTo(nosePeak.x + rightSpan * 0.18, nosePeak.y + maskH * 0.68);
+  ctx.quadraticCurveTo(
+    nosePeak.x + rightSpan * 0.44,
+    nosePeak.y + maskH * 0.74,
+    nosePeak.x + rightSpan * 0.56,
+    nosePeak.y + maskH * 0.64
+  );
+  ctx.stroke();
 
   // Center forged spine highlight following nose bridge -> chin tilt
-  ctx.strokeStyle = "rgba(226, 208, 174, 0.46)";
-  ctx.lineWidth = Math.max(0.75, maskW * 0.022);
+  ctx.strokeStyle = "rgba(224, 200, 156, 0.52)";
+  ctx.lineWidth = Math.max(0.7, maskW * 0.02);
   ctx.beginPath();
   ctx.moveTo(nosePeak.x, nosePeak.y + 1.5);
   ctx.lineTo(chin.x, chin.y - 2);
@@ -494,10 +560,13 @@ function drawIronHalfMask(
 
   ctx.restore();
 
-  // Antique gilt-bronze / dark-iron outer rim
+  // Gongbi sepia-ink outer rim + antique bronze inner trim
   buildMaskPath(0, 0);
-  ctx.strokeStyle = "rgba(182, 150, 98, 0.65)";
-  ctx.lineWidth = Math.max(0.8, maskW * 0.024);
+  ctx.strokeStyle = "rgba(24, 18, 14, 0.88)";
+  ctx.lineWidth = Math.max(1.0, maskW * 0.028);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(186, 152, 94, 0.62)";
+  ctx.lineWidth = Math.max(0.55, maskW * 0.016);
   ctx.stroke();
   ctx.restore();
 }
@@ -507,84 +576,154 @@ function drawJadePendant(
   frame: ImgFrame,
   anchor: PortraitAnchor
 ): void {
-  // Warm celadon-jade bi-disc pendant hanging from a crimson silk knot over the collar/chest
-  const knot = imgPt(frame, anchor.pendant[0], anchor.pendant[1] - 0.045);
-  const disc = imgPt(frame, anchor.pendant[0], anchor.pendant[1] + 0.022);
-  const r = frame.drawW * 0.042;
+  // Song-dynasty Hetian celadon-jade bi-disc pendant with braided panzhang silk knot & tassel
+  const r = frame.drawW * 0.039;
+  const disc = imgPt(frame, anchor.pendant[0], anchor.pendant[1] + 0.018);
+  const knot = { x: disc.x, y: disc.y - r * 1.42 };
+  const bead = { x: disc.x, y: knot.y - r * 0.52 };
 
   ctx.save();
-  // Silk suspension cords curving up toward the inner collar
-  ctx.strokeStyle = "rgba(138, 34, 28, 0.85)";
-  ctx.lineWidth = Math.max(0.9, frame.drawW * 0.0055);
+  // Short tucked crimson-maroon hanger loop emerging cleanly from the collar fold (no floating V-cords!)
+  ctx.strokeStyle = "rgba(96, 26, 22, 0.85)";
+  ctx.lineWidth = Math.max(0.95, frame.drawW * 0.0052);
+  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(knot.x - r * 1.4, knot.y - r * 1.9);
-  ctx.quadraticCurveTo(knot.x - r * 0.6, knot.y - r * 0.55, knot.x, knot.y);
-  ctx.moveTo(knot.x + r * 1.4, knot.y - r * 1.9);
-  ctx.quadraticCurveTo(knot.x + r * 0.6, knot.y - r * 0.55, knot.x, knot.y);
+  ctx.moveTo(bead.x - r * 0.42, bead.y - r * 0.72);
+  ctx.quadraticCurveTo(bead.x - r * 0.22, bead.y - r * 0.15, bead.x, bead.y);
+  ctx.moveTo(bead.x + r * 0.42, bead.y - r * 0.72);
+  ctx.quadraticCurveTo(bead.x + r * 0.22, bead.y - r * 0.15, bead.x, bead.y);
   ctx.stroke();
 
-  // Crimson silk knot + bottom tassel strands
-  ctx.fillStyle = "#9c2620";
+  // Small antique-gold collar bead above silk knot
+  ctx.fillStyle = "#c8a054";
   ctx.beginPath();
-  ctx.arc(knot.x, knot.y, r * 0.28, 0, Math.PI * 2);
+  ctx.arc(bead.x, bead.y, r * 0.24, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = "rgba(154, 34, 26, 0.82)";
-  ctx.lineWidth = Math.max(0.85, frame.drawW * 0.005);
-  ctx.beginPath();
-  ctx.moveTo(knot.x, knot.y);
-  ctx.lineTo(disc.x, disc.y - r * 0.85);
+  ctx.strokeStyle = "rgba(42, 28, 16, 0.78)";
+  ctx.lineWidth = 0.55;
   ctx.stroke();
 
-  // Tassel beneath jade disc
-  const tasselTopY = disc.y + r * 0.92;
-  ctx.strokeStyle = "rgba(158, 36, 28, 0.85)";
-  ctx.lineWidth = Math.max(0.7, frame.drawW * 0.004);
-  for (const dxOff of [-2.1, -0.7, 0.7, 2.1]) {
+  // Braided crimson-maroon panzhang (盘长) silk knot
+  ctx.fillStyle = "#8a2721";
+  ctx.beginPath();
+  ctx.moveTo(knot.x, knot.y - r * 0.34);
+  ctx.lineTo(knot.x + r * 0.36, knot.y);
+  ctx.lineTo(knot.x, knot.y + r * 0.34);
+  ctx.lineTo(knot.x - r * 0.36, knot.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(44, 18, 14, 0.78)";
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+
+  // Short silk link cord from knot to jade disc
+  ctx.strokeStyle = "#7c231e";
+  ctx.lineWidth = Math.max(0.9, frame.drawW * 0.005);
+  ctx.beginPath();
+  ctx.moveTo(knot.x, knot.y + r * 0.32);
+  ctx.lineTo(disc.x, disc.y - r * 0.92);
+  ctx.stroke();
+
+  // Painterly tapered silk tassel beneath jade disc (with antique gold cap)
+  const capY = disc.y + r * 1.02;
+  const tasselLen = r * 1.45;
+  // Soft shadow under tassel
+  ctx.fillStyle = "rgba(18, 12, 9, 0.32)";
+  ctx.beginPath();
+  ctx.moveTo(disc.x - r * 0.18 + 0.8, capY + 1);
+  ctx.lineTo(disc.x + r * 0.18 + 0.8, capY + 1);
+  ctx.lineTo(disc.x + r * 0.38 + 0.8, capY + tasselLen + 1);
+  ctx.lineTo(disc.x - r * 0.38 + 0.8, capY + tasselLen + 1);
+  ctx.closePath();
+  ctx.fill();
+
+  // Rich silk tassel body
+  const tasGrad = ctx.createLinearGradient(disc.x, capY, disc.x, capY + tasselLen);
+  tasGrad.addColorStop(0, "#9b2f27");
+  tasGrad.addColorStop(0.65, "#74211b");
+  tasGrad.addColorStop(1, "#4c1512");
+  ctx.fillStyle = tasGrad;
+  ctx.beginPath();
+  ctx.moveTo(disc.x - r * 0.16, capY);
+  ctx.lineTo(disc.x + r * 0.16, capY);
+  ctx.quadraticCurveTo(disc.x + r * 0.28, capY + tasselLen * 0.55, disc.x + r * 0.34, capY + tasselLen);
+  ctx.lineTo(disc.x - r * 0.34, capY + tasselLen);
+  ctx.quadraticCurveTo(disc.x - r * 0.28, capY + tasselLen * 0.55, disc.x - r * 0.16, capY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(42, 18, 14, 0.7)";
+  ctx.lineWidth = 0.55;
+  ctx.stroke();
+
+  // Fine vertical silk sheen strands inside tassel
+  ctx.strokeStyle = "rgba(214, 118, 98, 0.34)";
+  ctx.lineWidth = 0.45;
+  for (const frac of [-0.12, 0, 0.12]) {
     ctx.beginPath();
-    ctx.moveTo(disc.x, tasselTopY);
-    ctx.quadraticCurveTo(
-      disc.x + dxOff * 0.7,
-      tasselTopY + r * 0.65,
-      disc.x + dxOff * 1.25,
-      tasselTopY + r * 1.35
-    );
+    ctx.moveTo(disc.x + r * frac * 0.7, capY + r * 0.15);
+    ctx.lineTo(disc.x + r * frac * 1.5, capY + tasselLen * 0.9);
     ctx.stroke();
   }
 
-  // Soft cast shadow onto silk lapel
+  // Gold tassel cap
+  ctx.fillStyle = "#c9a356";
+  ctx.beginPath();
+  ctx.ellipse(disc.x, capY, r * 0.22, r * 0.13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(46, 30, 16, 0.78)";
+  ctx.lineWidth = 0.55;
+  ctx.stroke();
+
+  // Soft cast shadow onto silk lapel/armor under jade bi-disc
   ctx.fillStyle = "rgba(18, 14, 10, 0.36)";
   ctx.beginPath();
-  ctx.arc(disc.x + 1.2, disc.y + 1.8, r * 1.04, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(disc.x + 1.1, disc.y + 1.6, r * 1.03, 0, Math.PI * 2);
+  ctx.arc(disc.x + 1.1, disc.y + 1.6, r * 0.31, 0, Math.PI * 2, true);
+  ctx.fill("evenodd");
 
-  // Translucent celadon-jade bi-disc body
+  // Translucent Hetian celadon-jade bi-disc body (muted mineral pigment palette)
   const jadeGrad = ctx.createRadialGradient(
     disc.x - r * 0.32,
     disc.y - r * 0.32,
-    r * 0.12,
+    r * 0.1,
     disc.x,
     disc.y,
-    r * 1.1
+    r * 1.08
   );
-  jadeGrad.addColorStop(0, "#d6efe0");
-  jadeGrad.addColorStop(0.45, "#8dc4a7");
-  jadeGrad.addColorStop(0.85, "#4d866c");
-  jadeGrad.addColorStop(1, "#2e5a46");
+  jadeGrad.addColorStop(0, "#dbece0");
+  jadeGrad.addColorStop(0.45, "#94ba9f");
+  jadeGrad.addColorStop(0.84, "#58866e");
+  jadeGrad.addColorStop(1, "#355847");
   ctx.fillStyle = jadeGrad;
   ctx.beginPath();
   ctx.arc(disc.x, disc.y, r, 0, Math.PI * 2);
-  ctx.arc(disc.x, disc.y, r * 0.32, 0, Math.PI * 2, true);
+  ctx.arc(disc.x, disc.y, r * 0.31, 0, Math.PI * 2, true);
   ctx.fill("evenodd");
 
-  // Fine engraved gold inner & outer rim + specular glint
-  ctx.strokeStyle = "rgba(232, 248, 236, 0.62)";
-  ctx.lineWidth = Math.max(0.65, frame.drawW * 0.004);
+  // Engraved Song cloud-grain (谷纹) inner decorative ring
+  ctx.strokeStyle = "rgba(226, 244, 232, 0.44)";
+  ctx.lineWidth = Math.max(0.55, frame.drawW * 0.0034);
+  ctx.setLineDash([1.6, 1.4]);
   ctx.beginPath();
-  ctx.arc(disc.x, disc.y, r * 0.94, -Math.PI * 0.85, -Math.PI * 0.15);
+  ctx.arc(disc.x, disc.y, r * 0.65, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = "rgba(214, 184, 118, 0.58)";
+  ctx.setLineDash([]);
+
+  // Soft jade bevel specular glint
+  ctx.strokeStyle = "rgba(242, 252, 245, 0.66)";
+  ctx.lineWidth = Math.max(0.6, frame.drawW * 0.0038);
+  ctx.beginPath();
+  ctx.arc(disc.x, disc.y, r * 0.88, -Math.PI * 0.85, -Math.PI * 0.18);
+  ctx.stroke();
+
+  // Gongbi sepia-ink outer & inner contour lines + subtle antique gold rim
+  ctx.strokeStyle = "rgba(38, 32, 24, 0.78)";
+  ctx.lineWidth = Math.max(0.75, frame.drawW * 0.0042);
   ctx.beginPath();
   ctx.arc(disc.x, disc.y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(disc.x, disc.y, r * 0.31, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -594,86 +733,179 @@ function drawGoldHairpin(
   frame: ImgFrame,
   anchor: PortraitAnchor
 ): void {
-  // Ornate Song-dynasty golden phoenix/cloud hairpin with pearl-drop tassels nestled in topknot
-  const hp = anchor.hairpin;
-  const pinL = imgPt(frame, hp[0] - 0.105, hp[1] + 0.011);
-  const pinMid = imgPt(frame, hp[0], hp[1]);
-  const pinR = imgPt(frame, hp[0] + 0.118, hp[1] - 0.01);
-  const ornament = imgPt(frame, hp[0] + 0.088, hp[1] - 0.006);
-  const scale = frame.drawW * 0.0056;
+  // Authentic Song-dynasty gongbi filigree gold buyao hairpin (金钗步摇):
+  // Emerges diagonally from the side of the hair bun (never cuts across the front of the bun!),
+  // with carved multi-petal antique-gold cloud/lotus filigree, jade pearl center,
+  // and 3 staggered beaded pearl-drop step-shake tassels with fine sepia-ink outlines.
+  const base = imgPt(frame, anchor.hairpin[0], anchor.hairpin[1]);
+  const dir = anchor.hairpinSide === "left" ? -1 : 1;
+  const angle = anchor.hairpinAngle ?? (dir > 0 ? -0.32 : 0.32);
+  const unit = Math.max(1.0, frame.drawW * 0.0054);
+
+  // Pin tip emerging outward from the side of the hair bun
+  const stemLen = unit * 14.5;
+  const tipX = base.x + dir * Math.cos(angle) * stemLen;
+  const tipY = base.y + Math.sin(angle) * stemLen;
+
+  // Blossom / cloud-filigree ornament nestled right where the hairpin exits the hair
+  const florX = base.x + dir * Math.cos(angle) * (stemLen * 0.42);
+  const florY = base.y + Math.sin(angle) * (stemLen * 0.42);
+
+  // Drop attachment point slightly further out along the curved ruyi finial
+  const dropRootX = base.x + dir * Math.cos(angle) * (stemLen * 0.74);
+  const dropRootY = base.y + Math.sin(angle) * (stemLen * 0.74);
 
   ctx.save();
-  // Drop shadow on dark hair
-  ctx.strokeStyle = "rgba(12, 8, 5, 0.48)";
-  ctx.lineWidth = Math.max(1.8, scale * 2.1);
+
+  // 1. Soft multiply shadow cast onto hair/background behind stem & filigree
+  ctx.strokeStyle = "rgba(22, 14, 8, 0.38)";
+  ctx.lineWidth = Math.max(1.8, unit * 1.9);
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(pinL.x, pinL.y + 1.5);
-  ctx.quadraticCurveTo(pinMid.x, pinMid.y + 1.5, pinR.x, pinR.y + 1.5);
-  ctx.stroke();
-
-  // Tapered brushed-gold shaft
-  const pinGrad = ctx.createLinearGradient(pinL.x, pinL.y, pinR.x, pinR.y);
-  pinGrad.addColorStop(0, "#a87b30");
-  pinGrad.addColorStop(0.5, "#f5d78c");
-  pinGrad.addColorStop(1, "#c89840");
-  ctx.strokeStyle = pinGrad;
-  ctx.lineWidth = Math.max(1.3, scale * 1.65);
-  ctx.beginPath();
-  ctx.moveTo(pinL.x, pinL.y);
-  ctx.quadraticCurveTo(pinMid.x, pinMid.y, pinR.x, pinR.y);
-  ctx.stroke();
-
-  // Filigree cloud/phoenix gold rosette ornament on right end
-  const r = Math.max(3.4, scale * 4.2);
-  const rosGrad = ctx.createRadialGradient(
-    ornament.x - r * 0.3,
-    ornament.y - r * 0.3,
-    r * 0.1,
-    ornament.x,
-    ornament.y,
-    r * 1.1
+  ctx.moveTo(base.x, base.y + 1.3);
+  ctx.quadraticCurveTo(
+    (base.x + tipX) * 0.5,
+    (base.y + tipY) * 0.5 - unit * 0.8 + 1.3,
+    tipX,
+    tipY + 1.3
   );
-  rosGrad.addColorStop(0, "#fff2c6");
-  rosGrad.addColorStop(0.55, "#e6b856");
-  rosGrad.addColorStop(1, "#8d621e");
-  ctx.fillStyle = rosGrad;
-  ctx.beginPath();
-  ctx.arc(ornament.x, ornament.y, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255, 245, 210, 0.72)";
-  ctx.lineWidth = 0.7;
   ctx.stroke();
 
-  // Crimson ruby cabochon center
-  ctx.fillStyle = "#b82e26";
-  ctx.beginPath();
-  ctx.arc(ornament.x, ornament.y, r * 0.36, 0, Math.PI * 2);
-  ctx.fill();
+  // 2. Staggered beaded buyao (步摇) chains hanging naturally straight down with gentle sway
+  const chains: ReadonlyArray<{ dx: number; len: number; beads: number; sway: number }> = [
+    { dx: -dir * unit * 2.1, len: unit * 14.5, beads: 4, sway: -dir * unit * 0.4 },
+    { dx: 0, len: unit * 19.5, beads: 5, sway: dir * unit * 0.2 },
+    { dx: dir * unit * 2.2, len: unit * 16.0, beads: 4, sway: dir * unit * 0.6 },
+  ];
 
-  // Delicate step-shake (步摇) gold chains with luminous pearl drops
-  for (const [dxOff, len] of [
-    [-r * 0.35, r * 2.2],
-    [r * 0.35, r * 2.8],
-  ] as const) {
-    const sx = ornament.x + dxOff;
-    const sy = ornament.y + r * 0.85;
-    ctx.strokeStyle = "rgba(232, 192, 102, 0.85)";
-    ctx.lineWidth = Math.max(0.6, scale * 0.65);
+  for (const ch of chains) {
+    const sx = dropRootX + ch.dx;
+    const sy = dropRootY + unit * 1.1;
+    const ex = sx + ch.sway;
+    const ey = sy + ch.len;
+
+    // Fine antique-gold chain filament
+    ctx.strokeStyle = "rgba(156, 118, 52, 0.88)";
+    ctx.lineWidth = Math.max(0.55, unit * 0.46);
     ctx.beginPath();
     ctx.moveTo(sx, sy);
-    ctx.lineTo(sx + dxOff * 0.25, sy + len);
+    ctx.quadraticCurveTo((sx + ex) * 0.5, sy + ch.len * 0.55, ex, ey);
     ctx.stroke();
 
-    // Warm freshwater pearl bead
-    ctx.fillStyle = "#fbf3e3";
+    // Micro gold chain beads spaced delicately along the filament
+    for (let b = 1; b <= ch.beads; b += 1) {
+      const t = b / (ch.beads + 1.2);
+      const bx = sx + (ex - sx) * t;
+      const by = sy + ch.len * t;
+      ctx.fillStyle = b === ch.beads ? "#8eb89e" : "#e3c06f";
+      ctx.beginPath();
+      ctx.arc(bx, by, Math.max(0.65, unit * (b === ch.beads ? 0.78 : 0.52)), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 38, 18, 0.72)";
+      ctx.lineWidth = 0.35;
+      ctx.stroke();
+    }
+
+    // Luminous elongated teardrop freshwater pearl drop at bottom
+    const dropRx = Math.max(1.05, unit * 1.12);
+    const dropRy = Math.max(1.55, unit * 1.65);
+    const pearlGrad = ctx.createRadialGradient(
+      ex - dropRx * 0.3,
+      ey - dropRy * 0.2,
+      0.2,
+      ex,
+      ey + dropRy * 0.25,
+      dropRy * 1.2
+    );
+    pearlGrad.addColorStop(0, "#fffdf6");
+    pearlGrad.addColorStop(0.62, "#efe3c8");
+    pearlGrad.addColorStop(1, "#b89f76");
+    ctx.fillStyle = pearlGrad;
     ctx.beginPath();
-    ctx.arc(sx + dxOff * 0.25, sy + len, Math.max(1.4, scale * 1.6), 0, Math.PI * 2);
+    ctx.moveTo(ex, ey - dropRy * 0.65);
+    ctx.quadraticCurveTo(ex + dropRx * 1.15, ey + dropRy * 0.45, ex, ey + dropRy);
+    ctx.quadraticCurveTo(ex - dropRx * 1.15, ey + dropRy * 0.45, ex, ey - dropRy * 0.65);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = "rgba(182, 148, 92, 0.65)";
+    ctx.strokeStyle = "rgba(62, 44, 24, 0.78)";
+    ctx.lineWidth = 0.48;
+    ctx.stroke();
+  }
+
+  // 3. Emerging burnished-gold hairpin stem with scrolled ruyi cloud tip
+  const stemGrad = ctx.createLinearGradient(base.x, base.y, tipX, tipY);
+  stemGrad.addColorStop(0, "#855e24");
+  stemGrad.addColorStop(0.45, "#e6c678");
+  stemGrad.addColorStop(1, "#b6883a");
+  ctx.strokeStyle = "rgba(48, 30, 14, 0.88)";
+  ctx.lineWidth = Math.max(1.8, unit * 1.75);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(base.x, base.y);
+  ctx.quadraticCurveTo((base.x + tipX) * 0.5, (base.y + tipY) * 0.5 - unit * 0.8, tipX, tipY);
+  ctx.stroke();
+
+  ctx.strokeStyle = stemGrad;
+  ctx.lineWidth = Math.max(1.1, unit * 1.12);
+  ctx.beginPath();
+  ctx.moveTo(base.x, base.y);
+  ctx.quadraticCurveTo((base.x + tipX) * 0.5, (base.y + tipY) * 0.5 - unit * 0.8, tipX, tipY);
+  ctx.stroke();
+
+  // Delicate curled cloud scroll finial at the outer tip
+  ctx.strokeStyle = "rgba(52, 34, 16, 0.82)";
+  ctx.lineWidth = Math.max(1.3, unit * 1.25);
+  ctx.beginPath();
+  ctx.arc(tipX - dir * unit * 0.8, tipY - unit * 1.2, Math.max(1.4, unit * 1.5), 0, Math.PI * 1.45);
+  ctx.stroke();
+  ctx.strokeStyle = "#dfc074";
+  ctx.lineWidth = Math.max(0.75, unit * 0.72);
+  ctx.stroke();
+
+  // 4. Multi-petal Song lotus / filigree gold blossom at the bun exit
+  const petalR = Math.max(2.3, unit * 2.55);
+  ctx.save();
+  ctx.translate(florX, florY);
+  for (let p = 0; p < 5; p += 1) {
+    const a = (p * Math.PI * 2) / 5 - Math.PI * 0.5;
+    const px = Math.cos(a) * petalR * 0.66;
+    const py = Math.sin(a) * petalR * 0.66;
+    const pGrad = ctx.createRadialGradient(px - 0.5, py - 0.5, 0.2, px, py, petalR * 0.75);
+    pGrad.addColorStop(0, "#fae6ad");
+    pGrad.addColorStop(0.6, "#cfa14b");
+    pGrad.addColorStop(1, "#7c561d");
+    ctx.fillStyle = pGrad;
+    ctx.beginPath();
+    ctx.ellipse(px, py, petalR * 0.52, petalR * 0.34, a, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(52, 34, 16, 0.82)";
     ctx.lineWidth = 0.5;
     ctx.stroke();
   }
+
+  // Luminous celadon-jade / pearl cabochon center (harmonizes with Song gongbi palette)
+  const coreGrad = ctx.createRadialGradient(-0.4, -0.4, 0.2, 0, 0, petalR * 0.45);
+  coreGrad.addColorStop(0, "#f2faf4");
+  coreGrad.addColorStop(0.55, "#8db89d");
+  coreGrad.addColorStop(1, "#446e56");
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, petalR * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(52, 34, 16, 0.82)";
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // Tiny gold connecting ring at dropRoot
+  ctx.fillStyle = "#e0bd6d";
+  ctx.beginPath();
+  ctx.arc(dropRootX, dropRootY + unit * 0.5, Math.max(1.0, unit * 1.05), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(52, 34, 16, 0.82)";
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+
   ctx.restore();
 }
 
