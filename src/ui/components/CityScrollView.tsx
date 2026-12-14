@@ -814,12 +814,17 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     label={t("cityScroll.npc.duelBtn")}
                     onClick={() => {
                       onMutateState((draft) => {
+                        const isFriendlySpar =
+                          selectedNpc.affinityToPlayer >= -20 ||
+                          (Boolean(draft.characters[draft.playerCharId]?.orgId) &&
+                            selectedNpc.orgId === draft.characters[draft.playerCharId]?.orgId);
                         startDuel(
                           draft,
                           {
                             enemyCharIds: [selectedNpc.id],
                             mode: "duel",
                             locationId: location.id,
+                            isSparring: isFriendlySpar,
                           },
                           null,
                           undefined,
@@ -1286,6 +1291,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                               enemyCharIds: [effectiveDojoOpponentId],
                               mode: "duel",
                               locationId: location.id,
+                              isSparring: true,
                             },
                             null,
                             undefined,

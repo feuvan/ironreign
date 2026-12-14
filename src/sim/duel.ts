@@ -111,6 +111,7 @@ export interface StanceResolution {
 
 export interface DuelState extends PendingDuelState {
   mode: DuelMode;
+  isSparring?: boolean;
   turn: number;
   activeTeam: "player" | "enemy";
   alertLevel: number;
@@ -138,6 +139,7 @@ export interface StartDuelOptions {
   includeExtraGuards?: boolean;
   alertThreshold?: number;
   vipName?: string;
+  isSparring?: boolean;
 }
 
 export interface DuelActionResult {
@@ -156,6 +158,8 @@ export interface DuelOutcome {
   ok: boolean;
   outcome: "win" | "lose" | "draw";
   mode: DuelMode;
+  isSparring?: boolean;
+  sparringXpGained?: number;
   fate?: DuelFateChoice;
   enemyCharIds: string[];
   defeatedEnemyIds: string[];
@@ -863,6 +867,7 @@ export function startDuel(
 
   const duelState: DuelState = {
     mode: spec.mode,
+    isSparring: Boolean(spec.isSparring || options.isSparring),
     turn: 1,
     activeTeam: "player",
     alertLevel: 0,
@@ -1836,11 +1841,50 @@ export function applyDuelFateChoice(
   let learnedCardId: string | undefined;
   const lootedItems: string[] = [];
   let silverLooted = 0;
+  let sparringXpGained: number | undefined;
   let summary = "";
+  const isSparring = Boolean(duel.isSparring);
 
-  duel.chosenFate = fate;
+  duel.chosenFate = isSparring ? "spare" : fate;
 
-  if (player && primaryEnemy) {
+  if (player && primaryEnemy && isSparring) {
+    // Friendly martial sparring: point-to-stop, never scars/cripples/executes, grants martial XP & camaraderie
+    const xpGain = 30;
+    sparringXpGained = xpGain;
+    player.artXp = player.artXp ?? {};
+    const nextXp = (player.artXp.combat ?? 0) + xpGain;
+    if (nextXp >= 100 && player.arts.combat < 5) {
+      player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
+      player.artXp.combat = nextXp - 100;
+    } else {
+      player.artXp.combat = nextXp;
+    }
+    primaryEnemy.affinityToPlayer = clamp(primaryEnemy.affinityToPlayer + 8, -100, 100);
+    const learnCandidates = primaryEnemy.martialCards.filter(
+      (cid) => !player.martialCards.includes(cid) && state.martialCards[cid] !== undefined
+    );
+    const learnChance = 0.35 + player.stats.intellect / 300;
+    if (learnCandidates.length > 0 && activeRng.next() < learnChance) {
+      const picked = activeRng.pick(learnCandidates) ?? learnCandidates[0]!;
+      player.martialCards.push(picked);
+      learnedCardId = picked;
+    }
+    const cardLabel = learnedCardId
+      ? state.martialCards[learnedCardId]?.name ?? learnedCardId
+      : "";
+    summary = learnedCardId
+      ? t("combat:duelSim.sparWinLearned", {
+          player: player.name,
+          enemy: primaryEnemy.name,
+          card: cardLabel,
+          xp: xpGain,
+        })
+      : t("combat:duelSim.sparWin", {
+          player: player.name,
+          enemy: primaryEnemy.name,
+          xp: xpGain,
+        });
+  } else if (player && primaryEnemy) {
     if (fate === "spare") {
       primaryEnemy.affinityToPlayer = clamp(
         primaryEnemy.affinityToPlayer + 15,
@@ -2008,7 +2052,9 @@ export function applyDuelFateChoice(
     ok: true,
     outcome: "win",
     mode,
-    fate,
+    ...(isSparring ? { isSparring: true } : {}),
+    ...(sparringXpGained ? { sparringXpGained } : {}),
+    fate: isSparring ? "spare" : fate,
     enemyCharIds,
     defeatedEnemyIds,
     learnedCardId,
@@ -2072,6 +2118,7 @@ export function completeDuel(
     duel.mode !== "escort_vip" ||
     Boolean(duel.units.find((u) => u.isVip && u.alive));
   const mode = duel.mode;
+  const isSparring = Boolean(duel.isSparring);
   const turnsElapsed = duel.turn;
   const isBattleCutIn = Boolean(
     state.pendingBattle &&
@@ -2082,7 +2129,29 @@ export function completeDuel(
   const cont = duel.continuation ?? (isBattleCutIn ? null : state.pendingContinuation) ?? null;
 
   let defeatAdventure: DefeatAdventureResult | undefined;
-  if (
+  let sparringXpGained: number | undefined;
+  const player = state.characters[state.playerCharId];
+  const primaryEnemy = enemyCharIds[0] ? state.characters[enemyCharIds[0]] : undefined;
+
+  if (outcome === "lose" && isSparring) {
+    // Friendly dojo / martial spar: NEVER scars, cripples, imprisons, or exiles!
+    const xpGain = 20;
+    sparringXpGained = xpGain;
+    if (player) {
+      player.health = Math.max(player.health, 65);
+      player.artXp = player.artXp ?? {};
+      const nextXp = (player.artXp.combat ?? 0) + xpGain;
+      if (nextXp >= 100 && player.arts.combat < 5) {
+        player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
+        player.artXp.combat = nextXp - 100;
+      } else {
+        player.artXp.combat = nextXp;
+      }
+    }
+    if (primaryEnemy) {
+      primaryEnemy.affinityToPlayer = clamp(primaryEnemy.affinityToPlayer + 3, -100, 100);
+    }
+  } else if (
     outcome === "lose" &&
     options.triggerDefeatAdventureOnLoss !== false
   ) {
@@ -2097,6 +2166,12 @@ export function completeDuel(
   const summary =
     outcome === "draw"
       ? t("combat:duelSim.outcomeDrawSummary")
+      : isSparring
+      ? t("combat:duelSim.sparLose", {
+          player: player?.name ?? t("combat:duelSim.fallbackPlayer"),
+          enemy: primaryEnemy?.name ?? t("combat:duelSim.fallbackEnemy"),
+          xp: sparringXpGained ?? 20,
+        })
       : defeatAdventure?.message ?? t("combat:duelSim.outcomeLoseFallback");
 
   state.pendingDuel = null;
@@ -2120,6 +2195,8 @@ export function completeDuel(
     ok: true,
     outcome,
     mode,
+    ...(isSparring ? { isSparring: true } : {}),
+    ...(sparringXpGained ? { sparringXpGained } : {}),
     enemyCharIds,
     defeatedEnemyIds,
     lootedItems: [],

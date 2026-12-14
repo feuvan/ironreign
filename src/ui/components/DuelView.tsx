@@ -439,10 +439,12 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
   const rawMode = duel?.mode ?? outcomeSummary?.mode ?? "duel";
   const resolvedMode: DuelMode = DUEL_MODES.has(rawMode) ? rawMode : "duel";
+  const isSparring = Boolean(duel?.isSparring || outcomeSummary?.isSparring);
+  const modeKey = isSparring && resolvedMode === "duel" ? "spar" : resolvedMode;
   const modeInfo = {
-    title: t(`duelView.modes.${resolvedMode}.title`),
-    badge: t(`duelView.modes.${resolvedMode}.badge`),
-    goal: t(`duelView.modes.${resolvedMode}.goal`),
+    title: t(`duelView.modes.${modeKey}.title`),
+    badge: t(`duelView.modes.${modeKey}.badge`),
+    goal: t(`duelView.modes.${modeKey}.goal`),
   };
 
   const handleCommitStance = (stance: DuelStance) => {
@@ -1015,9 +1017,13 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   }`}
                 >
                   {outcomeSummary.outcome === "win"
-                    ? t("duelView.summary.titleWin")
+                    ? outcomeSummary.isSparring
+                      ? t("duelView.summary.titleSparWin")
+                      : t("duelView.summary.titleWin")
                     : outcomeSummary.outcome === "draw"
                     ? t("duelView.summary.titleDraw")
+                    : outcomeSummary.isSparring
+                    ? t("duelView.summary.titleSparLose")
                     : t("duelView.summary.titleLose")}
                 </h3>
                 <div className="ir-outcome-meta">
@@ -1058,10 +1064,15 @@ export const DuelView: React.FC<DuelViewProps> = ({
             <div className="ir-outcome-content">
               <div
                 className={`ir-outcome-dispatch ${
-                  outcomeSummary.outcome === "win" ? "victory" : ""
+                  outcomeSummary.outcome === "win" || outcomeSummary.isSparring ? "victory" : ""
                 }`}
               >
-                <div>{outcomeSummary.summary}</div>
+                <div>
+                  {outcomeSummary.defeatAdventure &&
+                  outcomeSummary.summary === outcomeSummary.defeatAdventure.message
+                    ? t("duelView.summary.defeatIntro")
+                    : outcomeSummary.summary}
+                </div>
               </div>
 
               <div className="ir-outcome-stat-grid">
@@ -1086,7 +1097,18 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   </span>
                 </div>
 
-                {outcomeSummary.fate && (
+                {outcomeSummary.sparringXpGained && outcomeSummary.sparringXpGained > 0 && (
+                  <div className="ir-outcome-stat-card jade">
+                    <span className="ir-outcome-stat-label">
+                      {t("duelView.summary.sparXpLabel")}
+                    </span>
+                    <span className="ir-outcome-stat-val" style={{ color: "#2D4C3E" }}>
+                      {t("duelView.summary.sparXpValue", { xp: outcomeSummary.sparringXpGained })}
+                    </span>
+                  </div>
+                )}
+
+                {outcomeSummary.fate && !outcomeSummary.isSparring && (
                   <div className="ir-outcome-stat-card jade">
                     <span className="ir-outcome-stat-label">
                       {t("duelView.summary.fateLabel")}
@@ -1589,28 +1611,40 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     }}
                     data-testid="duel-fate-overlay"
                   >
-                    <div style={{ fontWeight: 700, fontSize: 16, color: "#8F221D" }}>
-                      {t("duelView.fateOverlay.title")}
+                    <div style={{ fontWeight: 700, fontSize: 16, color: duel.isSparring ? "#2D4C3E" : "#8F221D" }}>
+                      {duel.isSparring
+                        ? t("duelView.fateOverlay.sparTitle")
+                        : t("duelView.fateOverlay.title")}
                     </div>
                     <div style={{ fontSize: 13, color: "#4E463D" }}>
-                      {t("duelView.fateOverlay.subtitle")}
+                      {duel.isSparring
+                        ? t("duelView.fateOverlay.sparSubtitle")
+                        : t("duelView.fateOverlay.subtitle")}
                     </div>
                     <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                       <SealStampButton
-                        label={t("duelView.fateOverlay.spare")}
+                        label={
+                          duel.isSparring
+                            ? t("duelView.fateOverlay.sparConclude")
+                            : t("duelView.fateOverlay.spare")
+                        }
                         onClick={() => handleFateChoice("spare")}
                         testId="duel-fate-spare"
                       />
-                      <SealStampButton
-                        label={t("duelView.fateOverlay.cripple")}
-                        onClick={() => handleFateChoice("cripple")}
-                        testId="duel-fate-cripple"
-                      />
-                      <SealStampButton
-                        label={t("duelView.fateOverlay.execute")}
-                        onClick={() => handleFateChoice("execute")}
-                        testId="duel-fate-execute"
-                      />
+                      {!duel.isSparring && (
+                        <>
+                          <SealStampButton
+                            label={t("duelView.fateOverlay.cripple")}
+                            onClick={() => handleFateChoice("cripple")}
+                            testId="duel-fate-cripple"
+                          />
+                          <SealStampButton
+                            label={t("duelView.fateOverlay.execute")}
+                            onClick={() => handleFateChoice("execute")}
+                            testId="duel-fate-execute"
+                          />
+                        </>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1633,14 +1667,18 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     data-testid="duel-loss-overlay"
                   >
                     <div>
-                      <strong style={{ fontSize: 15, color: "#8F221D" }}>
+                      <strong style={{ fontSize: 15, color: duel.isSparring ? "#2D4C3E" : "#8F221D" }}>
                         {duel.outcome === "draw"
                           ? t("duelView.lossOverlay.drawTitle")
+                          : duel.isSparring
+                          ? t("duelView.lossOverlay.sparLoseTitle")
                           : t("duelView.lossOverlay.loseTitle")}
                       </strong>
                       <div style={{ fontSize: 13, color: "#4E463D", marginTop: 3 }}>
                         {duel.outcome === "draw"
                           ? t("duelView.lossOverlay.drawDesc")
+                          : duel.isSparring
+                          ? t("duelView.lossOverlay.sparLoseDesc")
                           : t("duelView.lossOverlay.loseDesc")}
                       </div>
                     </div>

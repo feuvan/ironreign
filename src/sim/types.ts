@@ -619,6 +619,8 @@ export interface DuelSpec {
   mode: "duel" | "brawl" | "escort_vip" | "night_raid";
   companionCharIds?: string[];
   locationId?: string;
+  /** Friendly dojo / martial sparring: point-to-stop, never scars/cripples/executes/exiles. */
+  isSparring?: boolean;
 }
 
 export interface BattleSpec {

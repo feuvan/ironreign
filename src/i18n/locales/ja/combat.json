@@ -119,7 +119,11 @@
     "fateExecute": "{{player}}は{{enemy}}を討ち取り秘宝を奪った。江湖は震え、一門と縁者は血の報復を誓った！",
     "fateGenericWin": "見事な大勝を果たし、その名は九州に轟いた。",
     "outcomeDrawSummary": "双方力尽きて刃を収め、ひとまず休戦とした。",
-    "outcomeLoseFallback": "力及ばず敗れ、傷を負って撤退した。"
+    "outcomeLoseFallback": "力及ばず敗れ、傷を負って撤退した。",
+    "fallbackEnemy": "稽古相手",
+    "sparWinLearned": "{{player}}は{{enemy}}との稽古試合を寸止めで制し、互いに一礼して武芸を称え合った（武芸経験 +{{xp}}・技「{{card}}」を会得）！",
+    "sparWin": "{{player}}は{{enemy}}との稽古試合に勝利し、寸止めで剣を収めて互いの健闘を称えた（武芸経験 +{{xp}}）！",
+    "sparLose": "{{player}}は稽古試合で{{enemy}}に惜敗したものの、相手が寸止めで技の隙を指南してくれ、傷を負うことなく大きく学んだ（武芸経験 +{{xp}}）！"
   },
   "battleSim": {
     "tileOccupied": "指定マスにはすでに部隊が布陣している。",
@@ -229,6 +233,11 @@
         "badge": "一騎討ち",
         "goal": "敵を倒せば勝利。断崖や胸壁へ吹飛ばせば一撃必殺。"
       },
+      "spar": {
+        "title": "稽古試合・寸止め手合わせ",
+        "badge": "試合",
+        "goal": "武を交えて技を磨く稽古試合。勝敗に関わらず武芸経験を得られ、傷跡や後遺症は残りません。"
+      },
       "brawl": {
         "title": "群雄乱戦・客桟の死闘",
         "badge": "乱戦",
@@ -304,8 +313,13 @@
     },
     "summary": {
       "titleWin": "勝利確定・退き鐘",
+      "titleSparWin": "稽古勝利・一礼収剣",
       "titleDraw": "互角の勝負・休戦",
       "titleLose": "力尽き敗退・江湖の奇縁",
+      "titleSparLose": "稽古惜敗・技の開眼",
+      "defeatIntro": "力及ばず傷を負って退いた。乱世の行方やいかに。",
+      "sparXpLabel": "稽古の成果",
+      "sparXpValue": "+{{xp}} 武芸経験",
       "sealWin": "勝",
       "sealDraw": "分",
       "sealLose": "敗",
@@ -368,13 +382,18 @@
       "subtitle": "敵はすでに倒れた。いかに処するかで江湖の因縁が変わる：",
       "spare": "命を助ける（恩義＋・技習得の好機）",
       "cripple": "武功を廃す（威圧＋・深い遺恨）",
-      "execute": "斬首し奪う（秘宝奪取・一門の報復）"
+      "execute": "斬首し奪う（秘宝奪取・一門の報復）",
+      "sparTitle": "稽古勝利・寸止め決着",
+      "sparSubtitle": "武を交えて技を磨く稽古試合です。一礼して剣を収めましょう。",
+      "sparConclude": "一礼して剣を収める"
     },
     "lossOverlay": {
       "drawTitle": "両者疲弊・休戦",
       "loseTitle": "力戦及ばず・命運の岐路",
+      "sparLoseTitle": "稽古惜敗・指南を得る",
       "drawDesc": "双方が兵を引き、息を整えた。",
       "loseDesc": "勝敗は兵家の常。この敗戦が江湖のいかなる転機を呼ぶか見届けよ。",
+      "sparLoseDesc": "寸止めで技の隙を教わりました。刀傷や後遺症は残らず、武芸経験が増えます。",
       "concludeBtn": "戦局を閉じる"
     },
     "toolbar": {

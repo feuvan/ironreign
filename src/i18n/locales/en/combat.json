@@ -119,7 +119,11 @@
     "fateExecute": "{{player}} slays {{enemy}} and claims their prized possessions—shocking the Jianghu as kin and sect-mates swear blood vengeance!",
     "fateGenericWin": "A resounding victory that echoes across the Nine Provinces.",
     "outcomeDrawSummary": "Both sides withdraw exhausted, calling a temporary truce.",
-    "outcomeLoseFallback": "Outmatched and wounded, you are forced to retreat."
+    "outcomeLoseFallback": "Outmatched and wounded, you are forced to retreat.",
+    "fallbackEnemy": "Sparring Partner",
+    "sparWinLearned": "{{player}} bests {{enemy}} in a clean point-to-stop spar! Both bow in respect (+{{xp}} Combat XP, and you grasp '{{card}}'!).",
+    "sparWin": "{{player}} prevails over {{enemy}} in a friendly spar! Both sheathe their blades in camaraderie (+{{xp}} Combat XP).",
+    "sparLose": "{{player}} yields to {{enemy}} in a friendly spar. Your partner stays their blade and points out openings—leaving no scars and granting +{{xp}} Combat XP!"
   },
   "battleSim": {
     "tileOccupied": "Target tile is already occupied by a unit.",
@@ -229,6 +233,11 @@
         "badge": "Duel",
         "goal": "Defeat your opponent to win; knock them off a cliff or parapet for an instant KO."
       },
+      "spar": {
+        "title": "Friendly Spar · Point-to-Stop",
+        "badge": "Spar",
+        "goal": "A gentlemanly martial exchange—gain combat insight win or lose, with no scars, crippling, or grudges."
+      },
       "brawl": {
         "title": "Tavern Brawl · Hallway Skirmish",
         "badge": "Brawl",
@@ -304,8 +313,13 @@
     },
     "summary": {
       "titleWin": "Victory Claimed · Sound the Gong",
+      "titleSparWin": "Spar Won · Blades Sheathed",
       "titleDraw": "Evenly Matched · Truce Called",
       "titleLose": "Defeated · A Twist of Fate",
+      "titleSparLose": "Sparring Lesson · Martial Insight",
+      "defeatIntro": "Outmatched and wounded, you fall back—yet fate in the Jianghu takes an unexpected turn.",
+      "sparXpLabel": "Training Gain",
+      "sparXpValue": "+{{xp}} Combat XP",
       "sealWin": "WIN",
       "sealDraw": "TIE",
       "sealLose": "END",
@@ -368,13 +382,18 @@
       "subtitle": "Your foe lies defeated. Your choice will be etched into the Jianghu Memory Graph:",
       "spare": "Spare (+Gratitude · Chance to Learn Art)",
       "cripple": "Cripple (+Dread · Deep Grudge)",
-      "execute": "Execute (+Loot · Blood Vendetta)"
+      "execute": "Execute (+Loot · Blood Vendetta)",
+      "sparTitle": "Friendly Spar Won · Point-to-Stop",
+      "sparSubtitle": "A courteous exchange of martial arts—salute your partner and conclude the match.",
+      "sparConclude": "Bow & Conclude Spar"
     },
     "lossOverlay": {
       "drawTitle": "Mutual Exhaustion · Truce",
       "loseTitle": "Outmatched · A Turn of Fate",
+      "sparLoseTitle": "Sparring Defeat · Valuable Lesson",
       "drawDesc": "Both sides step back to catch their breath.",
       "loseDesc": "Defeat is a stepping stone in the Jianghu—see what fate awaits.",
+      "sparLoseDesc": "Your partner stays their blade and offers guidance—no scars or lasting injury, plus Combat XP!",
       "concludeBtn": "Conclude Duel"
     },
     "toolbar": {

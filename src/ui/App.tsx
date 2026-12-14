@@ -1163,6 +1163,7 @@ export const App: React.FC = () => {
       mode: "duel",
       locationId: p.locationId,
       enemyCharIds: [opponent.id],
+      isSparring: true,
     });
     playCue("blade_clash");
     commitWorldState(next);

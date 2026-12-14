@@ -940,4 +940,59 @@ describe("M3 7x5 Combat, Props, Inner Energy, Stances, MemoryGraph, Defeat Adven
     expect(wLegacy.pendingInheritance).toBeNull();
     expect(wLegacy.autoPauseReason).toBeNull();
   });
+
+  it("keeps friendly sparring (isSparring: true) non-lethal with zero scars/crippling on defeat and XP gain", () => {
+    // 1. Defeat in friendly spar -> NO scars, NO defeat adventure, +20 combat XP, +3 affinity
+    const loseWorld = makeWorld(4041);
+    const player = loseWorld.characters[loseWorld.playerCharId]!;
+    const partner = Object.values(loseWorld.characters).find(
+      (c) => c.id !== player.id && c.alive
+    )!;
+    const traitsBefore = [...player.traits];
+    const affBefore = partner.affinityToPlayer;
+    const xpBefore = player.artXp?.combat ?? 0;
+
+    const sparLose = startDuel(loseWorld, {
+      mode: "duel",
+      enemyCharIds: [partner.id],
+      isSparring: true,
+    });
+    expect(sparLose.isSparring).toBe(true);
+    sparLose.units.find((u) => u.isPlayer)!.alive = false;
+    sparLose.units.find((u) => u.isPlayer)!.hp = 0;
+
+    const loseOut = completeDuel(loseWorld);
+    expect(loseOut.ok).toBe(true);
+    expect(loseOut.outcome).toBe("lose");
+    expect(loseOut.isSparring).toBe(true);
+    expect(loseOut.defeatAdventure).toBeUndefined();
+    expect(loseOut.sparringXpGained).toBe(20);
+    expect(player.traits).toEqual(traitsBefore);
+    expect(player.traits).not.toContain("scar_face");
+    expect(player.traits).not.toContain("broken_arm");
+    expect(player.health).toBeGreaterThanOrEqual(65);
+    expect(partner.affinityToPlayer).toBe(Math.min(100, affBefore + 3));
+    expect((player.artXp?.combat ?? 0) >= xpBefore || player.arts.combat > 1).toBe(true);
+
+    // 2. Victory in friendly spar -> partner stays alive & unscarred, +30 XP, +8 affinity
+    const winWorld = makeWorld(4042);
+    const wPlayer = winWorld.characters[winWorld.playerCharId]!;
+    const wPartner = Object.values(winWorld.characters).find(
+      (c) => c.id !== wPlayer.id && c.alive
+    )!;
+    const wAffBefore = wPartner.affinityToPlayer;
+    const sparWin = startDuel(winWorld, {
+      mode: "duel",
+      enemyCharIds: [wPartner.id],
+      isSparring: true,
+    });
+    sparWin.units.find((u) => u.team === "enemy")!.alive = false;
+    sparWin.units.find((u) => u.team === "enemy")!.hp = 0;
+    const winOut = applyDuelFateChoice(winWorld, "execute"); // Even if execute passed, spar stays courteous
+    expect(winOut.ok).toBe(true);
+    expect(winOut.isSparring).toBe(true);
+    expect(winOut.sparringXpGained).toBe(30);
+    expect(wPartner.alive).toBe(true);
+    expect(wPartner.affinityToPlayer).toBe(Math.min(100, wAffBefore + 8));
+  });
 });

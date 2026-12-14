@@ -119,7 +119,11 @@
     "fateExecute": "{{player}}斩杀{{enemy}}并夺其随身重宝，江湖震动而其同门亲故誓死追杀！",
     "fateGenericWin": "此战大获全胜，扬威九州。",
     "outcomeDrawSummary": "双方力竭收兵，暂且罢战。",
-    "outcomeLoseFallback": "不敌败阵，负伤退走。"
+    "outcomeLoseFallback": "不敌败阵，负伤退走。",
+    "fallbackEnemy": "切磋对手",
+    "sparWinLearned": "{{player}}与{{enemy}}点到为止，技高一筹获胜！双方抱拳印证武学，武艺心得 +{{xp}}，更从中领悟「{{card}}」！",
+    "sparWin": "{{player}}与{{enemy}}切磋得胜、点到为止，双方抱拳称善，武艺心得 +{{xp}}！",
+    "sparLose": "{{player}}在切磋中惜败于{{enemy}}，对方收招点拨破绽，未伤筋骨反倒获益匪浅（武艺心得 +{{xp}}）！"
   },
   "battleSim": {
     "tileOccupied": "目标格位已有部队驻守。",
@@ -229,6 +233,11 @@
         "badge": "决斗",
         "goal": "击倒对手即可获胜；借悬崖女墙击退可一击制胜。"
       },
+      "spar": {
+        "title": "演武切磋 · 点到为止",
+        "badge": "切磋",
+        "goal": "以武会友、切磋技艺；胜负皆得武艺心得，不伤筋骨、不留刀疤。"
+      },
       "brawl": {
         "title": "群雄混战 · 客栈厅堂交锋",
         "badge": "群斗",
@@ -304,8 +313,13 @@
     },
     "summary": {
       "titleWin": "此战告捷 · 鸣金收兵",
+      "titleSparWin": "切磋告捷 · 抱拳收剑",
       "titleDraw": "棋逢对手 · 罢兵言和",
       "titleLose": "力竭败退 · 江湖奇遇",
+      "titleSparLose": "切磋惜败 · 观摩得悟",
+      "defeatIntro": "力战不敌，负伤退场；江湖险恶，且看此番遭际。",
+      "sparXpLabel": "演武收获",
+      "sparXpValue": "+{{xp}} 武艺心得",
       "sealWin": "捷",
       "sealDraw": "和",
       "sealLose": "败",
@@ -368,13 +382,18 @@
       "subtitle": "敌手既败，如何处置全在一念之间（将写入江湖恩怨图谱）：",
       "spare": "点到为止（积恩义 · 几率悟招）",
       "cripple": "废功断刃（立威慑 · 结下深仇）",
-      "execute": "斩首夺宝（夺奇珍 · 亲故寻仇）"
+      "execute": "斩首夺宝（夺奇珍 · 亲故寻仇）",
+      "sparTitle": "切磋胜出 · 点到为止",
+      "sparSubtitle": "同道切磋以武会友，收剑抱拳即可总结此番武艺心得。",
+      "sparConclude": "抱拳收剑 · 结束切磋"
     },
     "lossOverlay": {
       "drawTitle": "两败俱伤 · 暂且罢战",
       "loseTitle": "力战不敌 · 命途波折",
+      "sparLoseTitle": "切磋落败 · 受益匪浅",
       "drawDesc": "双方各自收兵调息。",
       "loseDesc": "胜败乃兵家常事，且看此番败阵后的江湖遭际。",
+      "sparLoseDesc": "对方收手点拨破绽，不伤筋骨不留疤，反增武艺心得。",
       "concludeBtn": "了结战局"
     },
     "toolbar": {
