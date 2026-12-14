@@ -5,7 +5,12 @@
 
 import { formatSurnameSeal, t } from "../i18n/core";
 import type { Character } from "../sim/types";
-import { getPortraitArtImage, resolvePortraitArtKey, type PortraitArtKey } from "./artAssets";
+import {
+  getPortraitArtImage,
+  isAccessoryAllowedForGender,
+  resolvePortraitArtKey,
+  type PortraitArtKey,
+} from "./artAssets";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, PAPER_SURFACES } from "./palette";
 
 const TRACK_ACCENT: Record<string, string> = {
@@ -680,7 +685,8 @@ export function drawPortrait(
 ): void {
   if (width <= 0 || height <= 0) return;
   const g = character.portraitGene;
-  const acc = g?.accessory ?? "";
+  const rawAcc = g?.accessory ?? "";
+  const acc = isAccessoryAllowedForGender(rawAcc, character.gender) ? rawAcc : "";
   const inkTone = g?.skinTone ?? 0;
   const hasScarFace =
     character.traits.includes("scar_face") || acc === "scar" || acc === "scar_eyepatch";

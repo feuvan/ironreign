@@ -57,6 +57,27 @@ export const PORTRAIT_GENDER: Record<PortraitArtKey, "male" | "female"> = {
   shadow_blade: "male",
 };
 
+export type AccessoryGenderScope = "any" | "male" | "female";
+
+export const ACCESSORY_GENDER_RULE: Readonly<Record<string, AccessoryGenderScope>> = {
+  "": "any",
+  jade_pendant: "any",
+  gold_hairpin: "female",
+  scar_eyepatch: "any",
+  eyepatch: "any",
+  scar: "any",
+  iron_mask: "any",
+};
+
+export function isAccessoryAllowedForGender(
+  accessory: string | undefined,
+  gender: "male" | "female"
+): boolean {
+  if (!accessory) return true;
+  const rule = ACCESSORY_GENDER_RULE[accessory] ?? "any";
+  return rule === "any" || rule === gender;
+}
+
 const PORTRAIT_KEY_SET = new Set<string>(ALL_PORTRAIT_KEYS);
 
 const imageCache = new Map<string, HTMLImageElement>();

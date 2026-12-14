@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatSurnameSeal, useTranslation } from "../../i18n";
 import {
   getCachedArtImage,
+  isAccessoryAllowedForGender,
   onArtAssetLoaded,
   resolvePortraitArtKey,
 } from "../../ink/artAssets";
@@ -18,7 +19,8 @@ export interface PortraitCanvasProps {
 function portraitVisualSignature(character: Character): string {
   const artKey = resolvePortraitArtKey(character);
   const g = character.portraitGene;
-  const acc = g?.accessory ?? "";
+  const rawAcc = g?.accessory ?? "";
+  const acc = isAccessoryAllowedForGender(rawAcc, character.gender) ? rawAcc : "";
   const preset = g?.portraitPreset ?? "";
   const inkTone = g?.skinTone ?? 0;
   const hasScarFace =
@@ -34,7 +36,7 @@ function portraitVisualSignature(character: Character): string {
   const sealKey = formatSurnameSeal(character.name, {
     explicitSurname: character.surname,
   }).text;
-  return `${artKey}|${preset}|${inkTone}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${acc}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${sealKey}`;
+  return `${artKey}|${character.gender}|${preset}|${inkTone}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${acc}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${sealKey}`;
 }
 
 const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({

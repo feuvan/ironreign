@@ -13,6 +13,7 @@ import {
   ALL_PORTRAIT_KEYS,
   artAssetUrl,
   getSceneArtUrl,
+  isAccessoryAllowedForGender,
   PORTRAIT_GENDER,
   resolvePortraitArtKey,
 } from "../../ink/artAssets";
@@ -1200,8 +1201,18 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                 type="button"
                                 onClick={() => {
                                   playCue("wood_clack");
-                                  setCustomGender(PORTRAIT_GENDER[key]);
-                                  setCustomGene({ ...customGene, portraitPreset: key });
+                                  const nextGender = PORTRAIT_GENDER[key];
+                                  setCustomGender(nextGender);
+                                  setCustomGene({
+                                    ...customGene,
+                                    portraitPreset: key,
+                                    accessory: isAccessoryAllowedForGender(
+                                      customGene.accessory,
+                                      nextGender
+                                    )
+                                      ? customGene.accessory
+                                      : undefined,
+                                  });
                                 }}
                                 style={{
                                   padding: 0,
@@ -1262,12 +1273,18 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           variant="obsidian"
                           compact
                           style={{ width: "100%", marginTop: 2 }}
-                          value={customGene.accessory ?? ""}
+                          value={
+                            isAccessoryAllowedForGender(customGene.accessory, customGender)
+                              ? customGene.accessory ?? ""
+                              : ""
+                          }
                           onChange={(val) =>
                             setCustomGene({ ...customGene, accessory: val || undefined })
                           }
                           testId="workshop-accessory-select"
-                          options={ACCESSORY_KEYS.map((a) => ({
+                          options={ACCESSORY_KEYS.filter((a) =>
+                            isAccessoryAllowedForGender(a.value, customGender)
+                          ).map((a) => ({
                             value: a.value,
                             label: t(`title:workshop.accessories.${a.key}`),
                           }))}
@@ -1337,12 +1354,23 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           onChange={(val) => {
                             const nextGender = val as "male" | "female";
                             setCustomGender(nextGender);
-                            if (
-                              customGene.portraitPreset &&
-                              PORTRAIT_GENDER[customGene.portraitPreset as keyof typeof PORTRAIT_GENDER] !==
-                                nextGender
-                            ) {
-                              setCustomGene({ ...customGene, portraitPreset: undefined });
+                            const presetInvalid =
+                              Boolean(customGene.portraitPreset) &&
+                              PORTRAIT_GENDER[
+                                customGene.portraitPreset as keyof typeof PORTRAIT_GENDER
+                              ] !== nextGender;
+                            const accessoryInvalid = !isAccessoryAllowedForGender(
+                              customGene.accessory,
+                              nextGender
+                            );
+                            if (presetInvalid || accessoryInvalid) {
+                              setCustomGene({
+                                ...customGene,
+                                portraitPreset: presetInvalid
+                                  ? undefined
+                                  : customGene.portraitPreset,
+                                accessory: accessoryInvalid ? undefined : customGene.accessory,
+                              });
                             }
                           }}
                           testId="custom-gender-select"
