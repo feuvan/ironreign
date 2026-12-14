@@ -4,6 +4,12 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { prepareLegacyInheritance } from "../../src/sim/memoryGraph";
 import { deserializeSave, serializeSave } from "../../src/sim/saveLoad";
 
+const PKG_VERSION = (
+  JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")) as {
+    version: string;
+  }
+).version;
+
 const SCREENSHOT_DIR =
   process.env.IRONREIGN_SCREENSHOT_DIR || path.resolve(process.cwd(), "test-results/screenshots");
 
@@ -256,7 +262,9 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     // Verify in-game Changelog entry point & version display
     await page.locator('[data-testid="title-open-changelog-btn"]').click();
     await expect(page.locator('[data-testid="changelog-modal"]')).toBeVisible();
-    await expect(page.locator('[data-testid="changelog-current-version"]')).toContainText("v0.6.0");
+    await expect(page.locator('[data-testid="changelog-current-version"]')).toContainText(
+      `v${PKG_VERSION}`
+    );
     await page.locator('[data-testid="changelog-close-btn"]').click();
     await expect(page.locator('[data-testid="changelog-modal"]')).toHaveCount(0);
 
