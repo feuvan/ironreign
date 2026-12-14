@@ -953,6 +953,6 @@ describe("M4 14x10 Battlefield, Siege Breaching, Fire/Wind, Duel Cut-In, Endgame
     const completeOut = completeBattle(vmBattleState, battleHooks);
     expect(completeOut.playerWon).toBe(true);
     expect(vmPlayer.stats.command).toBe(cmdBefore + 4);
-    expect(vmPlayer.wealth).toBe(wealthBefore + 800);
+    expect(vmPlayer.wealth).toBe(wealthBefore + 800 + (completeOut.silverSpoils ?? 0));
   });
 });

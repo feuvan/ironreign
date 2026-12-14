@@ -46,6 +46,8 @@ export interface DebateCardPlayResult {
   playerMomentum: number;
   finished: boolean;
   won?: boolean;
+  playerLine?: string;
+  opponentLine?: string;
   logEntry: string;
 }
 
@@ -617,6 +619,24 @@ export function playDebateCard(
     (debate.opponentCardHistory as string[]).push(opponentCard);
   }
 
+  // Render authentic classical repartee lines from narrative templates!
+  const loc = state.locations[player.locationId];
+  const playerLine = narrative.renderDialogue(
+    `debate.card_${cardType}`,
+    { listener: target.name, speaker: player.name },
+    { state, speaker: player, listener: target, location: loc }
+  );
+  const opponentLine = narrative.renderDialogue(
+    `debate.card_${opponentCard}`,
+    { listener: player.name, speaker: target.name },
+    { state, speaker: target, listener: player, location: loc }
+  );
+  const spokenList = Array.isArray(debate.spokenHistory)
+    ? (debate.spokenHistory as Array<{ round: number; playerLine: string; opponentLine: string }>)
+    : [];
+  spokenList.push({ round: debate.round, playerLine, opponentLine });
+  debate.spokenHistory = spokenList;
+
   const cardLabel = getCardLabel(cardType);
   const oppLabel = getCardLabel(opponentCard);
   const logEntry = matched
@@ -673,6 +693,8 @@ export function playDebateCard(
       playerMomentum: currentMomentum,
       finished: true,
       won: outcome.won,
+      playerLine,
+      opponentLine,
       logEntry,
     };
   }
@@ -690,6 +712,8 @@ export function playDebateCard(
     remainingComposure,
     playerMomentum: currentMomentum,
     finished: false,
+    playerLine,
+    opponentLine,
     logEntry,
   };
 }

@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
-import { getSceneArtUrl } from "../../ink/artAssets";
+import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
 import type { WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
@@ -16,12 +17,36 @@ export const EventDialogModal: React.FC<EventDialogModalProps> = ({
 }) => {
   const { t } = useTranslation("city");
   const pending = state.pendingEvent;
+
+  // Keyboard hotkeys [1]–[4] for narrative event choices
+  useEffect(() => {
+    if (!pending) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      const idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < pending.choices.length) {
+        e.preventDefault();
+        playCue("brush_stroke");
+        onSelectChoice(idx);
+      } else if (pending.choices.length === 0 && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        playCue("brush_stroke");
+        onSelectChoice(0);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pending, onSelectChoice]);
+
   if (!pending) return null;
 
   const firstSpeakerLine = pending.dialogueLines.find((l) => l.speakerId);
   const speakerChar = firstSpeakerLine?.speakerId
     ? state.characters[firstSpeakerLine.speakerId]
     : state.characters[state.playerCharId];
+  const playerLoc = state.locations[state.characters[state.playerCharId]?.locationId ?? ""];
+  const headerSceneArt = playerLoc ? resolveCityArtKey(playerLoc.type) : "kyushu_map";
 
   return (
     <div
@@ -39,7 +64,7 @@ export const EventDialogModal: React.FC<EventDialogModalProps> = ({
         </div>
 
         <div className="ir-event-scene-strip" aria-hidden="true">
-          <img src={getSceneArtUrl("kyushu_map")} alt="" />
+          <img src={getSceneArtUrl(headerSceneArt)} alt="" />
           <div style={{ position: "relative", zIndex: 2, display: "flex", alignItems: "center", gap: 10 }}>
             <span
               className="ir-badge"
@@ -112,8 +137,11 @@ export const EventDialogModal: React.FC<EventDialogModalProps> = ({
               pending.choices.map((ch, idx) => (
                 <div key={ch.id} style={{ display: "flex", justifyContent: "flex-end" }}>
                   <SealStampButton
-                    label={ch.resolvedText}
-                    onClick={() => onSelectChoice(idx)}
+                    label={`[${idx + 1}] ${ch.resolvedText}`}
+                    onClick={() => {
+                      playCue("brush_stroke");
+                      onSelectChoice(idx);
+                    }}
                     testId={`event-choice-${idx}`}
                     className="ir-event-choice-btn"
                   />

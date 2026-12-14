@@ -691,6 +691,7 @@ export interface PendingDebateState {
   discoveredLeverage: string[];
   hand: string[];
   history: Array<{ round: number; card: string; delta: number; matched: boolean }>;
+  spokenHistory?: Array<{ round: number; playerLine: string; opponentLine: string; matched?: boolean }>;
   continuation?: EventContinuation | null;
   [key: string]: unknown;
 }

@@ -390,7 +390,21 @@
     "cardCountTag": "残{{count}}",
     "affinityChange": "友好度変動：{{delta}}",
     "finishBtn": "了解",
-    "clashLogHeading": "舌戦応酬録"
+    "clashLogHeading": "舌戦応酬録",
+    "theatre": {
+      "playerSide": "自陣弁士",
+      "opponentSide": "対陣弁士",
+      "spokenHeading": "舌戦応酬・機鋒交錯",
+      "playerSpeaks": "{{name}}の弁舌：",
+      "opponentSpeaks": "{{name}}の反論：",
+      "temperament": {
+        "greedy": "利に敏い",
+        "righteous": "義を重んず",
+        "cautious": "慎重",
+        "proud": "気位高い",
+        "benevolent": "仁厚"
+      }
+    }
   },
   "memoryGraph": {
     "edgeTypes": {

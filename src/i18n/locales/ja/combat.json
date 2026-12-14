@@ -236,7 +236,9 @@
     "attackerWinSummary": "{{org}}が{{location}}を攻略し、大勝を収めた！",
     "defenderWinSummary": "{{org}}が{{location}}を守り抜き、寄せ手を撃退した！",
     "fallbackArmies": "諸軍",
-    "gazetteText": "【九州邸報・{{year}}年{{month}}月】{{summary}}"
+    "gazetteText": "【九州邸報・{{year}}年{{month}}月】{{summary}}",
+    "battleRewardLog": "戦功賞賜：功績 +{{merit}}・名声 +{{fame}}・軍学経験 +{{tacticsXp}}・鹵獲銀 {{silver}} 両！",
+    "battleDefeatXpLog": "敗戦より兵機を学ぶ：功績 +{{merit}}・軍学経験 +{{tacticsXp}}。"
   },
   "duelView": {
     "modes": {

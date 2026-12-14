@@ -79,6 +79,12 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
   const [autoClash, setAutoClash] = useState(false);
   const [isAnimatingBout, setIsAnimatingBout] = useState(false);
+  const [displayVitals, setDisplayVitals] = useState<{
+    playerHp: number;
+    enemyHp: number;
+    playerSpirit: number;
+    enemySpirit: number;
+  } | null>(null);
   const [showGuide, setShowGuide] = useState(false);
 
   const playerUnit = duel?.units.find((u) => u.isPlayer) ?? null;
@@ -226,13 +232,22 @@ export const DuelView: React.FC<DuelViewProps> = ({
     boutRes.exchanges.forEach((ex, idx) => {
       const tid = window.setTimeout(() => {
         triggerSan9ExchangeVfx(animRef.current, ex, w, h, labels);
+        setDisplayVitals({
+          playerHp: ex.playerHpAfter,
+          enemyHp: ex.enemyHpAfter,
+          playerSpirit: ex.playerSpiritAfter,
+          enemySpirit: ex.enemySpiritAfter,
+        });
         playCue(ex.kind === "finisher" || ex.kind === "ko" ? "seal_stamp" : "blade_clash");
       }, idx * 230);
       vfxTimersRef.current.push(tid);
     });
     const endTid = window.setTimeout(() => {
       setIsAnimatingBout(false);
-    }, Math.max(260, boutRes.exchanges.length * 230 + 180));
+      setDisplayVitals(null);
+      if (boutRes.outcome === "win") playCue("gong_victory");
+      else if (boutRes.outcome === "lose") playCue("xiao_defeat");
+    }, Math.max(280, boutRes.exchanges.length * 230 + 220));
     vfxTimersRef.current.push(endTid);
   };
 
@@ -358,12 +373,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
   const summaryEnemyId = outcomeSummary?.enemyCharIds[0];
   const summaryEnemyChar = summaryEnemyId ? state.characters[summaryEnemyId] : undefined;
 
-  const playerHpPct = playerUnit ? Math.round((playerUnit.hp / Math.max(1, playerUnit.maxHp)) * 100) : 0;
+  const shownPlayerHp = displayVitals ? displayVitals.playerHp : playerUnit?.hp ?? 0;
+  const shownEnemyHp = displayVitals ? displayVitals.enemyHp : activeEnemyUnit?.hp ?? 0;
+  const playerHpPct = playerUnit ? Math.round((shownPlayerHp / Math.max(1, playerUnit.maxHp)) * 100) : 0;
   const enemyHpPct = activeEnemyUnit
-    ? Math.round((activeEnemyUnit.hp / Math.max(1, activeEnemyUnit.maxHp)) * 100)
+    ? Math.round((shownEnemyHp / Math.max(1, activeEnemyUnit.maxHp)) * 100)
     : 0;
-  const playerSpirit = san9?.playerSpirit ?? 0;
-  const enemySpirit = san9?.enemySpirit ?? 0;
+  const playerSpirit = displayVitals ? displayVitals.playerSpirit : san9?.playerSpirit ?? 0;
+  const enemySpirit = displayVitals ? displayVitals.enemySpirit : san9?.enemySpirit ?? 0;
 
   return (
     <div
@@ -732,7 +749,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#e6d8c0" }}>
                   <span>
                     {t("duelView.sidebar.hpLabel")}
-                    <strong>{playerUnit?.hp ?? 0}</strong>/{playerUnit?.maxHp ?? 0}
+                    <strong>{shownPlayerHp}</strong>/{playerUnit?.maxHp ?? 0}
                   </span>
                   <span style={{ color: "#f2cf7a" }}>
                     {t("duelView.san9.spiritLabel", { val: playerSpirit })}
@@ -812,7 +829,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   </span>
                   <span>
                     {t("duelView.sidebar.hpLabel")}
-                    <strong>{activeEnemyUnit?.hp ?? 0}</strong>/{activeEnemyUnit?.maxHp ?? 0}
+                    <strong>{shownEnemyHp}</strong>/{activeEnemyUnit?.maxHp ?? 0}
                   </span>
                 </div>
                 <div style={{ height: 6, background: "rgba(255,255,255,0.08)", borderRadius: 3, overflow: "hidden" }}>
@@ -1067,8 +1084,8 @@ export const DuelView: React.FC<DuelViewProps> = ({
               </aside>
             </div>
 
-            {/* Full-Modal Victory Fate Overlay (never clipped on any viewport!) */}
-            {duel.outcome === "win" && (
+            {/* Full-Modal Victory Fate Overlay — waits for final bout slash animation to finish! */}
+            {duel.outcome === "win" && !isAnimatingBout && (
               <div
                 style={{
                   position: "absolute",
@@ -1155,8 +1172,8 @@ export const DuelView: React.FC<DuelViewProps> = ({
               </div>
             )}
 
-            {/* Full-Modal Defeat / Draw Overlay */}
-            {(duel.outcome === "lose" || duel.outcome === "draw") && (
+            {/* Full-Modal Defeat / Draw Overlay — waits for final bout animation to finish! */}
+            {(duel.outcome === "lose" || duel.outcome === "draw") && !isAnimatingBout && (
               <div
                 style={{
                   position: "absolute",

@@ -236,7 +236,9 @@
     "attackerWinSummary": "{{org}} captures {{location}} in a decisive victory!",
     "defenderWinSummary": "{{org}} holds {{location}} and drives back the invaders!",
     "fallbackArmies": "The Armies",
-    "gazetteText": "[Imperial Gazette · Year {{year}}, Month {{month}}] {{summary}}"
+    "gazetteText": "[Imperial Gazette · Year {{year}}, Month {{month}}] {{summary}}",
+    "battleRewardLog": "War Spoils: +{{merit}} Merit, +{{fame}} Fame, +{{tacticsXp}} Tactics XP, +{{silver}} silver!",
+    "battleDefeatXpLog": "Lessons from defeat: +{{merit}} Merit, +{{tacticsXp}} Tactics XP."
   },
   "duelView": {
     "modes": {

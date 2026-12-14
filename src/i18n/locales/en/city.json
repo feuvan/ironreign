@@ -390,7 +390,21 @@
     "cardCountTag": "{{count}} left",
     "affinityChange": "Affinity Change: {{delta}}",
     "finishBtn": "Understood",
-    "clashLogHeading": "Debate Clash Transcript"
+    "clashLogHeading": "Debate Clash Transcript",
+    "theatre": {
+      "playerSide": "Your Advocate",
+      "opponentSide": "Opponent",
+      "spokenHeading": "Classical Repartee",
+      "playerSpeaks": "{{name}} declares:",
+      "opponentSpeaks": "{{name}} counters:",
+      "temperament": {
+        "greedy": "Mercenary",
+        "righteous": "Righteous",
+        "cautious": "Cautious",
+        "proud": "Proud",
+        "benevolent": "Benevolent"
+      }
+    }
   },
   "memoryGraph": {
     "edgeTypes": {

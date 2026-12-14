@@ -715,7 +715,35 @@ export const BattleView: React.FC<BattleViewProps> = ({
       const endRes = endBattlePlayerTurn(draft);
       if (endRes.outcome === "ongoing") {
         const aiRes = stepBattleAiTurn(draft);
-        playCue(aiRes.outcome === "ongoing" ? "war_drum" : "seal_stamp");
+        const actions = (aiRes.aiActions ?? []).filter((a) => a.kind === "attack" || a.kind === "ram");
+        if (actions.length > 0) {
+          actions.forEach((act, idx) => {
+            window.setTimeout(() => {
+              playCue(act.kind === "ram" ? "war_drum" : "blade_clash");
+              triggerCombatStrike(juiceRef.current, {
+                attackerId: act.unitId,
+                targetId: act.targetId,
+                fromX: act.fromX,
+                fromY: act.fromY,
+                toX: act.toX,
+                toY: act.toY,
+                beamColor: act.kind === "ram" ? "#d97706" : "#dc2626",
+                shakePx: act.damage >= 120 ? 8 : 5,
+                floatingText: act.damage > 0 ? `-${act.damage}` : undefined,
+                floatingColor: "#ff7a68",
+                floatingScale: 1.12,
+              });
+              spawnInkSplash(
+                splashesRef.current,
+                act.toX,
+                act.toY,
+                act.kind === "ram" ? "collapse" : "slash"
+              );
+            }, idx * 240);
+          });
+        } else {
+          playCue(aiRes.outcome === "ongoing" ? "war_drum" : "seal_stamp");
+        }
         setActionHint(aiRes.message);
       } else {
         playCue("seal_stamp");
@@ -730,7 +758,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const handleCompleteBattle = () => {
     onMutateState((draft) => {
       const res = completeBattle(draft, simHooks, undefined, defaultNarrativeProvider);
-      playCue("seal_stamp");
+      playCue(res.playerWon ? "gong_victory" : "xiao_defeat");
       return {
         notice: res.summary,
         outcome: draft.pendingEvent || draft.endgameResult ? null : res,

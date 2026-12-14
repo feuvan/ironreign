@@ -119,17 +119,22 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
   };
   playCardRef.current = handlePlayCard;
 
-  const personalityTags = target
-    ? [
-        { k: "kingly", v: target.personality.kingly },
-        { k: "hegemon", v: target.personality.hegemon },
-        { k: "righteous", v: target.personality.righteous },
-        { k: "greedy", v: target.personality.greedy },
-        { k: "martial", v: target.personality.martial },
-        { k: "cautious", v: target.personality.cautious },
-      ]
-        .sort((a, b) => b.v - a.v)
-        .slice(0, 4)
+  const spokenHistory: Array<{ round: number; playerLine: string; opponentLine: string }> =
+    debate && Array.isArray(debate.spokenHistory)
+      ? (debate.spokenHistory as Array<{ round: number; playerLine: string; opponentLine: string }>)
+      : [];
+  const latestSpoken = spokenHistory[spokenHistory.length - 1] ?? null;
+
+  const temperamentSeals = target
+    ? (() => {
+        const seals: string[] = [];
+        if (target.personality.greedy >= 60) seals.push("greedy");
+        if (target.personality.righteous >= 60) seals.push("righteous");
+        if (target.personality.cautious >= 60) seals.push("cautious");
+        if (target.personality.hegemon >= 60) seals.push("proud");
+        if (target.personality.kingly >= 60) seals.push("benevolent");
+        return seals.length > 0 ? seals : ["cautious"];
+      })()
     : [];
 
   const resolvedStakes = debate?.stakes
@@ -192,7 +197,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
           className="ir-modal-body"
           style={{ display: "flex", flexDirection: "column", gap: 12 }}
         >
-          {/* Opponent Profile, Traits, Leverage & Composure Gauge */}
+          {/* Dual-Portrait Classical Confrontation Stage */}
           <div
             className="ir-aged-card"
             style={{
@@ -203,8 +208,16 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               alignItems: "center",
             }}
           >
-            {target && <PortraitCanvas character={target} width={92} height={110} />}
-            <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+            {player && (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                <PortraitCanvas character={player} width={76} height={92} />
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: "#2D4C3E" }}>
+                  {player.name}
+                </span>
+              </div>
+            )}
+
+            <div style={{ flex: 1, minWidth: 200, display: "flex", flexDirection: "column", gap: 6 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                 <strong style={{ fontSize: 16 }}>
                   {target?.name ?? t("rhetoric.fallbackDebater")}
@@ -221,11 +234,15 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                 </span>
               </div>
 
-              {/* Personality Traits */}
+              {/* Diegetic Temperament Seals (no raw personality telemetry numbers) */}
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {personalityTags.map((pt) => (
-                  <span key={pt.k} className="ir-badge">
-                    {t(`rhetoric.personality.${pt.k}`)} {pt.v}
+                {temperamentSeals.map((sealKey) => (
+                  <span
+                    key={sealKey}
+                    className="ir-badge"
+                    style={{ borderColor: "rgba(138, 90, 26, 0.55)", color: "#6e4612", background: "#f9efdb" }}
+                  >
+                    {t(`rhetoric.theatre.temperament.${sealKey}`)}
                   </span>
                 ))}
               </div>
@@ -283,7 +300,46 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                 </div>
               </div>
             </div>
+
+            {target && (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                <PortraitCanvas character={target} width={76} height={92} />
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: "#8F221D" }}>
+                  {target.name}
+                </span>
+              </div>
+            )}
           </div>
+
+          {/* Live Classical Spoken Repartee Exchange */}
+          {latestSpoken && (
+            <div
+              className="ir-aged-card"
+              style={{
+                padding: "9px 12px",
+                background: "linear-gradient(180deg, #fcf6e8 0%, #f0e3c8 100%)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                fontSize: 12.5,
+                lineHeight: 1.55,
+              }}
+              data-testid="rhetoric-spoken-exchange"
+            >
+              <div>
+                <strong style={{ color: "#2D4C3E" }}>
+                  {t("rhetoric.theatre.playerSpeaks", { name: player?.name ?? "" })}
+                </strong>{" "}
+                <span>{latestSpoken.playerLine}</span>
+              </div>
+              <div style={{ borderTop: "1px dashed rgba(43,37,31,0.18)", paddingTop: 5 }}>
+                <strong style={{ color: "#8F221D" }}>
+                  {t("rhetoric.theatre.opponentSpeaks", { name: target?.name ?? "" })}
+                </strong>{" "}
+                <span>{latestSpoken.opponentLine}</span>
+              </div>
+            </div>
+          )}
 
           {/* 4 Playable Card Types */}
           {debate ? (

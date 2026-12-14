@@ -390,7 +390,21 @@
     "cardCountTag": "余{{count}}",
     "affinityChange": "交情变动：{{delta}}",
     "finishBtn": "知悉退席",
-    "clashLogHeading": "舌战交锋实录"
+    "clashLogHeading": "舌战交锋实录",
+    "theatre": {
+      "playerSide": "己方辨士",
+      "opponentSide": "对阵辩手",
+      "spokenHeading": "堂上机锋 · 唇枪舌剑",
+      "playerSpeaks": "{{name}}掷地有声：",
+      "opponentSpeaks": "{{name}}冷言相驳：",
+      "temperament": {
+        "greedy": "重利",
+        "righteous": "尚义",
+        "cautious": "审慎",
+        "proud": "傲骨",
+        "benevolent": "仁厚"
+      }
+    }
   },
   "memoryGraph": {
     "edgeTypes": {

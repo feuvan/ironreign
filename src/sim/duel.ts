@@ -2685,14 +2685,25 @@ export function resolveDuelBout(
   san9.bout += 1;
   duel.turn = san9.bout;
 
-  // Inner art start-of-bout HP regen
+  // Inner art start-of-bout HP regen & bleed ticks
   for (const u of [player, enemy]) {
     if (u.passives.includes("regen_hp") && u.hp < u.maxHp) {
       u.hp = clamp(u.hp + Math.max(5, Math.round(u.maxHp * 0.06)), 1, u.maxHp);
     }
+    if (u.bleedTurns > 0 && u.hp > 1) {
+      u.hp = Math.max(1, u.hp - 6);
+      u.bleedTurns -= 1;
+    }
   }
 
   const matchup = evaluatePolicyMatchup(playerPolicy, enemyPolicy);
+  // Tier-3 Inner Art "bati" (霸体) resists guard-break / interrupt spirit drain
+  if (player.passives.includes("bati") && matchup.enemyInterrupt) {
+    matchup.enemyInterrupt = false;
+  }
+  if (enemy.passives.includes("bati") && matchup.playerInterrupt) {
+    matchup.playerInterrupt = false;
+  }
   const exchanges: DuelBoutExchange[] = [];
   let stepIdx = 0;
   let totalPlayerDmg = 0;
@@ -2800,6 +2811,12 @@ export function resolveDuelBout(
       san9.momentum = clamp(san9.momentum + 26, -100, 100);
       if (player.passives.includes("qi_leech")) {
         san9.playerSpirit = clamp(san9.playerSpirit + 12, 0, 100);
+      }
+      if (player.passives.includes("frost_slow")) {
+        san9.enemySpirit = clamp(san9.enemySpirit - 10, 0, 100);
+      }
+      if ((playerFinisherDef.effect ?? "").toLowerCase().includes("bleed")) {
+        enemy.bleedTurns = Math.max(enemy.bleedTurns, 2);
       }
       exchanges.push({
         step: stepIdx++,

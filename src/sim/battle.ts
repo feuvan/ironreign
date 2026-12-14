@@ -7,6 +7,8 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
+import { getEffectiveArts, getEffectiveStats } from "./characterStats";
 import {
   completeDuel,
   getActiveDuel,
@@ -144,6 +146,19 @@ export interface StartBattleOptions {
   customGrid?: BattleTile[][];
 }
 
+export interface BattleAiActionEvent {
+  unitId: string;
+  unitName: string;
+  targetId?: string;
+  targetName?: string;
+  kind: "move" | "attack" | "ram";
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  damage: number;
+}
+
 export interface BattleActionResult {
   ok: boolean;
   message: string;
@@ -154,6 +169,7 @@ export interface BattleActionResult {
   gateOpen?: boolean;
   ignitedTiles?: number;
   outcome?: BattleState["outcome"];
+  aiActions?: BattleAiActionEvent[];
 }
 
 export interface BattlePrediction {
@@ -183,6 +199,8 @@ export interface BattleOutcome {
   defenderMorale: number;
   turnsElapsed: number;
   summary: string;
+  silverSpoils?: number;
+  meritReward?: number;
 }
 
 export interface BattleRecognitionOffer {
@@ -609,17 +627,30 @@ function computeUnitDamage(
 
   const atkCmd = getTeamCommander(state, battle, attacker.team);
   const defCmd = getTeamCommander(state, battle, defender.team);
+  const atkOfficer = attacker.charId ? state.characters[attacker.charId] : atkCmd;
+  const defOfficer = defender.charId ? state.characters[defender.charId] : defCmd;
+  const atkEffStats = atkOfficer ? getEffectiveStats(state, atkOfficer) : null;
+  const atkEffArts = atkOfficer ? getEffectiveArts(state, atkOfficer) : null;
+  const defEffStats = defOfficer ? getEffectiveStats(state, defOfficer) : null;
+  const defEffArts = defOfficer ? getEffectiveArts(state, defOfficer) : null;
+
   const atkMorale =
     attacker.team === "attacker" ? battle.attackerMorale : battle.defenderMorale;
   const defMorale =
     defender.team === "attacker" ? battle.attackerMorale : battle.defenderMorale;
+
+  const tacticsMult = 1 + ((atkEffArts?.tactics ?? 2) - (defEffArts?.tactics ?? 2)) * 0.05;
+  const officerMult =
+    (1 + (atkEffStats ? atkEffStats.command / 280 : 0.18)) /
+    (1 + (defEffStats ? defEffStats.command / 460 : 0.1));
 
   const troopFactor = Math.sqrt(Math.max(50, attacker.troops)) * 6.5;
   let dmg =
     troopFactor *
     (baseAtk / Math.max(10, baseDef * 0.72 + 12)) *
     (0.75 + atkMorale / 250) *
-    (1 + (atkCmd ? atkCmd.stats.command / 300 : 0.15));
+    officerMult *
+    clamp(tacticsMult, 0.8, 1.25);
 
   // Troop type counter triangle
   if (atkDef?.strongAgainst.includes(defender.troopType)) {
@@ -1582,6 +1613,7 @@ export function stepBattleAiTurn(
 
   const aiTeam = battle.playerTeam === "attacker" ? "defender" : "attacker";
   const aiUnits = battle.units.filter((u) => u.team === aiTeam && u.alive);
+  const aiActions: BattleAiActionEvent[] = [];
 
   for (const ai of aiUnits) {
     if (battle.outcome !== "ongoing") break;
@@ -1608,7 +1640,19 @@ export function stepBattleAiTurn(
         getBattleTile(battle, ai.x, ai.y - 1),
       ].find((t) => t?.terrain === "gate" && !t.gateOpen);
       if (adjGate && !ai.acted) {
-        ramGate(state, ai.id, adjGate.x, adjGate.y);
+        const ramRes = ramGate(state, ai.id, adjGate.x, adjGate.y);
+        if (ramRes.ok) {
+          aiActions.push({
+            unitId: ai.id,
+            unitName: ai.name,
+            kind: "ram",
+            fromX: ai.x,
+            fromY: ai.y,
+            toX: adjGate.x,
+            toY: adjGate.y,
+            damage: 60,
+          });
+        }
       }
     }
 
@@ -1637,7 +1681,21 @@ export function stepBattleAiTurn(
         }
       }
       if (bestStep) {
-        moveBattleUnit(state, ai.id, bestStep.x, bestStep.y, activeRng);
+        const oldX = ai.x;
+        const oldY = ai.y;
+        const mRes = moveBattleUnit(state, ai.id, bestStep.x, bestStep.y, activeRng);
+        if (mRes.ok) {
+          aiActions.push({
+            unitId: ai.id,
+            unitName: ai.name,
+            kind: "move",
+            fromX: oldX,
+            fromY: oldY,
+            toX: ai.x,
+            toY: ai.y,
+            damage: 0,
+          });
+        }
       }
     }
 
@@ -1650,7 +1708,21 @@ export function stepBattleAiTurn(
       if (freshTarget) {
         dist = manhattan(ai.x, ai.y, freshTarget.x, freshTarget.y);
         if (dist <= range) {
-          attackBattleUnit(state, ai.id, freshTarget.x, freshTarget.y, activeRng);
+          const atkRes = attackBattleUnit(state, ai.id, freshTarget.x, freshTarget.y, activeRng);
+          if (atkRes.ok) {
+            aiActions.push({
+              unitId: ai.id,
+              unitName: ai.name,
+              targetId: freshTarget.id,
+              targetName: freshTarget.name,
+              kind: "attack",
+              fromX: ai.x,
+              fromY: ai.y,
+              toX: freshTarget.x,
+              toY: freshTarget.y,
+              damage: atkRes.damageDealt ?? 0,
+            });
+          }
         }
       }
     }
@@ -1683,6 +1755,7 @@ export function stepBattleAiTurn(
             outcome: t(`combat:shared.battleOutcome.${outcome}`),
           }),
     outcome,
+    aiActions,
   };
 }
 
@@ -2416,6 +2489,46 @@ export function completeBattle(
 
   state.statsCounters.battlesFought += 1;
 
+  // Wire Battle <-> RPG progression rewards (Merit, Fame, Tactics Art XP, Silver Spoils, Mission progress)
+  const playerChar = state.characters[state.playerCharId];
+  let meritReward = 0;
+  let silverSpoils = 0;
+  if (playerChar) {
+    meritReward = playerWon ? (conquered ? 160 : 120) : 35;
+    const tacticsXpGain = playerWon ? 45 : 20;
+    addCharacterMerit(state, playerChar.id, meritReward);
+    playerChar.artXp = playerChar.artXp ?? {};
+    const nextTacticsXp = (playerChar.artXp.tactics ?? 0) + tacticsXpGain;
+    if (nextTacticsXp >= 100 && playerChar.arts.tactics < 5) {
+      playerChar.arts.tactics = clamp(playerChar.arts.tactics + 1, 1, 5);
+      playerChar.artXp.tactics = nextTacticsXp - 100;
+    } else {
+      playerChar.artXp.tactics = nextTacticsXp;
+    }
+    if (playerWon) {
+      const fameGain = conquered ? 80 : 55;
+      silverSpoils = conquered ? 320 : 180;
+      playerChar.fame = clamp(playerChar.fame + fameGain, 0, 10_000);
+      playerChar.wealth = clamp(playerChar.wealth + silverSpoils, 0, 10_000_000);
+      recordCouncilMissionProgress(state, playerChar.id, "battle", battle.locationId);
+      battle.logs.push(
+        t("combat:battleSim.battleRewardLog", {
+          merit: meritReward,
+          fame: fameGain,
+          tacticsXp: tacticsXpGain,
+          silver: silverSpoils,
+        })
+      );
+    } else {
+      battle.logs.push(
+        t("combat:battleSim.battleDefeatXpLog", {
+          merit: meritReward,
+          tacticsXp: tacticsXpGain,
+        })
+      );
+    }
+  }
+
   const locName = loc?.name ?? t("combat:battleSim.fallbackBattlefield");
   const summary =
     outcome === "attacker_win"
@@ -2498,5 +2611,7 @@ export function completeBattle(
     defenderMorale,
     turnsElapsed,
     summary,
+    silverSpoils,
+    meritReward,
   };
 }
