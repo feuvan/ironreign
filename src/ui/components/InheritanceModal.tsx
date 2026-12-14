@@ -74,7 +74,14 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
       <div className="ir-woodblock-panel ir-modal-card" style={{ width: "min(940px, 96vw)" }}>
         <div className="ir-modal-header">
           <h2 className="ir-modal-title">{t("inheritance.title")}</h2>
-          <span className="ir-badge" style={{ color: "#8F221D", borderColor: "#B8312A" }}>
+          <span
+            className="ir-badge"
+            style={{
+              background: "rgba(184, 49, 42, 0.28)",
+              color: "#f6d898",
+              borderColor: "rgba(240, 198, 128, 0.55)",
+            }}
+          >
             {t("shared.dateYMD", { year: state.year, month: state.month, day: state.day })}
           </span>
         </div>
@@ -161,21 +168,28 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
                   >
                     {char && <PortraitCanvas character={char} width={64} height={78} />}
                     <div style={{ flex: 1, fontSize: 12, lineHeight: 1.45 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <strong style={{ fontSize: 14 }}>{cand.name}</strong>
-                        <span className="ir-badge" style={{ color: "#8F221D", borderColor: "#B8312A" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                        <strong style={{ fontSize: 14, color: "#fbf3e3" }}>{cand.name}</strong>
+                        <span
+                          className="ir-badge"
+                          style={{
+                            background: "rgba(164, 38, 30, 0.86)",
+                            color: "#fff7e8",
+                            borderColor: "rgba(244, 211, 153, 0.65)",
+                          }}
+                        >
                           {t(`inheritance.relations.${cand.relation}`)}
                         </span>
                       </div>
                       {char && (
                         <>
-                          <div style={{ color: "#5B5146", marginTop: 2 }}>
+                          <div style={{ color: "#d6b268", marginTop: 2 }}>
                             {t("inheritance.candAgeLoc", {
                               age: char.age,
                               location: state.locations[char.locationId]?.name ?? char.locationId,
                             })}
                           </div>
-                          <div>
+                          <div style={{ color: "rgba(245, 235, 214, 0.9)" }}>
                             {t("inheritance.candStats", {
                               martial: char.stats.martial,
                               command: char.stats.command,
@@ -183,7 +197,7 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
                               politics: char.stats.politics,
                             })}
                           </div>
-                          <div style={{ color: "#2E5B88" }}>
+                          <div style={{ color: "#8ecbe8" }}>
                             {t("inheritance.candTrackAffinity", {
                               track: state.tracks[char.track]?.name ?? char.track,
                               affinity: char.affinityToPlayer,

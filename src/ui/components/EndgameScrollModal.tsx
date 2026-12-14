@@ -98,7 +98,12 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span
               className="ir-badge"
-              style={{ borderColor: "#B8312A", color: "#8F221D", fontWeight: 700 }}
+              style={{
+                background: "rgba(184, 49, 42, 0.30)",
+                borderColor: "rgba(240, 201, 136, 0.65)",
+                color: "#ffe4be",
+                fontWeight: 700,
+              }}
             >
               {t("endgame.archiveBadge")}
             </span>

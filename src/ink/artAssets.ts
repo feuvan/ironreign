@@ -27,6 +27,23 @@ export type PortraitArtKey =
   | "gu_yunxi"
   | "shadow_blade";
 
+export const ALL_PORTRAIT_KEYS: ReadonlyArray<PortraitArtKey> = [
+  "shen_qingqiu",
+  "yue_yunfei",
+  "han_shuang",
+  "xiao_jingxuan",
+  "han_tieyi",
+  "lu_canghai",
+  "su_wanchun",
+  "zhou_jin",
+  "tuoba_xiong",
+  "shen_wanjin",
+  "gu_yunxi",
+  "shadow_blade",
+];
+
+const PORTRAIT_KEY_SET = new Set<string>(ALL_PORTRAIT_KEYS);
+
 const imageCache = new Map<string, HTMLImageElement>();
 const loadListeners = new Set<(relPath: string) => void>();
 
@@ -123,6 +140,10 @@ function hashStr(s: string): number {
 }
 
 export function resolvePortraitArtKey(char: Character): PortraitArtKey {
+  const explicit = char.portraitGene?.portraitPreset;
+  if (explicit && PORTRAIT_KEY_SET.has(explicit)) {
+    return explicit as PortraitArtKey;
+  }
   const direct = DIRECT_PORTRAIT_MAP[char.id];
   if (direct) return direct;
 
@@ -195,21 +216,7 @@ export function preloadCoreArtwork(): void {
   for (const s of scenes) {
     getSceneArt(s);
   }
-  const portraits: PortraitArtKey[] = [
-    "shen_qingqiu",
-    "yue_yunfei",
-    "han_shuang",
-    "xiao_jingxuan",
-    "han_tieyi",
-    "lu_canghai",
-    "su_wanchun",
-    "zhou_jin",
-    "tuoba_xiong",
-    "shen_wanjin",
-    "gu_yunxi",
-    "shadow_blade",
-  ];
-  for (const p of portraits) {
+  for (const p of ALL_PORTRAIT_KEYS) {
     getCachedArtImage(`portraits/${p}.jpg`);
   }
 }

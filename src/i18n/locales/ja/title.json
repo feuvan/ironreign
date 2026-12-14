@@ -61,6 +61,15 @@
     "savedCustom": "作成武将「{{name}}」を登録しました。すぐに出陣できます！",
     "outfitLabel": "装束：",
     "accessoryLabel": "装飾：",
+    "portraitPresetLabel": "水墨肖像（12種）：",
+    "portraitAutoBtn": "自動",
+    "toneLabel": "画調：",
+    "tones": {
+      "0": "清雅宣紙",
+      "1": "暖絹古色",
+      "2": "霜雪冷墨",
+      "3": "蒼勁焦墨"
+    },
     "faceShape": "輪郭 {{val}}",
     "browStyle": "眉 {{val}}",
     "beardStyle": "髭 {{val}}",

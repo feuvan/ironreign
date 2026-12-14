@@ -61,6 +61,15 @@
     "savedCustom": "已铸造自建豪杰「{{name}}」，可直接执剑入局！",
     "outfitLabel": "衣冠形制：",
     "accessoryLabel": "面容配饰：",
+    "portraitPresetLabel": "丹青肖像（12款）：",
+    "portraitAutoBtn": "随形制",
+    "toneLabel": "画卷色调：",
+    "tones": {
+      "0": "清雅宣纸",
+      "1": "暖绢古意",
+      "2": "霜雪冷墨",
+      "3": "苍劲焦墨"
+    },
     "faceShape": "脸型 {{val}}",
     "browStyle": "眉宇 {{val}}",
     "beardStyle": "须髯 {{val}}",

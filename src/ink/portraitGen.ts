@@ -319,6 +319,172 @@ function drawIronHalfMask(ctx: CanvasRenderingContext2D, frame: ImgFrame): void 
   ctx.restore();
 }
 
+function drawJadePendant(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
+  // Warm celadon-jade bi-disc pendant hanging from a crimson silk knot over the collar/chest
+  const knot = imgPt(frame, 0.502, 0.675);
+  const disc = imgPt(frame, 0.502, 0.742);
+  const r = frame.drawW * 0.044;
+
+  ctx.save();
+  // Silk suspension cords curving up toward the inner collar
+  ctx.strokeStyle = "rgba(138, 34, 28, 0.85)";
+  ctx.lineWidth = Math.max(0.9, frame.drawW * 0.0055);
+  ctx.beginPath();
+  ctx.moveTo(knot.x - r * 1.4, knot.y - r * 2.1);
+  ctx.quadraticCurveTo(knot.x - r * 0.6, knot.y - r * 0.6, knot.x, knot.y);
+  ctx.moveTo(knot.x + r * 1.4, knot.y - r * 2.1);
+  ctx.quadraticCurveTo(knot.x + r * 0.6, knot.y - r * 0.6, knot.x, knot.y);
+  ctx.stroke();
+
+  // Crimson silk knot + bottom tassel strands
+  ctx.fillStyle = "#9c2620";
+  ctx.beginPath();
+  ctx.arc(knot.x, knot.y, r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(154, 34, 26, 0.82)";
+  ctx.lineWidth = Math.max(0.85, frame.drawW * 0.005);
+  ctx.beginPath();
+  ctx.moveTo(knot.x, knot.y);
+  ctx.lineTo(disc.x, disc.y - r * 0.85);
+  ctx.stroke();
+
+  // Tassel beneath jade disc
+  const tasselTopY = disc.y + r * 0.92;
+  ctx.strokeStyle = "rgba(158, 36, 28, 0.85)";
+  ctx.lineWidth = Math.max(0.7, frame.drawW * 0.004);
+  for (const dxOff of [-2.1, -0.7, 0.7, 2.1]) {
+    ctx.beginPath();
+    ctx.moveTo(disc.x, tasselTopY);
+    ctx.quadraticCurveTo(
+      disc.x + dxOff * 0.7,
+      tasselTopY + r * 0.65,
+      disc.x + dxOff * 1.25,
+      tasselTopY + r * 1.35
+    );
+    ctx.stroke();
+  }
+
+  // Soft cast shadow onto silk lapel
+  ctx.fillStyle = "rgba(18, 14, 10, 0.36)";
+  ctx.beginPath();
+  ctx.arc(disc.x + 1.2, disc.y + 1.8, r * 1.04, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Translucent celadon-jade bi-disc body
+  const jadeGrad = ctx.createRadialGradient(
+    disc.x - r * 0.32,
+    disc.y - r * 0.32,
+    r * 0.12,
+    disc.x,
+    disc.y,
+    r * 1.1
+  );
+  jadeGrad.addColorStop(0, "#d6efe0");
+  jadeGrad.addColorStop(0.45, "#8dc4a7");
+  jadeGrad.addColorStop(0.85, "#4d866c");
+  jadeGrad.addColorStop(1, "#2e5a46");
+  ctx.fillStyle = jadeGrad;
+  ctx.beginPath();
+  ctx.arc(disc.x, disc.y, r, 0, Math.PI * 2);
+  ctx.arc(disc.x, disc.y, r * 0.32, 0, Math.PI * 2, true);
+  ctx.fill("evenodd");
+
+  // Fine engraved gold inner & outer rim + specular glint
+  ctx.strokeStyle = "rgba(232, 248, 236, 0.62)";
+  ctx.lineWidth = Math.max(0.65, frame.drawW * 0.004);
+  ctx.beginPath();
+  ctx.arc(disc.x, disc.y, r * 0.94, -Math.PI * 0.85, -Math.PI * 0.15);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(214, 184, 118, 0.58)";
+  ctx.beginPath();
+  ctx.arc(disc.x, disc.y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGoldHairpin(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
+  // Ornate Song-dynasty golden phoenix/cloud hairpin with pearl-drop tassels nestled in topknot
+  const pinL = imgPt(frame, 0.392, 0.126);
+  const pinMid = imgPt(frame, 0.502, 0.114);
+  const pinR = imgPt(frame, 0.626, 0.104);
+  const ornament = imgPt(frame, 0.592, 0.108);
+  const scale = frame.drawW * 0.006;
+
+  ctx.save();
+  // Drop shadow on dark hair
+  ctx.strokeStyle = "rgba(12, 8, 5, 0.48)";
+  ctx.lineWidth = Math.max(1.8, scale * 2.1);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(pinL.x, pinL.y + 1.5);
+  ctx.quadraticCurveTo(pinMid.x, pinMid.y + 1.5, pinR.x, pinR.y + 1.5);
+  ctx.stroke();
+
+  // Tapered brushed-gold shaft
+  const pinGrad = ctx.createLinearGradient(pinL.x, pinL.y, pinR.x, pinR.y);
+  pinGrad.addColorStop(0, "#a87b30");
+  pinGrad.addColorStop(0.5, "#f5d78c");
+  pinGrad.addColorStop(1, "#c89840");
+  ctx.strokeStyle = pinGrad;
+  ctx.lineWidth = Math.max(1.3, scale * 1.65);
+  ctx.beginPath();
+  ctx.moveTo(pinL.x, pinL.y);
+  ctx.quadraticCurveTo(pinMid.x, pinMid.y, pinR.x, pinR.y);
+  ctx.stroke();
+
+  // Filigree cloud/phoenix gold rosette ornament on right end
+  const r = Math.max(3.6, scale * 4.4);
+  const rosGrad = ctx.createRadialGradient(
+    ornament.x - r * 0.3,
+    ornament.y - r * 0.3,
+    r * 0.1,
+    ornament.x,
+    ornament.y,
+    r * 1.1
+  );
+  rosGrad.addColorStop(0, "#fff2c6");
+  rosGrad.addColorStop(0.55, "#e6b856");
+  rosGrad.addColorStop(1, "#8d621e");
+  ctx.fillStyle = rosGrad;
+  ctx.beginPath();
+  ctx.arc(ornament.x, ornament.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 245, 210, 0.72)";
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+
+  // Crimson ruby cabochon center
+  ctx.fillStyle = "#b82e26";
+  ctx.beginPath();
+  ctx.arc(ornament.x, ornament.y, r * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Delicate step-shake (步摇) gold chains with luminous pearl drops
+  for (const [dxOff, len] of [
+    [-r * 0.35, r * 2.4],
+    [r * 0.35, r * 3.1],
+  ] as const) {
+    const sx = ornament.x + dxOff;
+    const sy = ornament.y + r * 0.85;
+    ctx.strokeStyle = "rgba(232, 192, 102, 0.85)";
+    ctx.lineWidth = Math.max(0.6, scale * 0.65);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + dxOff * 0.25, sy + len);
+    ctx.stroke();
+
+    // Warm freshwater pearl bead
+    ctx.fillStyle = "#fbf3e3";
+    ctx.beginPath();
+    ctx.arc(sx + dxOff * 0.25, sy + len, Math.max(1.5, scale * 1.7), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(182, 148, 92, 0.65)";
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawPortrait(
   ctx: CanvasRenderingContext2D,
   character: Character,
@@ -328,6 +494,7 @@ export function drawPortrait(
   if (width <= 0 || height <= 0) return;
   const g = character.portraitGene;
   const acc = g?.accessory ?? "";
+  const inkTone = g?.skinTone ?? 0;
   const hasScarFace =
     character.traits.includes("scar_face") || acc === "scar" || acc === "scar_eyepatch";
   const hasScarCheek = character.traits.includes("scar_cheek");
@@ -337,6 +504,8 @@ export function drawPortrait(
   const hasEyepatch =
     acc === "eyepatch" || acc === "scar_eyepatch" || character.traits.includes("eyepatch");
   const hasIronMask = acc === "iron_mask";
+  const hasJadePendant = acc === "jade_pendant";
+  const hasGoldHairpin = acc === "gold_hairpin";
   const accent = TRACK_ACCENT[character.track] ?? "#c8a45c";
 
   ctx.save();
@@ -370,10 +539,24 @@ export function drawPortrait(
     frame = { dx, dy, drawW, drawH };
 
     ctx.save();
+    const filters: string[] = [];
     if (hasInternalWound) {
-      ctx.filter = "saturate(0.55) contrast(1.06)";
+      filters.push("saturate(0.55) contrast(1.06)");
     } else if (character.age >= 58) {
-      ctx.filter = "sepia(0.18) contrast(1.04)";
+      filters.push("sepia(0.18) contrast(1.04)");
+    }
+    if (inkTone === 1) {
+      // Warm antique silk patina (暖绢古意)
+      filters.push("sepia(0.24) saturate(1.08) brightness(0.99)");
+    } else if (inkTone === 2) {
+      // Cool winter moonlight ink (霜雪冷墨)
+      filters.push("saturate(0.74) contrast(1.08) hue-rotate(-8deg)");
+    } else if (inkTone === 3) {
+      // Bold iron-ink dusk contrast (苍劲焦墨)
+      filters.push("contrast(1.16) saturate(1.12) brightness(0.93)");
+    }
+    if (filters.length > 0) {
+      ctx.filter = filters.join(" ");
     }
     ctx.drawImage(img, dx, dy, drawW, drawH);
     ctx.restore();
@@ -457,6 +640,16 @@ export function drawPortrait(
     drawIronHalfMask(ctx, frame);
   }
 
+  // Warm celadon-jade pendant on collar if equipped
+  if (hasJadePendant && img) {
+    drawJadePendant(ctx, frame);
+  }
+
+  // Ornate golden phoenix/cloud hairpin in topknot if equipped
+  if (hasGoldHairpin && img) {
+    drawGoldHairpin(ctx, frame);
+  }
+
   // Dynamic broken-arm / wounded / elder badge seal (bottom-left)
   if (hasBrokenArm || hasInternalWound) {
     const tag = hasBrokenArm
@@ -488,10 +681,14 @@ export function drawPortrait(
     ctx.lineWidth = 0.8;
     ctx.strokeRect(sx + 1, sy + 1, sw - 2, sh - 2);
     ctx.fillStyle = PAPER_SURFACES.base;
-    ctx.font = `bold ${Math.max(9, Math.round(sw * 0.62))}px "Songti SC", serif`;
+    const initialChar = character.name.slice(0, 1).toUpperCase();
+    const isAscii = /^[A-Z0-9]$/.test(initialChar);
+    ctx.font = isAscii
+      ? `700 ${Math.max(9, Math.round(sw * 0.56))}px "Cinzel", "Noto Serif", Georgia, serif`
+      : `bold ${Math.max(9, Math.round(sw * 0.62))}px "Songti SC", "Noto Serif SC", serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(character.name.slice(0, 1), sx + sw * 0.5, sy + sh * 0.52);
+    ctx.fillText(initialChar, sx + sw * 0.5, sy + sh * 0.52);
   }
 
   // Refined antique gold / lacquer double border

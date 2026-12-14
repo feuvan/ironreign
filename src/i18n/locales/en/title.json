@@ -61,6 +61,15 @@
     "savedCustom": "Forged custom hero \"{{name}}\" — ready to embark!",
     "outfitLabel": "Attire:",
     "accessoryLabel": "Accessory:",
+    "portraitPresetLabel": "Portrait Gallery (12):",
+    "portraitAutoBtn": "Auto",
+    "toneLabel": "Ink Tone:",
+    "tones": {
+      "0": "Crisp Xuan Paper",
+      "1": "Warm Antique Silk",
+      "2": "Winter Frost Ink",
+      "3": "Bold Iron Wash"
+    },
     "faceShape": "Face {{val}}",
     "browStyle": "Brows {{val}}",
     "beardStyle": "Beard {{val}}",

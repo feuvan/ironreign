@@ -265,33 +265,79 @@ function drawLocationMarker(
     ctx.fill();
     ctx.stroke();
   } else if (loc.type === "stronghold") {
-    // Outlaw timber watchtower with crimson roof
-    ctx.fillStyle = "#3a251d";
-    ctx.strokeStyle = "#d98c5c";
-    ctx.lineWidth = 1.1;
+    // Outlaw mountain timber-palisade stronghold with raised watchtower & blazing beacon fire
+    // Sharpened timber palisade fence
+    ctx.fillStyle = "#3d271a";
+    ctx.strokeStyle = "#d6a468";
+    ctx.lineWidth = 1.0;
+    for (let sx = -12; sx <= 10; sx += 4) {
+      ctx.beginPath();
+      ctx.moveTo(sx, 7);
+      ctx.lineTo(sx, -1);
+      ctx.lineTo(sx + 1.8, -3.5);
+      ctx.lineTo(sx + 3.6, -1);
+      ctx.lineTo(sx + 3.6, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Raised timber watchtower pavilion behind palisade
+    ctx.fillStyle = "#2b1c14";
+    ctx.fillRect(-6, -10, 12, 9);
+    ctx.strokeRect(-6, -10, 12, 9);
+    // Swept timber-tile eaves
+    ctx.fillStyle = "#6e2319";
     ctx.beginPath();
-    ctx.moveTo(-12, 7);
-    ctx.lineTo(0, -14);
-    ctx.lineTo(12, 7);
+    ctx.moveTo(-10, -9);
+    ctx.quadraticCurveTo(-4, -14, 0, -17);
+    ctx.quadraticCurveTo(4, -14, 10, -9);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#e0583c";
+    // Warm flickering watchfire beacon glow inside tower
+    const firePulse = 0.85 + Math.sin(timeSec * 6.5 + loc.x) * 0.15;
+    ctx.fillStyle = `rgba(246, 146, 54, ${firePulse.toFixed(2)})`;
     ctx.beginPath();
-    ctx.arc(0, -4, 3, 0, Math.PI * 2);
+    ctx.arc(0, -5, 2.3, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Ferry dock lantern stone
-    ctx.fillStyle = "#2b4254";
-    ctx.strokeStyle = "#b8d6e6";
-    ctx.lineWidth = 1.1;
+    // Song-dynasty riverside wooden ferry pier & stone lantern pavilion (古渡灯亭)
+    // Water ripple sheen beneath pier
+    ctx.strokeStyle = "rgba(186, 224, 238, 0.55)";
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.ellipse(0, 5.5, 13, 4.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Timber jetty planks & pilings
+    ctx.fillStyle = "#523823";
+    ctx.strokeStyle = "#d8ba84";
+    ctx.lineWidth = 0.95;
+    ctx.fillRect(-11, 2, 22, 4);
+    ctx.strokeRect(-11, 2, 22, 4);
+    // Small stone lantern pavilion on pier
+    ctx.fillStyle = "#2b3d4a";
+    ctx.fillRect(-5, -6, 10, 8);
+    ctx.strokeRect(-5, -6, 10, 8);
+    // Curved pavilion roof
+    ctx.fillStyle = "#1c2d38";
+    ctx.beginPath();
+    ctx.moveTo(-9, -6);
+    ctx.quadraticCurveTo(-3, -10, 0, -13);
+    ctx.quadraticCurveTo(3, -10, 9, -6);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#f5d790";
+    // Warm glowing ferry lantern inside pavilion
+    const glow = ctx.createRadialGradient(0, -2, 0.5, 0, -2, 6);
+    glow.addColorStop(0, "rgba(255, 224, 136, 0.95)");
+    glow.addColorStop(1, "rgba(255, 192, 92, 0)");
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.arc(0, -2, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff1bd";
+    ctx.beginPath();
+    ctx.arc(0, -2, 2.1, 0, Math.PI * 2);
     ctx.fill();
   }
 

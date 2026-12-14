@@ -7,7 +7,12 @@ import {
   SUPPORTED_LOCALES,
   useTranslation,
 } from "../../i18n";
-import { getSceneArtUrl, resolvePortraitArtKey } from "../../ink/artAssets";
+import {
+  ALL_PORTRAIT_KEYS,
+  artAssetUrl,
+  getSceneArtUrl,
+  resolvePortraitArtKey,
+} from "../../ink/artAssets";
 import { platformBridge, type PackSourceInfo } from "../../platform/bridge";
 import { validateCustomCharacterInput } from "../../sim/interpreter/schema";
 import type {
@@ -256,12 +261,13 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     eyeStyle: 1,
     noseStyle: 1,
     mouthStyle: 1,
-    beardStyle: 0,
-    skinTone: 1,
     hairStyle: 1,
+    beardStyle: 0,
+    skinTone: 0,
     hairColor: 0,
     outfitStyle: "wandering_swordsman",
     accessory: "",
+    portraitPreset: undefined,
   });
   const [customTraits, setCustomTraits] = useState<string[]>([]);
   const [workshopMsg, setWorkshopMsg] = useState<string | null>(null);
@@ -1140,21 +1146,93 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               ) : (
                 /* Custom Character Workshop */
                 <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 14, overflowY: "auto", scrollbarGutter: "stable" }}>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
                     <PortraitCanvas character={previewChar} width={180} height={216} />
                     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+                      <div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                          <span>{t("title:workshop.portraitPresetLabel")}</span>
+                          {customGene.portraitPreset && (
+                            <button
+                              type="button"
+                              className="ir-whisper-btn"
+                              style={{ padding: "1px 6px", fontSize: 10.5 }}
+                              onClick={() => {
+                                playCue("wood_clack");
+                                setCustomGene({ ...customGene, portraitPreset: undefined });
+                              }}
+                            >
+                              {t("title:workshop.portraitAutoBtn")}
+                            </button>
+                          )}
+                        </div>
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(4, 1fr)",
+                            gap: 4,
+                          }}
+                          data-testid="workshop-portrait-gallery"
+                        >
+                          {ALL_PORTRAIT_KEYS.map((key) => {
+                            const activeKey = resolvePortraitArtKey(previewChar);
+                            const isPicked = activeKey === key;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => {
+                                  playCue("wood_clack");
+                                  setCustomGene({ ...customGene, portraitPreset: key });
+                                }}
+                                style={{
+                                  padding: 0,
+                                  border: isPicked
+                                    ? "1.5px solid #f2cf84"
+                                    : "1px solid rgba(214, 178, 104, 0.28)",
+                                  borderRadius: 3,
+                                  overflow: "hidden",
+                                  cursor: "pointer",
+                                  aspectRatio: "1 / 1",
+                                  background: "#161310",
+                                  boxShadow: isPicked
+                                    ? "0 0 0 1px rgba(194, 53, 44, 0.9), 0 2px 8px rgba(194, 53, 44, 0.45)"
+                                    : "none",
+                                }}
+                                aria-label={key}
+                                aria-pressed={isPicked}
+                                data-testid={`workshop-portrait-${key}`}
+                              >
+                                <img
+                                  src={artAssetUrl(`portraits/${key}.jpg`)}
+                                  alt=""
+                                  style={{
+                                    width: "100%",
+                                    height: "100%",
+                                    objectFit: "cover",
+                                    display: "block",
+                                  }}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                       <label>
-                        {t("title:workshop.outfitLabel")}
+                        {t("title:workshop.toneLabel")}
                         <InkSelect
                           variant="obsidian"
                           compact
                           style={{ width: "100%", marginTop: 2 }}
-                          value={customGene.outfitStyle}
-                          onChange={(val) => setCustomGene({ ...customGene, outfitStyle: val })}
-                          options={OUTFIT_VALUES.map((val) => ({
-                            value: val,
-                            label: t(`title:workshop.outfits.${val}`),
-                          }))}
+                          value={String(customGene.skinTone ?? 0)}
+                          onChange={(val) => setCustomGene({ ...customGene, skinTone: Number(val) })}
+                          testId="workshop-tone-select"
+                          options={[
+                            { value: "0", label: t("title:workshop.tones.0") },
+                            { value: "1", label: t("title:workshop.tones.1") },
+                            { value: "2", label: t("title:workshop.tones.2") },
+                            { value: "3", label: t("title:workshop.tones.3") },
+                          ]}
                         />
                       </label>
                       <label>
@@ -1167,58 +1245,29 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           onChange={(val) =>
                             setCustomGene({ ...customGene, accessory: val || undefined })
                           }
+                          testId="workshop-accessory-select"
                           options={ACCESSORY_KEYS.map((a) => ({
                             value: a.value,
                             label: t(`title:workshop.accessories.${a.key}`),
                           }))}
                         />
                       </label>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-                        <label>
-                          {t("title:workshop.faceShape", { val: customGene.faceShape })}
-                          <input
-                            type="range"
-                            min={0}
-                            max={4}
-                            value={customGene.faceShape}
-                            onChange={(e) => setCustomGene({ ...customGene, faceShape: Number(e.target.value) })}
-                            style={{ width: "100%" }}
-                          />
-                        </label>
-                        <label>
-                          {t("title:workshop.browStyle", { val: customGene.browStyle })}
-                          <input
-                            type="range"
-                            min={0}
-                            max={4}
-                            value={customGene.browStyle}
-                            onChange={(e) => setCustomGene({ ...customGene, browStyle: Number(e.target.value) })}
-                            style={{ width: "100%" }}
-                          />
-                        </label>
-                        <label>
-                          {t("title:workshop.beardStyle", { val: customGene.beardStyle })}
-                          <input
-                            type="range"
-                            min={0}
-                            max={3}
-                            value={customGene.beardStyle}
-                            onChange={(e) => setCustomGene({ ...customGene, beardStyle: Number(e.target.value) })}
-                            style={{ width: "100%" }}
-                          />
-                        </label>
-                        <label>
-                          {t("title:workshop.skinTone", { val: customGene.skinTone })}
-                          <input
-                            type="range"
-                            min={0}
-                            max={3}
-                            value={customGene.skinTone}
-                            onChange={(e) => setCustomGene({ ...customGene, skinTone: Number(e.target.value) })}
-                            style={{ width: "100%" }}
-                          />
-                        </label>
-                      </div>
+                      <label>
+                        {t("title:workshop.outfitLabel")}
+                        <InkSelect
+                          variant="obsidian"
+                          compact
+                          style={{ width: "100%", marginTop: 2 }}
+                          value={customGene.outfitStyle}
+                          onChange={(val) =>
+                            setCustomGene({ ...customGene, outfitStyle: val, portraitPreset: undefined })
+                          }
+                          options={OUTFIT_VALUES.map((val) => ({
+                            value: val,
+                            label: t(`title:workshop.outfits.${val}`),
+                          }))}
+                        />
+                      </label>
                     </div>
                   </div>
 

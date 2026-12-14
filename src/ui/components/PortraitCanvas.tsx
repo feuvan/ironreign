@@ -19,6 +19,8 @@ function portraitVisualSignature(character: Character): string {
   const artKey = resolvePortraitArtKey(character);
   const g = character.portraitGene;
   const acc = g?.accessory ?? "";
+  const preset = g?.portraitPreset ?? "";
+  const inkTone = g?.skinTone ?? 0;
   const hasScarFace =
     character.traits.includes("scar_face") || acc === "scar" || acc === "scar_eyepatch";
   const hasScarCheek = character.traits.includes("scar_cheek");
@@ -30,7 +32,7 @@ function portraitVisualSignature(character: Character): string {
   const elder = character.age >= 58 ? 1 : 0;
   const rankHigh = character.rank >= 3 ? 1 : 0;
   const initial = character.name.slice(0, 1);
-  return `${artKey}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${acc}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${initial}`;
+  return `${artKey}|${preset}|${inkTone}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${acc}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${initial}`;
 }
 
 const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({

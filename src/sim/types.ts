@@ -61,6 +61,7 @@ export interface PortraitGene {
   hairColor: number;
   outfitStyle: string;
   accessory?: string;
+  portraitPreset?: string;
 }
 
 export interface Character {
