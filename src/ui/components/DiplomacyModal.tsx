@@ -1,0 +1,387 @@
+import React, { useMemo, useState } from "react";
+import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
+import {
+  breakAlliance,
+  canExecuteDiplomacy,
+  declareWar,
+  embargoOrganization,
+  fundOrganization,
+  proposeAlliance,
+  proposePeace,
+} from "../../sim/diplomacy";
+import type { WorldState } from "../../sim/types";
+import { PortraitCanvas } from "./PortraitCanvas";
+
+export interface DiplomacyModalProps {
+  state: WorldState;
+  onMutateState: (updater: (draft: WorldState) => string | null) => void;
+  onClose: () => void;
+}
+
+type DiplomacyFilter = "all" | "ally" | "war" | "neutral";
+
+export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
+  state,
+  onMutateState,
+  onClose,
+}) => {
+  const { t } = useTranslation("city");
+  const [filter, setFilter] = useState<DiplomacyFilter>("all");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackError, setFeedbackError] = useState(false);
+
+  const player = state.characters[state.playerCharId];
+  const myOrg = player?.orgId ? state.organizations[player.orgId] : undefined;
+
+  const otherOrgs = useMemo(() => {
+    const list = Object.values(state.organizations)
+      .filter((o) => o.id !== myOrg?.id)
+      .sort((a, b) => {
+        const aWar = myOrg?.atWarWith.includes(a.id) ? 0 : 1;
+        const bWar = myOrg?.atWarWith.includes(b.id) ? 0 : 1;
+        if (aWar !== bWar) return aWar - bWar;
+        const aAlly = myOrg?.allies.includes(a.id) ? 0 : 1;
+        const bAlly = myOrg?.allies.includes(b.id) ? 0 : 1;
+        if (aAlly !== bAlly) return aAlly - bAlly;
+        return a.name.localeCompare(b.name);
+      });
+
+    if (filter === "ally") return list.filter((o) => myOrg?.allies.includes(o.id));
+    if (filter === "war") return list.filter((o) => myOrg?.atWarWith.includes(o.id));
+    if (filter === "neutral") {
+      return list.filter(
+        (o) => !myOrg?.allies.includes(o.id) && !myOrg?.atWarWith.includes(o.id)
+      );
+    }
+    return list;
+  }, [state.organizations, myOrg, filter]);
+
+  if (!player) return null;
+
+  return (
+    <div
+      className="ir-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      data-testid="diplomacy-modal"
+    >
+      <div
+        className="ir-woodblock-panel ir-modal-card"
+        style={{ width: "min(960px, 96vw)", maxHeight: "90vh" }}
+      >
+        <div className="ir-modal-header">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <h2 className="ir-modal-title">{t("diplomacy.title")}</h2>
+            {myOrg && (
+              <>
+                <span className="ir-badge">{myOrg.name}</span>
+                <span className="ir-badge" style={{ color: "#9adcb3" }}>
+                  {t("diplomacy.allyCount", { count: myOrg.allies.length })}
+                </span>
+                <span className="ir-badge" style={{ color: "#ff9b8b" }}>
+                  {t("diplomacy.warCount", { count: myOrg.atWarWith.length })}
+                </span>
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            className="ir-ink-btn"
+            onClick={() => {
+              playCue("wood_clack");
+              onClose();
+            }}
+            data-testid="diplomacy-close-btn"
+          >
+            {t("diplomacy.closeBtn")}
+          </button>
+        </div>
+
+        <div
+          className="ir-modal-body"
+          style={{ display: "flex", flexDirection: "column", gap: 12 }}
+        >
+          {!myOrg ? (
+            <div className="ir-aged-card" style={{ padding: 14, fontSize: 13.5, color: "#5B5146" }}>
+              {t("diplomacy.noOrgBanner")}
+            </div>
+          ) : (
+            <>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {(["all", "war", "ally", "neutral"] as DiplomacyFilter[]).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      className={`ir-ink-btn ${filter === f ? "active" : ""}`}
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setFilter(f);
+                      }}
+                      data-testid={`diplomacy-filter-${f}`}
+                    >
+                      {t(`diplomacy.filters.${f}`)}
+                    </button>
+                  ))}
+                </div>
+                <span style={{ fontSize: 12, color: "#5B5146" }}>
+                  {t("diplomacy.playerSilver", { wealth: player.wealth, treasury: myOrg.treasury })}
+                </span>
+              </div>
+
+              {feedback && (
+                <div
+                  className={feedbackError ? "ir-error-banner" : "ir-aged-card"}
+                  style={
+                    feedbackError
+                      ? undefined
+                      : {
+                          padding: "8px 12px",
+                          borderColor: "#4B6D5B",
+                          color: "#2D4C3E",
+                          fontSize: 13,
+                          fontWeight: 600,
+                        }
+                  }
+                  data-testid="diplomacy-feedback"
+                >
+                  {feedback}
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))",
+                  gap: 10,
+                }}
+              >
+                {otherOrgs.map((org) => {
+                  const isWar = myOrg.atWarWith.includes(org.id);
+                  const isAlly = myOrg.allies.includes(org.id);
+                  const rel = myOrg.relations[org.id] ?? 0;
+                  const leader = org.leaderId ? state.characters[org.leaderId] : undefined;
+                  const hqName = state.locations[org.hqLocationId]?.name ?? org.hqLocationId;
+
+                  const warCheck = canExecuteDiplomacy(state, player.id, org.id, "declare_war");
+                  const peaceCheck = canExecuteDiplomacy(state, player.id, org.id, "propose_peace");
+                  const allyCheck = canExecuteDiplomacy(state, player.id, org.id, "propose_alliance");
+                  const breakCheck = canExecuteDiplomacy(state, player.id, org.id, "break_alliance");
+                  const fundCheck = canExecuteDiplomacy(state, player.id, org.id, "fund_org");
+                  const embargoCheck = canExecuteDiplomacy(state, player.id, org.id, "embargo_org");
+
+                  const relPct = Math.round(((rel + 100) / 200) * 100);
+
+                  return (
+                    <div
+                      key={org.id}
+                      className="ir-aged-card"
+                      style={{
+                        padding: "10px 12px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                        borderLeft: `4px solid ${isWar ? "#B8312A" : isAlly ? "#2D6A4F" : "#8A6D44"}`,
+                      }}
+                      data-testid={`diplomacy-org-${org.id}`}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        {leader && <PortraitCanvas character={leader} width={44} height={54} />}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                            <strong style={{ fontSize: 14, color: "#1d1813" }}>{org.name}</strong>
+                            <span
+                              className="ir-badge"
+                              style={{
+                                color: isWar ? "#B8312A" : isAlly ? "#2D6A4F" : "#5B5146",
+                                borderColor: isWar ? "#B8312A" : isAlly ? "#2D6A4F" : undefined,
+                              }}
+                            >
+                              {isWar
+                                ? t("diplomacy.statusWar")
+                                : isAlly
+                                ? t("diplomacy.statusAlly")
+                                : t("diplomacy.statusNeutral")}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 11.5, color: "#5B5146", marginTop: 2 }}>
+                            {t(`shared.tracks.${org.track}`)} · {leader?.name ?? "—"} · {hqName}
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                            <div
+                              style={{
+                                flex: 1,
+                                height: 5,
+                                background: "rgba(91,81,70,0.2)",
+                                borderRadius: 3,
+                                overflow: "hidden",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: `${relPct}%`,
+                                  height: "100%",
+                                  background: rel >= 25 ? "#2D6A4F" : rel <= -30 ? "#B8312A" : "#C49A3E",
+                                }}
+                              />
+                            </div>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: "#4E463D" }}>
+                              {rel >= 0 ? `+${rel}` : rel}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: 5,
+                          paddingTop: 6,
+                          borderTop: "1px dashed rgba(43,37,31,0.16)",
+                        }}
+                      >
+                        {isWar ? (
+                          <button
+                            type="button"
+                            className="ir-plaque-btn"
+                            disabled={!peaceCheck.ok}
+                            title={peaceCheck.reason}
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = proposePeace(draft, org.id);
+                                playCue(res.ok ? "seal_stamp" : "alert");
+                                setFeedbackError(!res.ok);
+                                setFeedback(res.message);
+                                return res.ok ? res.message : null;
+                              });
+                            }}
+                            data-testid={`diplomacy-peace-${org.id}`}
+                          >
+                            {peaceCheck.costSilver > 0
+                              ? t("diplomacy.btnPeaceCost", { cost: peaceCheck.costSilver })
+                              : t("diplomacy.btnPeace")}
+                          </button>
+                        ) : (
+                          <>
+                            {isAlly ? (
+                              <button
+                                type="button"
+                                className="ir-ink-btn"
+                                disabled={!breakCheck.ok}
+                                title={breakCheck.reason}
+                                onClick={() => {
+                                  onMutateState((draft) => {
+                                    const res = breakAlliance(draft, org.id);
+                                    playCue(res.ok ? "wood_clack" : "alert");
+                                    setFeedbackError(!res.ok);
+                                    setFeedback(res.message);
+                                    return res.ok ? res.message : null;
+                                  });
+                                }}
+                                data-testid={`diplomacy-break-${org.id}`}
+                              >
+                                {t("diplomacy.btnBreakAlly")}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="ir-plaque-btn"
+                                disabled={!allyCheck.ok}
+                                title={allyCheck.reason}
+                                onClick={() => {
+                                  onMutateState((draft) => {
+                                    const res = proposeAlliance(draft, org.id);
+                                    playCue(res.ok ? "seal_stamp" : "alert");
+                                    setFeedbackError(!res.ok);
+                                    setFeedback(res.message);
+                                    return res.ok ? res.message : null;
+                                  });
+                                }}
+                                data-testid={`diplomacy-ally-${org.id}`}
+                              >
+                                {allyCheck.costSilver > 0
+                                  ? t("diplomacy.btnAllyCost", { cost: allyCheck.costSilver })
+                                  : t("diplomacy.btnAlly")}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ borderColor: "#b8312a", color: "#8f221d" }}
+                              disabled={!warCheck.ok}
+                              title={warCheck.reason}
+                              onClick={() => {
+                                onMutateState((draft) => {
+                                  const res = declareWar(draft, org.id);
+                                  playCue(res.ok ? "war_drum" : "alert");
+                                  setFeedbackError(!res.ok);
+                                  setFeedback(res.message);
+                                  return res.ok ? res.message : null;
+                                });
+                              }}
+                              data-testid={`diplomacy-war-${org.id}`}
+                            >
+                              {t("diplomacy.btnWar")}
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          className="ir-ink-btn"
+                          disabled={!fundCheck.ok}
+                          title={fundCheck.reason}
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = fundOrganization(draft, org.id);
+                              playCue(res.ok ? "abacus" : "alert");
+                              setFeedbackError(!res.ok);
+                              setFeedback(res.message);
+                              return res.ok ? res.message : null;
+                            });
+                          }}
+                          data-testid={`diplomacy-fund-${org.id}`}
+                        >
+                          {t("diplomacy.btnFund")}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="ir-ink-btn"
+                          disabled={!embargoCheck.ok}
+                          title={embargoCheck.reason}
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = embargoOrganization(draft, org.id);
+                              playCue(res.ok ? "wood_clack" : "alert");
+                              setFeedbackError(!res.ok);
+                              setFeedback(res.message);
+                              return res.ok ? res.message : null;
+                            });
+                          }}
+                          data-testid={`diplomacy-embargo-${org.id}`}
+                        >
+                          {t("diplomacy.btnEmbargo")}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

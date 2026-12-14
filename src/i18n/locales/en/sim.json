@@ -323,7 +323,8 @@
     "fallbackFrontier": "the Frontier",
     "armySquadName": "{{org}} Expeditionary Force",
     "fallbackSectGate": "Sect Gate",
-    "vendettaSquadName": "{{name}}'s Vendetta"
+    "vendettaSquadName": "{{name}}'s Vendetta",
+    "npcRoamRumor": "[Jianghu Rumor] {{actor}} was recently sighted wandering through {{location}}, trading stories and blades."
   },
   "saveLoad": {
     "nameless": "Nameless",
@@ -375,5 +376,24 @@
     "spawnSquadName": "{{name}}'s Force",
     "narrator": "Narrator",
     "speakerDialogue": "{{speaker}}: {{text}}"
+  },
+  "diplomacy": {
+    "noOrg": "You must belong to a faction before conducting diplomacy.",
+    "invalidTarget": "Invalid target faction.",
+    "needRank2": "Requires Rank 2+ or Faction Leader authority to declare war, make peace, or form alliances.",
+    "alreadyAtWar": "Already at war with this faction.",
+    "notAtWar": "Not currently at war with this faction.",
+    "cannotAllyAtWar": "Cannot form an alliance while at war — negotiate peace first.",
+    "alreadyAllied": "Already allied with this faction.",
+    "notAllied": "Not currently allied with this faction.",
+    "needEmbargoAuth": "Requires Merchant track or Rank 2+ authority to impose a trade embargo.",
+    "insufficientSilver": "Insufficient silver (requires {{cost}} taels).",
+    "warDeclared": "{{org}} has formally declared war upon {{target}}!",
+    "peaceSigned": "{{org}} and {{target}} have signed a peace treaty, ending hostilities.",
+    "allianceFormed": "{{org}} and {{target}} swore a solemn alliance!",
+    "allianceBroken": "{{org}} dissolved its alliance with {{target}}.",
+    "orgFunded": "{{actor}} funded {{target}} with {{silver}} silver, greatly warming relations!",
+    "orgEmbargoed": "{{org}} imposed a trade embargo on {{target}}, draining {{loss}} silver from their coffers!",
+    "aiPeaceTreaty": "[Kyushu Gazette · Peace Treaty] Exhausted by prolonged conflict, {{orgA}} and {{orgB}} signed a peace accord."
   }
 }

@@ -323,7 +323,8 @@
     "fallbackFrontier": "边陲",
     "armySquadName": "{{org}}征伐军",
     "fallbackSectGate": "山门",
-    "vendettaSquadName": "{{name}}寻仇"
+    "vendettaSquadName": "{{name}}寻仇",
+    "npcRoamRumor": "【江湖行踪】近日有人在{{location}}偶遇{{actor}}，云游访友、声名远播。"
   },
   "saveLoad": {
     "nameless": "无名氏",
@@ -375,5 +376,24 @@
     "spawnSquadName": "{{name}}部",
     "narrator": "旁白",
     "speakerDialogue": "{{speaker}}：{{text}}"
+  },
+  "diplomacy": {
+    "noOrg": "尚未归属任何势力，无法行使外交之权。",
+    "invalidTarget": "未选择有效的目标势力。",
+    "needRank2": "须达到二阶以上或任势力之主，方可行使宣战、议和与缔盟大权。",
+    "alreadyAtWar": "双方早已处于交战状态。",
+    "notAtWar": "双方并未交战，无需议和。",
+    "cannotAllyAtWar": "交战之中不可直接缔盟，请先遣使议和。",
+    "alreadyAllied": "双方已是同盟之交。",
+    "notAllied": "双方尚未缔结同盟。",
+    "needEmbargoAuth": "须商帮身份或二阶以上职权，方可发动商道禁运。",
+    "insufficientSilver": "资财不足，此项外交举措需 {{cost}} 两白银。",
+    "warDeclared": "{{org}}传檄天下，正式向{{target}}宣战！九州烽烟再起！",
+    "peaceSigned": "{{org}}与{{target}}遣使罢兵言和，重修边疆旧好。",
+    "allianceFormed": "{{org}}与{{target}}歃血为盟，结为守望相助之交！",
+    "allianceBroken": "{{org}}宣布与{{target}}割席绝交，同盟就此瓦解。",
+    "orgFunded": "{{actor}}豪掷 {{silver}} 两资助{{target}}，双方邦交大为亲善！",
+    "orgEmbargoed": "{{org}}截断商道禁运{{target}}，致其府库损银 {{loss}} 两，双方交恶！",
+    "aiPeaceTreaty": "【九州邸报 · 停战和约】{{orgA}}与{{orgB}}连年苦战耗竭，终遣使签订停战和约。"
   }
 }

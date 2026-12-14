@@ -323,7 +323,8 @@
     "fallbackFrontier": "辺境",
     "armySquadName": "{{org}}征伐軍",
     "fallbackSectGate": "山門",
-    "vendettaSquadName": "{{name}}仇討隊"
+    "vendettaSquadName": "{{name}}仇討隊",
+    "npcRoamRumor": "【江湖の風聞】{{actor}}が{{location}}に姿を見せ、各地の豪傑と交わったとの噂が広まった。"
   },
   "saveLoad": {
     "nameless": "無名氏",
@@ -375,5 +376,24 @@
     "spawnSquadName": "{{name}}隊",
     "narrator": "語り部",
     "speakerDialogue": "{{speaker}}：「{{text}}」"
+  },
+  "diplomacy": {
+    "noOrg": "いずれの勢力にも属していないため外交を行えません。",
+    "invalidTarget": "有効な対象勢力が指定されていません。",
+    "needRank2": "宣戦・講和・同盟の締結には階位2以上または勢力主の権限が必要です。",
+    "alreadyAtWar": "すでに交戦状態です。",
+    "notAtWar": "交戦していないため講和の必要はありません。",
+    "cannotAllyAtWar": "交戦中の勢力とは同盟できません。先に講和してください。",
+    "alreadyAllied": "すでに同盟関係にあります。",
+    "notAllied": "同盟関係にありません。",
+    "needEmbargoAuth": "商路禁輸には商帮の身分または階位2以上が必要です。",
+    "insufficientSilver": "資金不足です（必要額：銀 {{cost}} 両）。",
+    "warDeclared": "{{org}}が{{target}}へ正式に宣戦布告！九州に再び戦火が上がる！",
+    "peaceSigned": "{{org}}と{{target}}が和議を結び、戦火を収めた。",
+    "allianceFormed": "{{org}}と{{target}}が血盟を交わし、同盟を結んだ！",
+    "allianceBroken": "{{org}}が{{target}}との同盟を破棄した。",
+    "orgFunded": "{{actor}}が{{target}}へ銀{{silver}}両を援助し、友好が大きく深まった！",
+    "orgEmbargoed": "{{org}}が{{target}}へ商路禁輸を発動し、敵庫に{{loss}}両の打撃を与えた！",
+    "aiPeaceTreaty": "【九州邸報・停戦和議】長引く戦乱に疲弊した{{orgA}}と{{orgB}}が、ついに講和を結んだ。"
   }
 }

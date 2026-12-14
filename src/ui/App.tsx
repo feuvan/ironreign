@@ -73,6 +73,7 @@ import { ChangelogModal } from "./components/ChangelogModal";
 import { CreditsModal } from "./components/CreditsModal";
 import { CityScrollView } from "./components/CityScrollView";
 import { CouncilModal } from "./components/CouncilModal";
+import { DiplomacyModal } from "./components/DiplomacyModal";
 import { DuelView } from "./components/DuelView";
 import { EndgameScrollModal } from "./components/EndgameScrollModal";
 import { EventDialogModal } from "./components/EventDialogModal";
@@ -123,6 +124,7 @@ export const App: React.FC = () => {
   const [showChangelog, setShowChangelog] = useState<boolean>(false);
   const [showCredits, setShowCredits] = useState<boolean>(false);
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
+  const [showDiplomacyModal, setShowDiplomacyModal] = useState<boolean>(false);
   const [openingCurtain, setOpeningCurtain] = useState<{
     id: number;
     era: string;
@@ -837,6 +839,10 @@ export const App: React.FC = () => {
           setShowRosterModal(false);
           return;
         }
+        if (showDiplomacyModal) {
+          setShowDiplomacyModal(false);
+          return;
+        }
         if (marketModalTab !== null) {
           setMarketModalTab(null);
           return;
@@ -895,6 +901,7 @@ export const App: React.FC = () => {
         showChangelog ||
         showCredits ||
         showRosterModal ||
+        showDiplomacyModal ||
         manualCouncilOpen ||
         marketModalTab !== null ||
         debateSummary !== null ||
@@ -955,6 +962,9 @@ export const App: React.FC = () => {
           }
         }
         setManualCouncilOpen(true);
+      } else if (e.key === "d" || e.key === "D") {
+        playCue("paper_unfurl");
+        setShowDiplomacyModal(true);
       } else if (e.key === "t" || e.key === "T") {
         playCue("wood_clack");
         setMarketModalTab("trade");
@@ -1035,6 +1045,7 @@ export const App: React.FC = () => {
     showChangelog,
     showCredits,
     showRosterModal,
+    showDiplomacyModal,
     manualCouncilOpen,
     marketModalTab,
     debateSummary,
@@ -1053,6 +1064,7 @@ export const App: React.FC = () => {
       showChangelog ||
       showCredits ||
       showRosterModal ||
+      showDiplomacyModal ||
       manualCouncilOpen ||
       marketModalTab !== null ||
       debateSummary ||
@@ -1615,6 +1627,7 @@ export const App: React.FC = () => {
             }}
             onOpenGazette={() => setShowGazette(true)}
             onOpenCouncil={handleOpenCouncilModal}
+            onOpenDiplomacy={() => setShowDiplomacyModal(true)}
             onOpenMarket={() => setMarketModalTab("trade")}
             onOpenMemoryGraph={(charId) => setMemoryGraphCharId(charId ?? null)}
             onOpenEndgameScroll={handleOpenEndgameScroll}
@@ -1688,6 +1701,21 @@ export const App: React.FC = () => {
             </div>
           )}
         </main>
+      )}
+
+      {worldState && showDiplomacyModal && (
+        <DiplomacyModal
+          state={worldState}
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            const msg = updater(next);
+            commitWorldState(next);
+            if (msg) setTravelNotice(msg);
+          }}
+          onClose={() => setShowDiplomacyModal(false)}
+        />
       )}
 
       {worldState && (worldState.pendingCouncil || manualCouncilOpen) && (

@@ -655,5 +655,30 @@
   "eventDialog": {
     "titlePrefix": "【風雲際會】{{title}}",
     "defaultDismissBtn": "知悉退下"
+  },
+  "diplomacy": {
+    "title": "九州會盟 · 外交卷",
+    "closeBtn": "合卷",
+    "allyCount": "同盟 {{count}}",
+    "warCount": "交戰 {{count}}",
+    "noOrgBanner": "閣下當前係江湖散人，尚未入仕或拜入勢力，暫無法代表一方縱橫合縱。",
+    "playerSilver": "私產 {{wealth}} 兩 · 府庫 {{treasury}} 兩",
+    "filters": {
+      "all": "全部勢力",
+      "war": "交戰中",
+      "ally": "同盟",
+      "neutral": "中立"
+    },
+    "statusWar": "交戰",
+    "statusAlly": "同盟",
+    "statusNeutral": "中立",
+    "btnWar": "宣戰",
+    "btnPeace": "議和",
+    "btnPeaceCost": "議和 ({{cost}}兩)",
+    "btnAlly": "締盟",
+    "btnAllyCost": "重禮締盟 ({{cost}}兩)",
+    "btnBreakAlly": "解盟",
+    "btnFund": "資助 (250兩)",
+    "btnEmbargo": "禁運 (150兩)"
   }
 }

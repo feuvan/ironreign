@@ -655,5 +655,30 @@
   "eventDialog": {
     "titlePrefix": "[Fateful Encounter] {{title}}",
     "defaultDismissBtn": "Understood"
+  },
+  "diplomacy": {
+    "title": "Kyushu Grand Diplomacy",
+    "closeBtn": "Close",
+    "allyCount": "Allies: {{count}}",
+    "warCount": "At War: {{count}}",
+    "noOrgBanner": "You are currently unaffiliated. Join a court, sect, merchant guild, or outlaw band to conduct grand diplomacy.",
+    "playerSilver": "Personal: {{wealth}} · Treasury: {{treasury}}",
+    "filters": {
+      "all": "All Factions",
+      "war": "At War",
+      "ally": "Allies",
+      "neutral": "Neutral"
+    },
+    "statusWar": "At War",
+    "statusAlly": "Allied",
+    "statusNeutral": "Neutral",
+    "btnWar": "Declare War",
+    "btnPeace": "Make Peace",
+    "btnPeaceCost": "Peace ({{cost}})",
+    "btnAlly": "Ally",
+    "btnAllyCost": "Gift & Ally ({{cost}})",
+    "btnBreakAlly": "Break Ally",
+    "btnFund": "Fund (250)",
+    "btnEmbargo": "Embargo (150)"
   }
 }

@@ -16,6 +16,7 @@ import {
   settleCaravan,
 } from "./economy";
 import { executeMonthlyDelegations } from "./career";
+import { resolveAiPeaceTreaties } from "./diplomacy";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import { getAiExpeditionWeight, pathfind } from "./timeEngine";
@@ -52,6 +53,97 @@ function clamp(v: number, min: number, max: number): number {
 
 function safeInt(v: number, min: number, max: number): number {
   return Math.round(clamp(v, min, max));
+}
+
+function pickWeightedMemoryEdge(
+  edges: WorldState["memoryGraph"],
+  rng: DeterministicRNG
+): WorldState["memoryGraph"][number] | undefined {
+  if (edges.length === 0) return undefined;
+  const sorted = edges
+    .slice()
+    .sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id));
+  const totalWeight = sorted.reduce((sum, e) => sum + Math.max(1, e.weight), 0);
+  let roll = rng.next() * totalWeight;
+  for (const edge of sorted) {
+    roll -= Math.max(1, edge.weight);
+    if (roll <= 0) return edge;
+  }
+  return sorted[0];
+}
+
+function runLivingNpcRoamingAndGrowth(
+  state: WorldState,
+  rng: DeterministicRNG
+): void {
+  const companionSet = new Set(state.playerCompanions ?? []);
+  const adjMap = new Map<string, string[]>();
+  for (const edge of [...state.roads, ...state.trails]) {
+    if (!adjMap.has(edge.from)) adjMap.set(edge.from, []);
+    if (!adjMap.has(edge.to)) adjMap.set(edge.to, []);
+    adjMap.get(edge.from)!.push(edge.to);
+    adjMap.get(edge.to)!.push(edge.from);
+  }
+
+  // Prefer core/notable living non-player, non-companion NPCs who are not rulers locked to a throne
+  const candidates = Object.values(state.characters)
+    .filter((c) => {
+      if (!c.alive || c.id === state.playerCharId || companionSet.has(c.id)) return false;
+      const loc = state.locations[c.locationId];
+      if (loc && loc.rulerCharId === c.id) return false;
+      return true;
+    })
+    .sort((a, b) => b.fame - a.fame || a.id.localeCompare(b.id));
+
+  if (candidates.length === 0) return;
+
+  const roamPoolSize = Math.min(candidates.length, 32);
+  const activeCount = Math.min(8, roamPoolSize);
+  let rumorWritten = false;
+
+  for (let i = 0; i < activeCount; i++) {
+    const idx = Math.floor(rng.next() * roamPoolSize);
+    const npc = candidates[idx];
+    if (!npc) continue;
+
+    const neighbors = adjMap.get(npc.locationId) ?? [];
+    if (neighbors.length > 0 && rng.next() < 0.7) {
+      const nextLocId = neighbors[Math.floor(rng.next() * neighbors.length)]!;
+      const nextLoc = state.locations[nextLocId];
+      if (nextLoc) {
+        npc.locationId = nextLoc.id;
+        npc.fame = clamp(npc.fame + 3, 0, 100_000);
+        if (!rumorWritten && npc.fame >= 40) {
+          rumorWritten = true;
+          state.gazette.push({
+            id: `gaz_roam_${state.totalDays}_${state.gazette.length + 1}`,
+            year: state.year,
+            month: state.month,
+            day: state.day,
+            regionId: nextLoc.regionId,
+            locationId: nextLoc.id,
+            category: "jianghu",
+            templateKey: "agentAi.npcRoam",
+            params: { actor: npc.name, location: nextLoc.name },
+            text: t("sim:agentAi.npcRoamRumor", {
+              actor: npc.name,
+              location: nextLoc.name,
+            }),
+          });
+        }
+      }
+    } else {
+      // Quiet self-cultivation / study at current city
+      if (npc.track === "sect" || npc.track === "outlaw") {
+        npc.stats.martial = clamp(npc.stats.martial + 1, 1, 100);
+      } else if (npc.track === "merchant") {
+        npc.wealth = clamp(npc.wealth + 45, 0, MAX_TREASURY_CAP);
+      } else {
+        npc.stats.intellect = clamp(npc.stats.intellect + 1, 1, 100);
+      }
+      npc.fame = clamp(npc.fame + 2, 0, 100_000);
+    }
+  }
 }
 
 function pushMemoryEdge(
@@ -689,9 +781,9 @@ function evaluateMemoryDrivenDiplomacyAndGrudges(
       }
     }
 
-    // Disgruntled non-leader officers with strong gratitude toward another org may defect
+    // Disgruntled non-leader officers with strong gratitude toward another org may defect (weighted MemoryGraph sampling)
     if (rng.next() < 0.08) {
-      const gratitudeEdge = state.memoryGraph.find((m) => {
+      const gratitudeCandidates = state.memoryGraph.filter((m) => {
         if (
           m.type !== "saved_life" &&
           m.type !== "mentored" &&
@@ -714,6 +806,7 @@ function evaluateMemoryDrivenDiplomacyAndGrudges(
           m.weight >= 45
         );
       });
+      const gratitudeEdge = pickWeightedMemoryEdge(gratitudeCandidates, rng);
       if (gratitudeEdge) {
         const officer = state.characters[gratitudeEdge.fromCharId]!;
         const benefactor = state.characters[gratitudeEdge.toCharId]!;
@@ -1110,9 +1203,9 @@ function runFactionMilitaryAndTradeAi(
       });
     }
 
-    // Vendetta-driven martial duel or assassin contract
+    // Vendetta-driven martial duel or assassin contract (weighted MemoryGraph sampling)
     if (Object.keys(state.squads).length < MAX_ACTIVE_AI_SQUADS && rng.next() < 0.2) {
-      const grudge = state.memoryGraph.find(
+      const grudgeCandidates = state.memoryGraph.filter(
         (m) =>
           (m.type === "betrayal" ||
             m.type === "crippled" ||
@@ -1122,6 +1215,7 @@ function runFactionMilitaryAndTradeAi(
           m.fromCharId !== state.playerCharId &&
           m.toCharId !== state.playerCharId
       );
+      const grudge = pickWeightedMemoryEdge(grudgeCandidates, rng);
       if (grudge) {
         const avenger = state.characters[grudge.fromCharId]!;
         const target = state.characters[grudge.toCharId]!;
@@ -1206,8 +1300,12 @@ export function runMonthlyAiTick(
   // 2. Carrying capacity, logistic population growth, mortality/successors, and NPC replenishment
   maintainWorldPopulationAndRoster(state, activeRng);
 
-  // 3. MemoryGraph-driven diplomacy, defections, and vendettas
+  // 3. MemoryGraph-driven diplomacy, defections, vendettas & AI peace treaties
   evaluateMemoryDrivenDiplomacyAndGrudges(state, activeRng);
+  resolveAiPeaceTreaties(state, activeRng);
+
+  // 3b. Living Kyushu: idle NPC roaming, visiting & quiet cultivation
+  runLivingNpcRoamingAndGrowth(state, activeRng);
 
   // 4. Autonomous war, trade, sect, and outlaw actions
   runFactionMilitaryAndTradeAi(state, activeRng, narrative);

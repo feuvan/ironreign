@@ -47,7 +47,9 @@
     "saveLoad": "Archives",
     "saveLoadTitle": "Save / Load Scrolls (S)",
     "quickSave": "Quick Save",
-    "quickSaveTitle": "Quick Save (F5) · Quick Load (F9)"
+    "quickSaveTitle": "Quick Save (F5) · Quick Load (F9)",
+    "diplomacy": "Diplomacy",
+    "diplomacyTitle": "Kyushu Grand Diplomacy (D)"
   },
   "travel": {
     "statusMarching": "Marching toward {{dest}} ({{mode}})",

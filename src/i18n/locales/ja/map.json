@@ -47,7 +47,9 @@
     "saveLoad": "セーブ・ロード",
     "saveLoadTitle": "セーブ・ロード (S)",
     "quickSave": "クイック保存",
-    "quickSaveTitle": "クイックセーブ (F5) ・ クイックロード (F9)"
+    "quickSaveTitle": "クイックセーブ (F5) ・ クイックロード (F9)",
+    "diplomacy": "外交",
+    "diplomacyTitle": "九州会盟・外交 (D)"
   },
   "travel": {
     "statusMarching": "移動中：「{{dest}}」へ（{{mode}}）",

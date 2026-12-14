@@ -46,6 +46,7 @@ export interface MapHUDProps {
   onResolveInterception: (action: "engage" | "avoid" | "assist") => void;
   onOpenGazette: () => void;
   onOpenCouncil: () => void;
+  onOpenDiplomacy?: () => void;
   onOpenMarket: () => void;
   onOpenMemoryGraph: (charId?: string) => void;
   onOpenEndgameScroll: () => void;
@@ -79,6 +80,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onResolveInterception,
   onOpenGazette,
   onOpenCouncil,
+  onOpenDiplomacy,
   onOpenMarket,
   onOpenMemoryGraph,
   onOpenEndgameScroll,
@@ -584,6 +586,21 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         >
           {t("map:dock.council")}
         </button>
+
+        {onOpenDiplomacy && (
+          <button
+            type="button"
+            className="ir-plaque-btn"
+            onClick={() => {
+              playCue("paper_unfurl");
+              onOpenDiplomacy();
+            }}
+            data-testid="open-diplomacy-btn"
+            title={t("map:dock.diplomacyTitle")}
+          >
+            {t("map:dock.diplomacy")}
+          </button>
+        )}
 
         <button
           type="button"

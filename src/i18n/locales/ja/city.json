@@ -655,5 +655,30 @@
   "eventDialog": {
     "titlePrefix": "【風雲際会】{{title}}",
     "defaultDismissBtn": "承知した"
+  },
+  "diplomacy": {
+    "title": "九州会盟 ・ 外交巻",
+    "closeBtn": "閉じる",
+    "allyCount": "同盟 {{count}}",
+    "warCount": "交戦 {{count}}",
+    "noOrgBanner": "現在無所属のため、勢力間の外交は行えません。",
+    "playerSilver": "私財 {{wealth}} 両 ・ 勢力庫 {{treasury}} 両",
+    "filters": {
+      "all": "全勢力",
+      "war": "交戦中",
+      "ally": "同盟",
+      "neutral": "中立"
+    },
+    "statusWar": "交戦",
+    "statusAlly": "同盟",
+    "statusNeutral": "中立",
+    "btnWar": "宣戦",
+    "btnPeace": "講和",
+    "btnPeaceCost": "講和 ({{cost}}両)",
+    "btnAlly": "同盟",
+    "btnAllyCost": "贈物同盟 ({{cost}}両)",
+    "btnBreakAlly": "破棄",
+    "btnFund": "援助 (250両)",
+    "btnEmbargo": "禁輸 (150両)"
   }
 }

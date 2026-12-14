@@ -47,7 +47,9 @@
     "saveLoad": "檔卷存讀",
     "saveLoadTitle": "檔卷存讀 (S)",
     "quickSave": "快存",
-    "quickSaveTitle": "快捷存檔 (F5) · 快捷讀檔 (F9)"
+    "quickSaveTitle": "快捷存檔 (F5) · 快捷讀檔 (F9)",
+    "diplomacy": "會盟",
+    "diplomacyTitle": "九州外交與盟約 (D)"
   },
   "travel": {
     "statusMarching": "行軍赴途：前往「{{dest}}」（{{mode}}）",
