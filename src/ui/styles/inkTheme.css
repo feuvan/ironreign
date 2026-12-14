@@ -2553,7 +2553,13 @@ html[lang="zh-TW"] .ir-title-brush {
   }
   .ir-map-zoom-cluster {
     right: 8px;
-    bottom: calc(64px + env(safe-area-inset-bottom));
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+  .ir-map-zoom-cluster button {
+    width: 38px !important;
+    height: 36px !important;
   }
   .ir-compass-toggle {
     top: calc(146px + env(safe-area-inset-top));
@@ -2572,8 +2578,9 @@ html[lang="zh-TW"] .ir-title-brush {
     padding: 8px 10px;
   }
   .ir-travel-pill {
-    top: auto;
-    bottom: calc(62px + env(safe-area-inset-bottom));
+    top: calc(108px + env(safe-area-inset-top));
+    bottom: auto;
+    z-index: 26;
     padding: 5px 12px;
     font-size: 11.5px;
     max-width: calc(100vw - 16px);
@@ -3703,5 +3710,97 @@ html[lang="en"] .ir-outcome-chop {
     left: 10px;
     bottom: calc(64px + env(safe-area-inset-bottom));
     justify-content: center;
+  }
+}
+
+
+/* ================= WAVE 1: GLOBAL STACKED TOASTS & STICKY FEEDBACK ================= */
+.ir-toast-stack {
+  position: fixed;
+  top: calc(74px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 88;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  width: min(460px, calc(100vw - 24px));
+}
+
+.ir-toast-item {
+  pointer-events: auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #f8f0df;
+  background: rgba(24, 19, 15, 0.94);
+  border: 1px solid rgba(214, 178, 104, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  animation: ir-scroll-unfurl 0.16s ease-out;
+}
+
+.ir-toast-item--success {
+  border-color: #5ea38c;
+  border-left: 4px solid #5ea38c;
+}
+
+.ir-toast-item--warning {
+  border-color: #e6b85c;
+  border-left: 4px solid #e6b85c;
+}
+
+.ir-toast-item--error {
+  border-color: #d95b48;
+  border-left: 4px solid #d95b48;
+  color: #ffe3dc;
+}
+
+.ir-toast-close {
+  background: transparent;
+  border: none;
+  color: rgba(245, 235, 214, 0.78);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+
+.ir-toast-close:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ir-city-feedback-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #faf2e2 0%, #f1e3c8 100%);
+  border: 1px solid #4B6D5B;
+  border-left: 4px solid #4B6D5B;
+  color: #264234;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+@media (max-width: 768px) {
+  .ir-toast-stack {
+    top: calc(108px + env(safe-area-inset-top));
+    width: calc(100vw - 16px);
   }
 }

@@ -331,17 +331,21 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
           {feedback && (
             <div
               className={feedbackError ? "ir-error-banner" : "ir-aged-card"}
-              style={
-                feedbackError
-                  ? undefined
+              style={{
+                position: "sticky",
+                top: 0,
+                zIndex: 6,
+                ...(feedbackError
+                  ? { boxShadow: "0 4px 12px rgba(0,0,0,0.22)" }
                   : {
                       padding: "8px 12px",
                       borderColor: "#4B6D5B",
                       color: "#2D4C3E",
                       fontSize: 13,
                       fontWeight: 600,
-                    }
-              }
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.16)",
+                    }),
+              }}
               data-testid="council-feedback"
             >
               {feedback}

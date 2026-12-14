@@ -545,7 +545,9 @@
     "hints": {
       "enemyTurn": "當前為敵軍調遣回合。",
       "switchedUnit": "改由「{{name}}」領銜行動。",
-      "hoverInspectDefault": "懸停沙盤可察看地形、城門耐久與部曲狀態"
+      "hoverInspectDefault": "懸停沙盤可察看地形、城門耐久與部曲狀態",
+      "confirmEndTurnWarn": "尚有 {{count}} 營未行動，再次點擊「結束回合」或按空白鍵確認結束。",
+      "touchTapConfirm": "已選定格點並預覽戰況，再次輕觸同一格確認移動或出擊。"
     },
     "floating": {
       "troopLoss": "-{{lost}} 兵",
@@ -607,7 +609,9 @@
       "fire": "順風火攻",
       "duelCutIn": "陣前單挑 (一騎討)",
       "advisor": "軍師沙盤推演",
-      "endTurn": "結束回合"
+      "endTurn": "結束回合",
+      "endTurnPending": "結束回合 ({{count}}營待命)",
+      "confirmEndTurn": "確認結束 ({{count}}營未動)"
     },
     "advisor": {
       "estMorale": "預計士氣：攻方 {{attacker}} / 守方 {{defender}}",

@@ -545,7 +545,9 @@
     "hints": {
       "enemyTurn": "It is currently the enemy army's turn.",
       "switchedUnit": "Command shifted to '{{name}}'.",
-      "hoverInspectDefault": "Hover any tile to inspect terrain, gate HP, and unit status"
+      "hoverInspectDefault": "Hover any tile to inspect terrain, gate HP, and unit status",
+      "confirmEndTurnWarn": "{{count}} unit(s) still ready — click End Turn or press Space again to confirm.",
+      "touchTapConfirm": "Tile previewed — tap the same tile again to confirm move or strike."
     },
     "floating": {
       "troopLoss": "-{{lost}}",
@@ -607,7 +609,9 @@
       "fire": "Fire Attack",
       "duelCutIn": "Commander Duel",
       "advisor": "Advisor Forecast",
-      "endTurn": "End Turn"
+      "endTurn": "End Turn",
+      "endTurnPending": "End Turn ({{count}} ready)",
+      "confirmEndTurn": "Confirm End ({{count}} ready)"
     },
     "advisor": {
       "estMorale": "Est. Morale: Attacker {{attacker}} / Defender {{defender}}",

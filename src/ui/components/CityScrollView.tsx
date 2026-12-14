@@ -464,26 +464,13 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               playCue("wood_clack");
               setSelectedHotspot(spot.id);
               setSelectedNpcId(null);
+              setFeedbackMsg(null);
             }}
             data-testid={`hotspot-btn-${spot.id}`}
           >
             <span>{getHotspotLabel(spot.id)}</span>
           </button>
         ))}
-        {feedbackMsg && (
-          <div
-            style={{
-              marginLeft: "auto",
-              fontSize: 13,
-              fontWeight: 600,
-              color: "#f2cf84",
-              alignSelf: "center",
-            }}
-            data-testid="city-feedback-msg"
-          >
-            {feedbackMsg}
-          </div>
-        )}
       </div>
 
       {/* Lower Split: Resident Wooden Plaques (Left) & Interaction Panel (Right) */}
@@ -520,6 +507,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   className={`ir-resident-card ${isSel ? "active" : ""}`}
                   onClick={() => {
                     playCue("wood_clack");
+                    setFeedbackMsg(null);
                     setSelectedNpcId(npc.id);
                   }}
                   data-testid={`resident-plaque-${npc.id}`}
@@ -567,6 +555,20 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
         </section>
 
         <section className="ir-woodblock-panel ir-city-pane" data-testid="city-action-pane">
+          {feedbackMsg && (
+            <div className="ir-city-feedback-sticky" data-testid="city-feedback-msg">
+              <span style={{ flex: 1 }}>{feedbackMsg}</span>
+              <button
+                type="button"
+                className="ir-toast-close"
+                style={{ color: "#4E463D" }}
+                aria-label={t("common:actions.close")}
+                onClick={() => setFeedbackMsg(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
           {activeMission && activeMission.status === "accepted" && (
             <div
               className="ir-aged-card"

@@ -149,6 +149,23 @@ export const App: React.FC = () => {
     text: string;
     kind: "auto" | "quick" | "error";
   } | null>(null);
+  const [globalToasts, setGlobalToasts] = useState<
+    Array<{ id: number; text: string; tone: "info" | "success" | "warning" | "error" }>
+  >([]);
+  const pushGlobalToast = useCallback(
+    (text: string, tone: "info" | "success" | "warning" | "error" = "info") => {
+      if (!text.trim()) return;
+      const id = Date.now() + Math.floor(Math.random() * 1000);
+      setGlobalToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
+      if (typeof window !== "undefined") {
+        window.setTimeout(
+          () => setGlobalToasts((prev) => prev.filter((item) => item.id !== id)),
+          tone === "error" || tone === "warning" ? 4200 : 2800
+        );
+      }
+    },
+    []
+  );
   const [inkTransitionActive, setInkTransitionActive] = useState(false);
   const [seasonBanner, setSeasonBanner] = useState<{ id: number; season: Season } | null>(null);
   const prevSeasonRef = useRef<Season | null>(null);
@@ -201,6 +218,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!worldState || screenMode === "title") {
       prevSeasonRef.current = worldState?.season ?? null;
+      setSeasonBanner(null);
       return;
     }
     if (prevSeasonRef.current && prevSeasonRef.current !== worldState.season) {
@@ -211,7 +229,10 @@ export const App: React.FC = () => {
         setSeasonBanner((cur) => (cur?.id === nextBanner.id ? null : cur));
       }, 2400);
       prevSeasonRef.current = worldState.season;
-      return () => window.clearTimeout(tid);
+      return () => {
+        window.clearTimeout(tid);
+        setSeasonBanner(null);
+      };
     }
     prevSeasonRef.current = worldState.season;
     return undefined;
@@ -704,31 +725,34 @@ export const App: React.FC = () => {
     }
   }, [flashSaveToast, handleLoadWorld, packs, t]);
 
+  const hasBlockingMapModal = Boolean(
+    showGazette ||
+      showSaveLoad ||
+      showChangelog ||
+      showCredits ||
+      showRosterModal ||
+      showDiplomacyModal ||
+      manualCouncilOpen ||
+      marketModalTab !== null ||
+      debateSummary ||
+      duelSummary ||
+      battleSummary ||
+      showEndgameModal ||
+      memoryGraphCharId !== undefined ||
+      worldState?.pendingCouncil ||
+      worldState?.pendingDebate ||
+      worldState?.pendingDuel ||
+      worldState?.pendingBattle ||
+      worldState?.pendingEvent ||
+      worldState?.pendingInheritance
+  );
+
   // Semi-realtime time loop (1x / 2x / 4x)
   useEffect(() => {
     if (!worldState || screenMode !== "map") return;
     const dps = getDaysPerSecond(worldState.speed);
     if (dps <= 0) return;
-    if (
-      worldState.pendingEvent ||
-      worldState.pendingInterception ||
-      worldState.pendingCouncil ||
-      manualCouncilOpen ||
-      marketModalTab !== null ||
-      worldState.pendingDebate ||
-      debateSummary !== null ||
-      worldState.pendingDuel ||
-      duelSummary !== null ||
-      memoryGraphCharId !== undefined ||
-      worldState.pendingBattle ||
-      battleSummary !== null ||
-      showEndgameModal ||
-      showRosterModal ||
-      showChangelog ||
-      showCredits ||
-      worldState.pendingInheritance ||
-      worldState.endgameResult
-    ) {
+    if (hasBlockingMapModal || worldState.pendingInterception || worldState.endgameResult) {
       return;
     }
 
@@ -775,8 +799,12 @@ export const App: React.FC = () => {
     battleSummary,
     showEndgameModal,
     showRosterModal,
+    showDiplomacyModal,
+    showGazette,
+    showSaveLoad,
     showChangelog,
     showCredits,
+    hasBlockingMapModal,
     memoryGraphCharId,
     screenMode,
     runTickDayWithM2Hooks,
@@ -884,7 +912,7 @@ export const App: React.FC = () => {
         }
         if (screenMode === "city") {
           playCue("wood_clack");
-          setScreenMode("map");
+          triggerInkScreenSwap("map");
           return;
         }
         if (selectedLocationId) {
@@ -949,7 +977,7 @@ export const App: React.FC = () => {
           const cur = worldStateRef.current;
           if (cur) commitWorldState({ ...cur, speed: "paused", autoPauseReason: "entered_location" });
           setActiveCityId(pLoc);
-          setScreenMode("city");
+          triggerInkScreenSwap("city");
         }
       } else if (e.key === "c" || e.key === "C") {
         const cur = worldStateRef.current;
@@ -1057,28 +1085,6 @@ export const App: React.FC = () => {
     handleQuickSave,
     handleQuickLoad,
   ]);
-
-  const hasBlockingMapModal = Boolean(
-    showGazette ||
-      showSaveLoad ||
-      showChangelog ||
-      showCredits ||
-      showRosterModal ||
-      showDiplomacyModal ||
-      manualCouncilOpen ||
-      marketModalTab !== null ||
-      debateSummary ||
-      duelSummary ||
-      battleSummary ||
-      showEndgameModal ||
-      memoryGraphCharId !== undefined ||
-      worldState?.pendingCouncil ||
-      worldState?.pendingDebate ||
-      worldState?.pendingDuel ||
-      worldState?.pendingBattle ||
-      worldState?.pendingEvent ||
-      worldState?.pendingInheritance
-  );
 
   const mapRenderRef = useRef({
     worldState,
@@ -1202,6 +1208,26 @@ export const App: React.FC = () => {
     };
   };
 
+  const clampMapViewport = useCallback(
+    (vp: MapViewport, canvasW: number, canvasH: number, mapW: number, mapH: number): MapViewport => {
+      const z = Math.max(0.45, Math.min(2.2, vp.zoom));
+      const scaledW = mapW * z;
+      const scaledH = mapH * z;
+      const marginX = Math.max(120, canvasW * 0.3);
+      const marginY = Math.max(100, canvasH * 0.3);
+      const minPanX = canvasW - scaledW - marginX;
+      const maxPanX = marginX;
+      const minPanY = canvasH - scaledH - marginY;
+      const maxPanY = marginY;
+      return {
+        zoom: z,
+        panX: Math.max(Math.min(minPanX, maxPanX), Math.min(Math.max(minPanX, maxPanX), vp.panX)),
+        panY: Math.max(Math.min(minPanY, maxPanY), Math.min(Math.max(minPanY, maxPanY), vp.panY)),
+      };
+    },
+    []
+  );
+
   const handleMapPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = mapCanvasRef.current;
     const vp = viewportRef.current;
@@ -1219,13 +1245,19 @@ export const App: React.FC = () => {
       const curMidX = (p1!.x + p2!.x) * 0.5 - rect.left;
       const curMidY = (p1!.y + p2!.y) * 0.5 - rect.top;
       const pinch = mapPinchRef.current;
-      const nextZoom = Math.max(0.45, Math.min(2.4, pinch.startZoom * (dist / pinch.dist)));
+      const nextZoom = Math.max(0.45, Math.min(2.2, pinch.startZoom * (dist / pinch.dist)));
       const ratio = nextZoom / pinch.startZoom;
-      viewportRef.current = {
-        zoom: nextZoom,
-        panX: curMidX - (pinch.midX - pinch.startPanX) * ratio,
-        panY: curMidY - (pinch.midY - pinch.startPanY) * ratio,
-      };
+      viewportRef.current = clampMapViewport(
+        {
+          zoom: nextZoom,
+          panX: curMidX - (pinch.midX - pinch.startPanX) * ratio,
+          panY: curMidY - (pinch.midY - pinch.startPanY) * ratio,
+        },
+        rect.width,
+        rect.height,
+        worldState.mapWidth,
+        worldState.mapHeight
+      );
       mapDragRef.current.moved = true;
       return;
     }
@@ -1237,11 +1269,18 @@ export const App: React.FC = () => {
         mapDragRef.current.moved = true;
         setHoveredMapInfo(null);
       }
-      viewportRef.current = {
-        ...vp,
-        panX: mapDragRef.current.startPanX + dx,
-        panY: mapDragRef.current.startPanY + dy,
-      };
+      const rect = canvas.getBoundingClientRect();
+      viewportRef.current = clampMapViewport(
+        {
+          ...vp,
+          panX: mapDragRef.current.startPanX + dx,
+          panY: mapDragRef.current.startPanY + dy,
+        },
+        rect.width,
+        rect.height,
+        worldState.mapWidth,
+        worldState.mapHeight
+      );
       return;
     }
 
@@ -1288,32 +1327,41 @@ export const App: React.FC = () => {
     } else if (hit?.kind === "squad") {
       const sq = worldState.squads[hit.squadId];
       if (sq) {
-        setTravelNotice(
+        pushGlobalToast(
           t("map:travel.squadSpotted", {
             name: sq.name ?? sq.id,
             dest: worldState.locations[sq.destinationId]?.name ?? sq.destinationId,
-          })
+          }),
+          "info"
         );
       }
+    } else {
+      setSelectedLocationId(null);
     }
   };
 
   const handleMapWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const canvas = mapCanvasRef.current;
     const vp = viewportRef.current;
-    if (!canvas || !vp) return;
+    if (!canvas || !vp || !worldState) return;
     targetViewportRef.current = null;
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
     const factor = e.deltaY < 0 ? 1.1 : 0.91;
-    const nextZoom = Math.max(0.45, Math.min(2.4, vp.zoom * factor));
+    const nextZoom = Math.max(0.45, Math.min(2.2, vp.zoom * factor));
     const ratio = nextZoom / vp.zoom;
-    viewportRef.current = {
-      zoom: nextZoom,
-      panX: mx - (mx - vp.panX) * ratio,
-      panY: my - (my - vp.panY) * ratio,
-    };
+    viewportRef.current = clampMapViewport(
+      {
+        zoom: nextZoom,
+        panX: mx - (mx - vp.panX) * ratio,
+        panY: my - (my - vp.panY) * ratio,
+      },
+      rect.width,
+      rect.height,
+      worldState.mapWidth,
+      worldState.mapHeight
+    );
   };
 
   const handleTravelTo = useCallback(
@@ -1324,26 +1372,29 @@ export const App: React.FC = () => {
       const res = startPlayerTravel(next, destId, travelMode);
       if (!res) {
         playCue("alert");
-        setTravelNotice(
+        const errMsg =
           travelMode === "regular"
             ? t("map:travel.blockedRegular")
-            : t("map:travel.blockedAny")
-        );
+            : t("map:travel.blockedAny");
+        setTravelNotice(errMsg);
+        pushGlobalToast(errMsg, "warning");
         return;
       }
       playCue("wood_clack");
-      next.speed = "2x";
+      if (next.speed === "paused") {
+        next.speed = "2x";
+      }
       const destName = next.locations[destId]?.name ?? destId;
       commitWorldState(next);
-      setTravelNotice(
-        res.usedWinterIce
-          ? t("map:travel.departedIce", { dest: destName })
-          : res.usedTrail
-          ? t("map:travel.departedTrail", { dest: destName })
-          : t("map:travel.departedRoad", { dest: destName })
-      );
+      const depMsg = res.usedWinterIce
+        ? t("map:travel.departedIce", { dest: destName })
+        : res.usedTrail
+        ? t("map:travel.departedTrail", { dest: destName })
+        : t("map:travel.departedRoad", { dest: destName });
+      setTravelNotice(depMsg);
+      pushGlobalToast(depMsg, "success");
     },
-    [travelMode, commitWorldState, t]
+    [travelMode, commitWorldState, pushGlobalToast, t]
   );
 
   const handleEnterLocation = useCallback(
@@ -1354,9 +1405,9 @@ export const App: React.FC = () => {
         commitWorldState({ ...cur, speed: "paused", autoPauseReason: "entered_location" });
       }
       setActiveCityId(locationId);
-      setScreenMode("city");
+      triggerInkScreenSwap("city");
     },
-    [commitWorldState]
+    [commitWorldState, triggerInkScreenSwap]
   );
 
   const handleOpenCouncilModal = useCallback(() => {
@@ -1387,13 +1438,15 @@ export const App: React.FC = () => {
       if (!res.ok) {
         playCue("alert");
         setTravelNotice(res.message);
+        pushGlobalToast(res.message, "error");
         return;
       }
       playCue("war_drum");
       commitWorldState(next);
       setTravelNotice(res.message);
+      pushGlobalToast(res.message, "success");
     },
-    [commitWorldState]
+    [commitWorldState, pushGlobalToast]
   );
 
   const handleFocusLocation = useCallback((locationId: string, zoomLevel = 1.25) => {
@@ -1573,13 +1626,22 @@ export const App: React.FC = () => {
                 }
               }
             }}
-            onDoubleClick={() => {
-              if (!selectedLocationId || !worldState) return;
+            onDoubleClick={(e) => {
+              if (!worldState || !viewportRef.current || !mapCanvasRef.current) return;
+              const rect = mapCanvasRef.current.getBoundingClientRect();
+              const hit = hitTestWorldMap(
+                worldState,
+                viewportRef.current,
+                e.clientX - rect.left,
+                e.clientY - rect.top
+              );
+              if (hit?.kind !== "location") return;
+              setSelectedLocationId(hit.locationId);
               const pLoc = worldState.characters[worldState.playerCharId]?.locationId;
-              if (pLoc === selectedLocationId) {
-                handleEnterLocation(selectedLocationId);
+              if (pLoc === hit.locationId) {
+                handleEnterLocation(hit.locationId);
               } else {
-                handleTravelTo(selectedLocationId);
+                handleTravelTo(hit.locationId);
               }
             }}
             onWheel={handleMapWheel}
@@ -1906,9 +1968,37 @@ export const App: React.FC = () => {
           autosaveSettings={autosaveSettings}
           onChangeAutosaveSettings={handleUpdateAutosaveSettings}
           onSaveMutated={() => setSaveListVersion((v) => v + 1)}
-          onLoadWorld={handleLoadWorld}
+          onLoadWorld={(restored, warningMsg) => {
+            handleLoadWorld(restored);
+            if (warningMsg) pushGlobalToast(warningMsg, "warning");
+          }}
           onClose={() => setShowSaveLoad(false)}
         />
+      )}
+
+      {globalToasts.length > 0 && (
+        <div
+          className="ir-toast-stack"
+          role="status"
+          aria-live="polite"
+          data-testid="global-toast-stack"
+        >
+          {globalToasts.map((toast) => (
+            <div key={toast.id} className={`ir-toast-item ir-toast-item--${toast.tone}`}>
+              <span style={{ flex: 1 }}>{toast.text}</span>
+              <button
+                type="button"
+                className="ir-toast-close"
+                aria-label={t("common:actions.close")}
+                onClick={() =>
+                  setGlobalToasts((prev) => prev.filter((item) => item.id !== toast.id))
+                }
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
       )}
 
       {saveToast && (

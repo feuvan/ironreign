@@ -331,12 +331,31 @@ export const DuelView: React.FC<DuelViewProps> = ({
     return () => window.clearTimeout(tid);
   }, [autoClash, duel?.outcome, san9?.bout, isAnimatingBout]);
 
-  // Keyboard shortcuts: 1-4 select policies, Space/Enter executes next bout
-  const keyRef = useRef<{ select: (p: DuelPolicy) => void; bout: () => void }>({
+  const fastFinishBoutAnimation = () => {
+    for (const tid of vfxTimersRef.current) window.clearTimeout(tid);
+    vfxTimersRef.current = [];
+    setDisplayVitals(null);
+    setIsAnimatingBout(false);
+  };
+
+  // Keyboard shortcuts: 1-4 select policies, Space/Enter executes next bout (or fast-finishes active animation)
+  const keyRef = useRef<{
+    select: (p: DuelPolicy) => void;
+    bout: () => void;
+    fastFinish: () => void;
+    animating: boolean;
+  }>({
     select: handleSelectPolicy,
     bout: () => handleRunBout(),
+    fastFinish: fastFinishBoutAnimation,
+    animating: isAnimatingBout,
   });
-  keyRef.current = { select: handleSelectPolicy, bout: () => handleRunBout() };
+  keyRef.current = {
+    select: handleSelectPolicy,
+    bout: () => handleRunBout(),
+    fastFinish: fastFinishBoutAnimation,
+    animating: isAnimatingBout,
+  };
 
   useEffect(() => {
     if (!duel || outcomeSummary) return;
@@ -350,7 +369,11 @@ export const DuelView: React.FC<DuelViewProps> = ({
       else if (e.key === "4") keyRef.current.select("feint");
       else if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
-        keyRef.current.bout();
+        if (keyRef.current.animating) {
+          keyRef.current.fastFinish();
+        } else {
+          keyRef.current.bout();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);

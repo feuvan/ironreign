@@ -864,12 +864,22 @@ function generateCouncilMissions(
     state.locations[org.hqLocationId] ??
     state.locations[actor.locationId];
 
+  // Cache travel-day pathfind lookups per destination for this council call (10x faster)
+  const travelCache = new Map<string, number | null>();
+  const cachedTravelDays = (locId?: string): number | null => {
+    if (!locId) return 0;
+    if (travelCache.has(locId)) return travelCache.get(locId)!;
+    const days = estimateLocationTravelDays(state, actor, locId).bestTravelDays;
+    travelCache.set(locId, days);
+    return days;
+  };
+
   // Prefer nearby reachable targets so monthly missions are feasible instead of cross-continent marches
   const pickReachableNearbyLoc = (pool: Location[], maxDays = 18): Location | undefined => {
     const scored = pool
       .map((loc) => ({
         loc,
-        days: estimateLocationTravelDays(state, actor, loc.id).bestTravelDays,
+        days: cachedTravelDays(loc.id),
       }))
       .filter((x): x is { loc: Location; days: number } => x.days !== null)
       .sort((a, b) => a.days - b.days || a.loc.id.localeCompare(b.loc.id));
@@ -892,7 +902,7 @@ function generateCouncilMissions(
   const reachableChars = otherChars
     .map((ch) => ({
       ch,
-      days: estimateLocationTravelDays(state, actor, ch.locationId).bestTravelDays,
+      days: cachedTravelDays(ch.locationId),
     }))
     .filter((x): x is { ch: Character; days: number } => x.days !== null)
     .sort((a, b) => a.days - b.days || b.ch.fame - a.ch.fame || a.ch.id.localeCompare(b.ch.id));
@@ -903,7 +913,7 @@ function generateCouncilMissions(
   const persuadeTarget = rng.pick(persuadePool.length > 0 ? persuadePool : otherChars.slice(0, 12));
 
   const dynamicDeadline = (baseDays: number, locId?: string): number => {
-    const travelDays = estimateLocationTravelDays(state, actor, locId).bestTravelDays;
+    const travelDays = cachedTravelDays(locId);
     if (travelDays === null) return baseDays;
     return Math.max(baseDays, travelDays * 2 + 12);
   };

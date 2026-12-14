@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
 import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
@@ -17,11 +17,17 @@ export const EventDialogModal: React.FC<EventDialogModalProps> = ({
 }) => {
   const { t } = useTranslation("city");
   const pending = state.pendingEvent;
+  const openedAtRef = useRef<number>(Date.now());
 
-  // Keyboard hotkeys [1]–[4] for narrative event choices
+  useEffect(() => {
+    openedAtRef.current = Date.now();
+  }, [pending?.eventId, pending?.stepIndex]);
+
+  // Keyboard hotkeys [1]–[4] for narrative event choices (with 350ms open-grace debounce)
   useEffect(() => {
     if (!pending) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (Date.now() - openedAtRef.current < 350) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const idx = Number(e.key) - 1;
@@ -85,7 +91,7 @@ export const EventDialogModal: React.FC<EventDialogModalProps> = ({
         </div>
 
         <div className="ir-modal-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
             {speakerChar && (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
                 <PortraitCanvas character={speakerChar} width={110} height={132} />

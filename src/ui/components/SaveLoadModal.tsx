@@ -29,7 +29,7 @@ export interface SaveLoadModalProps {
   autosaveSettings: AutosaveSettings;
   onChangeAutosaveSettings: (next: AutosaveSettings) => void;
   onSaveMutated?: () => void;
-  onLoadWorld: (restored: WorldState) => void;
+  onLoadWorld: (restored: WorldState, warningMsg?: string) => void;
   onClose: () => void;
 }
 
@@ -199,10 +199,10 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       const compat = validateSaveCompatibility(saveData, packs);
       const restored = restoreWorldFromSave(saveData, packs);
       playCue("seal_stamp");
-      if (compat.versionMismatch) {
-        setStatusMsg(t("city:saveLoad.loadVersionMismatch", { slotId }));
-      }
-      onLoadWorld(restored);
+      const warn = compat.versionMismatch
+        ? t("city:saveLoad.loadVersionMismatch", { slotId })
+        : undefined;
+      onLoadWorld(restored, warn);
     } catch (err) {
       if (err instanceof MissingPackError) {
         setErrorMsg(

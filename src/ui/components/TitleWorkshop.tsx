@@ -409,6 +409,11 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+        target.blur();
+        return;
+      }
       if (showModsModal) {
         setShowModsModal(false);
         return;

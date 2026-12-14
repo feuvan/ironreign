@@ -545,7 +545,9 @@
     "hints": {
       "enemyTurn": "現在は敵軍の行動ターンである。",
       "switchedUnit": "指揮部隊を「{{name}}」へ切り替えた。",
-      "hoverInspectDefault": "盤面にカーソルを合わせると地形・城門耐久・部隊状態を確認できる"
+      "hoverInspectDefault": "盤面にカーソルを合わせると地形・城門耐久・部隊状態を確認できる",
+      "confirmEndTurnWarn": "未行動の部隊が {{count}} 隊残っています。もう一度押すとターンを終了します。",
+      "touchTapConfirm": "マスを選択・予測表示中。もう一度タップすると移動または攻撃を確定します。"
     },
     "floating": {
       "troopLoss": "-{{lost}} 兵",
@@ -607,7 +609,9 @@
       "fire": "火計",
       "duelCutIn": "陣前の一騎討ち",
       "advisor": "軍師進言",
-      "endTurn": "ターン終了"
+      "endTurn": "ターン終了",
+      "endTurnPending": "ターン終了 (残{{count}}隊)",
+      "confirmEndTurn": "終了を確定 (未行動{{count}})"
     },
     "advisor": {
       "estMorale": "予測士気：攻撃側 {{attacker}} / 守備側 {{defender}}",

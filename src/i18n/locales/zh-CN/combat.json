@@ -545,7 +545,9 @@
     "hints": {
       "enemyTurn": "当前为敌军调遣回合。",
       "switchedUnit": "改由「{{name}}」领衔行动。",
-      "hoverInspectDefault": "悬停沙盘可察看地形、城门耐久与部曲状态"
+      "hoverInspectDefault": "悬停沙盘可察看地形、城门耐久与部曲状态",
+      "confirmEndTurnWarn": "尚有 {{count}} 营未行动，再次点击「结束回合」或按空格确认结束。",
+      "touchTapConfirm": "已选定格点并预览战况，再次轻触同一格确认移动或出击。"
     },
     "floating": {
       "troopLoss": "-{{lost}} 兵",
@@ -607,7 +609,9 @@
       "fire": "顺风火攻",
       "duelCutIn": "阵前单挑 (一骑讨)",
       "advisor": "军师沙盘推演",
-      "endTurn": "结束回合"
+      "endTurn": "结束回合",
+      "endTurnPending": "结束回合 ({{count}}营待命)",
+      "confirmEndTurn": "确认结束 ({{count}}营未动)"
     },
     "advisor": {
       "estMorale": "预计士气：攻方 {{attacker}} / 守方 {{defender}}",

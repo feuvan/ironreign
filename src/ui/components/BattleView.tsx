@@ -134,6 +134,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [showAdvisorPreview, setShowAdvisorPreview] = useState<boolean>(false);
   const [showGuide, setShowGuide] = useState<boolean>(false);
   const [actionHint, setActionHint] = useState<string | null>(null);
+  const [confirmEndTurn, setConfirmEndTurn] = useState<boolean>(false);
+  const [touchPreviewCell, setTouchPreviewCell] = useState<{ x: number; y: number } | null>(null);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const [clashBanner, setClashBanner] = useState<{ id: number; text: string; tone?: "gold" | "crimson" } | null>(null);
 
   const showClashBanner = (text: string, tone: "gold" | "crimson" = "gold") => {
@@ -340,15 +343,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
     return inspectBattleCell(state, battle, c.x, c.y);
   }, [state, battle, hoveredCell, selectedCell]);
 
-  // Live tactical attack forecast when hovering an enemy in range (works in both "move" smart-attack and "attack" modes)
+  // Live tactical attack forecast when hovering (desktop) or inspecting/tapping (touch) an enemy in range
   const battleForecast = useMemo(() => {
     if (!battle || !activeUnit || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return null;
     if (battle.activeTeam !== battle.playerTeam || activeUnit.acted) return null;
     if (actionMode !== "move" && actionMode !== "attack") return null;
-    if (!hoveredCell) return null;
+    const inspectCell = hoveredCell ?? touchPreviewCell ?? selectedCell;
+    if (!inspectCell) return null;
 
     const target = enemyUnits.find(
-      (e) => !e.hidden && e.x === hoveredCell.x && e.y === hoveredCell.y
+      (e) => !e.hidden && e.x === inspectCell.x && e.y === inspectCell.y
     );
     if (!target) return null;
 
@@ -421,7 +425,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       willWipe,
       tags,
     };
-  }, [state, battle, activeUnit, actionMode, hoveredCell, enemyUnits, t]);
+  }, [state, battle, activeUnit, actionMode, hoveredCell, touchPreviewCell, selectedCell, enemyUnits, t]);
 
   const battleEndTurnRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -469,7 +473,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setHoveredCell(cell);
   };
 
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointerStartRef.current = { x: e.clientX, y: e.clientY };
+  };
+
   const handleCanvasClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (pointerStartRef.current) {
+      const dist = Math.hypot(
+        e.clientX - pointerStartRef.current.x,
+        e.clientY - pointerStartRef.current.y
+      );
+      pointerStartRef.current = null;
+      if (dist > 8) return;
+    }
     if (!battle || !activeUnit) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -481,6 +497,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       e.clientY - rect.top
     );
     if (!cell) return;
+    setConfirmEndTurn(false);
     setSelectedCell(cell);
 
     if (battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
@@ -495,9 +512,27 @@ export const BattleView: React.FC<BattleViewProps> = ({
     );
     if (clickedAlly && actionMode === "move" && clickedAlly.id !== activeUnit.id) {
       playCue("wood_clack");
+      setTouchPreviewCell(null);
       setSelectedUnitId(clickedAlly.id);
       setActionHint(t("battleView.hints.switchedUnit", { name: clickedAlly.name }));
       return;
+    }
+
+    // Mobile Touch 2-Tap Confirmation: 1st tap previews terrain/damage, 2nd tap on same cell commits
+    if (e.pointerType === "touch") {
+      const isSameTap =
+        touchPreviewCell !== null &&
+        touchPreviewCell.x === cell.x &&
+        touchPreviewCell.y === cell.y;
+      if (!isSameTap) {
+        playCue("wood_clack");
+        setTouchPreviewCell(cell);
+        setActionHint(t("battleView.hints.touchTapConfirm"));
+        return;
+      }
+      setTouchPreviewCell(null);
+    } else {
+      setTouchPreviewCell(null);
     }
 
     if (actionMode === "move") {
@@ -709,8 +744,18 @@ export const BattleView: React.FC<BattleViewProps> = ({
     });
   };
 
+  const unactedCount = playerUnits.filter((u) => !u.acted || u.moveBudget > 0).length;
+
   const handleEndTurn = () => {
     if (!battle || battle.outcome !== "ongoing") return;
+    if (unactedCount > 0 && !confirmEndTurn) {
+      playCue("wood_clack");
+      setConfirmEndTurn(true);
+      setActionHint(t("battleView.hints.confirmEndTurnWarn", { count: unactedCount }));
+      return;
+    }
+    setConfirmEndTurn(false);
+    setTouchPreviewCell(null);
     onMutateState((draft) => {
       const endRes = endBattlePlayerTurn(draft);
       if (endRes.outcome === "ongoing") {
@@ -1431,7 +1476,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     {t("battleView.toolbar.advisor")}
                   </button>
                   <SealStampButton
-                    label={t("battleView.toolbar.endTurn")}
+                    label={
+                      confirmEndTurn
+                        ? t("battleView.toolbar.confirmEndTurn", { count: unactedCount })
+                        : unactedCount > 0
+                        ? t("battleView.toolbar.endTurnPending", { count: unactedCount })
+                        : t("battleView.toolbar.endTurn")
+                    }
                     disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn}
                     onClick={handleEndTurn}
                     testId="battle-end-turn-btn"
@@ -1524,7 +1575,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   className="ir-tactical-canvas"
                   style={{ width: "100%", height: "100%", display: "block", cursor: "pointer" }}
                   onPointerMove={handleCanvasPointerMove}
-                  onPointerDown={handleCanvasClick}
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerUp={handleCanvasClick}
                   data-testid="battle-tactical-canvas"
                 />
 
