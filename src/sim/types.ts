@@ -913,6 +913,36 @@ export interface WorldState {
   };
 }
 
+export type SaveKind = "manual" | "auto" | "quick";
+
+export type AutosaveFrequency = "daily" | "monthly" | "quarterly" | "off";
+
+export type AutosaveReasonKey =
+  | "daily_tick"
+  | "month_start"
+  | "quarter_start"
+  | "campaign_start"
+  | "pre_battle"
+  | "pre_duel"
+  | "inheritance";
+
+export interface SaveSnapshotMeta {
+  kind: SaveKind;
+  note?: string;
+  reasonKey?: AutosaveReasonKey;
+  track?: TrackId;
+  locationId?: string;
+  locationName?: string;
+  orgName?: string;
+  wealth?: number;
+  age?: number;
+  totalDays?: number;
+  playerCharId?: string;
+  gender?: "male" | "female";
+  portraitPreset?: string;
+  outfitStyle?: string;
+}
+
 export interface SaveData {
   schemaVersion: number;
   packId: string;
@@ -926,6 +956,7 @@ export interface SaveData {
   rngState: number;
   worldState: WorldState;
   checksum: string;
+  meta?: SaveSnapshotMeta;
 }
 
 export interface SaveSlotMeta {
@@ -938,6 +969,7 @@ export interface SaveSlotMeta {
   month: number;
   day: number;
   savedAtIso: string;
+  meta?: SaveSnapshotMeta;
 }
 
 export interface NarrativeContext {

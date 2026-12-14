@@ -45,7 +45,9 @@
     "biography": "列伝",
     "endgame": "終局・定鼎",
     "saveLoad": "セーブ・ロード",
-    "saveLoadTitle": "セーブ・ロード (S)"
+    "saveLoadTitle": "セーブ・ロード (S)",
+    "quickSave": "クイック保存",
+    "quickSaveTitle": "クイックセーブ (F5) ・ クイックロード (F9)"
   },
   "travel": {
     "statusMarching": "移動中：「{{dest}}」へ（{{mode}}）",
@@ -144,6 +146,7 @@
     "councilMarketDesc": "評定・内政 / 商市・交易",
     "recordsDesc": "邸報 / 人物名鑑 / 恩怨図譜",
     "cameraDesc": "現在地 / ズーム / 全体表示",
+    "quickSaveDesc": "クイックセーブ / クイックロード",
     "duelDesc": "7×5 一騎討ちの三勢・手札操作",
     "tip": "助言：商市では「最適交易路」をワンクリック選択可能。14×10 合戦では射程内の敵を直接クリックして攻撃できます。",
     "viewChangelog": "更新履歴を見る",

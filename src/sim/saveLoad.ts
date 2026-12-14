@@ -3,9 +3,39 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../i18n/core";
-import type { PackSourceInfo, SaveData, SaveSlotMeta, WorldState } from "./types";
+import type {
+  AutosaveFrequency,
+  AutosaveReasonKey,
+  PackSourceInfo,
+  SaveData,
+  SaveKind,
+  SaveSlotMeta,
+  SaveSnapshotMeta,
+  WorldState,
+} from "./types";
 
 export const SAVE_SCHEMA_VERSION = 1;
+
+export const AUTOSAVE_SLOT_IDS = ["autosave_1", "autosave_2", "autosave_3"] as const;
+export const QUICKSAVE_SLOT_ID = "quicksave" as const;
+export const MANUAL_SLOT_IDS = [
+  "slot_1",
+  "slot_2",
+  "slot_3",
+  "slot_4",
+  "slot_5",
+  "slot_6",
+  "slot_7",
+  "slot_8",
+  "slot_9",
+  "slot_10",
+] as const;
+
+export interface BuildSaveOptions {
+  kind?: SaveKind;
+  note?: string;
+  reasonKey?: AutosaveReasonKey;
+}
 
 export class MissingPackError extends Error {
   public readonly packId: string;
@@ -51,9 +81,12 @@ function computeSaveChecksum(
 
 export function buildSaveData(
   state: WorldState,
-  savedAtIso = new Date(0).toISOString()
+  savedAtIso = new Date(0).toISOString(),
+  options?: BuildSaveOptions
 ): SaveData {
   const player = state.characters[state.playerCharId];
+  const playerLoc = player ? state.locations[player.locationId] : undefined;
+  const playerOrg = player?.orgId ? state.organizations[player.orgId] : undefined;
   const clonedState = JSON.parse(JSON.stringify(state)) as WorldState;
   const worldJson = JSON.stringify(clonedState);
   const rngState = clonedState.rngState >>> 0;
@@ -64,6 +97,24 @@ export function buildSaveData(
     rngState,
     worldJson
   );
+
+  const cleanNote = options?.note?.trim();
+  const meta: SaveSnapshotMeta = {
+    kind: options?.kind ?? "manual",
+    ...(cleanNote ? { note: cleanNote } : {}),
+    ...(options?.reasonKey ? { reasonKey: options.reasonKey } : {}),
+    track: player?.track,
+    locationId: player?.locationId,
+    locationName: playerLoc?.name,
+    orgName: playerOrg?.name,
+    wealth: player?.wealth,
+    age: player?.age,
+    totalDays: clonedState.totalDays,
+    playerCharId: player?.id,
+    gender: player?.gender,
+    portraitPreset: player?.portraitGene?.portraitPreset,
+    outfitStyle: player?.portraitGene?.outfitStyle,
+  };
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -78,14 +129,16 @@ export function buildSaveData(
     rngState,
     worldState: clonedState,
     checksum,
+    meta,
   };
 }
 
 export function serializeSave(
   state: WorldState,
-  savedAtIso = new Date().toISOString()
+  savedAtIso = new Date().toISOString(),
+  options?: BuildSaveOptions
 ): string {
-  return JSON.stringify(buildSaveData(state, savedAtIso));
+  return JSON.stringify(buildSaveData(state, savedAtIso, options));
 }
 
 export function deserializeSave(rawJson: string): SaveData {
@@ -154,10 +207,104 @@ export function extractSaveSlotMeta(
       month: typeof parsed.month === "number" ? parsed.month : 1,
       day: typeof parsed.day === "number" ? parsed.day : 1,
       savedAtIso: typeof parsed.savedAtIso === "string" ? parsed.savedAtIso : "",
+      ...(parsed.meta && typeof parsed.meta === "object" ? { meta: parsed.meta } : {}),
     };
   } catch {
     return null;
   }
+}
+
+export function isAutosaveSlotId(slotId: string): boolean {
+  return (AUTOSAVE_SLOT_IDS as readonly string[]).includes(slotId);
+}
+
+export function isQuicksaveSlotId(slotId: string): boolean {
+  return slotId === QUICKSAVE_SLOT_ID;
+}
+
+/**
+ * Picks the next rotating autosave slot from autosave_1..3:
+ * fills any empty slot first, otherwise replaces the oldest updatedAt slot.
+ */
+export function pickNextAutosaveSlot(
+  existingSlots: ReadonlyArray<{ slotId: string; updatedAt?: string; savedAtIso?: string }>,
+  slotIds: readonly string[] = AUTOSAVE_SLOT_IDS
+): string {
+  const byId = new Map<string, string>();
+  for (const s of existingSlots) {
+    if (slotIds.includes(s.slotId)) {
+      byId.set(s.slotId, s.updatedAt || s.savedAtIso || "");
+    }
+  }
+  for (const id of slotIds) {
+    if (!byId.has(id)) {
+      return id;
+    }
+  }
+  let oldestId = slotIds[0]!;
+  let oldestTs = byId.get(oldestId) ?? "";
+  for (let i = 1; i < slotIds.length; i += 1) {
+    const id = slotIds[i]!;
+    const ts = byId.get(id) ?? "";
+    if (ts < oldestTs) {
+      oldestTs = ts;
+      oldestId = id;
+    }
+  }
+  return oldestId;
+}
+
+/**
+ * Sorts autosave slots strictly in reverse chronological order (newest first).
+ */
+export function sortSlotsNewestFirst<
+  T extends { slotId: string; updatedAt?: string; savedAtIso?: string }
+>(slots: ReadonlyArray<T>): T[] {
+  return [...slots].sort((a, b) => {
+    const ta = a.updatedAt || a.savedAtIso || "";
+    const tb = b.updatedAt || b.savedAtIso || "";
+    if (ta !== tb) {
+      return ta > tb ? -1 : 1;
+    }
+    return a.slotId.localeCompare(b.slotId);
+  });
+}
+
+export function shouldTriggerTimeAutosave(
+  prev: Pick<WorldState, "year" | "month" | "day" | "totalDays">,
+  next: Pick<WorldState, "year" | "month" | "day" | "totalDays">,
+  frequency: AutosaveFrequency
+): AutosaveReasonKey | null {
+  if (frequency === "off") return null;
+  if (
+    prev.year === next.year &&
+    prev.month === next.month &&
+    prev.day === next.day &&
+    prev.totalDays === next.totalDays
+  ) {
+    return null;
+  }
+  if (frequency === "daily") {
+    return next.month !== prev.month || next.year !== prev.year ? "month_start" : "daily_tick";
+  }
+  if (frequency === "monthly") {
+    return next.month !== prev.month || next.year !== prev.year ? "month_start" : null;
+  }
+  if (frequency === "quarterly") {
+    const prevQ = Math.floor((prev.month - 1) / 3);
+    const nextQ = Math.floor((next.month - 1) / 3);
+    return next.year !== prev.year || nextQ !== prevQ ? "quarter_start" : null;
+  }
+  return null;
+}
+
+export function validateSaveImportJson(
+  rawJson: string,
+  availablePacks: ReadonlyArray<Pick<PackSourceInfo, "id" | "version">>
+): { saveData: SaveData; versionMismatch: boolean } {
+  const saveData = deserializeSave(rawJson);
+  const compat = validateSaveCompatibility(saveData, availablePacks);
+  return { saveData, versionMismatch: compat.versionMismatch };
 }
 
 export function validateSaveCompatibility(

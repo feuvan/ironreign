@@ -12,6 +12,7 @@
     "newCampaignSub": "新規開始・主人公選択 →",
     "continueSave": "続きから",
     "continueSaveSub": "セーブ読込・巻物管理",
+    "continueSavePreview": "{{name}}・{{date}}",
     "customWorkshop": "武将作成",
     "customWorkshopSub": "オリジナル豪傑・丹青工房",
     "modsArchive": "シナリオ・MOD",

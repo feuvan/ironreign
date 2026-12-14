@@ -45,7 +45,9 @@
     "biography": "Biography",
     "endgame": "Claim Legacy",
     "saveLoad": "Archives",
-    "saveLoadTitle": "Save / Load Scrolls (S)"
+    "saveLoadTitle": "Save / Load Scrolls (S)",
+    "quickSave": "Quick Save",
+    "quickSaveTitle": "Quick Save (F5) · Quick Load (F9)"
   },
   "travel": {
     "statusMarching": "Marching toward {{dest}} ({{mode}})",
@@ -144,6 +146,7 @@
     "councilMarketDesc": "Council & Governance / Trade Market",
     "recordsDesc": "Gazette / Roster / Memory Graph",
     "cameraDesc": "Center on Hero / Zoom / Fit Map",
+    "quickSaveDesc": "Quick Save / Quick Load",
     "duelDesc": "7×5 Duel stances & card hotkeys",
     "tip": "Tip: Pick a top arbitrage route with one click in Market; on the 14×10 battlefield, click enemies in range directly to attack.",
     "viewChangelog": "View Version Changelog",

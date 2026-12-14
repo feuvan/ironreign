@@ -17,7 +17,7 @@ import {
   PORTRAIT_GENDER,
   resolvePortraitArtKey,
 } from "../../ink/artAssets";
-import { platformBridge, type PackSourceInfo } from "../../platform/bridge";
+import { platformBridge, type PackSourceInfo, type SaveSlotMeta } from "../../platform/bridge";
 import { validateCustomCharacterInput } from "../../sim/interpreter/schema";
 import type {
   Character,
@@ -46,6 +46,7 @@ export interface TitleWorkshopProps {
   onOpenSaveLoad: () => void;
   onOpenChangelog: () => void;
   onOpenCredits: () => void;
+  saveListVersion?: number;
   onStartCampaign: (opts: {
     scenarioId: string;
     seed: number;
@@ -316,6 +317,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   onOpenSaveLoad,
   onOpenChangelog,
   onOpenCredits,
+  saveListVersion = 0,
   onStartCampaign,
 }) => {
   const { t, i18n } = useTranslation(["title", "common"]);
@@ -332,7 +334,25 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const [regionFilter, setRegionFilter] = useState<string>("all");
   const [coreOnly, setCoreOnly] = useState<boolean>(false);
   const [modStatus, setModStatus] = useState<string | null>(null);
+  const [latestSaveMeta, setLatestSaveMeta] = useState<SaveSlotMeta | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void platformBridge
+      .listSlots()
+      .then((list) => {
+        if (!cancelled) {
+          setLatestSaveMeta(list[0] ?? null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLatestSaveMeta(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [saveListVersion]);
 
   // Custom character workshop form state
   const [customSurname, setCustomSurname] = useState<string>(() =>
@@ -772,7 +792,18 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     data-testid="title-open-saveload-btn"
                   >
                     <span>{t("title:landing.continueSave")}</span>
-                    <span className="ir-menu-sub">{t("title:landing.continueSaveSub")}</span>
+                    <span className="ir-menu-sub" data-testid="title-continue-preview">
+                      {latestSaveMeta
+                        ? t("title:landing.continueSavePreview", {
+                            name: latestSaveMeta.protagonistName ?? t("common:character.unnamedHero"),
+                            date: t("common:date.ymd", {
+                              year: latestSaveMeta.year ?? "?",
+                              month: latestSaveMeta.month ?? "?",
+                              day: latestSaveMeta.day ?? "?",
+                            }),
+                          })
+                        : t("title:landing.continueSaveSub")}
+                    </span>
                   </button>
 
                   <button

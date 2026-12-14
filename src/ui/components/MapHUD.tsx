@@ -43,6 +43,7 @@ export interface MapHUDProps {
   onOpenMemoryGraph: (charId?: string) => void;
   onOpenEndgameScroll: () => void;
   onOpenSaveLoad: () => void;
+  onQuickSave?: () => void;
   showRosterModal: boolean;
   onSetShowRosterModal: (open: boolean) => void;
   onCloseLocationInspector: () => void;
@@ -75,6 +76,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onOpenMemoryGraph,
   onOpenEndgameScroll,
   onOpenSaveLoad,
+  onQuickSave,
   showRosterModal,
   onSetShowRosterModal,
   onCloseLocationInspector,
@@ -513,6 +515,20 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onClick={onOpenEndgameScroll}
             testId="open-endgame-btn"
           />
+        )}
+
+        {onQuickSave && (
+          <button
+            type="button"
+            className="ir-plaque-btn"
+            onClick={() => {
+              onQuickSave();
+            }}
+            data-testid="quick-save-btn"
+            title={t("map:dock.quickSaveTitle")}
+          >
+            {t("map:dock.quickSave")}
+          </button>
         )}
 
         <button
@@ -981,6 +997,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             <span className="ir-kbd">C / T</span><span>{t("map:help.councilMarketDesc")}</span>
             <span className="ir-kbd">G / R / M</span><span>{t("map:help.recordsDesc")}</span>
             <span className="ir-kbd">H / + / - / 0</span><span>{t("map:help.cameraDesc")}</span>
+            <span className="ir-kbd">F5 / F9</span><span>{t("map:help.quickSaveDesc")}</span>
             <span className="ir-kbd">Q W E / 1-6</span><span>{t("map:help.duelDesc")}</span>
           </div>
           <div

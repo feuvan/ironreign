@@ -12,6 +12,7 @@
     "newCampaignSub": "New Campaign · Pick Hero →",
     "continueSave": "Continue Chronicle",
     "continueSaveSub": "Load Archive · Manage Saves",
+    "continueSavePreview": "{{name}} · {{date}}",
     "customWorkshop": "Forge Hero",
     "customWorkshopSub": "Custom Character · Ink Workshop",
     "modsArchive": "Scenario Scrolls",

@@ -536,16 +536,35 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
 
     // =========================================================================
-    // FLOW 5: Save/Load Persistence & Legacy Inheritance / Endgame Scroll
+    // FLOW 5: Autosave (IndexedDB + 3-slot reverse order), Quick Save (F5/F9),
+    //         Manual 10-slot Save with Chinese Note & Legacy Inheritance
     // =========================================================================
     const savedDateText = await page.locator('[data-testid="hud-date"]').innerText();
+
+    // Quick Save (via dock button) -> verify non-blocking ink toast
+    await page.locator('[data-testid="quick-save-btn"]').click();
+    await expect(page.locator('[data-testid="save-toast"]')).toBeVisible();
+
     await page.locator('[data-testid="open-saveload-btn"]').click();
     await expect(page.locator('[data-testid="save-load-modal"]')).toBeVisible();
+    // Verify all 10 manual slots and top "Continue Latest" banner exist
+    await expect(page.locator('[data-testid="continue-latest-banner"]')).toBeVisible();
+    await expect(page.locator('[data-testid="save-slot-row-slot_10"]')).toBeVisible();
+    // Save with a UTF-8 Chinese note into slot_1
+    await page.locator('[data-testid="custom-save-note-input"]').fill("太湖剑庐留档");
     await page.locator('[data-testid="save-btn-slot_1"]').click();
     await expect(page.locator('[data-testid="saveload-status"]')).toBeVisible();
+    await expect(page.locator('[data-testid="save-slot-row-slot_1"]')).toContainText("太湖剑庐留档");
+    // Verify overwrite guard on non-empty manual slot
+    await page.locator('[data-testid="save-btn-slot_1"]').click();
+    await expect(page.locator('[data-testid="confirm-overwrite-btn-slot_1"]')).toBeVisible();
+    await page.locator('[data-testid="confirm-overwrite-btn-slot_1"]').click();
+    await expect(page.locator('[data-testid="saveload-status"]')).toBeVisible();
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "09b_saveload_modal.png") });
     await page.locator('[data-testid="saveload-close-btn"]').click();
 
-    // Advance 2 days so date changes
+    // Advance 2 days so date changes (and daily autosave rotates in IndexedDB)
     await page.locator('[data-testid="step-day-btn"]').click();
     await dismissAnyBlockingModal(page);
     await page.locator('[data-testid="step-day-btn"]').click();
@@ -554,7 +573,19 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     expect(advancedDateText).not.toBe(savedDateText);
 
     // Prepare a valid checksum-signed save in slot_2 testing InheritanceModal via real SaveLoadModal load path
-    const slot1Raw = await page.evaluate(() => localStorage.getItem("ironreign:save:slot_1"));
+    const slot1Raw = await page.evaluate(async () => {
+      return await new Promise<string | null>((resolve) => {
+        const req = indexedDB.open("ironreign_saves_v1", 1);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction("saves", "readonly");
+          const getReq = tx.objectStore("saves").get("slot_1");
+          getReq.onsuccess = () => resolve(getReq.result?.payload ?? null);
+          getReq.onerror = () => resolve(null);
+        };
+        req.onerror = () => resolve(null);
+      });
+    });
     expect(slot1Raw).toBeTruthy();
     const parsedSlot1 = deserializeSave(slot1Raw!);
     const wsCopy = JSON.parse(JSON.stringify(parsedSlot1.worldState));
@@ -568,15 +599,18 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     prepareLegacyInheritance(wsCopy, deceasedId);
     const inheritanceSaveJson = serializeSave(wsCopy);
 
+    // Also verifies seamless legacy localStorage -> IndexedDB migration for slot_2
     await page.evaluate((payload) => {
       localStorage.setItem("ironreign:save:slot_2", payload);
       localStorage.setItem("ironreign:save_ts:slot_2", new Date().toISOString());
     }, inheritanceSaveJson);
 
-    // Reload page and restore slot_1 from Title -> SaveLoadModal -> verify exact date restored
+    // Reload page -> verify Title "Continue" dynamically previews latest save -> restore slot_1
     await page.reload();
     await expect(page.locator('[data-testid="title-workshop"]')).toBeVisible();
+    await expect(page.locator('[data-testid="title-continue-preview"]')).toContainText("年");
     await page.locator('[data-testid="title-open-saveload-btn"]').click();
+    await expect(page.locator('[data-testid="continue-latest-banner"]')).toBeVisible();
     await page.locator('[data-testid="load-btn-slot_1"]').click();
     await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
     await expect(page.locator('[data-testid="hud-date"]')).toHaveText(savedDateText);

@@ -45,7 +45,9 @@
     "biography": "生平列傳",
     "endgame": "終局定鼎",
     "saveLoad": "檔卷存讀",
-    "saveLoadTitle": "檔卷存讀 (S)"
+    "saveLoadTitle": "檔卷存讀 (S)",
+    "quickSave": "快存",
+    "quickSaveTitle": "快捷存檔 (F5) · 快捷讀檔 (F9)"
   },
   "travel": {
     "statusMarching": "行軍赴途：前往「{{dest}}」（{{mode}}）",
@@ -144,6 +146,7 @@
     "councilMarketDesc": "評定內政 / 商市套利",
     "recordsDesc": "邸報 / 人物名錄 / 恩怨圖譜",
     "cameraDesc": "定位己身 / 縮放 / 全圖復位",
+    "quickSaveDesc": "快捷存檔 / 快捷讀檔",
     "duelDesc": "7×5 單挑快選三勢與手牌出招",
     "tip": "貼士：商市中可一鍵選定「最佳套利商路」；14×10 戰場上直接點擊射程內敵軍即可出擊。",
     "viewChangelog": "查看版本更新日誌",

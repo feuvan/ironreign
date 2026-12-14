@@ -34,7 +34,21 @@ import {
   localizePackBundle,
 } from "../sim/packLoader";
 import { startDebate, type DebateOutcomeResult } from "../sim/rhetoric";
-import { deserializeSave, serializeSave } from "../sim/saveLoad";
+import {
+  deserializeSave,
+  QUICKSAVE_SLOT_ID,
+  restoreWorldFromSave,
+  serializeSave,
+  shouldTriggerTimeAutosave,
+  validateSaveCompatibility,
+} from "../sim/saveLoad";
+import {
+  loadAutosaveSettings,
+  performQuickSave,
+  performRotatingAutosave,
+  saveAutosaveSettings,
+  type AutosaveSettings,
+} from "./autosave";
 import {
   getDaysPerSecond,
   resolveInterception,
@@ -42,6 +56,7 @@ import {
   tickDay,
 } from "../sim/timeEngine";
 import type {
+  AutosaveReasonKey,
   CustomCharacterInput,
   GameSpeed,
   MovementMode,
@@ -72,7 +87,7 @@ function cloneWorld(state: WorldState): WorldState {
 }
 
 export const App: React.FC = () => {
-  const { t, i18n } = useTranslation(["map", "common"]);
+  const { t, i18n } = useTranslation(["map", "common", "city"]);
   const activeLocale = normalizeLocale(i18n.language);
   const [packs, setPacks] = useState<PackSourceInfo[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<string>("dayin-core");
@@ -120,6 +135,98 @@ export const App: React.FC = () => {
   const [showEndgameModal, setShowEndgameModal] = useState<boolean>(false);
   const [memoryGraphCharId, setMemoryGraphCharId] = useState<string | null | undefined>(undefined);
   const [appReady, setAppReady] = useState<boolean>(false);
+  const [autosaveSettings, setAutosaveSettings] = useState<AutosaveSettings>(() =>
+    loadAutosaveSettings()
+  );
+  const [saveListVersion, setSaveListVersion] = useState<number>(0);
+  const [saveToast, setSaveToast] = useState<{
+    id: number;
+    text: string;
+    kind: "auto" | "quick" | "error";
+  } | null>(null);
+  const saveToastTimerRef = useRef<number | null>(null);
+  const autosaveInFlightRef = useRef<boolean>(false);
+  const pendingAutosaveRef = useRef<{
+    state: WorldState;
+    reasonKey: AutosaveReasonKey;
+    showToast: boolean;
+  } | null>(null);
+  const lastAutosaveDedupRef = useRef<string>("");
+  const prevWorldMetaRef = useRef<{
+    year: number;
+    month: number;
+    day: number;
+    totalDays: number;
+    hasBattle: boolean;
+    hasLethalDuel: boolean;
+    hasInheritance: boolean;
+    playerCharId: string;
+    snapshot: WorldState;
+  } | null>(null);
+
+  const flashSaveToast = useCallback((text: string, kind: "auto" | "quick" | "error") => {
+    if (saveToastTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(saveToastTimerRef.current);
+    }
+    setSaveToast({ id: Date.now(), text, kind });
+    if (typeof window !== "undefined") {
+      saveToastTimerRef.current = window.setTimeout(
+        () => setSaveToast(null),
+        kind === "error" ? 3200 : 2100
+      );
+    }
+  }, []);
+
+  const handleUpdateAutosaveSettings = useCallback((next: AutosaveSettings) => {
+    setAutosaveSettings(next);
+    saveAutosaveSettings(next);
+  }, []);
+
+  const flushAutosaveQueue = useCallback(async () => {
+    if (autosaveInFlightRef.current) return;
+    const job = pendingAutosaveRef.current;
+    if (!job) return;
+    pendingAutosaveRef.current = null;
+    autosaveInFlightRef.current = true;
+    try {
+      const res = await performRotatingAutosave(job.state, job.reasonKey);
+      if (res.ok) {
+        setSaveListVersion((v) => v + 1);
+        if (job.showToast) {
+          flashSaveToast(
+            t("city:saveLoad.autoToast", {
+              date: t("common:date.ymd", {
+                year: job.state.year,
+                month: job.state.month,
+                day: job.state.day,
+              }),
+            }),
+            "auto"
+          );
+        }
+      }
+    } finally {
+      autosaveInFlightRef.current = false;
+      if (pendingAutosaveRef.current) {
+        void flushAutosaveQueue();
+      }
+    }
+  }, [flashSaveToast, t]);
+
+  const queueAutosave = useCallback(
+    (snapshot: WorldState, reasonKey: AutosaveReasonKey, showToast = true) => {
+      const dedupKey = `${snapshot.packId}:${snapshot.seed}:${snapshot.totalDays}:${reasonKey}`;
+      if (lastAutosaveDedupRef.current === dedupKey) return;
+      lastAutosaveDedupRef.current = dedupKey;
+      pendingAutosaveRef.current = {
+        state: cloneWorld(snapshot),
+        reasonKey,
+        showToast,
+      };
+      void flushAutosaveQueue();
+    },
+    [flushAutosaveQueue]
+  );
 
   const mapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewportRef = useRef<MapViewport | null>(null);
@@ -378,7 +485,22 @@ export const App: React.FC = () => {
       });
       const player = ws.characters[ws.playerCharId];
       setTravelMode(player?.track === "sect" || player?.track === "outlaw" ? "martial" : "regular");
+      prevWorldMetaRef.current = {
+        year: ws.year,
+        month: ws.month,
+        day: ws.day,
+        totalDays: ws.totalDays,
+        hasBattle: Boolean(ws.pendingBattle),
+        hasLethalDuel: false,
+        hasInheritance: Boolean(ws.pendingInheritance),
+        playerCharId: ws.playerCharId,
+        snapshot: cloneWorld(ws),
+      };
+      lastAutosaveDedupRef.current = "";
       commitWorldState(ws);
+      if (autosaveSettings.onMilestone || autosaveSettings.frequency !== "off") {
+        queueAutosave(ws, "campaign_start", false);
+      }
       setSelectedLocationId(player?.locationId ?? null);
       setActiveCityId(null);
       setSeasonPreview(null);
@@ -418,7 +540,7 @@ export const App: React.FC = () => {
         openingCurtainTimerRef.current = window.setTimeout(() => setOpeningCurtain(null), 3300);
       }
     },
-    [bundle, commitWorldState, t]
+    [autosaveSettings.frequency, autosaveSettings.onMilestone, bundle, commitWorldState, queueAutosave, t]
   );
 
   const localizedBundle = useMemo(
@@ -441,6 +563,19 @@ export const App: React.FC = () => {
       if (bundle && next.packId === bundle.manifest.id) {
         applyPackLocaleToWorldState(next, bundle, activeLocale);
       }
+      prevWorldMetaRef.current = {
+        year: next.year,
+        month: next.month,
+        day: next.day,
+        totalDays: next.totalDays,
+        hasBattle: Boolean(next.pendingBattle),
+        hasLethalDuel: Boolean(
+          next.pendingDuel && !(next.pendingDuel as { isSparring?: boolean }).isSparring
+        ),
+        hasInheritance: Boolean(next.pendingInheritance),
+        playerCharId: next.playerCharId,
+        snapshot: cloneWorld(next),
+      };
       commitWorldState(next);
       const player = next.characters[next.playerCharId];
       setSelectedLocationId(player?.locationId ?? null);
@@ -471,6 +606,103 @@ export const App: React.FC = () => {
     }
     prevEndgameRef.current = hasEndgame;
   }, [worldState?.endgameResult]);
+
+  // Automatic rotating saves (daily/monthly/quarterly + pre-battle/pre-duel/inheritance milestones)
+  useEffect(() => {
+    if (!worldState || screenMode === "title") return;
+    const hasBattle = Boolean(worldState.pendingBattle);
+    const hasLethalDuel = Boolean(
+      worldState.pendingDuel && !(worldState.pendingDuel as { isSparring?: boolean }).isSparring
+    );
+    const hasInheritance = Boolean(worldState.pendingInheritance);
+    const prev = prevWorldMetaRef.current;
+
+    if (prev) {
+      if (autosaveSettings.onMilestone) {
+        if (hasBattle && !prev.hasBattle) {
+          queueAutosave(prev.snapshot, "pre_battle", true);
+        } else if (hasLethalDuel && !prev.hasLethalDuel) {
+          queueAutosave(prev.snapshot, "pre_duel", true);
+        } else if (
+          !hasInheritance &&
+          prev.hasInheritance &&
+          worldState.playerCharId !== prev.playerCharId
+        ) {
+          queueAutosave(worldState, "inheritance", true);
+        }
+      }
+
+      if (
+        !hasBattle &&
+        !hasLethalDuel &&
+        !hasInheritance &&
+        worldState.totalDays > prev.totalDays
+      ) {
+        const timeReason = shouldTriggerTimeAutosave(prev, worldState, autosaveSettings.frequency);
+        if (timeReason) {
+          const isFastRunning = worldState.speed === "2x" || worldState.speed === "4x";
+          const shouldToast = timeReason !== "daily_tick" || !isFastRunning;
+          queueAutosave(worldState, timeReason, shouldToast);
+        }
+      }
+    }
+
+    prevWorldMetaRef.current = {
+      year: worldState.year,
+      month: worldState.month,
+      day: worldState.day,
+      totalDays: worldState.totalDays,
+      hasBattle,
+      hasLethalDuel,
+      hasInheritance,
+      playerCharId: worldState.playerCharId,
+      snapshot: cloneWorld(worldState),
+    };
+  }, [autosaveSettings.frequency, autosaveSettings.onMilestone, queueAutosave, screenMode, worldState]);
+
+  const handleQuickSave = useCallback(async () => {
+    const cur = worldStateRef.current;
+    if (!cur) return;
+    const res = await performQuickSave(cur);
+    if (res.ok) {
+      playCue("seal_stamp");
+      setSaveListVersion((v) => v + 1);
+      flashSaveToast(
+        t("city:saveLoad.quickSaveToast", {
+          date: t("common:date.ymd", { year: cur.year, month: cur.month, day: cur.day }),
+        }),
+        "quick"
+      );
+    } else {
+      playCue("alert");
+      flashSaveToast(t("city:saveLoad.quickSaveFail", { error: res.error ?? "" }), "error");
+    }
+  }, [flashSaveToast, t]);
+
+  const handleQuickLoad = useCallback(async () => {
+    try {
+      const raw = await platformBridge.loadSlot(QUICKSAVE_SLOT_ID);
+      const saveData = deserializeSave(raw);
+      const avail = packs.length > 0 ? packs : await platformBridge.listPacks();
+      validateSaveCompatibility(saveData, avail);
+      const restored = restoreWorldFromSave(saveData, avail);
+      playCue("seal_stamp");
+      handleLoadWorld(restored);
+      flashSaveToast(
+        t("city:saveLoad.quickLoadToast", {
+          date: t("common:date.ymd", {
+            year: restored.year,
+            month: restored.month,
+            day: restored.day,
+          }),
+        }),
+        "quick"
+      );
+    } catch {
+      playCue("alert");
+      flashSaveToast(t("city:saveLoad.quickLoadMissing"), "error");
+    }
+  }, [flashSaveToast, handleLoadWorld, packs, t]);
 
   // Semi-realtime time loop (1x / 2x / 4x)
   useEffect(() => {
@@ -575,6 +807,27 @@ export const App: React.FC = () => {
       }
 
       if (!worldState || screenMode === "title") return;
+
+      // F5 Quick Save / F9 Quick Load across map & city screens (when no mandatory combat/modal active)
+      if (e.key === "F5" || e.key === "F9") {
+        const inCombatOrMandatory = Boolean(
+          worldState.pendingDuel ||
+            worldState.pendingBattle ||
+            worldState.pendingDebate ||
+            worldState.pendingEvent ||
+            worldState.pendingInterception ||
+            worldState.pendingInheritance
+        );
+        if (!inCombatOrMandatory && !showSaveLoad) {
+          e.preventDefault();
+          if (e.key === "F5") {
+            void handleQuickSave();
+          } else {
+            void handleQuickLoad();
+          }
+          return;
+        }
+      }
 
       // Never intercept Escape during mandatory sim modals (duel/battle/debate/event/inheritance/pendingCouncil)
       if (e.key === "Escape") {
@@ -792,6 +1045,8 @@ export const App: React.FC = () => {
     showEndgameModal,
     memoryGraphCharId,
     commitWorldState,
+    handleQuickSave,
+    handleQuickLoad,
   ]);
 
   const hasBlockingMapModal = Boolean(
@@ -1248,6 +1503,7 @@ export const App: React.FC = () => {
           onOpenSaveLoad={() => setShowSaveLoad(true)}
           onOpenChangelog={() => setShowChangelog(true)}
           onOpenCredits={() => setShowCredits(true)}
+          saveListVersion={saveListVersion}
           onStartCampaign={handleStartCampaign}
         />
       ) : screenMode === "city" && activeCityLocation ? (
@@ -1383,6 +1639,7 @@ export const App: React.FC = () => {
             onOpenMemoryGraph={(charId) => setMemoryGraphCharId(charId ?? null)}
             onOpenEndgameScroll={handleOpenEndgameScroll}
             onOpenSaveLoad={() => setShowSaveLoad(true)}
+            onQuickSave={() => void handleQuickSave()}
             showRosterModal={showRosterModal}
             onSetShowRosterModal={setShowRosterModal}
             onCloseLocationInspector={() => setSelectedLocationId(null)}
@@ -1605,9 +1862,27 @@ export const App: React.FC = () => {
         <SaveLoadModal
           state={worldState}
           availablePacks={packs}
+          autosaveSettings={autosaveSettings}
+          onChangeAutosaveSettings={handleUpdateAutosaveSettings}
+          onSaveMutated={() => setSaveListVersion((v) => v + 1)}
           onLoadWorld={handleLoadWorld}
           onClose={() => setShowSaveLoad(false)}
         />
+      )}
+
+      {saveToast && (
+        <div
+          key={saveToast.id}
+          className={`ir-save-toast ir-save-toast--${saveToast.kind}`}
+          role="status"
+          aria-live="polite"
+          data-testid="save-toast"
+        >
+          <span className="ir-save-toast-seal" aria-hidden="true">
+            {saveToast.kind === "error" ? "!" : t("city:saveLoad.toastSeal")}
+          </span>
+          <span>{saveToast.text}</span>
+        </div>
       )}
 
       {showChangelog && (

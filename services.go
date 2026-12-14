@@ -88,26 +88,46 @@ func userDataSubdir(parts ...string) (string, error) {
 	return filepath.Join(elems...), nil
 }
 
+// SaveSnapshotMeta mirrors rich display metadata embedded inside SaveData.meta.
+type SaveSnapshotMeta struct {
+	Kind           string `json:"kind,omitempty"`
+	Note           string `json:"note,omitempty"`
+	ReasonKey      string `json:"reasonKey,omitempty"`
+	Track          string `json:"track,omitempty"`
+	LocationID     string `json:"locationId,omitempty"`
+	LocationName   string `json:"locationName,omitempty"`
+	OrgName        string `json:"orgName,omitempty"`
+	Wealth         *int   `json:"wealth,omitempty"`
+	Age            *int   `json:"age,omitempty"`
+	TotalDays      *int   `json:"totalDays,omitempty"`
+	PlayerCharID   string `json:"playerCharId,omitempty"`
+	Gender         string `json:"gender,omitempty"`
+	PortraitPreset string `json:"portraitPreset,omitempty"`
+	OutfitStyle    string `json:"outfitStyle,omitempty"`
+}
+
 // SaveSlotMeta summarizes a persisted save file for SaveLoadModal.
 type SaveSlotMeta struct {
-	SlotID          string `json:"slotId"`
-	UpdatedAt       string `json:"updatedAt"`
-	SizeBytes       int64  `json:"sizeBytes"`
-	PackID          string `json:"packId,omitempty"`
-	ScenarioID      string `json:"scenarioId,omitempty"`
-	ProtagonistName string `json:"protagonistName,omitempty"`
-	Year            int    `json:"year,omitempty"`
-	Month           int    `json:"month,omitempty"`
-	Day             int    `json:"day,omitempty"`
+	SlotID          string            `json:"slotId"`
+	UpdatedAt       string            `json:"updatedAt"`
+	SizeBytes       int64             `json:"sizeBytes"`
+	PackID          string            `json:"packId,omitempty"`
+	ScenarioID      string            `json:"scenarioId,omitempty"`
+	ProtagonistName string            `json:"protagonistName,omitempty"`
+	Year            int               `json:"year,omitempty"`
+	Month           int               `json:"month,omitempty"`
+	Day             int               `json:"day,omitempty"`
+	Meta            *SaveSnapshotMeta `json:"meta,omitempty"`
 }
 
 type saveHeaderProbe struct {
-	PackID     string `json:"packId"`
-	ScenarioID string `json:"scenarioId"`
-	PlayerName string `json:"playerName"`
-	Year       int    `json:"year"`
-	Month      int    `json:"month"`
-	Day        int    `json:"day"`
+	PackID     string            `json:"packId"`
+	ScenarioID string            `json:"scenarioId"`
+	PlayerName string            `json:"playerName"`
+	Year       int               `json:"year"`
+	Month      int               `json:"month"`
+	Day        int               `json:"day"`
+	Meta       *SaveSnapshotMeta `json:"meta,omitempty"`
 	WorldState struct {
 		Year          int    `json:"year"`
 		Month         int    `json:"month"`
@@ -194,6 +214,9 @@ func (s *SaveService) ListSlots() ([]SaveSlotMeta, error) {
 					if c, ok := probe.WorldState.Characters[probe.WorldState.ProtagonistID]; ok {
 						meta.ProtagonistName = strings.TrimSpace(c.Name)
 					}
+				}
+				if probe.Meta != nil {
+					meta.Meta = probe.Meta
 				}
 			}
 		}

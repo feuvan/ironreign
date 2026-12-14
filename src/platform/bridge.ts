@@ -1,15 +1,20 @@
 import { isMyGo } from "mygo-runtime";
 import { APP_VERSION } from "../version";
+import type { SaveSnapshotMeta, TrackId } from "../sim/types";
 import {
   AppService,
   PackService,
   SaveService,
   type AppEnv,
   type PackSourceInfo,
-  type SaveSlotMeta,
+  type SaveSlotMeta as MyGoSaveSlotMeta,
 } from "../mygo";
 
-export type { AppEnv, PackSourceInfo, SaveSlotMeta };
+export interface SaveSlotMeta extends MyGoSaveSlotMeta {
+  meta?: SaveSnapshotMeta;
+}
+
+export type { AppEnv, PackSourceInfo };
 
 const VALID_ID = /^[a-zA-Z0-9_-]{1,48}$/;
 
@@ -17,6 +22,135 @@ const SAVE_PREFIX = "ironreign:save:";
 const SAVE_TS_PREFIX = "ironreign:save_ts:";
 const CUSTOM_CHARS_PREFIX = "ironreign:custom_chars:";
 const BROWSER_MOD_PREFIX = "ironreign:mod:";
+
+const IDB_NAME = "ironreign_saves_v1";
+const IDB_STORE = "saves";
+
+interface IdbSaveRecord {
+  slotId: string;
+  payload: string;
+  updatedAt: string;
+}
+
+let idbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openSavesDb(): Promise<IDBDatabase | null> {
+  if (typeof globalThis === "undefined" || !("indexedDB" in globalThis) || !globalThis.indexedDB) {
+    return Promise.resolve(null);
+  }
+  if (idbPromise) return idbPromise;
+  idbPromise = new Promise<IDBDatabase | null>((resolve) => {
+    try {
+      const req = globalThis.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: "slotId" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => {
+        idbPromise = null;
+        resolve(null);
+      };
+    } catch {
+      idbPromise = null;
+      resolve(null);
+    }
+  });
+  return idbPromise;
+}
+
+async function idbGetAll(): Promise<IdbSaveRecord[] | null> {
+  const db = await openSavesDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).getAll();
+      req.onsuccess = () => resolve((req.result as IdbSaveRecord[]) ?? []);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGet(slotId: string): Promise<IdbSaveRecord | null> {
+  const db = await openSavesDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(slotId);
+      req.onsuccess = () => resolve((req.result as IdbSaveRecord | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbPut(record: IdbSaveRecord): Promise<boolean> {
+  const db = await openSavesDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(record);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function idbDelete(slotId: string): Promise<boolean> {
+  const db = await openSavesDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(slotId);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+/**
+ * Migrates any legacy localStorage saves (`ironreign:save:*`) into IndexedDB
+ * so existing player saves (or external injections) are preserved seamlessly.
+ */
+async function syncLegacyLocalStorageToIdb(): Promise<void> {
+  const storage = getStorage();
+  const legacyKeys = storage.keys().filter((k) => k.startsWith(SAVE_PREFIX));
+  if (legacyKeys.length === 0) return;
+  const db = await openSavesDb();
+  if (!db) return;
+
+  for (const key of legacyKeys) {
+    const slotId = key.slice(SAVE_PREFIX.length);
+    if (!VALID_ID.test(slotId)) continue;
+    const raw = storage.getItem(key);
+    if (!raw) continue;
+    const updatedAt = storage.getItem(`${SAVE_TS_PREFIX}${slotId}`) ?? new Date().toISOString();
+    const existing = await idbGet(slotId);
+    if (!existing || updatedAt >= existing.updatedAt) {
+      const ok = await idbPut({ slotId, payload: raw, updatedAt });
+      if (ok) {
+        storage.removeItem(key);
+        storage.removeItem(`${SAVE_TS_PREFIX}${slotId}`);
+      }
+    } else {
+      storage.removeItem(key);
+      storage.removeItem(`${SAVE_TS_PREFIX}${slotId}`);
+    }
+  }
+}
 
 const memoryStorage = new Map<string, string>();
 
@@ -141,13 +275,30 @@ function extractSaveMeta(slotId: string, raw: string, updatedAt: string): SaveSl
       year?: number;
       month?: number;
       day?: number;
+      meta?: SaveSnapshotMeta;
       worldState?: {
         year?: number;
         month?: number;
         day?: number;
+        totalDays?: number;
         playerCharId?: string;
         protagonistId?: string;
-        characters?: Record<string, { name?: string }>;
+        locations?: Record<string, { name?: string }>;
+        organizations?: Record<string, { name?: string }>;
+        characters?: Record<
+          string,
+          {
+            id?: string;
+            name?: string;
+            track?: TrackId;
+            locationId?: string;
+            orgId?: string;
+            wealth?: number;
+            age?: number;
+            gender?: "male" | "female";
+            portraitGene?: { portraitPreset?: string; outfitStyle?: string };
+          }
+        >;
       };
     };
     if (typeof parsed.packId === "string") meta.packId = parsed.packId;
@@ -167,13 +318,44 @@ function extractSaveMeta(slotId: string, raw: string, updatedAt: string): SaveSl
     } else if (typeof parsed.day === "number") {
       meta.day = parsed.day;
     }
+    const heroId = parsed.worldState?.playerCharId || parsed.worldState?.protagonistId;
+    const hero = heroId ? parsed.worldState?.characters?.[heroId] : undefined;
     const topName = typeof parsed.playerName === "string" ? parsed.playerName.trim() : "";
     if (topName) {
       meta.protagonistName = topName;
+    } else if (hero?.name?.trim()) {
+      meta.protagonistName = hero.name.trim();
+    }
+
+    if (parsed.meta && typeof parsed.meta === "object") {
+      meta.meta = { ...parsed.meta };
     } else {
-      const heroId = parsed.worldState?.playerCharId || parsed.worldState?.protagonistId;
-      const heroName = heroId ? parsed.worldState?.characters?.[heroId]?.name?.trim() : undefined;
-      if (heroName) meta.protagonistName = heroName;
+      const inferredKind =
+        slotId.startsWith("autosave_")
+          ? "auto"
+          : slotId === "quicksave"
+          ? "quick"
+          : "manual";
+      const locName = hero?.locationId
+        ? parsed.worldState?.locations?.[hero.locationId]?.name
+        : undefined;
+      const orgName = hero?.orgId
+        ? parsed.worldState?.organizations?.[hero.orgId]?.name
+        : undefined;
+      meta.meta = {
+        kind: inferredKind,
+        track: hero?.track,
+        locationId: hero?.locationId,
+        locationName: locName,
+        orgName,
+        wealth: hero?.wealth,
+        age: hero?.age,
+        totalDays: parsed.worldState?.totalDays,
+        playerCharId: hero?.id ?? heroId,
+        gender: hero?.gender,
+        portraitPreset: hero?.portraitGene?.portraitPreset,
+        outfitStyle: hero?.portraitGene?.outfitStyle,
+      };
     }
   } catch {
     // Allow raw non-standard payloads without failing metadata extraction.
@@ -209,25 +391,30 @@ export const platformBridge = {
 
   async listSlots(): Promise<SaveSlotMeta[]> {
     if (isMyGo()) {
-      return SaveService.listSlots();
+      return (await SaveService.listSlots()) as SaveSlotMeta[];
     }
-    const storage = getStorage();
+    await syncLegacyLocalStorageToIdb();
+    const idbRecords = await idbGetAll();
     const out: SaveSlotMeta[] = [];
-    for (const key of storage.keys()) {
-      if (!key.startsWith(SAVE_PREFIX)) {
-        continue;
+
+    if (idbRecords !== null) {
+      for (const rec of idbRecords) {
+        if (!VALID_ID.test(rec.slotId)) continue;
+        out.push(extractSaveMeta(rec.slotId, rec.payload, rec.updatedAt));
       }
-      const slotId = key.slice(SAVE_PREFIX.length);
-      if (!VALID_ID.test(slotId)) {
-        continue;
+    } else {
+      const storage = getStorage();
+      for (const key of storage.keys()) {
+        if (!key.startsWith(SAVE_PREFIX)) continue;
+        const slotId = key.slice(SAVE_PREFIX.length);
+        if (!VALID_ID.test(slotId)) continue;
+        const raw = storage.getItem(key);
+        if (raw === null) continue;
+        const updatedAt = storage.getItem(`${SAVE_TS_PREFIX}${slotId}`) ?? new Date(0).toISOString();
+        out.push(extractSaveMeta(slotId, raw, updatedAt));
       }
-      const raw = storage.getItem(key);
-      if (raw === null) {
-        continue;
-      }
-      const updatedAt = storage.getItem(`${SAVE_TS_PREFIX}${slotId}`) ?? new Date(0).toISOString();
-      out.push(extractSaveMeta(slotId, raw, updatedAt));
     }
+
     out.sort((a, b) => {
       if (a.updatedAt !== b.updatedAt) {
         return a.updatedAt > b.updatedAt ? -1 : 1;
@@ -246,15 +433,28 @@ export const platformBridge = {
       await SaveService.saveSlot(slotId, payload);
       return;
     }
+    const updatedAt = new Date().toISOString();
+    const savedInIdb = await idbPut({ slotId, payload, updatedAt });
     const storage = getStorage();
+    if (savedInIdb) {
+      // Remove any stale legacy copy to keep localStorage free
+      storage.removeItem(`${SAVE_PREFIX}${slotId}`);
+      storage.removeItem(`${SAVE_TS_PREFIX}${slotId}`);
+      return;
+    }
     storage.setItem(`${SAVE_PREFIX}${slotId}`, payload);
-    storage.setItem(`${SAVE_TS_PREFIX}${slotId}`, new Date().toISOString());
+    storage.setItem(`${SAVE_TS_PREFIX}${slotId}`, updatedAt);
   },
 
   async loadSlot(slotId: string): Promise<string> {
     assertValidId("slotId", slotId);
     if (isMyGo()) {
       return SaveService.loadSlot(slotId);
+    }
+    await syncLegacyLocalStorageToIdb();
+    const idbRec = await idbGet(slotId);
+    if (idbRec !== null) {
+      return idbRec.payload;
     }
     const raw = getStorage().getItem(`${SAVE_PREFIX}${slotId}`);
     if (raw === null) {
@@ -269,9 +469,29 @@ export const platformBridge = {
       await SaveService.deleteSlot(slotId);
       return;
     }
+    await idbDelete(slotId);
     const storage = getStorage();
     storage.removeItem(`${SAVE_PREFIX}${slotId}`);
     storage.removeItem(`${SAVE_TS_PREFIX}${slotId}`);
+  },
+
+  async exportSaveFile(defaultName: string, content: string): Promise<string> {
+    if (isMyGo()) {
+      return SaveService.exportChronicle(defaultName, content);
+    }
+    const safeName = defaultName.trim().split(/[/\\]/).pop() || "ironreign-save.json";
+    if (typeof document !== "undefined") {
+      const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = safeName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    }
+    return safeName;
   },
 
   async exportChronicle(defaultName: string, content: string): Promise<string> {
