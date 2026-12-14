@@ -54,6 +54,103 @@ export interface TitleWorkshopProps {
   }) => void;
 }
 
+const TONE_SWATCHES = ["#ebe2cc", "#dfc89f", "#b6beb8", "#d7a47b"] as const;
+
+function getStatValueColor(val: number): string {
+  if (val >= 90) return "#ff8d70";
+  if (val >= 80) return "#f4cf7a";
+  if (val >= 70) return "#8bd4b8";
+  return "#e6dcc8";
+}
+
+const StatRadarPentagon: React.FC<{
+  stats: CharacterStats;
+  labels: [string, string, string, string, string];
+}> = ({ stats, labels }) => {
+  const cx = 71;
+  const cy = 73;
+  const maxR = 48;
+  const values = [stats.martial, stats.command, stats.intellect, stats.politics, stats.charm];
+  const pointAt = (idx: number, ratio: number) => {
+    const angle = -Math.PI / 2 + (idx * Math.PI * 2) / 5;
+    return [cx + Math.cos(angle) * maxR * ratio, cy + Math.sin(angle) * maxR * ratio] as const;
+  };
+  const ringPoints = (ratio: number) =>
+    [0, 1, 2, 3, 4]
+      .map((i) => {
+        const [x, y] = pointAt(i, ratio);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+  const dataPoints = values
+    .map((v, i) => {
+      const [x, y] = pointAt(i, Math.max(0.15, Math.min(1, v / 100)));
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <svg
+      width={142}
+      height={142}
+      viewBox="0 0 142 142"
+      aria-hidden="true"
+      style={{ display: "block", overflow: "visible" }}
+    >
+      {[0.25, 0.5, 0.75, 1].map((r) => (
+        <polygon
+          key={r}
+          points={ringPoints(r)}
+          fill={r === 1 ? "rgba(18, 14, 11, 0.58)" : "none"}
+          stroke={r === 1 ? "rgba(214, 178, 104, 0.45)" : "rgba(214, 178, 104, 0.2)"}
+          strokeWidth={r === 1 ? 1.1 : 0.75}
+        />
+      ))}
+      {[0, 1, 2, 3, 4].map((i) => {
+        const [x, y] = pointAt(i, 1);
+        return (
+          <line
+            key={i}
+            x1={cx}
+            y1={cy}
+            x2={x}
+            y2={y}
+            stroke="rgba(214, 178, 104, 0.22)"
+            strokeWidth={0.75}
+          />
+        );
+      })}
+      <polygon
+        points={dataPoints}
+        fill="rgba(196, 68, 48, 0.34)"
+        stroke="#f2cf84"
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+      {values.map((v, i) => {
+        const [x, y] = pointAt(i, Math.max(0.15, Math.min(1, v / 100)));
+        const [lx, ly] = pointAt(i, 1.24);
+        return (
+          <g key={i}>
+            <circle cx={x} cy={y} r={2.6} fill="#ff9e78" stroke="#fbf3e3" strokeWidth={0.8} />
+            <text
+              x={lx}
+              y={ly + 3.5}
+              textAnchor="middle"
+              fill="#e7d6b4"
+              fontSize="10.5"
+              fontWeight="700"
+              fontFamily="var(--font-serif)"
+            >
+              {labels[i]}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
 const TRACK_COLORS: Record<TrackId, string> = {
   sect: "#8cc4df",
   court: "#f08575",
@@ -282,6 +379,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     portraitPreset: undefined,
   });
   const [customTraits, setCustomTraits] = useState<string[]>([]);
+  const [workshopVisualTab, setWorkshopVisualTab] = useState<"portrait" | "appearance">("portrait");
   const [workshopMsg, setWorkshopMsg] = useState<string | null>(null);
 
   // Escape closes mods modal or returns from setup to landing
@@ -1228,19 +1326,73 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   </div>
                 </>
               ) : (
-                /* Custom Character Workshop */
-                <div className="ir-workshop-layout">
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                    <PortraitCanvas character={previewChar} width={180} height={216} />
-                    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
-                      <div>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                          <span>{t("title:workshop.portraitPresetLabel")}</span>
-                          {customGene.portraitPreset && (
+                /* Custom Character Workshop (Koei Officer Creator Layout) */
+                <div className="ir-workshop-layout" data-testid="koei-workshop-layout">
+                  {/* Left Stage: Framed Portrait Showcase + Live Officer Nameplate + Appearance Tabs */}
+                  <div className="ir-koei-stage">
+                    <div className="ir-koei-portrait-showcase">
+                      <PortraitCanvas character={previewChar} width={196} height={240} />
+                      <div className="ir-koei-nameplate">
+                        <div className="ir-koei-nameplate-main">
+                          <span>{previewChar.name}</span>
+                          {previewChar.courtesyName ? (
+                            <span className="ir-koei-nameplate-courtesy">
+                              {t("common:character.courtesyPrefix", { name: previewChar.courtesyName })}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="ir-koei-nameplate-meta">
+                          <span style={{ color: TRACK_COLORS[customTrack], fontWeight: 700 }}>
+                            {t(`common:tracks.${customTrack}`)}
+                          </span>
+                          <span>·</span>
+                          <span>{t("common:character.ageYears", { age: customAge })}</span>
+                          <span>·</span>
+                          <span style={{ color: "#f2cf84" }}>
+                            {bundle?.geography.locations.find((l) => l.id === effectiveWorkshopLoc)?.name ??
+                              effectiveWorkshopLoc}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="ir-koei-subtabs" role="tablist">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={workshopVisualTab === "portrait"}
+                        className={`ir-koei-subtab ${workshopVisualTab === "portrait" ? "active" : ""}`}
+                        onClick={() => {
+                          playCue("wood_clack");
+                          setWorkshopVisualTab("portrait");
+                        }}
+                        data-testid="workshop-subtab-portrait"
+                      >
+                        {t("title:workshop.portraitTab")}
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={workshopVisualTab === "appearance"}
+                        className={`ir-koei-subtab ${workshopVisualTab === "appearance" ? "active" : ""}`}
+                        onClick={() => {
+                          playCue("wood_clack");
+                          setWorkshopVisualTab("appearance");
+                        }}
+                        data-testid="workshop-subtab-appearance"
+                      >
+                        {t("title:workshop.appearanceTab")}
+                      </button>
+                    </div>
+
+                    {workshopVisualTab === "portrait" ? (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+                        {customGene.portraitPreset && (
+                          <div style={{ display: "flex", justifyContent: "flex-end" }}>
                             <button
                               type="button"
                               className="ir-whisper-btn"
-                              style={{ padding: "1px 6px", fontSize: 10.5 }}
+                              style={{ padding: "2px 8px", fontSize: 11 }}
                               onClick={() => {
                                 playCue("wood_clack");
                                 setCustomGene({ ...customGene, portraitPreset: undefined });
@@ -1248,13 +1400,13 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                             >
                               {t("title:workshop.portraitAutoBtn")}
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                         <div
                           style={{
                             display: "grid",
                             gridTemplateColumns: "repeat(4, 1fr)",
-                            gap: 4,
+                            gap: 5,
                           }}
                           data-testid="workshop-portrait-gallery"
                         >
@@ -1288,7 +1440,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                     : sameGender
                                     ? "1px solid rgba(214, 178, 104, 0.34)"
                                     : "1px solid rgba(214, 178, 104, 0.16)",
-                                  borderRadius: 3,
+                                  borderRadius: 4,
                                   overflow: "hidden",
                                   cursor: "pointer",
                                   aspectRatio: "1 / 1",
@@ -1317,262 +1469,457 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           })}
                         </div>
                       </div>
-                      <label>
-                        {t("title:workshop.toneLabel")}
-                        <InkSelect
-                          variant="obsidian"
-                          compact
-                          style={{ width: "100%", marginTop: 2 }}
-                          value={String(customGene.skinTone ?? 0)}
-                          onChange={(val) => setCustomGene({ ...customGene, skinTone: Number(val) })}
-                          testId="workshop-tone-select"
-                          options={[
-                            { value: "0", label: t("title:workshop.tones.0") },
-                            { value: "1", label: t("title:workshop.tones.1") },
-                            { value: "2", label: t("title:workshop.tones.2") },
-                            { value: "3", label: t("title:workshop.tones.3") },
-                          ]}
-                        />
-                      </label>
-                      <label>
-                        {t("title:workshop.accessoryLabel")}
-                        <InkSelect
-                          variant="obsidian"
-                          compact
-                          style={{ width: "100%", marginTop: 2 }}
-                          value={
-                            isAccessoryAllowedForGender(customGene.accessory, customGender)
-                              ? customGene.accessory ?? ""
-                              : ""
-                          }
-                          onChange={(val) =>
-                            setCustomGene({ ...customGene, accessory: val || undefined })
-                          }
-                          testId="workshop-accessory-select"
-                          options={ACCESSORY_KEYS.filter((a) =>
-                            isAccessoryAllowedForGender(a.value, customGender)
-                          ).map((a) => ({
-                            value: a.value,
-                            label: t(`title:workshop.accessories.${a.key}`),
-                          }))}
-                        />
-                      </label>
-                      <label>
-                        {t("title:workshop.outfitLabel")}
-                        <InkSelect
-                          variant="obsidian"
-                          compact
-                          style={{ width: "100%", marginTop: 2 }}
-                          value={customGene.outfitStyle}
-                          onChange={(val) =>
-                            setCustomGene({ ...customGene, outfitStyle: val, portraitPreset: undefined })
-                          }
-                          options={OUTFIT_VALUES.map((val) => ({
-                            value: val,
-                            label: t(`title:workshop.outfits.${val}`),
-                          }))}
-                        />
-                      </label>
-                    </div>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12 }}>
+                        <div className="ir-koei-field">
+                          <span>{t("title:workshop.toneLabel")}</span>
+                          <div className="ir-koei-chip-grid" data-testid="workshop-tone-select">
+                            {[0, 1, 2, 3].map((toneIdx) => {
+                              const active = (customGene.skinTone ?? 0) === toneIdx;
+                              return (
+                                <button
+                                  key={toneIdx}
+                                  type="button"
+                                  className={`ir-koei-chip ${active ? "active" : ""}`}
+                                  onClick={() => {
+                                    playCue("wood_clack");
+                                    setCustomGene({ ...customGene, skinTone: toneIdx });
+                                  }}
+                                  data-testid={`workshop-tone-select-option-${toneIdx}`}
+                                >
+                                  <span
+                                    className="ir-koei-tone-swatch"
+                                    style={{ background: TONE_SWATCHES[toneIdx] }}
+                                    aria-hidden="true"
+                                  />
+                                  <span>{t(`title:workshop.tones.${toneIdx}`)}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="ir-koei-field">
+                          <span>{t("title:workshop.accessoryLabel")}</span>
+                          <div className="ir-koei-chip-grid" data-testid="workshop-accessory-select">
+                            {ACCESSORY_KEYS.filter((a) =>
+                              isAccessoryAllowedForGender(a.value, customGender)
+                            ).map((a) => {
+                              const currentAcc = isAccessoryAllowedForGender(
+                                customGene.accessory,
+                                customGender
+                              )
+                                ? customGene.accessory ?? ""
+                                : "";
+                              const active = currentAcc === a.value;
+                              return (
+                                <button
+                                  key={a.key}
+                                  type="button"
+                                  className={`ir-koei-chip ${active ? "active" : ""}`}
+                                  onClick={() => {
+                                    playCue("wood_clack");
+                                    setCustomGene({ ...customGene, accessory: a.value || undefined });
+                                  }}
+                                  data-testid={`workshop-accessory-select-option-${a.value || "none"}`}
+                                >
+                                  {t(`title:workshop.accessories.${a.key}`)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="ir-koei-field">
+                          <span>{t("title:workshop.outfitLabel")}</span>
+                          <div className="ir-koei-chip-grid">
+                            {OUTFIT_VALUES.map((val) => {
+                              const active = customGene.outfitStyle === val;
+                              return (
+                                <button
+                                  key={val}
+                                  type="button"
+                                  className={`ir-koei-chip ${active ? "active" : ""}`}
+                                  onClick={() => {
+                                    playCue("wood_clack");
+                                    setCustomGene({
+                                      ...customGene,
+                                      outfitStyle: val,
+                                      portraitPreset: undefined,
+                                    });
+                                  }}
+                                >
+                                  {t(`title:workshop.outfits.${val}`)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(124px, 1fr))", gap: 8 }}>
-                      <label style={{ fontSize: 12 }}>
-                        {t("title:workshop.surnameLabel")}
-                        <input
-                          className="ir-input"
-                          style={{ width: "100%" }}
-                          maxLength={12}
-                          placeholder={t("title:workshop.surnamePlaceholder")}
-                          value={customSurname}
-                          onChange={(e) => setCustomSurname(e.target.value)}
-                          data-testid="custom-surname-input"
-                        />
-                      </label>
-                      <label style={{ fontSize: 12 }}>
-                        {t("title:workshop.givenNameLabel")}
-                        <input
-                          className="ir-input"
-                          style={{ width: "100%" }}
-                          maxLength={12}
-                          placeholder={t("title:workshop.givenNamePlaceholder")}
-                          value={customGivenName}
-                          onChange={(e) => setCustomGivenName(e.target.value)}
-                          data-testid="custom-given-name-input"
-                        />
-                      </label>
-                      <label style={{ fontSize: 12 }}>
-                        {t("title:workshop.courtesyLabel")}
-                        <input
-                          className="ir-input"
-                          style={{ width: "100%" }}
-                          value={customCourtesy}
-                          onChange={(e) => setCustomCourtesy(e.target.value)}
-                        />
-                      </label>
-                      <label style={{ fontSize: 12 }}>
-                        {t("title:workshop.genderLabel")}
-                        <InkSelect
-                          variant="obsidian"
-                          compact
-                          style={{ width: "100%", marginTop: 2 }}
-                          value={customGender}
-                          onChange={(val) => {
-                            const nextGender = val as "male" | "female";
-                            setCustomGender(nextGender);
-                            const presetInvalid =
-                              Boolean(customGene.portraitPreset) &&
-                              PORTRAIT_GENDER[
-                                customGene.portraitPreset as keyof typeof PORTRAIT_GENDER
-                              ] !== nextGender;
-                            const accessoryInvalid = !isAccessoryAllowedForGender(
-                              customGene.accessory,
-                              nextGender
+                  {/* Right Officer Dossier: 3 Structured Koei Sections */}
+                  <div className="ir-koei-dossier">
+                    {/* Section 1: Identity & Origin */}
+                    <section className="ir-koei-section">
+                      <div className="ir-koei-section-head">
+                        <span className="ir-koei-section-title">{t("title:workshop.profileSection")}</span>
+                      </div>
+
+                      <div className="ir-koei-identity-row">
+                        <label className="ir-koei-field">
+                          <span>{t("title:workshop.surnameLabel")}</span>
+                          <input
+                            className="ir-input"
+                            style={{ width: "100%" }}
+                            maxLength={12}
+                            placeholder={t("title:workshop.surnamePlaceholder")}
+                            value={customSurname}
+                            onChange={(e) => setCustomSurname(e.target.value)}
+                            data-testid="custom-surname-input"
+                          />
+                        </label>
+                        <label className="ir-koei-field">
+                          <span>{t("title:workshop.givenNameLabel")}</span>
+                          <input
+                            className="ir-input"
+                            style={{ width: "100%" }}
+                            maxLength={12}
+                            placeholder={t("title:workshop.givenNamePlaceholder")}
+                            value={customGivenName}
+                            onChange={(e) => setCustomGivenName(e.target.value)}
+                            data-testid="custom-given-name-input"
+                          />
+                        </label>
+                        <label className="ir-koei-field">
+                          <span>{t("title:workshop.courtesyLabel")}</span>
+                          <input
+                            className="ir-input"
+                            style={{ width: "100%" }}
+                            value={customCourtesy}
+                            onChange={(e) => setCustomCourtesy(e.target.value)}
+                          />
+                        </label>
+                        <div className="ir-koei-field">
+                          <span>{t("title:workshop.genderLabel")}</span>
+                          <div className="ir-koei-segmented" data-testid="custom-gender-select">
+                            {(["male", "female"] as const).map((g) => (
+                              <button
+                                key={g}
+                                type="button"
+                                className={`ir-koei-seg-btn ${customGender === g ? "active" : ""}`}
+                                onClick={() => {
+                                  playCue("wood_clack");
+                                  setCustomGender(g);
+                                  const presetInvalid =
+                                    Boolean(customGene.portraitPreset) &&
+                                    PORTRAIT_GENDER[
+                                      customGene.portraitPreset as keyof typeof PORTRAIT_GENDER
+                                    ] !== g;
+                                  const accessoryInvalid = !isAccessoryAllowedForGender(
+                                    customGene.accessory,
+                                    g
+                                  );
+                                  if (presetInvalid || accessoryInvalid) {
+                                    setCustomGene({
+                                      ...customGene,
+                                      portraitPreset: presetInvalid
+                                        ? undefined
+                                        : customGene.portraitPreset,
+                                      accessory: accessoryInvalid ? undefined : customGene.accessory,
+                                    });
+                                  }
+                                }}
+                                data-testid={`custom-gender-select-option-${g}`}
+                              >
+                                {g === "male"
+                                  ? t("title:workshop.genderMale")
+                                  : t("title:workshop.genderFemale")}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="ir-koei-origin-row">
+                        <div className="ir-koei-field">
+                          <span>{t("title:workshop.trackLabel")}</span>
+                          <div className="ir-koei-segmented" data-testid="custom-track-select">
+                            {(["sect", "court", "merchant", "outlaw"] as const).map((tr) => {
+                              const active = customTrack === tr;
+                              return (
+                                <button
+                                  key={tr}
+                                  type="button"
+                                  className={`ir-koei-seg-btn ${active ? "active" : ""}`}
+                                  style={
+                                    active
+                                      ? { borderColor: TRACK_COLORS[tr] }
+                                      : { color: TRACK_COLORS[tr], opacity: 0.85 }
+                                  }
+                                  onClick={() => {
+                                    playCue("wood_clack");
+                                    setCustomTrack(tr);
+                                  }}
+                                  data-testid={`custom-track-select-option-${tr}`}
+                                >
+                                  {t(`common:tracks.${tr}`)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <label className="ir-koei-field">
+                          <span>{t("title:workshop.locationLabel")}</span>
+                          <InkSelect
+                            variant="obsidian"
+                            compact
+                            style={{ width: "100%" }}
+                            value={effectiveWorkshopLoc}
+                            onChange={(val) => setCustomLocId(val)}
+                            testId="custom-location-select"
+                            options={(bundle?.geography.locations ?? []).map((l) => ({
+                              value: l.id,
+                              label: l.name,
+                            }))}
+                          />
+                        </label>
+
+                        <div className="ir-koei-field">
+                          <span>{t("title:workshop.ageLabel", { age: customAge })}</span>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, height: 30 }}>
+                            <button
+                              type="button"
+                              className="ir-koei-step-btn"
+                              onClick={() => setCustomAge((a) => Math.max(16, a - 1))}
+                              aria-label="-"
+                            >
+                              −
+                            </button>
+                            <input
+                              type="range"
+                              min={16}
+                              max={75}
+                              value={customAge}
+                              onChange={(e) => setCustomAge(Number(e.target.value))}
+                              style={{ flex: 1, minWidth: 0 }}
+                            />
+                            <button
+                              type="button"
+                              className="ir-koei-step-btn"
+                              onClick={() => setCustomAge((a) => Math.min(75, a + 1))}
+                              aria-label="+"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* Section 2: Koei Pentagon Radar + Five Stats | Six Arts Pips + Traits */}
+                    <div className="ir-koei-stats-grid">
+                      <section className="ir-koei-section">
+                        <div className="ir-koei-section-head">
+                          <span className="ir-koei-section-title">{t("title:workshop.statsHeading")}</span>
+                          <span className="ir-badge" style={{ color: "#f2cf84", borderColor: "rgba(214, 178, 104, 0.45)" }}>
+                            {t("title:workshop.statsTotal", {
+                              total:
+                                customStats.martial +
+                                customStats.command +
+                                customStats.intellect +
+                                customStats.politics +
+                                customStats.charm,
+                            })}
+                          </span>
+                        </div>
+
+                        <div className="ir-koei-radar-split">
+                          <StatRadarPentagon
+                            stats={customStats}
+                            labels={[
+                              t("common:stats.short.martial"),
+                              t("common:stats.short.command"),
+                              t("common:stats.short.intellect"),
+                              t("common:stats.short.politics"),
+                              t("common:stats.short.charm"),
+                            ]}
+                          />
+                          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                            {(["martial", "command", "intellect", "politics", "charm"] as const).map(
+                              (key) => {
+                                const val = customStats[key];
+                                return (
+                                  <div key={key} className="ir-koei-stat-slider-row">
+                                    <span style={{ color: "rgba(235, 222, 198, 0.88)", fontWeight: 600 }}>
+                                      {t(`common:stats.full.${key}`)}
+                                    </span>
+                                    <strong
+                                      style={{
+                                        textAlign: "right",
+                                        color: getStatValueColor(val),
+                                        fontVariantNumeric: "tabular-nums",
+                                      }}
+                                    >
+                                      {val}
+                                    </strong>
+                                    <button
+                                      type="button"
+                                      className="ir-koei-step-btn"
+                                      onClick={() =>
+                                        setCustomStats({
+                                          ...customStats,
+                                          [key]: Math.max(20, val - 1),
+                                        })
+                                      }
+                                      aria-label={`${key}-`}
+                                    >
+                                      −
+                                    </button>
+                                    <input
+                                      type="range"
+                                      min={20}
+                                      max={95}
+                                      value={val}
+                                      onChange={(e) =>
+                                        setCustomStats({ ...customStats, [key]: Number(e.target.value) })
+                                      }
+                                      style={{ width: "100%", minWidth: 0 }}
+                                    />
+                                    <button
+                                      type="button"
+                                      className="ir-koei-step-btn"
+                                      onClick={() =>
+                                        setCustomStats({
+                                          ...customStats,
+                                          [key]: Math.min(95, val + 1),
+                                        })
+                                      }
+                                      aria-label={`${key}+`}
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                );
+                              }
+                            )}
+                          </div>
+                        </div>
+                      </section>
+
+                      <section className="ir-koei-section">
+                        <div className="ir-koei-section-head">
+                          <span className="ir-koei-section-title">{t("title:workshop.artsHeading")}</span>
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+                          {(
+                            ["combat", "tactics", "commerce", "governance", "rhetoric", "stealth"] as const
+                          ).map((key) => {
+                            const tier = customArts[key];
+                            return (
+                              <div key={key} className="ir-koei-art-row">
+                                <span style={{ color: "rgba(235, 222, 198, 0.88)", fontWeight: 600 }}>
+                                  {t(`common:arts.${key}`)}
+                                </span>
+                                <div className="ir-koei-pips" role="group" aria-label={t(`common:arts.${key}`)}>
+                                  {[1, 2, 3, 4, 5].map((lv) => (
+                                    <button
+                                      key={lv}
+                                      type="button"
+                                      className={`ir-koei-pip ${lv <= tier ? "filled" : ""}`}
+                                      onClick={() => {
+                                        playCue("wood_clack");
+                                        setCustomArts({ ...customArts, [key]: lv });
+                                      }}
+                                      aria-label={`${t(`common:arts.${key}`)} ${lv}`}
+                                      aria-pressed={lv <= tier}
+                                    />
+                                  ))}
+                                </div>
+                                <span
+                                  style={{
+                                    textAlign: "right",
+                                    color: tier >= 4 ? "#f4cf7a" : "rgba(235, 222, 198, 0.82)",
+                                    fontWeight: 700,
+                                    fontSize: 11.5,
+                                  }}
+                                >
+                                  {t("common:arts.tier", { tier })}
+                                </span>
+                              </div>
                             );
-                            if (presetInvalid || accessoryInvalid) {
-                              setCustomGene({
-                                ...customGene,
-                                portraitPreset: presetInvalid
-                                  ? undefined
-                                  : customGene.portraitPreset,
-                                accessory: accessoryInvalid ? undefined : customGene.accessory,
-                              });
-                            }
+                          })}
+                        </div>
+
+                        <div
+                          style={{
+                            marginTop: 2,
+                            paddingTop: 9,
+                            borderTop: "1px dashed rgba(214, 178, 104, 0.24)",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 6,
                           }}
-                          testId="custom-gender-select"
-                          options={[
-                            { value: "male", label: t("title:workshop.genderMale") },
-                            { value: "female", label: t("title:workshop.genderFemale") },
-                          ]}
-                        />
-                      </label>
-                      <label style={{ fontSize: 12 }}>
-                        {t("title:workshop.ageLabel", { age: customAge })}
-                        <input
-                          type="range"
-                          min={16}
-                          max={75}
-                          value={customAge}
-                          onChange={(e) => setCustomAge(Number(e.target.value))}
-                          style={{ width: "100%" }}
-                        />
-                      </label>
-                      <label style={{ fontSize: 12 }}>
-                        {t("title:workshop.trackLabel")}
-                        <InkSelect
-                          variant="obsidian"
-                          compact
-                          style={{ width: "100%", marginTop: 2 }}
-                          value={customTrack}
-                          onChange={(val) => setCustomTrack(val as TrackId)}
-                          testId="custom-track-select"
-                          options={[
-                            { value: "court", label: t("common:tracks.court") },
-                            { value: "sect", label: t("common:tracks.sect") },
-                            { value: "merchant", label: t("common:tracks.merchant") },
-                            { value: "outlaw", label: t("common:tracks.outlaw") },
-                          ]}
-                        />
-                      </label>
-                      <label style={{ fontSize: 12 }}>
-                        {t("title:workshop.locationLabel")}
-                        <InkSelect
-                          variant="obsidian"
-                          compact
-                          style={{ width: "100%", marginTop: 2 }}
-                          value={effectiveWorkshopLoc}
-                          onChange={(val) => setCustomLocId(val)}
-                          testId="custom-location-select"
-                          options={(bundle?.geography.locations ?? []).map((l) => ({
-                            value: l.id,
-                            label: l.name,
-                          }))}
-                        />
-                      </label>
+                        >
+                          <span style={{ fontSize: 11.5, color: "#f2cf84", fontWeight: 700, letterSpacing: "0.08em" }}>
+                            {t("title:workshop.traitsLabel")}
+                          </span>
+                          <div className="ir-koei-trait-pills">
+                            {(["scar_face", "broken_arm", "internal_wound"] as const).map((tid) => {
+                              const active = customTraits.includes(tid);
+                              return (
+                                <button
+                                  key={tid}
+                                  type="button"
+                                  className={`ir-koei-trait-pill ${active ? "active" : ""}`}
+                                  aria-pressed={active}
+                                  onClick={() => {
+                                    playCue("wood_clack");
+                                    handleToggleTrait(tid);
+                                  }}
+                                >
+                                  <span>{active ? "◆" : "◇"}</span>
+                                  <span>{t(`title:workshop.traits.${tid}`)}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </section>
                     </div>
 
-                    <label style={{ fontSize: 12 }}>
-                      {t("title:workshop.bioLabel")}
+                    {/* Section 3: Biography Scroll & Action Bar */}
+                    <section className="ir-koei-section">
+                      <div className="ir-koei-section-head">
+                        <span className="ir-koei-section-title">{t("title:workshop.bioLabel")}</span>
+                      </div>
                       <textarea
                         className="ir-textarea"
                         rows={2}
-                        style={{ width: "100%" }}
+                        style={{ width: "100%", lineHeight: 1.65 }}
                         value={customBio}
                         onChange={(e) => setCustomBio(e.target.value)}
                       />
-                    </label>
-
-                    <div className="ir-two-col-grid">
-                      <div className="ir-aged-card" style={{ padding: 8, fontSize: 12 }}>
-                        <strong>{t("title:workshop.statsHeading")}</strong>
-                        {(["martial", "command", "intellect", "politics", "charm"] as const).map(
-                          (key) => (
-                            <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
-                              <span style={{ minWidth: 52 }}>
-                                {t(`common:stats.full.${key}`)} {customStats[key]}
-                              </span>
-                              <input
-                                type="range"
-                                min={20}
-                                max={95}
-                                value={customStats[key]}
-                                onChange={(e) =>
-                                  setCustomStats({ ...customStats, [key]: Number(e.target.value) })
-                                }
-                                style={{ flex: 1 }}
-                              />
-                            </div>
-                          )
-                        )}
+                      <div className="ir-koei-actions">
+                        <button
+                          type="button"
+                          className="ir-plaque-btn"
+                          style={{ padding: "8px 16px", fontSize: 13 }}
+                          onClick={() => void handleSaveCustom()}
+                          data-testid="save-custom-char-btn"
+                        >
+                          {t("title:workshop.saveBtn")}
+                        </button>
+                        <SealStampButton
+                          label={t("title:workshop.saveAndStartBtn")}
+                          onClick={() => void handleSaveAndStartCustom()}
+                          disabled={!bundle || loadingPack || !customGivenName.trim()}
+                          testId="save-and-start-custom-btn"
+                        />
                       </div>
-
-                      <div className="ir-aged-card" style={{ padding: 8, fontSize: 12 }}>
-                        <strong>{t("title:workshop.artsHeading")}</strong>
-                        {(
-                          ["combat", "tactics", "commerce", "governance", "rhetoric", "stealth"] as const
-                        ).map((key) => (
-                          <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
-                            <span style={{ minWidth: 58 }}>
-                              {t(`common:arts.${key}`)}{" "}
-                              {t("common:arts.tier", { tier: customArts[key] })}
-                            </span>
-                            <input
-                              type="range"
-                              min={1}
-                              max={5}
-                              value={customArts[key]}
-                              onChange={(e) =>
-                                setCustomArts({ ...customArts, [key]: Number(e.target.value) })
-                              }
-                              style={{ flex: 1 }}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", fontSize: 12 }}>
-                      <span>{t("title:workshop.traitsLabel")}</span>
-                      {(["scar_face", "broken_arm", "internal_wound"] as const).map((tid) => (
-                        <label key={tid} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                          <input
-                            type="checkbox"
-                            checked={customTraits.includes(tid)}
-                            onChange={() => handleToggleTrait(tid)}
-                          />
-                          {t(`title:workshop.traits.${tid}`)}
-                        </label>
-                      ))}
-                    </div>
-
-                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 4 }}>
-                      <SealStampButton
-                        label={t("title:workshop.saveBtn")}
-                        onClick={() => void handleSaveCustom()}
-                        testId="save-custom-char-btn"
-                      />
-                    </div>
+                    </section>
                   </div>
                 </div>
               )}

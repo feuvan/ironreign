@@ -98,6 +98,10 @@
     "headerTitle": "Forge Hero · Ink Workshop",
     "headerSubtitle": "{{packName}} · Scenario “{{scenario}}” · Forge your champion and embark directly",
     "saveAndStartBtn": "Embark as This Hero",
+    "portraitTab": "Portraits (12)",
+    "appearanceTab": "Tone & Attire",
+    "profileSection": "Identity & Origin",
+    "statsTotal": "Total {{total}}",
     "outfits": {
       "sect_robe": "Sect Taoist Robe",
       "wandering_swordsman": "Wandering Swordsman Garb",

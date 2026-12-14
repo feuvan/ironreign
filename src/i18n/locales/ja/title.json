@@ -98,6 +98,10 @@
     "headerTitle": "武将作成・丹青工房",
     "headerSubtitle": "{{packName}}・選択中シナリオ「{{scenario}}」・作成後そのまま出陣可能",
     "saveAndStartBtn": "この武将で出陣",
+    "portraitTab": "水墨肖像 (12)",
+    "appearanceTab": "画調・装束",
+    "profileSection": "氏名・出自・開始拠点",
+    "statsTotal": "能力合計 {{total}}",
     "outfits": {
       "sect_robe": "宗門道袍",
       "wandering_swordsman": "遊侠装束",

@@ -98,6 +98,10 @@
     "headerTitle": "捏将立传 · 丹青工坊",
     "headerSubtitle": "{{packName}} · 当前剧本「{{scenario}}」 · 塑像立传后可直接启程",
     "saveAndStartBtn": "以此将入局 · 启程",
+    "portraitTab": "丹青肖像 (12)",
+    "appearanceTab": "画调与配饰",
+    "profileSection": "姓氏身世 · 起家来历",
+    "statsTotal": "五维总计 {{total}}",
     "outfits": {
       "sect_robe": "宗门道袍",
       "wandering_swordsman": "游侠劲装",
