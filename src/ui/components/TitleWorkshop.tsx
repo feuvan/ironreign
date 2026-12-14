@@ -544,9 +544,9 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               <div className="ir-landing-left">
                 <div className="ir-title-emblem">
                   <span className="ir-title-era-tag">
-                    <span>大胤靖康</span>
+                    <span>{activePackMeta?.name ?? "大胤末年·九州割据"}</span>
                     <span>·</span>
-                    <span>公元一一二六年</span>
+                    <span>{bundle ? `胤历 ${bundle.manifest.startYear} 年` : "九州风云"}</span>
                   </span>
                   <h1 className="ir-title-brush">
                     <span className="ir-title-chop" style={{ width: 42, height: 42, fontSize: 15 }} aria-hidden="true">
@@ -628,7 +628,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
               {/* Right Vertical Ink Couplet (floats cleanly in upper-right misty sky) */}
               <aside className="ir-landing-couplet" aria-hidden="true">
-                <span>靖康风云起九州 · 庙堂江湖一局棋</span>
+                <span>九州风云起乱世 · 庙堂江湖一局棋</span>
               </aside>
             </div>
 
@@ -694,7 +694,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               </div>
               <div>
                 <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.14em", color: "#fbf3e3" }}>
-                  靖康开卷 · 择主入局
+                  九州开卷 · 择主入局
                 </div>
                 <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.76)", marginTop: 1 }}>
                   {activePackMeta?.name ?? "大胤末年·九州割据"} · 择一时代剧本与豪杰身份，即刻踏入九州
