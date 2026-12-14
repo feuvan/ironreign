@@ -14,7 +14,10 @@ import {
   artAssetUrl,
   getSceneArtUrl,
   isAccessoryAllowedForGender,
+  isOutfitAllowedForGender,
+  normalizeOutfitForGender,
   PORTRAIT_GENDER,
+  PORTRAIT_OUTFIT_STYLE,
   resolvePortraitArtKey,
 } from "../../ink/artAssets";
 import { platformBridge, type PackSourceInfo, type SaveSlotMeta } from "../../platform/bridge";
@@ -1456,6 +1459,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                   setCustomGene({
                                     ...customGene,
                                     portraitPreset: key,
+                                    outfitStyle: PORTRAIT_OUTFIT_STYLE[key],
                                     accessory: isAccessoryAllowedForGender(
                                       customGene.accessory,
                                       nextGender
@@ -1563,9 +1567,15 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
                         <div className="ir-koei-field">
                           <span>{t("title:workshop.outfitLabel")}</span>
-                          <div className="ir-koei-chip-grid">
-                            {OUTFIT_VALUES.map((val) => {
-                              const active = customGene.outfitStyle === val;
+                          <div className="ir-koei-chip-grid" data-testid="workshop-outfit-select">
+                            {OUTFIT_VALUES.filter((val) =>
+                              isOutfitAllowedForGender(val, customGender)
+                            ).map((val) => {
+                              const currentOutfit = normalizeOutfitForGender(
+                                customGene.outfitStyle,
+                                customGender
+                              );
+                              const active = currentOutfit === val;
                               return (
                                 <button
                                   key={val}
@@ -1579,6 +1589,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                       portraitPreset: undefined,
                                     });
                                   }}
+                                  data-testid={`workshop-outfit-${val}`}
                                 >
                                   {t(`title:workshop.outfits.${val}`)}
                                 </button>
@@ -1652,12 +1663,18 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                     customGene.accessory,
                                     g
                                   );
-                                  if (presetInvalid || accessoryInvalid) {
+                                  const nextOutfit = normalizeOutfitForGender(
+                                    customGene.outfitStyle,
+                                    g
+                                  );
+                                  const outfitChanged = nextOutfit !== customGene.outfitStyle;
+                                  if (presetInvalid || accessoryInvalid || outfitChanged) {
                                     setCustomGene({
                                       ...customGene,
                                       portraitPreset: presetInvalid
                                         ? undefined
                                         : customGene.portraitPreset,
+                                      outfitStyle: nextOutfit,
                                       accessory: accessoryInvalid ? undefined : customGene.accessory,
                                     });
                                   }

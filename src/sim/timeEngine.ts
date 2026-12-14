@@ -454,6 +454,8 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
   }
 }
 
+export const INTERCEPTION_SQUAD_COOLDOWN_DAYS = 14;
+
 export function checkSquadProximity(
   state: WorldState,
   interceptRadius = 28,
@@ -473,6 +475,14 @@ export function checkSquadProximity(
     if (id === pSquad.id) continue;
     const target = state.squads[id]!;
     if (target.path.length < 2) continue;
+    // Skip squads that recently intercepted or were avoided by the player
+    const lastInterceptDay = state.vars[`intercept_cd_${id}`];
+    if (
+      typeof lastInterceptDay === "number" &&
+      state.totalDays - lastInterceptDay < INTERCEPTION_SQUAD_COOLDOWN_DAYS
+    ) {
+      continue;
+    }
 
     const d = Math.hypot(pSquad.pos.x - target.pos.x, pSquad.pos.y - target.pos.y);
     if (d <= interceptRadius) {
@@ -536,6 +546,9 @@ export function resolveInterception(
   const targetChar = state.characters[pending.targetCharId];
   const targetSquad = state.squads[pending.targetSquadId];
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
+
+  // Record per-squad cooldown so the same passing squad never re-interrupts day after day
+  state.vars[`intercept_cd_${pending.targetSquadId}`] = state.totalDays;
 
   if (action === "avoid") {
     state.pendingInterception = null;
@@ -769,6 +782,22 @@ function handleMonthBoundary(
   rng.setState(state.rngState);
 }
 
+export const URGENT_EVENT_PRIORITY_THRESHOLD = 100;
+export const GLOBAL_EVENT_COOLDOWN_DAYS = 18;
+export const TRAVEL_EVENT_COOLDOWN_DAYS = 28;
+export const STATIONED_DAILY_EVENT_CHANCE = 0.2;
+export const TRAVEL_DAILY_EVENT_CHANCE = 0.1;
+
+function getLastEventFiredDay(state: WorldState): number {
+  let latest = -Infinity;
+  for (const day of Object.values(state.firedEvents)) {
+    if (typeof day === "number" && day > latest) {
+      latest = day;
+    }
+  }
+  return latest;
+}
+
 export function tickDay(
   state: WorldState,
   hooks?: SimHooks,
@@ -812,13 +841,42 @@ export function tickDay(
 
   // Evaluate eligible IronScript events (only if no modal is already pending)
   if (!state.pendingEvent && !state.pendingInterception && !state.pendingCouncil) {
-    state.rngState = rng.getState();
-    const eligible = evaluateEligibleEvents(state, rng);
-    if (eligible.length > 0) {
-      const top = eligible[0]!;
+    const playerSquad = state.squads[state.playerSquadId];
+    const isTraveling = Boolean(playerSquad?.destinationId);
+    const minCooldown = isTraveling
+      ? TRAVEL_EVENT_COOLDOWN_DAYS
+      : GLOBAL_EVENT_COOLDOWN_DAYS;
+    const daysSinceLast = state.totalDays - getLastEventFiredDay(state);
+    const dailyChance = isTraveling
+      ? TRAVEL_DAILY_EVENT_CHANCE
+      : STATIONED_DAILY_EVENT_CHANCE;
+    const allowRegularToday = daysSinceLast >= minCooldown && rng.next() < dailyChance;
+
+    // Fast path: during global cooldown or failed daily gate, only inspect urgent events (priority >= 100)
+    // so we never churn RNG across dozens of non-urgent scripts.
+    const hasUrgentCandidate = state.events.some(
+      (ev) => (ev.priority ?? 0) >= URGENT_EVENT_PRIORITY_THRESHOLD && !(ev.once && state.firedEvents[ev.id] !== undefined)
+    );
+
+    if (allowRegularToday || hasUrgentCandidate) {
       state.rngState = rng.getState();
-      startEvent(state, top.event, top.scopeBindings, hooks, narrative, rng);
-      rng.setState(state.rngState);
+      const eligible = evaluateEligibleEvents(state, rng);
+      if (eligible.length > 0) {
+        const urgent = eligible.find(
+          (m) => (m.event.priority ?? 0) >= URGENT_EVENT_PRIORITY_THRESHOLD
+        );
+        if (urgent) {
+          state.rngState = rng.getState();
+          startEvent(state, urgent.event, urgent.scopeBindings, hooks, narrative, rng);
+          rng.setState(state.rngState);
+        } else if (allowRegularToday) {
+          const poolSize = Math.min(3, eligible.length);
+          const chosen = eligible[Math.floor(rng.next() * poolSize)] ?? eligible[0]!;
+          state.rngState = rng.getState();
+          startEvent(state, chosen.event, chosen.scopeBindings, hooks, narrative, rng);
+          rng.setState(state.rngState);
+        }
+      }
     }
   }
 
@@ -865,6 +923,10 @@ export function restAtHome(state: WorldState): { healed: number; health: number 
 
 export const TALK_STAMINA_COST = 8;
 export const TALK_MIN_HEALTH = 10;
+
+export function hasTalkedWithToday(state: WorldState, targetCharId: string): boolean {
+  return state.vars[`talked_day_${targetCharId}`] === state.totalDays;
+}
 
 export function talkToResident(
   state: WorldState,

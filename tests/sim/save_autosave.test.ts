@@ -1,11 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { isFriendlySparringMatch, selectQuickSparOpponent } from "../../src/sim/duel";
 import { buildPackBundleFromRawFiles, createWorldFromPack } from "../../src/sim/packLoader";
 import {
   AUTOSAVE_SLOT_IDS,
   buildSaveData,
   deserializeSave,
+  evaluateAutosaveTransition,
+  extractAutosaveSnapshot,
   MANUAL_SLOT_IDS,
   MissingPackError,
   pickNextAutosaveSlot,
@@ -15,6 +18,7 @@ import {
   sortSlotsNewestFirst,
   validateSaveImportJson,
 } from "../../src/sim/saveLoad";
+import { hasTalkedWithToday, talkToResident } from "../../src/sim/timeEngine";
 
 function loadDayinBundle() {
   const root = path.resolve(__dirname, "../../packs/dayin-core");
@@ -128,5 +132,65 @@ describe("Autosave & Manual Save Architecture", () => {
     expect(() => validateSaveImportJson(raw, [{ id: "other-pack", version: "1.0.0" }])).toThrow(
       MissingPackError
     );
+  });
+
+  it("deterministically evaluates autosave transitions, sparring rules, opponent matching, and daily talk state", () => {
+    const world = createWorldFromPack(bundle, { seed: 20261214, locale: "zh-CN" });
+    const policy = { frequency: "daily" as const, onMilestone: true };
+    const snap0 = extractAutosaveSnapshot(world);
+
+    // Friendly sparring duel does NOT trigger pre_duel milestone autosave
+    const sparWorld = JSON.parse(JSON.stringify(world));
+    sparWorld.pendingDuel = { id: "d1", isSparring: true };
+    expect(evaluateAutosaveTransition(snap0, sparWorld, policy)).toBeNull();
+
+    // Lethal duel DOES trigger pre_duel using previous pre-combat snapshot
+    const lethalWorld = JSON.parse(JSON.stringify(world));
+    lethalWorld.pendingDuel = { id: "d2", isSparring: false };
+    expect(evaluateAutosaveTransition(snap0, lethalWorld, policy)).toEqual({
+      reasonKey: "pre_duel",
+      usePreviousSnapshot: true,
+      showToast: true,
+    });
+
+    // Battle triggers pre_battle using previous snapshot
+    const battleWorld = JSON.parse(JSON.stringify(world));
+    battleWorld.pendingBattle = { locationId: "loc_linan" };
+    expect(evaluateAutosaveTransition(snap0, battleWorld, policy)).toEqual({
+      reasonKey: "pre_battle",
+      usePreviousSnapshot: true,
+      showToast: true,
+    });
+
+    // Fast-forward 4x daily tick suppresses toast; manual/1x shows toast
+    const nextDay = JSON.parse(JSON.stringify(world));
+    nextDay.day += 1;
+    nextDay.totalDays += 1;
+    nextDay.speed = "4x";
+    expect(evaluateAutosaveTransition(snap0, nextDay, policy)).toEqual({
+      reasonKey: "daily_tick",
+      usePreviousSnapshot: false,
+      showToast: false,
+    });
+    nextDay.speed = "1x";
+    expect(evaluateAutosaveTransition(snap0, nextDay, policy)?.showToast).toBe(true);
+
+    // Pure sparring classification & deterministic quick-spar opponent matching
+    const player = world.characters[world.playerCharId]!;
+    const opp1 = selectQuickSparOpponent(world);
+    const opp2 = selectQuickSparOpponent(world);
+    expect(opp1).not.toBeNull();
+    expect(opp1?.id).toBe(opp2?.id);
+    expect(isFriendlySparringMatch(player, { orgId: player.orgId, affinityToPlayer: -50 })).toBe(
+      true
+    );
+    expect(isFriendlySparringMatch(player, { orgId: "org_other", affinityToPlayer: -40 })).toBe(
+      false
+    );
+
+    // Pure daily talk check decoupled from UI
+    expect(hasTalkedWithToday(world, opp1!.id)).toBe(false);
+    talkToResident(world, opp1!.id);
+    expect(hasTalkedWithToday(world, opp1!.id)).toBe(true);
   });
 });

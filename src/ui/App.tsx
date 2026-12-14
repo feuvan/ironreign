@@ -24,7 +24,7 @@ import {
   triggerCareerEndgame,
 } from "../sim/career";
 import { settleCaravan } from "../sim/economy";
-import { startDuel, type DuelOutcome } from "../sim/duel";
+import { selectQuickSparOpponent, startDuel, type DuelOutcome } from "../sim/duel";
 import { submitChoice } from "../sim/interpreter/vm";
 import { defaultNarrativeProvider } from "../sim/narrative";
 import {
@@ -36,11 +36,13 @@ import {
 import { startDebate, type DebateOutcomeResult } from "../sim/rhetoric";
 import {
   deserializeSave,
+  evaluateAutosaveTransition,
+  extractAutosaveSnapshot,
   QUICKSAVE_SLOT_ID,
   restoreWorldFromSave,
   serializeSave,
-  shouldTriggerTimeAutosave,
   validateSaveCompatibility,
+  type AutosaveTransitionSnapshot,
 } from "../sim/saveLoad";
 import {
   loadAutosaveSettings,
@@ -152,17 +154,9 @@ export const App: React.FC = () => {
     showToast: boolean;
   } | null>(null);
   const lastAutosaveDedupRef = useRef<string>("");
-  const prevWorldMetaRef = useRef<{
-    year: number;
-    month: number;
-    day: number;
-    totalDays: number;
-    hasBattle: boolean;
-    hasLethalDuel: boolean;
-    hasInheritance: boolean;
-    playerCharId: string;
-    snapshot: WorldState;
-  } | null>(null);
+  const prevWorldMetaRef = useRef<
+    (AutosaveTransitionSnapshot & { snapshot: WorldState }) | null
+  >(null);
 
   const flashSaveToast = useCallback((text: string, kind: "auto" | "quick" | "error") => {
     if (saveToastTimerRef.current !== null && typeof window !== "undefined") {
@@ -486,14 +480,7 @@ export const App: React.FC = () => {
       const player = ws.characters[ws.playerCharId];
       setTravelMode(player?.track === "sect" || player?.track === "outlaw" ? "martial" : "regular");
       prevWorldMetaRef.current = {
-        year: ws.year,
-        month: ws.month,
-        day: ws.day,
-        totalDays: ws.totalDays,
-        hasBattle: Boolean(ws.pendingBattle),
-        hasLethalDuel: false,
-        hasInheritance: Boolean(ws.pendingInheritance),
-        playerCharId: ws.playerCharId,
+        ...extractAutosaveSnapshot(ws),
         snapshot: cloneWorld(ws),
       };
       lastAutosaveDedupRef.current = "";
@@ -564,16 +551,7 @@ export const App: React.FC = () => {
         applyPackLocaleToWorldState(next, bundle, activeLocale);
       }
       prevWorldMetaRef.current = {
-        year: next.year,
-        month: next.month,
-        day: next.day,
-        totalDays: next.totalDays,
-        hasBattle: Boolean(next.pendingBattle),
-        hasLethalDuel: Boolean(
-          next.pendingDuel && !(next.pendingDuel as { isSparring?: boolean }).isSparring
-        ),
-        hasInheritance: Boolean(next.pendingInheritance),
-        playerCharId: next.playerCharId,
+        ...extractAutosaveSnapshot(next),
         snapshot: cloneWorld(next),
       };
       commitWorldState(next);
@@ -607,58 +585,27 @@ export const App: React.FC = () => {
     prevEndgameRef.current = hasEndgame;
   }, [worldState?.endgameResult]);
 
-  // Automatic rotating saves (daily/monthly/quarterly + pre-battle/pre-duel/inheritance milestones)
+  // Automatic rotating saves driven by pure sim evaluateAutosaveTransition()
   useEffect(() => {
     if (!worldState || screenMode === "title") return;
-    const hasBattle = Boolean(worldState.pendingBattle);
-    const hasLethalDuel = Boolean(
-      worldState.pendingDuel && !(worldState.pendingDuel as { isSparring?: boolean }).isSparring
-    );
-    const hasInheritance = Boolean(worldState.pendingInheritance);
     const prev = prevWorldMetaRef.current;
 
     if (prev) {
-      if (autosaveSettings.onMilestone) {
-        if (hasBattle && !prev.hasBattle) {
-          queueAutosave(prev.snapshot, "pre_battle", true);
-        } else if (hasLethalDuel && !prev.hasLethalDuel) {
-          queueAutosave(prev.snapshot, "pre_duel", true);
-        } else if (
-          !hasInheritance &&
-          prev.hasInheritance &&
-          worldState.playerCharId !== prev.playerCharId
-        ) {
-          queueAutosave(worldState, "inheritance", true);
-        }
-      }
-
-      if (
-        !hasBattle &&
-        !hasLethalDuel &&
-        !hasInheritance &&
-        worldState.totalDays > prev.totalDays
-      ) {
-        const timeReason = shouldTriggerTimeAutosave(prev, worldState, autosaveSettings.frequency);
-        if (timeReason) {
-          const isFastRunning = worldState.speed === "2x" || worldState.speed === "4x";
-          const shouldToast = timeReason !== "daily_tick" || !isFastRunning;
-          queueAutosave(worldState, timeReason, shouldToast);
-        }
+      const decision = evaluateAutosaveTransition(prev, worldState, autosaveSettings);
+      if (decision) {
+        queueAutosave(
+          decision.usePreviousSnapshot ? prev.snapshot : worldState,
+          decision.reasonKey,
+          decision.showToast
+        );
       }
     }
 
     prevWorldMetaRef.current = {
-      year: worldState.year,
-      month: worldState.month,
-      day: worldState.day,
-      totalDays: worldState.totalDays,
-      hasBattle,
-      hasLethalDuel,
-      hasInheritance,
-      playerCharId: worldState.playerCharId,
+      ...extractAutosaveSnapshot(worldState),
       snapshot: cloneWorld(worldState),
     };
-  }, [autosaveSettings.frequency, autosaveSettings.onMilestone, queueAutosave, screenMode, worldState]);
+  }, [autosaveSettings, queueAutosave, screenMode, worldState]);
 
   const handleQuickSave = useCallback(async () => {
     const cur = worldStateRef.current;
@@ -1439,15 +1386,8 @@ export const App: React.FC = () => {
     const cur = worldStateRef.current;
     if (!cur) return;
     const p = cur.characters[cur.playerCharId];
-    if (!p) return;
-    const sameLocOpponents = Object.values(cur.characters)
-      .filter((c) => c.alive && c.id !== p.id && c.locationId === p.locationId)
-      .sort((a, b) => Math.abs(a.stats.martial - p.stats.martial) - Math.abs(b.stats.martial - p.stats.martial));
-    const fallbackOpponents = Object.values(cur.characters)
-      .filter((c) => c.alive && c.id !== p.id)
-      .sort((a, b) => Math.abs(a.stats.martial - p.stats.martial) - Math.abs(b.stats.martial - p.stats.martial));
-    const opponent = sameLocOpponents[0] ?? fallbackOpponents[0];
-    if (!opponent) return;
+    const opponent = selectQuickSparOpponent(cur);
+    if (!p || !opponent) return;
     const next = cloneWorld(cur);
     startDuel(next, {
       mode: "duel",

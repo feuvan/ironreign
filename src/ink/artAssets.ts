@@ -57,7 +57,64 @@ export const PORTRAIT_GENDER: Record<PortraitArtKey, "male" | "female"> = {
   shadow_blade: "male",
 };
 
+/**
+ * Canonical outfitStyle depicted in each of the 12 painted portraits.
+ * Used to keep the Workshop "衣冠形制" selector 100% synchronized with portrait art.
+ */
+export const PORTRAIT_OUTFIT_STYLE: Record<PortraitArtKey, string> = {
+  lu_canghai: "sect_robe",
+  shen_qingqiu: "wandering_swordsman",
+  xiao_jingxuan: "court_official",
+  zhou_jin: "general_armor",
+  yue_yunfei: "general_armor",
+  han_tieyi: "general_armor",
+  shen_wanjin: "merchant_silk",
+  tuoba_xiong: "outlaw_leader",
+  shadow_blade: "shadow_assassin",
+  su_wanchun: "sect_robe",
+  han_shuang: "general_armor",
+  gu_yunxi: "merchant_silk",
+};
+
 export type AccessoryGenderScope = "any" | "male" | "female";
+
+export const OUTFIT_GENDER_RULE: Readonly<Record<string, AccessoryGenderScope>> = {
+  sect_robe: "any",
+  wandering_swordsman: "male",
+  court_official: "male",
+  general_armor: "any",
+  merchant_silk: "any",
+  outlaw_leader: "male",
+  shadow_assassin: "male",
+};
+
+export function isOutfitAllowedForGender(
+  outfitStyle: string | undefined,
+  gender: "male" | "female"
+): boolean {
+  if (!outfitStyle) return true;
+  const rule = OUTFIT_GENDER_RULE[outfitStyle] ?? "any";
+  return rule === "any" || rule === gender;
+}
+
+export function normalizeOutfitForGender(
+  outfitStyle: string | undefined,
+  gender: "male" | "female"
+): string {
+  const current = outfitStyle || (gender === "female" ? "sect_robe" : "wandering_swordsman");
+  if (isOutfitAllowedForGender(current, gender)) return current;
+  if (gender === "female") {
+    const os = current.toLowerCase();
+    if (os.includes("armor") || os.includes("general") || os.includes("outlaw")) {
+      return "general_armor";
+    }
+    if (os.includes("merchant") || os.includes("silk") || os.includes("official") || os.includes("court")) {
+      return "merchant_silk";
+    }
+    return "sect_robe";
+  }
+  return current;
+}
 
 export const ACCESSORY_GENDER_RULE: Readonly<Record<string, AccessoryGenderScope>> = {
   "": "any",
@@ -187,48 +244,114 @@ export function resolvePortraitArtKey(char: Character): PortraitArtKey {
   if (direct) return direct;
 
   const os = (char.portraitGene?.outfitStyle ?? "").toLowerCase();
-  const h = hashStr(char.id + char.name);
+  const age = char.age ?? 25;
+  const martial = char.stats?.martial ?? 50;
+  const command = char.stats?.command ?? 50;
+  const intellect = char.stats?.intellect ?? 50;
+  const politics = char.stats?.politics ?? 50;
+  const charm = char.stats?.charm ?? 50;
+  const stealth = char.arts?.stealth ?? 1;
+  const h = hashStr((char.id ?? "") + (char.name ?? ""));
 
   if (char.gender === "female") {
-    if (os.includes("armor") || os.includes("general") || char.track === "court" || char.stats.martial >= 82) {
+    // 1. Explicit outfitStyle takes priority over track so attire chips always match portrait art
+    if (
+      os.includes("armor") ||
+      os.includes("general") ||
+      os.includes("martial") ||
+      os.includes("outlaw")
+    ) {
       return "han_shuang";
     }
-    if (os.includes("merchant") || char.track === "merchant" || char.stats.charm >= 84) {
+    if (
+      os.includes("merchant") ||
+      os.includes("silk") ||
+      os.includes("official") ||
+      os.includes("court") ||
+      os.includes("royal")
+    ) {
+      return "gu_yunxi";
+    }
+    if (
+      os.includes("sect") ||
+      os.includes("robe") ||
+      os.includes("apothecary") ||
+      os.includes("swordsman") ||
+      os.includes("shadow")
+    ) {
+      return "su_wanchun";
+    }
+    // 2. Track / stat fallback
+    if (char.track === "court" || martial >= 82) {
+      return "han_shuang";
+    }
+    if (char.track === "merchant" || charm >= 84) {
       return "gu_yunxi";
     }
     return h % 2 === 0 ? "su_wanchun" : "gu_yunxi";
   }
 
-  // Male portraits matched by role, outfit, track, and age
-  if (os.includes("shadow") || os.includes("assassin") || (char.track === "outlaw" && char.arts.stealth >= 3)) {
+  // Male portraits: 1. Explicit outfitStyle ALWAYS matches its exact painted attire
+  if (os.includes("shadow") || os.includes("assassin")) {
     return "shadow_blade";
   }
-  if (char.track === "outlaw" || os.includes("outlaw")) {
-    return char.stats.martial >= 80 && char.age >= 36 ? "tuoba_xiong" : "shadow_blade";
+  if (os.includes("outlaw")) {
+    return "tuoba_xiong";
   }
-  if (char.track === "merchant" || os.includes("merchant")) {
-    return char.age >= 38 ? "shen_wanjin" : "zhou_jin";
+  if (os.includes("merchant") || os.includes("silk")) {
+    return "shen_wanjin";
   }
-  if (char.track === "sect") {
-    if (char.age >= 52) return "lu_canghai";
-    if (char.stats.martial >= 86 && char.age >= 36) return "tuoba_xiong";
-    return char.age <= 32 ? "shen_qingqiu" : "lu_canghai";
+  if (os.includes("armor") || os.includes("general")) {
+    if (os === "court_general" && intellect >= 84 && martial < 80) {
+      return "zhou_jin";
+    }
+    return age >= 45 ? "han_tieyi" : "yue_yunfei";
   }
-
-  // Court track
-  if (os.includes("chancellor") || os.includes("royal") || (char.stats.politics >= 82 && char.age >= 44)) {
+  if (os.includes("official") || os.includes("chancellor") || os.includes("royal")) {
     return "xiao_jingxuan";
   }
-  if (char.age >= 45 && (char.stats.command >= 80 || os.includes("armor"))) {
-    return "han_tieyi";
-  }
-  if (char.stats.intellect >= 84 && char.stats.martial < 84) {
+  if (os.includes("scholar")) {
     return "zhou_jin";
   }
-  if (char.stats.martial >= 80 || char.stats.command >= 80 || os.includes("armor")) {
-    return h % 2 === 0 ? "yue_yunfei" : "han_tieyi";
+  if (
+    os.includes("swordsman") ||
+    os.includes("warrior") ||
+    os.includes("knight") ||
+    os.includes("wanderer")
+  ) {
+    return "shen_qingqiu";
   }
-  return char.age >= 42 ? "xiao_jingxuan" : "zhou_jin";
+  if (
+    os.includes("sect") ||
+    os.includes("taoist") ||
+    os.includes("apothecary") ||
+    os.includes("robe")
+  ) {
+    return "lu_canghai";
+  }
+
+  // 2. Track / stat / age fallback when outfitStyle is unrecognized
+  if (char.track === "outlaw") {
+    return stealth >= 3 ? "shadow_blade" : "tuoba_xiong";
+  }
+  if (char.track === "merchant") {
+    return "shen_wanjin";
+  }
+  if (char.track === "sect") {
+    return age <= 32 ? "shen_qingqiu" : "lu_canghai";
+  }
+
+  // Court track fallback
+  if (politics >= 82 && age >= 40) {
+    return "xiao_jingxuan";
+  }
+  if (intellect >= 84 && martial < 84) {
+    return "zhou_jin";
+  }
+  if (martial >= 80 || command >= 80) {
+    return age >= 45 ? "han_tieyi" : "yue_yunfei";
+  }
+  return age >= 42 ? "xiao_jingxuan" : "zhou_jin";
 }
 
 export function getPortraitArtUrl(char: Character): string {

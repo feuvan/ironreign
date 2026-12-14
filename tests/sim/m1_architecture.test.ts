@@ -88,6 +88,11 @@ describe("M1 Architecture, Decoupling & Zero-Hardcode Verification", () => {
           `Forbidden global reference "${globalName}" in ${path.relative(ROOT_DIR, file)}`
         ).not.toMatch(regex);
       }
+
+      expect(
+        codeOnly,
+        `Non-deterministic Math.random() forbidden in ${path.relative(ROOT_DIR, file)} (use DeterministicRNG)`
+      ).not.toMatch(/\bMath\.random\b/);
     }
   });
 

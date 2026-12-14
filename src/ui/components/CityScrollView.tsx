@@ -12,7 +12,7 @@ import {
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import { getActiveCouncilMission } from "../../sim/career";
 import { executeDomesticAction, type DomesticActionKind } from "../../sim/economy";
-import { startDuel } from "../../sim/duel";
+import { isFriendlySparringMatch, startDuel } from "../../sim/duel";
 import { getRelationshipScore } from "../../sim/memoryGraph";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import { scoutDebateTarget, startDebate } from "../../sim/rhetoric";
@@ -22,6 +22,7 @@ import {
   getLocationGazette,
   getResidentsAtLocation,
   giftResident,
+  hasTalkedWithToday,
   restAtHome,
   sellMarketItem,
   talkToResident,
@@ -649,8 +650,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   style={{ padding: 10, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}
                 >
                   {(() => {
-                    const alreadyTalkedToday =
-                      state.vars[`talked_day_${selectedNpc.id}`] === state.totalDays;
+                    const alreadyTalkedToday = hasTalkedWithToday(state, selectedNpc.id);
                     const lowStamina = (player?.health ?? 0) < 10;
                     return (
                       <SealStampButton
@@ -814,10 +814,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     label={t("cityScroll.npc.duelBtn")}
                     onClick={() => {
                       onMutateState((draft) => {
-                        const isFriendlySpar =
-                          selectedNpc.affinityToPlayer >= -20 ||
-                          (Boolean(draft.characters[draft.playerCharId]?.orgId) &&
-                            selectedNpc.orgId === draft.characters[draft.playerCharId]?.orgId);
+                        const isFriendlySpar = isFriendlySparringMatch(
+                          draft.characters[draft.playerCharId],
+                          selectedNpc
+                        );
                         startDuel(
                           draft,
                           {

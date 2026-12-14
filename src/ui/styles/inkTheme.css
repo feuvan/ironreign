@@ -25,23 +25,23 @@
   --wood-plaque: #3b2a1d;
   --wood-plaque-hover: #523926;
   --wood-text: #f5ead4;
-  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "FangSong", Georgia, serif;
-  --font-display: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-serif: "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", "Songti SC", "STSong", Georgia, serif;
+  --font-display: "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", "Songti SC", "STSong", Georgia, serif;
 }
 
 html[lang="zh-TW"] {
-  --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", "PingFang TC", Georgia, serif;
-  --font-display: "Noto Serif TC", "Songti TC", Georgia, serif;
+  --font-serif: "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", "Songti TC", "Songti SC", "PMingLiU", Georgia, serif;
+  --font-display: "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", "Songti TC", "Songti SC", Georgia, serif;
 }
 
 html[lang="ja"] {
-  --font-serif: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", Georgia, serif;
-  --font-display: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  --font-serif: "Noto Serif JP", "Noto Serif TC", "Noto Serif SC", "Hiragino Mincho ProN", "Yu Mincho", "Songti SC", Georgia, serif;
+  --font-display: "Noto Serif JP", "Noto Serif TC", "Noto Serif SC", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
 }
 
 html[lang="en"] {
-  --font-serif: "Noto Serif", Georgia, "Times New Roman", serif;
-  --font-display: "Cinzel", "Noto Serif", Georgia, serif;
+  --font-serif: "Noto Serif", "Noto Serif SC", "Noto Serif TC", Georgia, "Times New Roman", serif;
+  --font-display: "Cinzel", "Noto Serif", "Noto Serif SC", "Noto Serif TC", Georgia, serif;
 }
 
 * {

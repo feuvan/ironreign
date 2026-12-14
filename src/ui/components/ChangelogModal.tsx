@@ -14,25 +14,20 @@ export interface ChangelogModalProps {
   onClose: () => void;
 }
 
-function renderFormattedItem(text: string): React.ReactNode {
-  // Highlight leading **bold title** and inline `code` cleanly without dangerous HTML
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+function renderInlineCode(text: string): React.ReactNode {
+  const parts = text.split(/(`[^`]+`)/g);
   return parts.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return (
-        <strong key={idx} style={{ color: "#1d1813" }}>
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
       return (
         <code
           key={idx}
           style={{
-            padding: "1px 5px",
+            padding: "0 5px",
             borderRadius: 3,
-            fontSize: "0.9em",
+            fontSize: "0.88em",
+            lineHeight: "inherit",
+            verticalAlign: "baseline",
+            fontWeight: 500,
             backgroundColor: "rgba(43, 37, 31, 0.08)",
             border: "1px solid rgba(92, 72, 48, 0.22)",
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
@@ -43,6 +38,21 @@ function renderFormattedItem(text: string): React.ReactNode {
       );
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function renderFormattedItem(text: string): React.ReactNode {
+  // Highlight leading **bold title** and nested inline `code` cleanly without dangerous HTML
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} style={{ color: "#1d1813" }}>
+          {renderInlineCode(part.slice(2, -2))}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{renderInlineCode(part)}</React.Fragment>;
   });
 }
 
@@ -105,7 +115,14 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ onClose }) => {
 
         <div
           className="ir-modal-body"
-          style={{ display: "flex", flexDirection: "column", gap: 14 }}
+          lang="zh-CN"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 14,
+            fontFamily:
+              '"Noto Serif SC", "Noto Serif TC", "Noto Serif JP", "Songti SC", "STSong", Georgia, serif',
+          }}
         >
           {releases.map((rel, relIdx) => {
             const isCurrent = rel.version === APP_VERSION;

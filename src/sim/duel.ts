@@ -708,6 +708,35 @@ function applyKnockback(
   return { moved, instantKo: false };
 }
 
+export function isFriendlySparringMatch(
+  player: Pick<Character, "orgId"> | undefined,
+  target: Pick<Character, "orgId" | "affinityToPlayer"> | undefined
+): boolean {
+  if (!target) return true;
+  if (target.affinityToPlayer >= -20) return true;
+  if (Boolean(player?.orgId) && target.orgId === player?.orgId) return true;
+  return false;
+}
+
+export function selectQuickSparOpponent(state: WorldState): Character | null {
+  const player = state.characters[state.playerCharId];
+  if (!player) return null;
+  const compareClosest = (a: Character, b: Character) => {
+    const diff =
+      Math.abs(a.stats.martial - player.stats.martial) -
+      Math.abs(b.stats.martial - player.stats.martial);
+    return diff !== 0 ? diff : a.id.localeCompare(b.id);
+  };
+  const sameLoc = Object.values(state.characters)
+    .filter((c) => c.alive && c.id !== player.id && c.locationId === player.locationId)
+    .sort(compareClosest);
+  if (sameLoc.length > 0) return sameLoc[0]!;
+  const fallback = Object.values(state.characters)
+    .filter((c) => c.alive && c.id !== player.id)
+    .sort(compareClosest);
+  return fallback[0] ?? null;
+}
+
 export function startDuel(
   state: WorldState,
   spec: DuelSpec,

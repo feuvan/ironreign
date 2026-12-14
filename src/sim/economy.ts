@@ -674,24 +674,33 @@ export function executeDomesticAction(
     text: detailText,
   });
 
-  // Roll governance dilemma IronScript triggers if no event is currently pending
+  // Roll governance dilemma IronScript triggers with global cooldown + single 25% gate
+  // so clicking domestic actions does not spam a popup on every single click.
   let triggeredEventId: string | null = null;
   if (!state.pendingEvent && !state.pendingDebate && !state.pendingDuel && !state.pendingBattle) {
     const activeRng = rng ?? new DeterministicRNG(state.rngState);
-    const eligible = evaluateEligibleEvents(state, activeRng).filter(
-      (m) => m.event.category === "governance"
-    );
-    if (eligible.length > 0) {
-      const chosen = eligible[0]!;
-      triggeredEventId = chosen.event.id;
-      startEvent(
-        state,
-        chosen.event,
-        chosen.scopeBindings,
-        hooks,
-        narrative,
-        activeRng
+    let latestEventDay = -Infinity;
+    for (const day of Object.values(state.firedEvents)) {
+      if (typeof day === "number" && day > latestEventDay) latestEventDay = day;
+    }
+    const domesticCooldownOk = state.totalDays - latestEventDay >= 15;
+    if (domesticCooldownOk && activeRng.next() < 0.25) {
+      const eligible = evaluateEligibleEvents(state, activeRng).filter(
+        (m) => m.event.category === "governance"
       );
+      if (eligible.length > 0) {
+        const poolSize = Math.min(3, eligible.length);
+        const chosen = eligible[Math.floor(activeRng.next() * poolSize)] ?? eligible[0]!;
+        triggeredEventId = chosen.event.id;
+        startEvent(
+          state,
+          chosen.event,
+          chosen.scopeBindings,
+          hooks,
+          narrative,
+          activeRng
+        );
+      }
     }
     state.rngState = activeRng.getState();
   }

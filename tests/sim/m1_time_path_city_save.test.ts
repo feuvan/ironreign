@@ -556,4 +556,71 @@ describe("M1 Time Engine, Seasonal Rules, Dual Pathfinding, Squads, City Scroll 
     expect(restoredWorld.rngState).toBe(stateA.rngState);
     expect(JSON.stringify(restoredWorld)).toBe(JSON.stringify(stateA));
   });
+
+  it("throttles regular IronScript events with global & travel cooldown so marching never stops every day", () => {
+    const state = makeFreshWorld(20261214);
+    // Day 1 fires the urgent opening event (priority 100)
+    tickDay(state);
+    expect(state.pendingEvent?.eventId).toBe("evt_epic_crack_opening");
+    submitChoice(state, 0);
+    expect(state.pendingEvent).toBeNull();
+
+    // Start a long journey across the map (Taihu -> Luodu via martial trails)
+    const travelRes = startPlayerTravel(state, "loc_luodu", "martial");
+    expect(travelRes).not.toBeNull();
+
+    const eventDays: number[] = [];
+    for (let d = 0; d < 60; d++) {
+      state.pendingCouncil = false;
+      state.pendingInterception = null;
+      state.speed = "1x";
+      tickDay(state);
+      if (state.pendingEvent) {
+        eventDays.push(state.totalDays);
+        submitChoice(state, 0);
+      }
+      // Keep marching back and forth if arrived
+      const squad = state.squads[state.playerSquadId];
+      if (squad && !squad.destinationId) {
+        const curLoc = state.characters[state.playerCharId]?.locationId;
+        const nextDest = curLoc === "loc_luodu" ? "loc_sect_taihu" : "loc_luodu";
+        startPlayerTravel(state, nextDest, "martial");
+      }
+    }
+
+    // Across 60 days, regular events must be paced (~1-3 total, never daily)
+    expect(eventDays.length).toBeLessThanOrEqual(4);
+    for (let i = 1; i < eventDays.length; i++) {
+      expect(eventDays[i]! - eventDays[i - 1]!).toBeGreaterThanOrEqual(18);
+    }
+
+    // Per-squad interception cooldown: avoiding a squad prevents re-interception on the next day
+    const curLocNow = state.characters[state.playerCharId]?.locationId;
+    startPlayerTravel(
+      state,
+      curLocNow === "loc_luodu" ? "loc_sect_taihu" : "loc_luodu",
+      "martial"
+    );
+    const pSquad = state.squads[state.playerSquadId]!;
+    state.squads["squad_nag_test"] = {
+      id: "squad_nag_test",
+      kind: "army",
+      ownerCharId: "char_murong_lie",
+      orgId: "org_shuofang",
+      pos: { x: pSquad.pos.x + 4, y: pSquad.pos.y + 4 },
+      path: [pSquad.path[0]!, pSquad.path[pSquad.path.length - 1]!],
+      edgeIndex: 0,
+      edgeProgress: 0.2,
+      destinationId: pSquad.destinationId,
+      mode: "regular",
+      intent: "patrol",
+    };
+    const firstInt = checkSquadProximity(state, 28);
+    expect(firstInt?.targetSquadId).toBe("squad_nag_test");
+    resolveInterception(state, "avoid");
+    expect(state.pendingInterception).toBeNull();
+    // Next day while still within 28px -> must NOT re-intercept!
+    state.totalDays += 1;
+    expect(checkSquadProximity(state, 28)).toBeNull();
+  });
 });

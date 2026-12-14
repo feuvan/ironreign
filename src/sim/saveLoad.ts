@@ -298,6 +298,87 @@ export function shouldTriggerTimeAutosave(
   return null;
 }
 
+export interface AutosavePolicyConfig {
+  frequency: AutosaveFrequency;
+  onMilestone: boolean;
+}
+
+export interface AutosaveTransitionSnapshot {
+  year: number;
+  month: number;
+  day: number;
+  totalDays: number;
+  hasBattle: boolean;
+  hasLethalDuel: boolean;
+  hasInheritance: boolean;
+  playerCharId: string;
+}
+
+export interface AutosaveDecision {
+  reasonKey: AutosaveReasonKey;
+  usePreviousSnapshot: boolean;
+  showToast: boolean;
+}
+
+export function extractAutosaveSnapshot(state: WorldState): AutosaveTransitionSnapshot {
+  return {
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    totalDays: state.totalDays,
+    hasBattle: Boolean(state.pendingBattle),
+    hasLethalDuel: Boolean(
+      state.pendingDuel && !(state.pendingDuel as { isSparring?: boolean }).isSparring
+    ),
+    hasInheritance: Boolean(state.pendingInheritance),
+    playerCharId: state.playerCharId,
+  };
+}
+
+/**
+ * Pure deterministic autosave transition evaluator (zero React/DOM dependency).
+ * Determines whether a state transition should write an autosave, which snapshot to save
+ * (pre-battle/pre-duel saves the clean pre-combat snapshot), and whether to show a toast.
+ */
+export function evaluateAutosaveTransition(
+  prev: AutosaveTransitionSnapshot,
+  next: WorldState,
+  policy: AutosavePolicyConfig
+): AutosaveDecision | null {
+  const cur = extractAutosaveSnapshot(next);
+
+  if (policy.onMilestone) {
+    if (cur.hasBattle && !prev.hasBattle) {
+      return { reasonKey: "pre_battle", usePreviousSnapshot: true, showToast: true };
+    }
+    if (cur.hasLethalDuel && !prev.hasLethalDuel) {
+      return { reasonKey: "pre_duel", usePreviousSnapshot: true, showToast: true };
+    }
+    if (!cur.hasInheritance && prev.hasInheritance && cur.playerCharId !== prev.playerCharId) {
+      return { reasonKey: "inheritance", usePreviousSnapshot: false, showToast: true };
+    }
+  }
+
+  if (
+    !cur.hasBattle &&
+    !cur.hasLethalDuel &&
+    !cur.hasInheritance &&
+    cur.totalDays > prev.totalDays
+  ) {
+    const timeReason = shouldTriggerTimeAutosave(prev, cur, policy.frequency);
+    if (timeReason) {
+      const isFastRunning = next.speed === "2x" || next.speed === "4x";
+      return {
+        reasonKey: timeReason,
+        usePreviousSnapshot: false,
+        showToast: timeReason !== "daily_tick" || !isFastRunning,
+      };
+    }
+  }
+
+  return null;
+}
+
 export function validateSaveImportJson(
   rawJson: string,
   availablePacks: ReadonlyArray<Pick<PackSourceInfo, "id" | "version">>
