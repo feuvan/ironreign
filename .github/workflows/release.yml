@@ -125,6 +125,7 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.verify-and-build-web.outputs.tag }}
           VERSION: ${{ needs.verify-and-build-web.outputs.version }}
         run: |
