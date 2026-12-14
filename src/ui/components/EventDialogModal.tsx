@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "../../i18n";
 import type { WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
@@ -12,6 +13,7 @@ export const EventDialogModal: React.FC<EventDialogModalProps> = ({
   state,
   onSelectChoice,
 }) => {
+  const { t } = useTranslation("city");
   const pending = state.pendingEvent;
   if (!pending) return null;
 
@@ -29,9 +31,9 @@ export const EventDialogModal: React.FC<EventDialogModalProps> = ({
     >
       <div className="ir-woodblock-panel ir-modal-card" style={{ maxWidth: 700 }}>
         <div className="ir-modal-header">
-          <h2 className="ir-modal-title">【风云际会】{pending.title}</h2>
+          <h2 className="ir-modal-title">{t("eventDialog.titlePrefix", { title: pending.title })}</h2>
           <span className="ir-badge">
-            {state.year}年{state.month}月{state.day}日
+            {t("shared.dateYMD", { year: state.year, month: state.month, day: state.day })}
           </span>
         </div>
 
@@ -91,7 +93,7 @@ export const EventDialogModal: React.FC<EventDialogModalProps> = ({
             ) : (
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <SealStampButton
-                  label="知悉退下"
+                  label={t("eventDialog.defaultDismissBtn")}
                   onClick={() => onSelectChoice(0)}
                   testId="event-choice-0"
                 />

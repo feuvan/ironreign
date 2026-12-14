@@ -2,6 +2,17 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，记录《Iron Reign（铁血之治）》每个版本的核心特性、体验优化与工程演进。
 
+## [0.6.0] - 2026-12-14
+
+### 新增
+- **全架构零硬编码多语言体系（简中 / 繁中 / 日語 / English）**：引入 `i18next` + `react-i18next` 分模块 6 大命名空间（`common / title / map / city / combat / sim`，共计 1,532 组键 / 6,128 条译文），彻底清除 `src/ui/`、`src/ink/` 与 `src/sim/` 全部硬编码文案；保持原有宋韵古风美术资产不变。
+- **自动语言检测与持久化设置**：首次访问自动根据浏览器偏好语言（`navigator.languages`）匹配简体中文、繁體中文、日本語或 English，支持在题首底栏与大地图顶栏随时切换并通过 `localStorage` 跨会话持久化。
+- **无版权争议（SIL OFL 1.1）风格字族与四语排版自适应**：接入 `Noto Serif SC`、`Noto Serif TC`、`Noto Serif JP`、`Cinzel` + `Noto Serif`（离线优雅降级至系统宋体/明朝体），并针对英语与日语字符长度专项调优菜单、HUD、罗盘与单挑手牌排版。
+- **CI 零硬编码与四语一致性守卫测试**：新增 `tests/sim/i18n_no_hardcode.test.ts` 与 Playwright 4 语言自动检测及全场景 UI 布局溢出 E2E 测试，CI 阶段自动拦截任何硬编码文本回流或词典缺漏。
+
+### 修复
+- 修正架空大胤世界观文案一致性，移除全部现实历史「靖康」年号引用，统一为「大胤 / 胤历」设定。
+
 ## [0.5.0] - 2026-12-14
 
 ### 新增

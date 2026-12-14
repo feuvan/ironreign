@@ -1,0 +1,153 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  detectPreferredLocale,
+  getLocale,
+  I18N_NAMESPACES,
+  i18nResources,
+  setLocale,
+  SUPPORTED_LOCALES,
+  t,
+} from "../../src/i18n/core";
+
+const ROOT = path.resolve(__dirname, "../..");
+const SRC_DIR = path.join(ROOT, "src");
+
+function collectSourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "i18n") continue; // Locale definitions & autonyms live here
+      out.push(...collectSourceFiles(full));
+    } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
+      out.push(full);
+    }
+  }
+  return out.sort();
+}
+
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/.*$/gm, "");
+}
+
+function flattenLeaves(obj: unknown, prefix = ""): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (Array.isArray(obj) || typeof obj !== "object" || obj === null) {
+    out[prefix] = obj;
+    return out;
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    const next = prefix ? `${prefix}.${k}` : k;
+    if (Array.isArray(v) || typeof v !== "object" || v === null) {
+      out[next] = v;
+    } else {
+      Object.assign(out, flattenLeaves(v, next));
+    }
+  }
+  return out;
+}
+
+function extractPlaceholders(value: unknown): string[] {
+  if (typeof value !== "string") return [];
+  const matches = value.match(/\{\{[^}]+\}\}/g) ?? [];
+  return Array.from(new Set(matches)).sort();
+}
+
+describe("i18n Zero-Hardcode & 4-Locale Parity Guard", () => {
+  it("forbids any hardcoded Han characters in non-comment runtime source code under src/** (excluding src/i18n/**)", () => {
+    const files = collectSourceFiles(SRC_DIR);
+    expect(files.length).toBeGreaterThanOrEqual(25);
+
+    const violations: string[] = [];
+    const hanRe = /\p{Script=Han}/u;
+
+    for (const file of files) {
+      const code = stripComments(fs.readFileSync(file, "utf8"));
+      const lines = code.split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        if (hanRe.test(line)) {
+          violations.push(`${path.relative(ROOT, file)}:${idx + 1}: ${line.trim()}`);
+        }
+      });
+    }
+
+    expect(
+      violations,
+      `Found hardcoded CJK strings in source code:\n${violations.slice(0, 20).join("\n")}`
+    ).toEqual([]);
+  });
+
+  it("maintains 100% key, array-length, and {{placeholder}} parity across zh-CN, zh-TW, ja, and en in all 6 namespaces", () => {
+    for (const ns of I18N_NAMESPACES) {
+      const baseLeaves = flattenLeaves(i18nResources["zh-CN"][ns]);
+      const baseKeys = Object.keys(baseLeaves).sort();
+      expect(baseKeys.length, `zh-CN/${ns}.json should not be empty`).toBeGreaterThan(0);
+
+      for (const locale of SUPPORTED_LOCALES) {
+        if (locale === "zh-CN") continue;
+        const targetLeaves = flattenLeaves(i18nResources[locale][ns]);
+        const targetKeys = Object.keys(targetLeaves).sort();
+
+        const missing = baseKeys.filter((k) => !(k in targetLeaves));
+        const extra = targetKeys.filter((k) => !(k in baseLeaves));
+        expect(missing, `Missing keys in ${locale}/${ns}.json`).toEqual([]);
+        expect(extra, `Extra keys in ${locale}/${ns}.json`).toEqual([]);
+
+        for (const k of baseKeys) {
+          const baseVal = baseLeaves[k];
+          const targetVal = targetLeaves[k];
+
+          if (Array.isArray(baseVal)) {
+            expect(Array.isArray(targetVal), `${locale}/${ns}:${k} must be an array`).toBe(true);
+            expect((targetVal as unknown[]).length, `${locale}/${ns}:${k} array length mismatch`).toBe(
+              baseVal.length
+            );
+          } else {
+            expect(typeof targetVal, `${locale}/${ns}:${k} must be string`).toBe("string");
+            expect((targetVal as string).trim().length, `${locale}/${ns}:${k} must not be empty`).toBeGreaterThan(0);
+            expect(
+              extractPlaceholders(targetVal),
+              `Placeholder mismatch at ${locale}/${ns}:${k}`
+            ).toEqual(extractPlaceholders(baseVal));
+          }
+        }
+      }
+    }
+  });
+
+  it("auto-detects browser preferred locales accurately and supports runtime locale switching", () => {
+    expect(detectPreferredLocale(["zh-TW", "zh-CN", "en"])).toBe("zh-TW");
+    expect(detectPreferredLocale(["zh-HK"])).toBe("zh-TW");
+    expect(detectPreferredLocale(["zh-Hant-TW"])).toBe("zh-TW");
+    expect(detectPreferredLocale(["zh-CN", "en"])).toBe("zh-CN");
+    expect(detectPreferredLocale(["ja-JP", "en-US"])).toBe("ja");
+    expect(detectPreferredLocale(["en-US", "en"])).toBe("en");
+    expect(detectPreferredLocale(["fr-FR"])).toBe("zh-CN");
+    expect(detectPreferredLocale([])).toBe("zh-CN");
+
+    const prev = getLocale();
+    try {
+      setLocale("en");
+      expect(getLocale()).toBe("en");
+      expect(t("common:app.documentTitle")).toContain("Iron Reign");
+
+      setLocale("ja");
+      expect(getLocale()).toBe("ja");
+      expect(t("common:app.documentTitle").length).toBeGreaterThan(0);
+
+      setLocale("zh-TW");
+      expect(getLocale()).toBe("zh-TW");
+      expect(t("common:app.documentTitle")).toContain("鐵血之治");
+
+      setLocale("zh-CN");
+      expect(getLocale()).toBe("zh-CN");
+      expect(t("common:app.documentTitle")).toContain("铁血之治");
+    } finally {
+      setLocale(prev);
+    }
+  });
+});

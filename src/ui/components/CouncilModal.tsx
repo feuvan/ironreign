@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import {
   acceptCouncilMission,
   canPromote,
@@ -29,35 +30,31 @@ export interface CouncilModalProps {
   onClose: () => void;
 }
 
-const POLICY_OPTIONS: Array<{ id: DelegationPolicy; label: string; desc: string }> = [
-  { id: "develop_economy", label: "发展农商", desc: "月增繁荣、府库与仓粮" },
-  { id: "prepare_war", label: "整军备战", desc: "征训地方守卒、整饬军备" },
-  { id: "recruit_talent", label: "招贤纳士", desc: "礼遇本地俊彦、提升好感" },
-  { id: "maintain_order", label: "稳固治安", desc: "巡防清肃盗匪、稳固民心" },
+const POLICY_IDS: DelegationPolicy[] = [
+  "develop_economy",
+  "prepare_war",
+  "recruit_talent",
+  "maintain_order",
 ];
 
-const MISSION_CATEGORY_LABEL: Record<string, string> = {
-  trade: "行商筹饷",
-  bandit_hunt: "剿匪除恶",
-  persuade: "游说纵横",
-  domestic: "整饬内政",
-  sect_trial: "宗门护镖",
-  espionage: "密探暗杀",
-  expedition: "整军征伐",
-};
+const KNOWN_MISSION_CATEGORIES = new Set([
+  "trade",
+  "bandit_hunt",
+  "persuade",
+  "domestic",
+  "sect_trial",
+  "espionage",
+  "expedition",
+]);
 
-const TRACK_LABELS: Record<TrackId, string> = {
-  court: "庙堂官军",
-  sect: "武林门派",
-  merchant: "天下商帮",
-  outlaw: "绿林暗影",
-};
+const TRACK_IDS: TrackId[] = ["court", "sect", "merchant", "outlaw"];
 
 export const CouncilModal: React.FC<CouncilModalProps> = ({
   state,
   onMutateState,
   onClose,
 }) => {
+  const { t } = useTranslation("city");
   const [activeTab, setActiveTab] = useState<"council" | "career">("council");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState<boolean>(false);
@@ -139,34 +136,18 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
   const stipend = getTotalStipend(state, player.id);
   const activeMission = getActiveCouncilMission(state, player.id);
 
-  const transitionPreviewMode: { mode: TrackTransitionMode; label: string; desc: string } = (() => {
-    if (player.track === "outlaw" && targetTrack === "court") {
-      return {
-        mode: "zhaoan",
-        label: "招安授爵",
-        desc: "绿林归顺朝廷，依原阶折授官职（rank-1），所部保留为守军并消减恶名。",
-      };
-    }
-    if (player.track === "court" && targetTrack === "sect") {
-      return {
-        mode: "retire",
-        label: "弃官归隐",
-        desc: "辞去朝廷官印入山修道，保留毕生武艺典籍，依武力折授宗门阶位。",
-      };
-    }
-    if (targetTrack === "outlaw" && player.track !== "outlaw") {
-      return {
-        mode: "outlaw",
-        label: "落草入影",
-        desc: "改投绿林或暗影阁，依暗影造诣与恶名另起炉灶。",
-      };
-    }
-    return {
-      mode: "switch",
-      label: "易帜转途",
-      desc: "改投他脉势力，按才学商望重新定阶。",
-    };
+  const transitionMode: TrackTransitionMode = (() => {
+    if (player.track === "outlaw" && targetTrack === "court") return "zhaoan";
+    if (player.track === "court" && targetTrack === "sect") return "retire";
+    if (targetTrack === "outlaw" && player.track !== "outlaw") return "outlaw";
+    return "switch";
   })();
+
+  const transitionPreviewMode = {
+    mode: transitionMode,
+    label: t(`council.transitions.${transitionMode}.label`),
+    desc: t(`council.transitions.${transitionMode}.desc`),
+  };
 
   const handleClose = () => {
     playCue("wood_clack");
@@ -191,13 +172,17 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
         <div className="ir-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h2 className="ir-modal-title">
-              评定会议 · {playerOrg ? playerOrg.name : "江湖游士"}
+              {t("council.title", { org: playerOrg ? playerOrg.name : t("council.wandererFallback") })}
             </h2>
             <span className="ir-badge">
-              {state.year}年{state.month}月朔日
+              {t("shared.dateNewMoon", { year: state.year, month: state.month })}
             </span>
             <span className="ir-badge">
-              {TRACK_LABELS[player.track]} · {rankTitle}（{player.rank}阶）
+              {t("council.rankBadge", {
+                track: t(`shared.tracks.${player.track}`),
+                rankTitle,
+                rank: player.rank,
+              })}
             </span>
           </div>
           <button
@@ -206,7 +191,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
             onClick={handleClose}
             data-testid="council-close-btn"
           >
-            休会退席
+            {t("council.closeBtn")}
           </button>
         </div>
 
@@ -232,13 +217,18 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                 <div style={{ fontWeight: 700, fontSize: 16 }}>
                   {player.name}
                   <span style={{ color: "#8F221D", marginLeft: 8, fontSize: 13 }}>
-                    {playerOrg?.name ?? "无所属"} · {rankTitle}
+                    {playerOrg?.name ?? t("council.noOrg")} · {rankTitle}
                   </span>
                 </div>
                 <div>
-                  功勋：<strong>{merit}</strong>
-                  {player.rank < 4 ? ` / ${requiredMerit}` : "（已达极品）"} · 月俸：
-                  <strong>{stipend}</strong> 两 · 私财：<strong>{player.wealth}</strong> 两
+                  {t("council.meritLabel")}
+                  <strong>{merit}</strong>
+                  {player.rank < 4 ? ` / ${requiredMerit}` : t("council.meritMax")}
+                  {t("council.stipendLabel")}
+                  <strong>{stipend}</strong>
+                  {t("council.wealthLabel")}
+                  <strong>{player.wealth}</strong>
+                  {t("council.taelsUnit")}
                 </div>
                 {player.rank < 4 && (
                   <div
@@ -266,10 +256,10 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
               <SealStampButton
                 label={
                   player.rank >= 4
-                    ? "已居尊位"
+                    ? t("council.promoteMax")
                     : promoCheck.eligible
-                    ? `晋升「${promoCheck.nextTitle}」`
-                    : "功勋未足"
+                    ? t("council.promoteEligible", { title: promoCheck.nextTitle })
+                    : t("council.promoteLocked")
                 }
                 disabled={!promoCheck.eligible}
                 onClick={() => {
@@ -320,7 +310,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
               }}
               data-testid="council-tab-missions"
             >
-              月朔议题与委任方略
+              {t("council.tabMissions")}
             </button>
             <button
               type="button"
@@ -331,7 +321,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
               }}
               data-testid="council-tab-career"
             >
-              兼衔授职与跨轨转途
+              {t("council.tabCareer")}
             </button>
           </div>
 
@@ -354,15 +344,18 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                 >
                   <div style={{ flex: 1, minWidth: 240 }}>
                     <div style={{ fontWeight: 700, color: "#8F221D", fontSize: 14 }}>
-                      【当前主命】{activeMission.title}
+                      {t("council.activeMissionTag", { title: activeMission.title })}
                     </div>
                     <div style={{ fontSize: 13, marginTop: 3 }}>{activeMission.description}</div>
                     <div style={{ fontSize: 12, color: "#5B5146", marginTop: 3 }}>
-                      赏格：功勋 +{activeMission.rewardMerit} · 纹银 {activeMission.rewardSilver} 两
+                      {t("council.activeMissionReward", {
+                        merit: activeMission.rewardMerit,
+                        silver: activeMission.rewardSilver,
+                      })}
                     </div>
                   </div>
                   <SealStampButton
-                    label="缴令交差"
+                    label={t("council.completeMissionBtn")}
                     onClick={() => {
                       onMutateState((draft) => {
                         const res = completeCouncilMission(draft, draft.playerCharId);
@@ -379,14 +372,16 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
 
               {/* Candidate Monthly Missions */}
               <div>
-                <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>本月评定备选任务</h3>
+                <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>
+                  {t("council.missionsHeading")}
+                </h3>
                 {!playerOrg || (player.rank < 1 && !isLeader) ? (
                   <div className="ir-aged-card" style={{ padding: 12, fontSize: 13, color: "#5B5146" }}>
-                    需入仕势力且晋至一阶以上（或为首领），方可在月朔评定中领受正堂主命。可前往「兼衔授职与跨轨转途」或积累功勋晋升。
+                    {t("council.missionsLocked")}
                   </div>
                 ) : !session ? (
                   <div className="ir-aged-card" style={{ padding: 12, fontSize: 13 }}>
-                    正在拟定本月评定文书…
+                    {t("council.missionsLoading")}
                   </div>
                 ) : (
                   <div
@@ -417,7 +412,9 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
                               <strong style={{ fontSize: 14 }}>{m.title}</strong>
                               <span className="ir-badge">
-                                {MISSION_CATEGORY_LABEL[m.category] ?? m.category}
+                                {KNOWN_MISSION_CATEGORIES.has(m.category)
+                                  ? t(`council.missionCategories.${m.category}`)
+                                  : m.category}
                               </span>
                             </div>
                             <div style={{ fontSize: 12, color: "#4E463D", marginTop: 4, lineHeight: 1.5 }}>
@@ -435,7 +432,10 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             }}
                           >
                             <span style={{ fontSize: 12, color: "#5B5146" }}>
-                              功勋 +{m.rewardMerit} · 银 +{m.rewardSilver}
+                              {t("council.missionRewardShort", {
+                                merit: m.rewardMerit,
+                                silver: m.rewardSilver,
+                              })}
                             </span>
                             <button
                               type="button"
@@ -456,7 +456,11 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                               }}
                               data-testid={`accept-mission-${m.category}`}
                             >
-                              {isCompleted ? "已交差" : isAccepted ? "已领命" : "领命承办"}
+                              {isCompleted
+                                ? t("council.missionCompleted")
+                                : isAccepted
+                                ? t("council.missionAccepted")
+                                : t("council.missionAcceptBtn")}
                             </button>
                           </div>
                         </div>
@@ -469,15 +473,15 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
               {/* Rank >= 2 Policy Delegation */}
               <div>
                 <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>
-                  辖境方针委任（二阶以上 · 一键遥领）
+                  {t("council.delegationHeading")}
                 </h3>
                 {player.rank < 2 && !isLeader ? (
                   <div className="ir-aged-card" style={{ padding: 12, fontSize: 13, color: "#5B5146" }}>
-                    需晋至二阶以上（太守 / 真传 / 掌柜 / 分舵主）或为首领，方可向辖下城池分舵下达月度委任方针。
+                    {t("council.delegationLocked")}
                   </div>
                 ) : !session || session.ownedLocationIds.length === 0 ? (
                   <div className="ir-aged-card" style={{ padding: 12, fontSize: 13, color: "#5B5146" }}>
-                    当前所属势力名下暂无直辖据点可供委任。
+                    {t("council.delegationEmpty")}
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -503,22 +507,26 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                           <div>
                             <strong style={{ fontSize: 14 }}>{loc.name}</strong>
                             <span style={{ fontSize: 12, color: "#5B5146", marginLeft: 8 }}>
-                              繁荣 {loc.prosperity} · 治安 {loc.order} · 守军 {loc.totalGarrison}
+                              {t("council.delegationLocStats", {
+                                prosperity: loc.prosperity,
+                                order: loc.order,
+                                garrison: loc.totalGarrison,
+                              })}
                             </span>
                           </div>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                            {POLICY_OPTIONS.map((pol) => (
+                            {POLICY_IDS.map((polId) => (
                               <button
-                                key={pol.id}
+                                key={polId}
                                 type="button"
-                                title={pol.desc}
-                                className={`ir-ink-btn ${currentPolicy === pol.id ? "active" : ""}`}
+                                title={t(`shared.policyDescs.${polId}`)}
+                                className={`ir-ink-btn ${currentPolicy === polId ? "active" : ""}`}
                                 onClick={() => {
                                   onMutateState((draft) => {
                                     const res = issueDelegationPolicy(
                                       draft,
                                       locId,
-                                      pol.id,
+                                      polId,
                                       draft.playerCharId
                                     );
                                     playCue(res.ok ? "seal_stamp" : "alert");
@@ -527,9 +535,9 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                                     return res.ok ? res.message : null;
                                   });
                                 }}
-                                data-testid={`delegate-${locId}-${pol.id}`}
+                                data-testid={`delegate-${locId}-${polId}`}
                               >
-                                {pol.label}
+                                {t(`shared.policies.${polId}`)}
                               </button>
                             ))}
                           </div>
@@ -545,10 +553,12 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {/* Active Concurrent Titles */}
               <div className="ir-aged-card" style={{ padding: 12 }}>
-                <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>已兼跨轨虚衔 / 客卿</h3>
+                <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>
+                  {t("council.concurrentHeading")}
+                </h3>
                 {player.concurrentTitles.length === 0 ? (
                   <div style={{ fontSize: 13, color: "#5B5146" }}>
-                    暂未兼领他脉名分（可于下方请授「供奉客卿」或「捐官皇商」，不废原职而通商过关）。
+                    {t("council.concurrentEmpty")}
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -559,7 +569,8 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                         style={{ padding: "6px 10px", fontSize: 12 }}
                       >
                         <strong>{ct.titleName}</strong> ·{" "}
-                        {state.organizations[ct.orgId]?.name ?? ct.orgId}（月俸 +{ct.stipend}两）
+                        {state.organizations[ct.orgId]?.name ?? ct.orgId}
+                        {t("council.concurrentStipend", { stipend: ct.stipend })}
                       </div>
                     ))}
                   </div>
@@ -577,7 +588,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   }}
                 >
                   <label htmlFor="concurrent-org-select" style={{ fontSize: 13, fontWeight: 700 }}>
-                    请授兼衔势力：
+                    {t("council.concurrentOrgLabel")}
                   </label>
                   <select
                     id="concurrent-org-select"
@@ -588,12 +599,16 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   >
                     {otherOrgs.map((org) => (
                       <option key={org.id} value={org.id}>
-                        [{TRACK_LABELS[org.track]}] {org.name}
+                        [{t(`shared.tracks.${org.track}`)}] {org.name}
                       </option>
                     ))}
                   </select>
                   <SealStampButton
-                    label={player.track === "merchant" ? "纳银捐授皇商 (600两)" : "礼聘兼授客卿"}
+                    label={
+                      player.track === "merchant"
+                        ? t("council.concurrentGrantMerchant")
+                        : t("council.concurrentGrantOther")
+                    }
                     disabled={!concurrentTargetOrgId}
                     onClick={() => {
                       onMutateState((draft) => {
@@ -615,9 +630,11 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
 
               {/* Primary Track Transition */}
               <div className="ir-aged-card" style={{ padding: 12 }}>
-                <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>主职转轨（跨路线改易门庭）</h3>
+                <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>
+                  {t("council.transitionHeading")}
+                </h3>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
-                  {(["court", "sect", "merchant", "outlaw"] as TrackId[]).map((tr) => (
+                  {TRACK_IDS.map((tr) => (
                     <button
                       key={tr}
                       type="button"
@@ -628,18 +645,19 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                       }}
                       data-testid={`council-track-opt-${tr}`}
                     >
-                      {TRACK_LABELS[tr]}
+                      {t(`shared.tracks.${tr}`)}
                     </button>
                   ))}
                 </div>
 
                 <div style={{ fontSize: 13, color: "#4E463D", marginBottom: 10 }}>
-                  方式判定：<strong>{transitionPreviewMode.label}</strong> — {transitionPreviewMode.desc}
+                  {t("council.transitionModeLabel")}
+                  <strong>{transitionPreviewMode.label}</strong> — {transitionPreviewMode.desc}
                 </div>
 
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                   <label htmlFor="transition-org-select" style={{ fontSize: 13, fontWeight: 700 }}>
-                    投效组织：
+                    {t("council.transitionOrgLabel")}
                   </label>
                   <select
                     id="transition-org-select"
@@ -650,12 +668,15 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   >
                     {targetTrackOrgs.map((org) => (
                       <option key={org.id} value={org.id}>
-                        {org.name}（{state.locations[org.hqLocationId]?.name ?? org.hqLocationId}）
+                        {t("council.transitionOrgOption", {
+                          name: org.name,
+                          hq: state.locations[org.hqLocationId]?.name ?? org.hqLocationId,
+                        })}
                       </option>
                     ))}
                   </select>
                   <SealStampButton
-                    label={`行「${transitionPreviewMode.label}」转轨`}
+                    label={t("council.transitionBtn", { label: transitionPreviewMode.label })}
                     disabled={!targetOrgId || targetOrgId === player.orgId}
                     onClick={() => {
                       onMutateState((draft) => {

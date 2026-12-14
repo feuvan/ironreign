@@ -3,6 +3,7 @@
 // tile/prop inspection, and ink-splash slash/impact VFX.
 // Structured with reusable grid metrics & VFX helpers for M4 14x10 battlefield expansion.
 
+import { t } from "../i18n/core";
 import {
   BATTLE_GRID_HEIGHT,
   BATTLE_GRID_WIDTH,
@@ -504,57 +505,72 @@ export function inspectDuelCell(duel: DuelState, x: number, y: number): DuelCell
   const prop = duel.props.find((p) => p.x === x && p.y === y) ?? null;
   const unit = duel.units.find((u) => u.alive && u.x === x && u.y === y) ?? null;
 
-  const parts: string[] = [`坐标 (${x},${y})`];
+  const parts: string[] = [t("map:tactical.coord", { x, y })];
   if (unit) {
     const roleTag = unit.isPlayer
-      ? "己方主将"
+      ? t("map:tactical.duel.role.player")
       : unit.isVip
-      ? "护卫要客"
+      ? t("map:tactical.duel.role.vip")
       : unit.team === "player"
-      ? "同袍"
+      ? t("map:tactical.duel.role.ally")
       : unit.isTarget
-      ? "刺杀目标"
-      : "敌手";
-    parts.push(`${unit.name}【${roleTag}】 气血 ${unit.hp}/${unit.maxHp} · 真气 ${unit.qi}/${unit.maxQi}`);
+      ? t("map:tactical.duel.role.target")
+      : t("map:tactical.duel.role.enemy");
+    parts.push(
+      t("map:tactical.duel.unitSummary", {
+        name: unit.name,
+        role: roleTag,
+        hp: unit.hp,
+        maxHp: unit.maxHp,
+        qi: unit.qi,
+        maxQi: unit.maxQi,
+      })
+    );
   }
   if (prop) {
     if (prop.kind === "table") {
       parts.push(
         prop.collapsed
-          ? "碎裂木案（已毁）"
+          ? t("map:tactical.duel.prop.tableDestroyed")
           : prop.flipped
-          ? "翻覆桌案掩体（阻挡暗器）"
-          : "木制桌案（可掀翻作掩体或击碎）"
+          ? t("map:tactical.duel.prop.tableFlipped")
+          : t("map:tactical.duel.prop.tableUpright")
       );
     } else if (prop.kind === "pillar") {
       parts.push(
         prop.collapsed
-          ? "坍塌石柱残垣"
-          : `承重梁柱（耐久 ${prop.hp}/${prop.maxHp}，重击可震塌波及3×3）`
+          ? t("map:tactical.duel.prop.pillarCollapsed")
+          : t("map:tactical.duel.prop.pillarIntact", { hp: prop.hp, maxHp: prop.maxHp })
       );
     } else if (prop.kind === "brazier") {
       parts.push(
         prop.collapsed
-          ? "倾覆火盆余烬"
-          : "炭火铜盆（击翻可引燃周遭五格三回合）"
+          ? t("map:tactical.duel.prop.brazierCollapsed")
+          : t("map:tactical.duel.prop.brazierIntact")
       );
     } else if (prop.kind === "cliff") {
-      parts.push("千仞悬崖（击退至此瞬间坠落陨命）");
+      parts.push(t("map:tactical.duel.prop.cliff"));
     } else {
-      parts.push("高阁女墙（击退至此跌落秒杀）");
+      parts.push(t("map:tactical.duel.prop.parapet"));
     }
   }
   if (burn) {
-    parts.push(`烈焰火海（余 ${burn.turnsRemaining} 回合，每回合灼伤 ${burn.damage}）`);
+    parts.push(
+      t("map:tactical.duel.burnDesc", { turns: burn.turnsRemaining, damage: burn.damage })
+    );
   }
   if (isRubbleTile) {
-    parts.push("碎石瓦砾之地");
+    parts.push(t("map:tactical.duel.rubbleDesc"));
   }
   if (isExitTile) {
-    parts.push(duel.mode === "escort_vip" ? "突围安全出口（要客抵此即胜）" : "潜行撤离通道");
+    parts.push(
+      duel.mode === "escort_vip"
+        ? t("map:tactical.duel.exitEscort")
+        : t("map:tactical.duel.exitStealth")
+    );
   }
   if (parts.length === 1) {
-    parts.push("青砖平地（可通行）");
+    parts.push(t("map:tactical.duel.emptyTile"));
   }
 
   return {
@@ -662,7 +678,7 @@ export function drawTacticalGridBackdrop(
   ctx.font = "600 11px 'Noto Serif SC', 'Songti SC', serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const colNums = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四"];
+  const colNums = t("map:tactical.colLabels").split(",");
   for (let x = 0; x < cols; x++) {
     ctx.fillText(colNums[x] ?? String(x + 1), originX + (x + 0.5) * cellWidth, originY - 14);
   }
@@ -717,7 +733,7 @@ function drawDuelPropToken(
       ctx.font = "700 10px 'Noto Serif SC', 'Songti SC', serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("掩案", 0, 0);
+      ctx.fillText(t("map:tactical.duel.propToken.tableFlipped"), 0, 0);
     } else {
       // Upright lacquer table
       ctx.fillStyle = "#6E4A2D";
@@ -731,7 +747,7 @@ function drawDuelPropToken(
       ctx.font = "700 11px 'Noto Serif SC', 'Songti SC', serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("桌案", 0, 0);
+      ctx.fillText(t("map:tactical.duel.propToken.tableUpright"), 0, 0);
     }
   } else if (prop.kind === "pillar") {
     if (prop.collapsed) {
@@ -740,7 +756,7 @@ function drawDuelPropToken(
       ctx.font = "600 10px 'Noto Serif SC', 'Songti SC', serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("断柱", 0, 0);
+      ctx.fillText(t("map:tactical.duel.propToken.pillarCollapsed"), 0, 0);
     } else {
       // Heavy architectural pillar
       drawInkWashBlob(ctx, 2, 3, s * 0.88, INK_TONES.jiao, 0.2, 5);
@@ -762,7 +778,7 @@ function drawDuelPropToken(
       ctx.font = "700 11px 'Noto Serif SC', 'Songti SC', serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("梁柱", 0, 0);
+      ctx.fillText(t("map:tactical.duel.propToken.pillarIntact"), 0, 0);
     }
   } else if (prop.kind === "brazier") {
     if (prop.collapsed) {
@@ -774,7 +790,7 @@ function drawDuelPropToken(
       ctx.font = "600 10px 'Noto Serif SC', 'Songti SC', serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("烬盆", 0, 0);
+      ctx.fillText(t("map:tactical.duel.propToken.brazierCollapsed"), 0, 0);
     } else {
       const flicker = 1 + Math.sin(timeSec * 8 + cx) * 0.1;
       const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, s * 1.15 * flicker);
@@ -802,7 +818,7 @@ function drawDuelPropToken(
       ctx.font = "700 10px 'Noto Serif SC', 'Songti SC', serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("火盆", 0, 0);
+      ctx.fillText(t("map:tactical.duel.propToken.brazierIntact"), 0, 0);
     }
   } else {
     // cliff or parapet
@@ -818,7 +834,13 @@ function drawDuelPropToken(
     ctx.font = "700 11px 'Noto Serif SC', 'Songti SC', serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(prop.kind === "cliff" ? "悬崖" : "女墙", 0, 0);
+    ctx.fillText(
+      prop.kind === "cliff"
+        ? t("map:tactical.duel.propToken.cliff")
+        : t("map:tactical.duel.propToken.parapet"),
+      0,
+      0
+    );
   }
 
   ctx.restore();
@@ -887,7 +909,7 @@ function drawDuelUnitToken(
     ctx.font = `700 ${Math.max(12, Math.round(r * 0.72))}px 'Noto Serif SC', 'Songti SC', serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const label = unit.isVip ? "要" : unit.name.slice(0, 2);
+    const label = unit.isVip ? t("map:tactical.duel.vipGlyph") : unit.name.slice(0, 2);
     ctx.fillText(label, 0, -1);
   }
 
@@ -898,7 +920,7 @@ function drawDuelUnitToken(
   ctx.font = `700 ${Math.max(9.5, Math.round(r * 0.42))}px 'Noto Serif SC', 'Songti SC', serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(unit.isVip ? "要客" : unit.name.slice(0, 2), 0, r * 0.66);
+  ctx.fillText(unit.isVip ? t("map:tactical.duel.vipShort") : unit.name.slice(0, 2), 0, r * 0.66);
   ctx.restore();
 
   // Sculpted faction & gold double rim
@@ -938,14 +960,14 @@ function drawDuelUnitToken(
 
   // Guard / Status pips
   const badges: string[] = [];
-  if (unit.guard > 0) badges.push(`盾${unit.guard}`);
-  if (unit.stunnedTurns > 0) badges.push("晕");
-  if (unit.bleedTurns > 0) badges.push("血");
-  if (unit.frostSlowTurns > 0) badges.push("寒");
+  if (unit.guard > 0) badges.push(t("map:tactical.duel.badgeGuard", { val: unit.guard }));
+  if (unit.stunnedTurns > 0) badges.push(t("map:tactical.duel.badgeStun"));
+  if (unit.bleedTurns > 0) badges.push(t("map:tactical.duel.badgeBleed"));
+  if (unit.frostSlowTurns > 0) badges.push(t("map:tactical.duel.badgeFrost"));
   if (badges.length > 0) {
     const tag = badges.join(" ");
     ctx.font = "700 9.5px 'Noto Serif SC', 'Songti SC', serif";
-    const tw = Math.max(22, tag.length * 9.5 + 8);
+    const tw = Math.max(22, Math.ceil(ctx.measureText(tag).width) + 8);
     ctx.fillStyle = "rgba(16, 13, 10, 0.9)";
     ctx.fillRect(-tw * 0.5, barY - 14, tw, 12);
     ctx.strokeStyle = "rgba(242, 207, 132, 0.55)";
@@ -1102,7 +1124,13 @@ export function renderDuelBoard(
     ctx.font = "700 10px 'Noto Serif SC', 'Songti SC', serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText(duel.mode === "escort_vip" ? "突围" : "撤离", tx + cellWidth * 0.5, ty + cellHeight - 4);
+    ctx.fillText(
+      duel.mode === "escort_vip"
+        ? t("map:tactical.duel.exitBreakout")
+        : t("map:tactical.duel.exitExtract"),
+      tx + cellWidth * 0.5,
+      ty + cellHeight - 4
+    );
     ctx.restore();
   }
 
@@ -1135,7 +1163,7 @@ export function renderDuelBoard(
     ctx.font = "700 10px 'Noto Serif SC', 'Songti SC', serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    ctx.fillText(`火·${burn.turnsRemaining}`, cx, ty + 4);
+    ctx.fillText(t("map:tactical.fireBadge", { turns: burn.turnsRemaining }), cx, ty + 4);
     ctx.restore();
   }
 
@@ -1262,32 +1290,19 @@ export interface BattleCellInspection {
   summary: string;
 }
 
-const TROOP_SHORT_GLYPH: Record<TroopType, string> = {
-  sword_shield: "盾",
-  halberd: "枪",
-  crossbow: "弩",
-  heavy_cavalry: "骑",
-  dead_squad: "死",
-};
+function getTroopShortGlyph(troopType: TroopType): string {
+  return t(`map:tactical.battle.troopGlyph.${troopType}`, {
+    defaultValue: t("map:tactical.battle.troopGlyph.default"),
+  });
+}
 
-const TERRAIN_LABEL_CN: Record<BattleTile["terrain"], string> = {
-  plain: "原野平地",
-  forest: "密林（死士可隐伏，敌入陷入混乱）",
-  river: "深河激流（半渡受创 +35%）",
-  ford: "浅滩渡口（半渡受创 +35%）",
-  high_ground: "高地丘陵（弩营射威 +25%，守御减伤）",
-  wall: "砖石城垣（需云梯或死士登城）",
-  gate: "关城铁门",
-  camp: "大营粮道",
-  scorched: "焦土灰烬（不可再燃）",
-};
+function getTerrainLabel(terrain: BattleTile["terrain"]): string {
+  return t(`map:tactical.battle.terrain.${terrain}`);
+}
 
-const WIND_LABEL_CN: Record<WindDirection, string> = {
-  N: "北风 ↑",
-  E: "东风 →",
-  S: "南风 ↓",
-  W: "西风 ←",
-};
+function getWindLabel(windDir: WindDirection): string {
+  return t(`map:tactical.battle.wind.${windDir}`);
+}
 
 const BATTLE_BOARD_PADDING = {
   top: 26,
@@ -1324,40 +1339,58 @@ export function inspectBattleCell(
   const visibleUnit =
     rawUnit && rawUnit.hidden && !rawUnit.isPlayerTeam ? null : rawUnit;
 
-  const parts: string[] = [`坐标 (${x},${y})`];
+  const parts: string[] = [t("map:tactical.coord", { x, y })];
   if (tile) {
-    let terrainDesc = TERRAIN_LABEL_CN[tile.terrain];
+    let terrainDesc = getTerrainLabel(tile.terrain);
     if (tile.terrain === "gate") {
-      terrainDesc = tile.gateOpen || battle.gateOpen
-        ? "关城大门（已洞开，大军可通）"
-        : `关城铁门（耐久 ${tile.gateHp ?? battle.gateHp}）`;
+      terrainDesc =
+        tile.gateOpen || battle.gateOpen
+          ? t("map:tactical.battle.gateOpenDesc")
+          : t("map:tactical.battle.gateClosedDesc", { hp: tile.gateHp ?? battle.gateHp });
     } else if (tile.terrain === "wall") {
       terrainDesc = tile.ladderDeployed
-        ? "城垣（已架云梯，步卒可攀援登城）"
-        : TERRAIN_LABEL_CN.wall;
+        ? t("map:tactical.battle.wallLadderDesc")
+        : getTerrainLabel("wall");
     } else if (tile.terrain === "camp") {
-      const side = tile.campTeam === "attacker" ? "攻方" : "守方";
+      const side =
+        tile.campTeam === "attacker"
+          ? t("map:tactical.battle.sideAttacker")
+          : t("map:tactical.battle.sideDefender");
       terrainDesc = tile.campCut
-        ? `${side}大营（粮道已断！）`
-        : `${side}大营粮草（夺占可断敌粮道）`;
+        ? t("map:tactical.battle.campCutDesc", { side })
+        : t("map:tactical.battle.campIntactDesc", { side });
     }
     parts.push(terrainDesc);
     if (tile.fireTurnsRemaining > 0) {
-      parts.push(`烈火焚烧（余 ${tile.fireTurnsRemaining} 回合）`);
+      parts.push(t("map:tactical.battle.fireDesc", { turns: tile.fireTurnsRemaining }));
     }
   }
 
   if (visibleUnit) {
     const troopName = state.troopTypes[visibleUnit.troopType]?.name ?? visibleUnit.troopType;
-    const teamTag = visibleUnit.isPlayerTeam ? "己方" : "敌军";
+    const teamTag = visibleUnit.isPlayerTeam
+      ? t("map:tactical.battle.teamAlly")
+      : t("map:tactical.battle.teamEnemy");
     const statusTags: string[] = [];
-    if (visibleUnit.confusedTurns > 0) statusTags.push(`混乱${visibleUnit.confusedTurns}`);
-    if (visibleUnit.hidden) statusTags.push("潜隐");
-    if (visibleUnit.scalingWall) statusTags.push("登梯");
-    if (visibleUnit.onWall) statusTags.push("城头");
+    if (visibleUnit.confusedTurns > 0) {
+      statusTags.push(t("map:tactical.battle.statusConfused", { turns: visibleUnit.confusedTurns }));
+    }
+    if (visibleUnit.hidden) statusTags.push(t("map:tactical.battle.statusHidden"));
+    if (visibleUnit.scalingWall) statusTags.push(t("map:tactical.battle.statusScaling"));
+    if (visibleUnit.onWall) statusTags.push(t("map:tactical.battle.statusOnWall"));
     parts.push(
-      `${visibleUnit.name}【${teamTag}·${troopName}】 兵力 ${visibleUnit.troops}/${visibleUnit.maxTroops}` +
-        (statusTags.length > 0 ? `（${statusTags.join("、")}）` : "")
+      t("map:tactical.battle.unitSummary", {
+        name: visibleUnit.name,
+        team: teamTag,
+        troop: troopName,
+        troops: visibleUnit.troops,
+        maxTroops: visibleUnit.maxTroops,
+      }) +
+        (statusTags.length > 0
+          ? t("map:tactical.battle.unitStatusWrap", {
+              statuses: statusTags.join(t("map:tactical.battle.statusJoin")),
+            })
+          : "")
     );
   }
 
@@ -1435,7 +1468,7 @@ function drawBattleTerrainTile(
       ctx.font = `700 ${Math.max(9, Math.round(s * 0.24))}px 'Noto Serif SC', serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("渡", cx, cy);
+      ctx.fillText(t("map:tactical.battle.tileGlyph.ford"), cx, cy);
       break;
     }
     case "high_ground": {
@@ -1453,7 +1486,7 @@ function drawBattleTerrainTile(
       ctx.font = `700 ${Math.max(8, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("高", cx, cy);
+      ctx.fillText(t("map:tactical.battle.tileGlyph.high"), cx, cy);
       break;
     }
     case "wall": {
@@ -1502,7 +1535,7 @@ function drawBattleTerrainTile(
         ctx.font = `700 ${Math.max(9, Math.round(s * 0.26))}px 'Noto Serif SC', serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("门开", cx, cy);
+        ctx.fillText(t("map:tactical.battle.tileGlyph.gateOpen"), cx, cy);
       } else {
         ctx.fillStyle = PAPER_SURFACES.plaqueWood;
         ctx.fillRect(tx + 2, ty + 2, cw - 4, ch - 4);
@@ -1520,7 +1553,7 @@ function drawBattleTerrainTile(
         ctx.font = `700 ${Math.max(9, Math.round(s * 0.26))}px 'Noto Serif SC', serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("关门", cx, cy - 2);
+        ctx.fillText(t("map:tactical.battle.tileGlyph.gateClosed"), cx, cy - 2);
       }
       break;
     }
@@ -1545,7 +1578,13 @@ function drawBattleTerrainTile(
       ctx.font = `700 ${Math.max(7, Math.round(s * 0.2))}px 'Noto Serif SC', serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(tile.campCut ? "断粮" : "粮营", cx, cy + s * 0.14);
+      ctx.fillText(
+        tile.campCut
+          ? t("map:tactical.battle.tileGlyph.campCut")
+          : t("map:tactical.battle.tileGlyph.campIntact"),
+        cx,
+        cy + s * 0.14
+      );
       break;
     }
     case "scorched": {
@@ -1554,7 +1593,7 @@ function drawBattleTerrainTile(
       ctx.font = `600 ${Math.max(8, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("焦", cx, cy);
+      ctx.fillText(t("map:tactical.battle.tileGlyph.scorched"), cx, cy);
       break;
     }
     default:
@@ -1571,7 +1610,7 @@ function drawBattleTerrainTile(
     ctx.font = `700 ${Math.max(8, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    ctx.fillText(`火·${tile.fireTurnsRemaining}`, cx, ty + 2);
+    ctx.fillText(t("map:tactical.fireBadge", { turns: tile.fireTurnsRemaining }), cx, ty + 2);
   }
   ctx.restore();
 }
@@ -1628,11 +1667,15 @@ function drawBattleUnitToken(
   }
 
   // Troop type glyph
+  const troopGlyph = getTroopShortGlyph(unit.troopType);
   ctx.fillStyle = "#FFF8EC";
-  ctx.font = `700 ${Math.max(10, Math.round(r * 0.92))}px 'Noto Serif SC', 'Songti SC', serif`;
+  ctx.font = `700 ${Math.max(
+    9,
+    Math.round(r * (troopGlyph.length > 1 ? 0.72 : 0.92))
+  )}px 'Noto Serif SC', 'Songti SC', serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(TROOP_SHORT_GLYPH[unit.troopType] ?? "兵", 0, 0);
+  ctx.fillText(troopGlyph, 0, 0);
 
   // Troop strength bar strictly inside [-0.42 * cellSize, -r - 1.5]
   const barW = cellSize * 0.62;
@@ -1665,14 +1708,14 @@ function drawBattleUnitToken(
 
   // Compact status pip tucked onto top-right corner of the unit token
   const badges: string[] = [];
-  if (unit.confusedTurns > 0) badges.push("乱");
-  if (unit.hidden) badges.push("隐");
-  if (unit.scalingWall) badges.push("梯");
-  if (unit.onWall && !unit.scalingWall) badges.push("墙");
+  if (unit.confusedTurns > 0) badges.push(t("map:tactical.battle.badgeConfused"));
+  if (unit.hidden) badges.push(t("map:tactical.battle.badgeHidden"));
+  if (unit.scalingWall) badges.push(t("map:tactical.battle.badgeLadder"));
+  if (unit.onWall && !unit.scalingWall) badges.push(t("map:tactical.battle.badgeWall"));
   if (badges.length > 0) {
     const tag = badges.join("");
     ctx.font = "700 8px 'Noto Serif SC', 'Songti SC', serif";
-    const tw = Math.max(12, tag.length * 9 + 3);
+    const tw = Math.max(12, Math.ceil(ctx.measureText(tag).width) + 4);
     ctx.fillStyle = "rgba(20, 17, 14, 0.88)";
     ctx.fillRect(r - tw * 0.45, -r - 2, tw, 9);
     ctx.fillStyle = MINERAL_PIGMENTS.tenghuang;
@@ -1811,9 +1854,13 @@ export function renderBattleBoard(
     }
   }
 
-  // 5. Wind Compass Badge in bottom-right margin (clear of top column headers 一..十四)
+  // 5. Wind Compass Badge in bottom-right margin (clear of top column headers)
   ctx.save();
-  const badgeW = 94;
+  const windText = t("map:tactical.battle.windCompass", {
+    wind: getWindLabel(battle.windDir),
+  });
+  ctx.font = "700 11px 'Noto Serif SC', serif";
+  const badgeW = Math.max(94, Math.ceil(ctx.measureText(windText).width) + 18);
   const badgeH = 20;
   const bx = originX + metrics.boardWidth - badgeW;
   const by = originY + metrics.boardHeight + 8;
@@ -1823,10 +1870,9 @@ export function renderBattleBoard(
   ctx.fillRect(bx, by, badgeW, badgeH);
   ctx.strokeRect(bx, by, badgeW, badgeH);
   ctx.fillStyle = "#f2cf84";
-  ctx.font = "700 11px 'Noto Serif SC', serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`风向：${WIND_LABEL_CN[battle.windDir]}`, bx + badgeW * 0.5, by + badgeH * 0.5);
+  ctx.fillText(windText, bx + badgeW * 0.5, by + badgeH * 0.5);
   ctx.restore();
 
   // 6. Ink-Splash & Combat Juice Overlays

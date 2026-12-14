@@ -1,0 +1,110 @@
+{
+  "app": {
+    "documentTitle": "Iron Reign · 铁血之治",
+    "eraPrefix": "大胤"
+  },
+  "seal": {
+    "prefix": "印"
+  },
+  "lang": {
+    "switchToEn": "EN",
+    "switchToZh": "中文",
+    "switchAria": "切换语言"
+  },
+  "actions": {
+    "close": "关闭",
+    "closeScroll": "合卷",
+    "closeScrollExit": "合卷退席",
+    "backToTitle": "← 返回题首",
+    "titleHome": "题首",
+    "random": "随机",
+    "collapse": "收起"
+  },
+  "audio": {
+    "music": "雅乐",
+    "muted": "静音",
+    "titleOn": "雅乐：鸣",
+    "titleOff": "雅乐：静"
+  },
+  "season": {
+    "spring": "春",
+    "summer": "夏",
+    "autumn": "秋",
+    "winter": "冬",
+    "hud": {
+      "spring": "春 · 柳青",
+      "summer": "夏 · 暴雨",
+      "autumn": "秋 · 赭金",
+      "winter": "冬 · 飞雪"
+    },
+    "palette": {
+      "spring": "春 · 柳青",
+      "summer": "夏 · 石绿暴雨",
+      "autumn": "秋 · 赭金",
+      "winter": "冬 · 留白飞雪"
+    }
+  },
+  "tracks": {
+    "court": "庙堂官军",
+    "sect": "武林门派",
+    "merchant": "天下商帮",
+    "outlaw": "绿林暗影",
+    "tagline": {
+      "sect": "剑问江湖 · 宗门绝学",
+      "court": "整军经武 · 问鼎庙堂",
+      "merchant": "纵横商路 · 富甲九州",
+      "outlaw": "暗影奇袭 · 绿林啸聚"
+    }
+  },
+  "stats": {
+    "short": {
+      "martial": "武",
+      "command": "统",
+      "intellect": "智",
+      "politics": "政",
+      "charm": "魅"
+    },
+    "full": {
+      "martial": "武力",
+      "command": "统率",
+      "intellect": "智谋",
+      "politics": "政治",
+      "charm": "魅力"
+    }
+  },
+  "arts": {
+    "combat": "武艺",
+    "tactics": "军学",
+    "commerce": "商算",
+    "governance": "筑政",
+    "rhetoric": "纵横",
+    "stealth": "暗影",
+    "tier": "{{tier}}阶"
+  },
+  "character": {
+    "unnamed": "无名氏",
+    "unnamedHero": "无名豪杰",
+    "courtesyPrefix": "字{{name}}",
+    "ageYears": "{{age}}岁",
+    "rankFallback": "阶{{rank}}",
+    "portraitAria": "{{name}}立绘",
+    "portraitTagBrokenArm": "残",
+    "portraitTagWounded": "伤"
+  },
+  "date": {
+    "ymd": "{{year}}年{{month}}月{{day}}日"
+  },
+  "changelog": {
+    "defaultSection": "更新内容",
+    "ariaLabel": "版本更新日志",
+    "title": "版本更新日志 · 演进纪要",
+    "currentVersion": "当前版本 v{{version}}",
+    "currentRunning": "当前运行",
+    "latest": "最新",
+    "releaseDate": "发布日期：{{date}}",
+    "sectionHeading": "【{{heading}}】",
+    "githubReleases": "GitHub Releases ↗",
+    "matchFix": "修复",
+    "matchImprove": "优化"
+  }
+}

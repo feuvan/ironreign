@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import {
   applyLegacyInheritance,
   getOutgoingGrudges,
@@ -17,16 +18,11 @@ export interface InheritanceModalProps {
   ) => void;
 }
 
-const RELATION_LABEL_CN: Record<"sworn_sibling" | "heir" | "disciple", string> = {
-  sworn_sibling: "结义手足",
-  heir: "嫡脉嗣子",
-  disciple: "衣钵弟子",
-};
-
 export const InheritanceModal: React.FC<InheritanceModalProps> = ({
   state,
   onMutateState,
 }) => {
+  const { t } = useTranslation("city");
   const pending = state.pendingInheritance;
   const [selectedCharId, setSelectedCharId] = useState<string>("");
 
@@ -77,9 +73,9 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
     >
       <div className="ir-woodblock-panel ir-modal-card" style={{ width: "min(940px, 96vw)" }}>
         <div className="ir-modal-header">
-          <h2 className="ir-modal-title">薪火衣钵传承 · 遗志永续</h2>
+          <h2 className="ir-modal-title">{t("inheritance.title")}</h2>
           <span className="ir-badge" style={{ color: "#8F221D", borderColor: "#B8312A" }}>
-            {state.year}年{state.month}月{state.day}日
+            {t("shared.dateYMD", { year: state.year, month: state.month, day: state.day })}
           </span>
         </div>
 
@@ -104,24 +100,34 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
             <div style={{ flex: 1, fontSize: 13, lineHeight: 1.65 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <strong style={{ fontSize: 18 }}>{pending.deceasedName}</strong>
-                <span className="ir-badge">故去先主</span>
+                <span className="ir-badge">{t("inheritance.deceasedBadge")}</span>
                 {deceased && (
                   <span style={{ color: "#5B5146" }}>
-                    享年 {deceased.age} 岁 ·{" "}
-                    {state.tracks[deceased.track]?.name ?? deceased.track} ·{" "}
-                    {deceased.orgId ? state.organizations[deceased.orgId]?.name : "江湖散人"}
+                    {t("inheritance.deceasedMeta", {
+                      age: deceased.age,
+                      track: state.tracks[deceased.track]?.name ?? deceased.track,
+                      org: deceased.orgId
+                        ? state.organizations[deceased.orgId]?.name ?? t("shared.unaffiliatedJianghu")
+                        : t("shared.unaffiliatedJianghu"),
+                    })}
                   </span>
                 )}
               </div>
               <div style={{ color: "#4E463D", marginTop: 4 }}>
-                {deceased?.bio ?? "斯人已逝，生平所学秘籍、奇珍重宝与江湖血仇尽待后人承接。"}
+                {deceased?.bio ?? t("inheritance.deceasedBioFallback")}
               </div>
               <div style={{ marginTop: 6, display: "flex", gap: 10, flexWrap: "wrap", fontSize: 12 }}>
-                <span>传世银两：约 {selectedCand?.inheritedWealth ?? 0} 两</span>
-                <span>遗留宝物：{selectedCand?.inheritedItems.length ?? 0} 件</span>
-                <span>秘籍招式：{selectedCand?.inheritedCards.length ?? 0} 门</span>
+                <span>
+                  {t("inheritance.legacyWealth", { amount: selectedCand?.inheritedWealth ?? 0 })}
+                </span>
+                <span>
+                  {t("inheritance.legacyItems", { count: selectedCand?.inheritedItems.length ?? 0 })}
+                </span>
+                <span>
+                  {t("inheritance.legacyCards", { count: selectedCand?.inheritedCards.length ?? 0 })}
+                </span>
                 <span style={{ color: "#B8312A", fontWeight: 700 }}>
-                  待续血海深仇：{deceasedGrudges.length} 桩
+                  {t("inheritance.legacyGrudges", { count: deceasedGrudges.length })}
                 </span>
               </div>
             </div>
@@ -130,7 +136,7 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
           {/* Candidate Selection List */}
           <div>
             <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>
-              择定继位传人（结义 / 嗣子 / 弟子）：
+              {t("inheritance.selectHeading")}
             </div>
             <div
               style={{
@@ -158,20 +164,30 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <strong style={{ fontSize: 14 }}>{cand.name}</strong>
                         <span className="ir-badge" style={{ color: "#8F221D", borderColor: "#B8312A" }}>
-                          {RELATION_LABEL_CN[cand.relation]}
+                          {t(`inheritance.relations.${cand.relation}`)}
                         </span>
                       </div>
                       {char && (
                         <>
                           <div style={{ color: "#5B5146", marginTop: 2 }}>
-                            {char.age}岁 · {state.locations[char.locationId]?.name ?? char.locationId}
+                            {t("inheritance.candAgeLoc", {
+                              age: char.age,
+                              location: state.locations[char.locationId]?.name ?? char.locationId,
+                            })}
                           </div>
                           <div>
-                            武{char.stats.martial} 统{char.stats.command} 智{char.stats.intellect} 政
-                            {char.stats.politics}
+                            {t("inheritance.candStats", {
+                              martial: char.stats.martial,
+                              command: char.stats.command,
+                              intellect: char.stats.intellect,
+                              politics: char.stats.politics,
+                            })}
                           </div>
                           <div style={{ color: "#2E5B88" }}>
-                            {state.tracks[char.track]?.name} · 交情 {char.affinityToPlayer}
+                            {t("inheritance.candTrackAffinity", {
+                              track: state.tracks[char.track]?.name ?? char.track,
+                              affinity: char.affinityToPlayer,
+                            })}
                           </div>
                         </>
                       )}
@@ -190,44 +206,66 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
               data-testid="inheritance-preview-box"
             >
               <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
-                承继明细 — {selectedCand.name}（{RELATION_LABEL_CN[selectedCand.relation]}）
+                {t("inheritance.previewHeading", {
+                  name: selectedCand.name,
+                  relation: t(`inheritance.relations.${selectedCand.relation}`),
+                })}
               </div>
               {selectedChar && <div style={{ color: "#4E463D", marginBottom: 6 }}>{selectedChar.bio}</div>}
               <div>
-                • 遗财拨付：<strong>{selectedCand.inheritedWealth} 两</strong>（先主私产七成）
+                {t("inheritance.previewWealthLead")}
+                <strong>
+                  {t("inheritance.previewWealthValue", { amount: selectedCand.inheritedWealth })}
+                </strong>
+                {t("inheritance.previewWealthNote")}
               </div>
               <div>
-                • 传承器物：
-                {selectedCand.inheritedItems.length > 0
-                  ? selectedCand.inheritedItems.map((id) => state.items[id]?.name ?? id).join("、")
-                  : "无随身重宝"}
+                {t("inheritance.previewItems", {
+                  items:
+                    selectedCand.inheritedItems.length > 0
+                      ? selectedCand.inheritedItems
+                          .map((id) => state.items[id]?.name ?? id)
+                          .join(t("shared.listSeparator"))
+                      : t("inheritance.previewItemsNone"),
+                })}
               </div>
               <div>
-                • 承袭招式：
-                {selectedCand.inheritedCards.length > 0
-                  ? selectedCand.inheritedCards
-                      .map((id) => state.martialCards[id]?.name ?? id)
-                      .join("、")
-                  : "无"}
+                {t("inheritance.previewCards", {
+                  cards:
+                    selectedCand.inheritedCards.length > 0
+                      ? selectedCand.inheritedCards
+                          .map((id) => state.martialCards[id]?.name ?? id)
+                          .join(t("shared.listSeparator"))
+                      : t("shared.none"),
+                })}
                 {(deceased?.innerArts.length ?? 0) > 0 &&
-                  ` · 内功心法：${deceased!.innerArts
-                    .map((id) => state.innerArts[id]?.name ?? id)
-                    .join("、")}`}
+                  t("inheritance.previewInnerArtsSuffix", {
+                    arts: deceased!.innerArts
+                      .map((id) => state.innerArts[id]?.name ?? id)
+                      .join(t("shared.listSeparator")),
+                  })}
               </div>
               <div>
-                • 铭记旧仇：
-                {deceasedGrudges.length > 0
-                  ? deceasedGrudges
-                      .map((g) => `${state.characters[g.toCharId]?.name ?? g.toCharId}（仇重${g.weight}）`)
-                      .join("、")
-                  : "先主生前并无未了血仇"}
+                {t("inheritance.previewGrudges", {
+                  grudges:
+                    deceasedGrudges.length > 0
+                      ? deceasedGrudges
+                          .map((g) =>
+                            t("inheritance.previewGrudgeEntry", {
+                              name: state.characters[g.toCharId]?.name ?? g.toCharId,
+                              weight: g.weight,
+                            })
+                          )
+                          .join(t("shared.listSeparator"))
+                      : t("inheritance.previewGrudgesNone"),
+                })}
               </div>
             </div>
           )}
 
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
             <SealStampButton
-              label="执印承续衣钵 · 再入九州"
+              label={t("inheritance.confirmBtn")}
               onClick={handleConfirmInheritance}
               disabled={!effectiveSelectedId}
               testId="inheritance-confirm-btn"

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import {
   createCombatJuice,
@@ -34,8 +35,6 @@ import {
   type BattleOutcome,
   type BattleState,
   type BattleUnit,
-  type CommanderStatus,
-  type WindDirection,
 } from "../../sim/battle";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import { DeterministicRNG } from "../../sim/rng";
@@ -53,20 +52,6 @@ export interface BattleViewProps {
 }
 
 type BattleActionMode = "move" | "attack" | "ram" | "ladder" | "fire";
-
-const WIND_CN: Record<WindDirection, string> = {
-  N: "北风 ↑",
-  E: "东风 →",
-  S: "南风 ↓",
-  W: "西风 ←",
-};
-
-const COMMANDER_STATUS_CN: Record<CommanderStatus, string> = {
-  active: "在阵督战",
-  captured: "被擒退阵",
-  crippled: "重创废功",
-  dead: "阵亡陨落",
-};
 
 function manhattan(ax: number, ay: number, bx: number, by: number): number {
   return Math.abs(ax - bx) + Math.abs(ay - by);
@@ -132,6 +117,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   onMutateState,
   onDismissSummary,
 }) => {
+  const { t } = useTranslation("combat");
   const battle = getActiveBattle(state);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(40, 880, 560, 4040));
@@ -369,10 +355,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
     const tags: Array<{ text: string; tone: "good" | "bad" | "neutral" }> = [];
     if (atkDef?.strongAgainst.includes(target.troopType)) {
       dmg *= 1.3;
-      tags.push({ text: `${atkDef.name}克制${defDef?.name ?? "敌部"} (+30%)`, tone: "good" });
+      tags.push({
+        text: t("battleView.forecast.counterTag", {
+          attacker: atkDef.name,
+          defender: defDef?.name ?? t("battleView.fallback.enemyUnit"),
+        }),
+        tone: "good",
+      });
     } else if (atkDef?.weakAgainst.includes(target.troopType)) {
       dmg *= 0.75;
-      tags.push({ text: `兵种受制 (-25%)`, tone: "bad" });
+      tags.push({ text: t("battleView.forecast.weakTag"), tone: "bad" });
     }
 
     if (
@@ -380,25 +372,25 @@ export const BattleView: React.FC<BattleViewProps> = ({
       (atkTile?.terrain === "high_ground" || atkTile?.terrain === "wall")
     ) {
       dmg *= 1.25;
-      tags.push({ text: "高地齐射 (+25%)", tone: "good" });
+      tags.push({ text: t("battleView.forecast.highGroundTag"), tone: "good" });
     }
     if (activeUnit.troopType === "heavy_cavalry" && atkTile?.terrain === "plain") {
       dmg *= 1.2;
-      tags.push({ text: "平原铁骑冲锋 (+20%)", tone: "good" });
+      tags.push({ text: t("battleView.forecast.plainChargeTag"), tone: "good" });
     } else if (
       activeUnit.troopType === "heavy_cavalry" &&
       (atkTile?.terrain === "forest" || atkTile?.terrain === "river" || atkTile?.terrain === "ford")
     ) {
       dmg *= 0.7;
-      tags.push({ text: "地形阻马 (-30%)", tone: "bad" });
+      tags.push({ text: t("battleView.forecast.cavalryImpededTag"), tone: "bad" });
     }
     if (defTile?.terrain === "river" || defTile?.terrain === "ford") {
       dmg *= 1.35;
-      tags.push({ text: "半渡而击 (+35%)", tone: "good" });
+      tags.push({ text: t("battleView.forecast.halfCrossingTag"), tone: "good" });
     }
     if (target.confusedTurns > 0) {
       dmg *= 1.45;
-      tags.push({ text: "敌阵混乱 (+45%)", tone: "good" });
+      tags.push({ text: t("battleView.forecast.confusedTag"), tone: "good" });
     }
 
     const estLoss = Math.max(30, Math.round(dmg));
@@ -411,7 +403,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       willWipe,
       tags,
     };
-  }, [state, battle, activeUnit, actionMode, hoveredCell, enemyUnits]);
+  }, [state, battle, activeUnit, actionMode, hoveredCell, enemyUnits, t]);
 
   const battleEndTurnRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -437,11 +429,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
   if (!battle && !outcomeSummary) return null;
 
   const locName =
-    state.locations[battle?.locationId ?? outcomeSummary?.locationId ?? ""]?.name ?? "九州战场";
+    state.locations[battle?.locationId ?? outcomeSummary?.locationId ?? ""]?.name ??
+    t("battleView.fallback.location");
   const atkOrgName =
-    state.organizations[battle?.attackerOrgId ?? outcomeSummary?.attackerOrgId ?? ""]?.name ?? "攻方";
+    state.organizations[battle?.attackerOrgId ?? outcomeSummary?.attackerOrgId ?? ""]?.name ??
+    t("battleView.fallback.attacker");
   const defOrgName =
-    state.organizations[battle?.defenderOrgId ?? outcomeSummary?.defenderOrgId ?? ""]?.name ?? "守方";
+    state.organizations[battle?.defenderOrgId ?? outcomeSummary?.defenderOrgId ?? ""]?.name ??
+    t("battleView.fallback.defender");
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -472,7 +467,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
     if (battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
     if (battle.activeTeam !== battle.playerTeam) {
-      setActionHint("当前为敌军调遣回合。");
+      setActionHint(t("battleView.hints.enemyTurn"));
       return;
     }
 
@@ -483,7 +478,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (clickedAlly && actionMode === "move" && clickedAlly.id !== activeUnit.id) {
       playCue("wood_clack");
       setSelectedUnitId(clickedAlly.id);
-      setActionHint(`改由「${clickedAlly.name}」领衔行动。`);
+      setActionHint(t("battleView.hints.switchedUnit", { name: clickedAlly.name }));
       return;
     }
 
@@ -509,12 +504,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
               toY: cell.y,
               beamColor: activeUnit.troopType === "crossbow" ? "#f2cf84" : "#ff7e66",
               shakePx: lost >= 250 ? 9 : 6,
-              floatingText: lost > 0 ? `-${lost} 兵` : "接战！",
+              floatingText:
+                lost > 0 ? t("battleView.floating.troopLoss", { lost }) : t("battleView.floating.clash"),
               floatingColor: "#ff8873",
               floatingScale: lost >= 300 ? 1.2 : 1.05,
             });
             if (afterUnit && !afterUnit.alive) {
-              showClashBanner(`全歼敌部「${clickedEnemy.name}」！`, "gold");
+              showClashBanner(t("battleView.banner.unitWiped", { name: clickedEnemy.name }), "gold");
             }
           }
           setActionHint(res.message);
@@ -529,8 +525,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
           playCue("alert");
           spawnInkSplash(splashesRef.current, cell.x, cell.y, "impact");
           triggerBoardShake(juiceRef.current, 9);
-          spawnFloatingText(juiceRef.current, cell.x, cell.y, "林中伏兵！", "#ff8470", 1.2);
-          showClashBanner("林中伏兵奇袭 · 阵脚动摇！", "crimson");
+          spawnFloatingText(juiceRef.current, cell.x, cell.y, t("battleView.floating.ambush"), "#ff8470", 1.2);
+          showClashBanner(t("battleView.banner.ambush"), "crimson");
         } else {
           playCue(res.ok ? "wood_clack" : "alert");
         }
@@ -561,7 +557,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
             toY: cell.y,
             beamColor: "#f2cf84",
             shakePx: lost >= 250 ? 9 : 6,
-            floatingText: lost > 0 ? `-${lost} 兵` : "接战！",
+            floatingText:
+              lost > 0 ? t("battleView.floating.troopLoss", { lost }) : t("battleView.floating.clash"),
             floatingColor: "#ff8873",
             floatingScale: 1.12,
           });
@@ -587,12 +584,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
             toY: cell.y,
             beamColor: "#e6b85c",
             shakePx: res.gateOpen ? 12 : 7,
-            floatingText: res.gateOpen ? "城门告破！" : "冲车撞门！",
+            floatingText: res.gateOpen
+              ? t("battleView.floating.gateBreached")
+              : t("battleView.floating.ramImpact"),
             floatingColor: "#ffd97d",
             floatingScale: res.gateOpen ? 1.3 : 1.05,
           });
           if (res.gateOpen) {
-            showClashBanner("城门轰然洞开 · 三军突入！", "gold");
+            showClashBanner(t("battleView.banner.gateOpen"), "gold");
           }
           setActionMode("move");
         }
@@ -608,7 +607,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
         playCue(res.ok ? "wood_clack" : "alert");
         if (res.ok) {
           spawnInkSplash(splashesRef.current, cell.x, cell.y, "stance");
-          spawnFloatingText(juiceRef.current, cell.x, cell.y, "云梯就位", "#a2e8be", 1.05);
+          spawnFloatingText(
+            juiceRef.current,
+            cell.x,
+            cell.y,
+            t("battleView.floating.ladderReady"),
+            "#a2e8be",
+            1.05
+          );
           setActionMode("move");
         }
         setActionHint(res.message);
@@ -628,12 +634,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
             juiceRef.current,
             cell.x,
             cell.y,
-            (res.ignitedTiles ?? 0) > 0 ? `烈火燃 ${res.ignitedTiles} 格！` : "火势受阻",
+            (res.ignitedTiles ?? 0) > 0
+              ? t("battleView.floating.fireIgnited", { count: res.ignitedTiles })
+              : t("battleView.floating.fireBlocked"),
             "#ff934f",
             1.18
           );
           if ((res.ignitedTiles ?? 0) > 0) {
-            showClashBanner(`顺风火攻连营 · 烈焰蔓延 ${res.ignitedTiles} 格！`, "crimson");
+            showClashBanner(
+              t("battleView.banner.fireSpread", { count: res.ignitedTiles }),
+              "crimson"
+            );
           }
           setActionMode("move");
         }
@@ -651,7 +662,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       if (res.ok) {
         spawnInkSplash(splashesRef.current, activeUnit.x, activeUnit.y, "collapse");
         triggerBoardShake(juiceRef.current, 11);
-        showClashBanner("死士夜登斩关 · 城门洞开！", "gold");
+        showClashBanner(t("battleView.banner.deadSquadGate"), "gold");
       }
       setActionHint(res.message);
       return {};
@@ -741,22 +752,28 @@ export const BattleView: React.FC<BattleViewProps> = ({
               className="ir-badge"
               style={{ borderColor: "#e67363", color: "#ffb2a6", fontWeight: 700 }}
             >
-              14×10 {(battle?.isSiege ?? outcomeSummary?.isSiege) ? "攻城拔寨" : "原野会战"}
+              {(battle?.isSiege ?? outcomeSummary?.isSiege)
+                ? t("battleView.header.siegeBadge")
+                : t("battleView.header.fieldBadge")}
             </span>
             <h2 className="ir-modal-title">
-              {locName}之战 · {atkOrgName} vs {defOrgName}
+              {t("battleView.header.title", {
+                location: locName,
+                attacker: atkOrgName,
+                defender: defOrgName,
+              })}
             </h2>
             {battle && (
               <>
                 <span className="ir-badge" data-testid="battle-turn-badge">
-                  第 {battle.turn} 回合
+                  {t("battleView.header.turnBadge", { turn: battle.turn })}
                 </span>
                 <span
                   className="ir-badge"
                   style={{ borderColor: "#d99b56", color: "#f6cf92" }}
                   data-testid="battle-wind-badge"
                 >
-                  风向：{WIND_CN[battle.windDir]}
+                  {t("battleView.header.windBadge", { wind: t(`shared.wind.${battle.windDir}`) })}
                 </span>
                 {isSummer && (
                   <span
@@ -764,7 +781,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     style={{ borderColor: "#6caae0", color: "#b6deff" }}
                     data-testid="battle-summer-rain-badge"
                   >
-                    夏霖暴雨（火攻受阻 · 燃1回合）
+                    {t("battleView.header.summerRainBadge")}
                   </span>
                 )}
               </>
@@ -776,7 +793,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               {/* Morale Gauges */}
               <div style={{ display: "flex", alignItems: "center", gap: 6 }} data-testid="battle-morale-gauges">
                 <span style={{ fontWeight: 700, color: "#82c6f4" }}>
-                  攻方士气 {battle.attackerMorale}
+                  {t("battleView.header.attackerMorale", { morale: battle.attackerMorale })}
                 </span>
                 <div style={{ width: 64, height: 8, border: "1px solid rgba(216,186,124,0.45)", backgroundColor: "rgba(255,245,225,0.16)" }}>
                   <div
@@ -788,7 +805,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   />
                 </div>
                 <span style={{ fontWeight: 700, color: "#ff9282" }}>
-                  守方士气 {battle.defenderMorale}
+                  {t("battleView.header.defenderMorale", { morale: battle.defenderMorale })}
                 </span>
                 <div style={{ width: 64, height: 8, border: "1px solid rgba(216,186,124,0.45)", backgroundColor: "rgba(255,245,225,0.16)" }}>
                   <div
@@ -803,12 +820,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
               {battle.isSiege && (
                 <span className="ir-badge" data-testid="battle-gate-status">
-                  {battle.gateOpen ? "城门：已洞开" : `城门耐久：${battle.gateHp}`}
+                  {battle.gateOpen
+                    ? t("battleView.header.gateOpen")
+                    : t("battleView.header.gateHp", { hp: battle.gateHp })}
                 </span>
               )}
 
               <span className="ir-badge" data-testid="battle-commander-status">
-                敌帅：{COMMANDER_STATUS_CN[enemyCmdStatus]}
+                {t("battleView.header.enemyCommander", {
+                  status: t(`shared.commanderStatus.${enemyCmdStatus}`),
+                })}
               </span>
             </div>
           )}
@@ -835,7 +856,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 color: outcomeSummary.playerWon ? "#4B6D5B" : "#8F221D",
               }}
             >
-              {outcomeSummary.playerWon ? "兵锋所指 · 大破敌军" : "战局不利 · 收拢退兵"}
+              {outcomeSummary.playerWon
+                ? t("battleView.summary.titleWin")
+                : t("battleView.summary.titleLose")}
             </h3>
             <div
               className="ir-aged-card"
@@ -844,17 +867,27 @@ export const BattleView: React.FC<BattleViewProps> = ({
               {outcomeSummary.summary}
             </div>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 13 }}>
-              <span className="ir-badge">攻方余兵：{outcomeSummary.attackerRemainingTroops}</span>
-              <span className="ir-badge">守方余兵：{outcomeSummary.defenderRemainingTroops}</span>
-              <span className="ir-badge">历时：{outcomeSummary.turnsElapsed} 回合</span>
+              <span className="ir-badge">
+                {t("battleView.summary.attackerSurvivors", {
+                  count: outcomeSummary.attackerRemainingTroops,
+                })}
+              </span>
+              <span className="ir-badge">
+                {t("battleView.summary.defenderSurvivors", {
+                  count: outcomeSummary.defenderRemainingTroops,
+                })}
+              </span>
+              <span className="ir-badge">
+                {t("battleView.summary.turnsElapsed", { turns: outcomeSummary.turnsElapsed })}
+              </span>
               {outcomeSummary.conquered && (
                 <span className="ir-badge" style={{ borderColor: "#B8312A", color: "#B8312A" }}>
-                  城池易帜归附！
+                  {t("battleView.summary.conqueredBadge")}
                 </span>
               )}
             </div>
             <SealStampButton
-              label="收兵回营"
+              label={t("battleView.summary.dismissBtn")}
               onClick={onDismissSummary}
               testId="battle-dismiss-summary-btn"
             />
@@ -884,7 +917,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             >
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                  己方阵营 ({playerUnits.length} 营)
+                  {t("battleView.sidebar.alliesTitle", { count: playerUnits.length })}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   {playerUnits.map((u) => {
@@ -910,13 +943,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
                           <strong>{u.name}</strong>
-                          <span>{u.troops}人</span>
+                          <span>{t("battleView.sidebar.troopCount", { count: u.troops })}</span>
                         </div>
                         <div style={{ fontSize: 11, opacity: 0.85 }}>
-                          {troopDef?.name ?? u.troopType} · 步{u.moveBudget}/{u.maxMove} ·{" "}
-                          {u.acted ? "已攻" : "待命"}
-                          {u.hidden ? " · 潜隐" : ""}
-                          {u.confusedTurns > 0 ? " · 混乱" : ""}
+                          {t("battleView.sidebar.unitMeta", {
+                            troop: troopDef?.name ?? u.troopType,
+                            move: u.moveBudget,
+                            maxMove: u.maxMove,
+                            acted: u.acted
+                              ? t("battleView.sidebar.statusActed")
+                              : t("battleView.sidebar.statusReady"),
+                          })}
+                          {u.hidden ? t("battleView.sidebar.tagHidden") : ""}
+                          {u.confusedTurns > 0 ? t("battleView.sidebar.tagConfused") : ""}
                         </div>
                       </button>
                     );
@@ -939,7 +978,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   data-testid="battle-recognition-panel"
                 >
                   <strong style={{ fontSize: 12, color: "#385932" }}>
-                    阵前旧恩感召（MemoryGraph）
+                    {t("battleView.sidebar.recognitionTitle")}
                   </strong>
                   {recognitionOffers.map((offer) => (
                     <div key={offer.officerCharId} style={{ fontSize: 11, lineHeight: 1.45 }}>
@@ -966,7 +1005,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                           }}
                           data-testid={`battle-rec-standdown-${offer.officerCharId}`}
                         >
-                          感念昔恩 · 劝其退兵
+                          {t("battleView.sidebar.recStandDownBtn")}
                         </button>
                         <button
                           type="button"
@@ -986,7 +1025,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                           }}
                           data-testid={`battle-rec-defect-${offer.officerCharId}`}
                         >
-                          呼其倒戈
+                          {t("battleView.sidebar.recDefectBtn")}
                         </button>
                       </div>
                     </div>
@@ -997,7 +1036,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               {/* Enemy Summary */}
               <div style={{ borderTop: "1px solid rgba(43,37,31,0.2)", paddingTop: 8 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                  敌军序列 ({enemyUnits.length} 营)
+                  {t("battleView.sidebar.enemiesTitle", { count: enemyUnits.length })}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   {enemyUnits.map((e) => (
@@ -1011,14 +1050,20 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
-                        <span>{e.hidden ? "林间疑兵（潜隐）" : e.name}</span>
-                        <span>{e.hidden ? "???" : `${e.troops}人`}</span>
+                        <span>
+                          {e.hidden ? t("battleView.sidebar.hiddenEnemyName") : e.name}
+                        </span>
+                        <span>
+                          {e.hidden
+                            ? t("battleView.sidebar.hiddenEnemyTroops")
+                            : t("battleView.sidebar.troopCount", { count: e.troops })}
+                        </span>
                       </div>
                       {!e.hidden && (
                         <div style={{ color: "#5B5146" }}>
-                          坐标 ({e.x},{e.y})
-                          {e.confusedTurns > 0 ? " · 混乱" : ""}
-                          {e.onWall ? " · 城头" : ""}
+                          {t("battleView.sidebar.coords", { x: e.x, y: e.y })}
+                          {e.confusedTurns > 0 ? t("battleView.sidebar.tagConfused") : ""}
+                          {e.onWall ? t("battleView.sidebar.tagOnWall") : ""}
                         </div>
                       )}
                     </div>
@@ -1060,7 +1105,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     }}
                     data-testid="battle-mode-move"
                   >
-                    行军移阵
+                    {t("battleView.toolbar.move")}
                   </button>
                   <button
                     type="button"
@@ -1072,7 +1117,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     }}
                     data-testid="battle-mode-attack"
                   >
-                    挥兵接战
+                    {t("battleView.toolbar.attack")}
                   </button>
                   {battle.isSiege && (
                     <>
@@ -1092,7 +1137,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         }}
                         data-testid="battle-mode-ram"
                       >
-                        冲车撞门
+                        {t("battleView.toolbar.ram")}
                       </button>
                       <button
                         type="button"
@@ -1109,7 +1154,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         }}
                         data-testid="battle-mode-ladder"
                       >
-                        架设云梯
+                        {t("battleView.toolbar.ladder")}
                       </button>
                       <button
                         type="button"
@@ -1123,7 +1168,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         onClick={handleOpenGateFromInside}
                         data-testid="battle-open-gate-btn"
                       >
-                        夜登斩关
+                        {t("battleView.toolbar.openGate")}
                       </button>
                     </>
                   )}
@@ -1137,7 +1182,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     }}
                     data-testid="battle-mode-fire"
                   >
-                    顺风火攻
+                    {t("battleView.toolbar.fire")}
                   </button>
                 </div>
 
@@ -1154,7 +1199,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     onClick={handleDuelCutIn}
                     data-testid="battle-duel-cutin-btn"
                   >
-                    阵前叫阵 (7×5)
+                    {t("battleView.toolbar.duelCutIn")}
                   </button>
                   <button
                     type="button"
@@ -1166,10 +1211,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     }}
                     data-testid="battle-advisor-btn"
                   >
-                    军师沙盘推演
+                    {t("battleView.toolbar.advisor")}
                   </button>
                   <SealStampButton
-                    label="结束回合"
+                    label={t("battleView.toolbar.endTurn")}
                     disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn}
                     onClick={handleEndTurn}
                     testId="battle-end-turn-btn"
@@ -1195,12 +1240,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   <div style={{ fontSize: 12, lineHeight: 1.5, flex: 1 }}>
                     <strong>{prediction.advisorSummary}</strong>
                     <div style={{ color: "#5B5146" }}>
-                      预计士气：攻方 {prediction.estimatedAttackerMorale} / 守方{" "}
-                      {prediction.estimatedDefenderMorale}
+                      {t("battleView.advisor.estMorale", {
+                        attacker: prediction.estimatedAttackerMorale,
+                        defender: prediction.estimatedDefenderMorale,
+                      })}
                     </div>
                   </div>
                   <SealStampButton
-                    label="依计自动决胜"
+                    label={t("battleView.advisor.autoResolveBtn")}
                     onClick={handleAutoResolve}
                     testId="battle-auto-resolve-btn"
                   />
@@ -1242,38 +1289,40 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       <span>→ {battleForecast.targetName}</span>
                     </div>
                     <div style={{ marginTop: 2 }}>
-                      预计杀伤：
+                      {t("battleView.forecast.estLossLabel")}
                       <strong style={{ color: "#ff8c78", fontSize: 13.5 }}>
-                        约 {battleForecast.estLoss} 兵
+                        {t("battleView.forecast.estLossValue", { loss: battleForecast.estLoss })}
                       </strong>
                       {battleForecast.willWipe ? (
                         <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>
-                          ★ 可一举全歼！
+                          {t("battleView.forecast.willWipe")}
                         </span>
                       ) : (
                         <span style={{ marginLeft: 6, color: "rgba(235,222,198,0.8)" }}>
-                          （敌余约 {Math.max(0, battleForecast.targetTroops - battleForecast.estLoss)}）
+                          {t("battleView.forecast.remaining", {
+                            left: Math.max(0, battleForecast.targetTroops - battleForecast.estLoss),
+                          })}
                         </span>
                       )}
                     </div>
                     {battleForecast.tags.length > 0 && (
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 3 }}>
-                        {battleForecast.tags.map((t, idx) => (
+                        {battleForecast.tags.map((tag, idx) => (
                           <span
                             key={idx}
                             style={{
                               fontSize: 10.5,
                               fontWeight: 700,
-                              color: t.tone === "good" ? "#96e0b4" : "#ff9a88",
+                              color: tag.tone === "good" ? "#96e0b4" : "#ff9a88",
                             }}
                           >
-                            {t.text}
+                            {tag.text}
                           </span>
                         ))}
                       </div>
                     )}
                     <div style={{ fontSize: 10.5, color: "rgba(235,222,198,0.7)", marginTop: 2 }}>
-                      点击此格直接挥兵出击
+                      {t("battleView.forecast.clickToAttack")}
                     </div>
                   </div>
                 )}
@@ -1306,14 +1355,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
                               : "#8F221D",
                         }}
                       >
-                        {battle.outcome === "attacker_win" ? "攻方克敌制胜！" : "守军力保城池！"}
+                        {battle.outcome === "attacker_win"
+                          ? t("battleView.completeOverlay.attackerWin")
+                          : t("battleView.completeOverlay.defenderWin")}
                       </strong>
                       <div style={{ fontSize: 13, color: "#4E463D", marginTop: 3 }}>
-                        大局已定，请鸣金收兵并录入九州邸报史册。
+                        {t("battleView.completeOverlay.desc")}
                       </div>
                     </div>
                     <SealStampButton
-                      label="结算战局"
+                      label={t("battleView.completeOverlay.concludeBtn")}
                       onClick={handleCompleteBattle}
                       testId="battle-complete-btn"
                     />
@@ -1334,7 +1385,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 }}
               >
                 <span data-testid="battle-cell-inspect">
-                  {inspectedInfo ? inspectedInfo.summary : "悬停沙盘可察看地形、城门耐久与部曲状态"}
+                  {inspectedInfo ? inspectedInfo.summary : t("battleView.hints.hoverInspectDefault")}
                 </span>
                 {actionHint && <span style={{ color: "#8F221D", fontWeight: 600 }}>{actionHint}</span>}
               </div>
@@ -1353,7 +1404,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               data-testid="battle-combat-log"
             >
               <strong style={{ fontSize: 14, borderBottom: "1px solid rgba(43,37,31,0.25)", paddingBottom: 4 }}>
-                军情战报
+                {t("battleView.log.title")}
               </strong>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, lineHeight: 1.55 }}>
                 {battle.logs

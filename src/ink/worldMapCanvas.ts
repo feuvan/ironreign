@@ -3,6 +3,7 @@
 // calligraphic roads, seasonal lighting & drifting mist, animated silk faction banners,
 // dark-lacquer nameplates, and a live portrait medallion for the player squad.
 
+import { t } from "../i18n/core";
 import type { Location, Organization, Region, Season, Squad, WorldState } from "../sim/types";
 import { getPortraitArtImage, getSceneArt } from "./artAssets";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, SEASON_PALETTES } from "./palette";
@@ -430,7 +431,7 @@ function drawSquadMarker(
       ctx.font = 'bold 13px "Songti SC", serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(leader?.name.slice(0, 1) ?? "帅", 0, -18 + bob);
+      ctx.fillText(leader?.name.slice(0, 1) ?? t("map:canvas.commanderGlyph"), 0, -18 + bob);
     }
     ctx.restore();
 
@@ -458,12 +459,12 @@ function drawSquadMarker(
 
     const glyph =
       sq.kind === "caravan"
-        ? "商"
+        ? t("map:canvas.squadGlyph.caravan")
         : sq.kind === "army"
-        ? "军"
+        ? t("map:canvas.squadGlyph.army")
         : sq.kind === "assassin"
-        ? "影"
-        : "侠";
+        ? t("map:canvas.squadGlyph.assassin")
+        : t("map:canvas.squadGlyph.martial");
     ctx.fillStyle = "#f7ead0";
     ctx.font = 'bold 10px "Songti SC", "Noto Serif SC", serif';
     ctx.textAlign = "center";
@@ -599,7 +600,11 @@ export function renderWorldMap(
       ctx.font = 'bold 10px "Songti SC", "Noto Serif SC", serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(iceActive ? "冰" : "封", mx, my + 0.5);
+      ctx.fillText(
+        iceActive ? t("map:canvas.iceOpenGlyph") : t("map:canvas.iceClosedGlyph"),
+        mx,
+        my + 0.5
+      );
       ctx.restore();
       continue;
     }

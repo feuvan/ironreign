@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
   doesCardMatchTarget,
@@ -20,24 +21,9 @@ export interface RhetoricModalProps {
   onDismissSummary: () => void;
 }
 
-const LEVERAGE_BADGE_CN: Record<string, string> = {
-  greed: "破绽 · 贪财逐利",
-  old_favor: "破绽 · 念旧重情",
-  rival_fear: "破绽 · 忌惮强敌",
-  manual_lust: "破绽 · 痴迷秘籍",
-};
-
-const CARD_META: Array<{
-  type: DebateCardType;
-  label: string;
-  subtitle: string;
-  hint: string;
-}> = [
-  { type: "favor", label: "人情", subtitle: "叙旧动情", hint: "克「念旧重情」与旧好者" },
-  { type: "bribe", label: "利诱", subtitle: "重金奇珍", hint: "克「贪财逐利 / 痴迷秘籍」" },
-  { type: "intimidate", label: "威慑", subtitle: "兵威折冲", hint: "克「忌惮强敌」审慎之人" },
-  { type: "righteous", label: "大义", subtitle: "正论压席", hint: "克「王道重义」且非贪鄙者" },
-];
+const KNOWN_LEVERAGE_KEYS = new Set(["greed", "old_favor", "rival_fear", "manual_lust"]);
+const KNOWN_STAKES_KEYS = new Set(["discourse", "recruit", "alliance"]);
+const CARD_TYPES: DebateCardType[] = ["favor", "bribe", "intimidate", "righteous"];
 
 export const RhetoricModal: React.FC<RhetoricModalProps> = ({
   state,
@@ -46,6 +32,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
   onMutateState,
   onDismissSummary,
 }) => {
+  const { t } = useTranslation("city");
   const debate = state.pendingDebate;
   const playCardRef = useRef<(card: DebateCardType) => void>(() => {});
 
@@ -110,10 +97,16 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
           finalComposure: res.remainingComposure,
           finalMomentum: res.playerMomentum,
           affinityDelta: won ? 18 : -6,
-          logs: [...logs, res.logEntry, won ? "三合舌战告捷，言辞折服对方！" : "未能攻破对方心防，暂且收锋。"],
+          logs: [...logs, res.logEntry, won ? t("rhetoric.logWon") : t("rhetoric.logLost")],
           summary: won
-            ? `${player?.name ?? "己方"}三合舌战折服${target?.name ?? "对方"}，正论压席！`
-            : `${target?.name ?? "对方"}言锋犀利寸步不让，${player?.name ?? "己方"}只得暂退另议。`,
+            ? t("rhetoric.summaryWon", {
+                player: player?.name ?? t("rhetoric.fallbackPlayer"),
+                target: target?.name ?? t("rhetoric.fallbackTarget"),
+              })
+            : t("rhetoric.summaryLost", {
+                target: target?.name ?? t("rhetoric.fallbackTarget"),
+                player: player?.name ?? t("rhetoric.fallbackPlayer"),
+              }),
         };
         return {
           notice: summaryObj.summary,
@@ -128,16 +121,22 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
 
   const personalityTags = target
     ? [
-        { k: "王道", v: target.personality.kingly },
-        { k: "霸道", v: target.personality.hegemon },
-        { k: "重义", v: target.personality.righteous },
-        { k: "贪财", v: target.personality.greedy },
-        { k: "嗜武", v: target.personality.martial },
-        { k: "谨慎", v: target.personality.cautious },
+        { k: "kingly", v: target.personality.kingly },
+        { k: "hegemon", v: target.personality.hegemon },
+        { k: "righteous", v: target.personality.righteous },
+        { k: "greedy", v: target.personality.greedy },
+        { k: "martial", v: target.personality.martial },
+        { k: "cautious", v: target.personality.cautious },
       ]
         .sort((a, b) => b.v - a.v)
         .slice(0, 4)
     : [];
+
+  const resolvedStakes = debate?.stakes
+    ? KNOWN_STAKES_KEYS.has(debate.stakes)
+      ? t(`shared.debateStakes.${debate.stakes}`)
+      : debate.stakes
+    : "";
 
   return (
     <div
@@ -152,12 +151,10 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
       >
         <div className="ir-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <h2 className="ir-modal-title">
-              三合舌战 · 纵横折冲
-            </h2>
+            <h2 className="ir-modal-title">{t("rhetoric.title")}</h2>
             {debate ? (
               <span className="ir-badge" data-testid="rhetoric-round-badge">
-                第 {debate.round}/{debate.maxRounds} 合
+                {t("rhetoric.roundBadge", { round: debate.round, maxRounds: debate.maxRounds })}
               </span>
             ) : (
               <span
@@ -167,11 +164,13 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                   borderColor: outcomeSummary?.won ? "#6cc494" : "#e67363",
                 }}
               >
-                {outcomeSummary?.won ? "舌战告捷" : "舌战惜败"}
+                {outcomeSummary?.won ? t("rhetoric.wonBadge") : t("rhetoric.lostBadge")}
               </span>
             )}
-            {debate?.stakes && (
-              <span className="ir-badge">所争：{debate.stakes}</span>
+            {resolvedStakes && (
+              <span className="ir-badge">
+                {t("rhetoric.stakesBadge", { stakes: resolvedStakes })}
+              </span>
             )}
           </div>
           {!debate && outcomeSummary && (
@@ -184,7 +183,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               }}
               data-testid="rhetoric-close-btn"
             >
-              封卷退席
+              {t("rhetoric.closeBtn")}
             </button>
           )}
         </div>
@@ -208,14 +207,17 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
             <div style={{ flex: 1, minWidth: 260, display: "flex", flexDirection: "column", gap: 6 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                 <strong style={{ fontSize: 16 }}>
-                  {target?.name ?? "对方辩士"}
+                  {target?.name ?? t("rhetoric.fallbackDebater")}
                   <span style={{ fontSize: 12, color: "#5B5146", marginLeft: 8 }}>
-                    纵横 {target?.arts.rhetoric ?? 1} 阶 · 智谋 {target?.stats.intellect ?? 50} · 交情{" "}
-                    {target?.affinityToPlayer ?? 0}
+                    {t("rhetoric.opponentStats", {
+                      rhetoric: target?.arts.rhetoric ?? 1,
+                      intellect: target?.stats.intellect ?? 50,
+                      affinity: target?.affinityToPlayer ?? 0,
+                    })}
                   </span>
                 </strong>
                 <span style={{ fontSize: 12, fontWeight: 700, color: momentum >= 0 ? "#4B6D5B" : "#B8312A" }}>
-                  辩势净值：{momentum >= 0 ? `+${momentum}` : momentum}
+                  {t("rhetoric.momentum", { value: momentum >= 0 ? `+${momentum}` : momentum })}
                 </span>
               </div>
 
@@ -223,7 +225,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                 {personalityTags.map((pt) => (
                   <span key={pt.k} className="ir-badge">
-                    {pt.k} {pt.v}
+                    {t(`rhetoric.personality.${pt.k}`)} {pt.v}
                   </span>
                 ))}
               </div>
@@ -243,7 +245,9 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                       }}
                       data-testid={`leverage-tag-${lev}`}
                     >
-                      {LEVERAGE_BADGE_CN[lev] ?? lev}
+                      {KNOWN_LEVERAGE_KEYS.has(lev)
+                        ? t("rhetoric.leverageBadge", { label: t(`shared.leverage.${lev}`) })
+                        : lev}
                     </span>
                   ))}
                 </div>
@@ -252,7 +256,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               {/* Composure Gauge 0..100 */}
               <div style={{ marginTop: 2 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
-                  <span>对方心防定力</span>
+                  <span>{t("rhetoric.composureLabel")}</span>
                   <strong data-testid="rhetoric-composure-value">
                     {composure} / {maxComposure}
                   </strong>
@@ -285,7 +289,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
           {debate ? (
             <div>
               <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                择牌立论（己方纵横 {player?.arts.rhetoric ?? 1} 阶）：
+                {t("rhetoric.chooseCardPrompt", { rhetoric: player?.arts.rhetoric ?? 1 })}
               </div>
               <div
                 style={{
@@ -294,15 +298,15 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                   gap: 10,
                 }}
               >
-                {CARD_META.map((cm, idx) => {
-                  const countInHand = debate.hand.filter((c) => c === cm.type).length;
+                {CARD_TYPES.map((cardType, idx) => {
+                  const countInHand = debate.hand.filter((c) => c === cardType).length;
                   const isMatch =
                     target !== undefined &&
-                    doesCardMatchTarget(cm.type, debate.discoveredLeverage, target);
+                    doesCardMatchTarget(cardType, debate.discoveredLeverage, target);
                   const playable = countInHand > 0 || debate.hand.length === 0;
                   return (
                     <button
-                      key={cm.type}
+                      key={cardType}
                       type="button"
                       className={`ir-plaque-btn ${isMatch ? "active" : ""}`}
                       style={{
@@ -314,13 +318,13 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                         gap: 4,
                       }}
                       disabled={!playable}
-                      onClick={() => handlePlayCard(cm.type)}
-                      data-testid={`debate-card-${cm.type}`}
+                      onClick={() => handlePlayCard(cardType)}
+                      data-testid={`debate-card-${cardType}`}
                     >
                       <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
                         <strong style={{ fontSize: 16 }}>
                           <span style={{ fontSize: 11, opacity: 0.8, marginRight: 4 }}>[{idx + 1}]</span>
-                          {cm.label}
+                          {t(`rhetoric.cards.${cardType}.label`)}
                         </strong>
                         <span
                           style={{
@@ -330,11 +334,17 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                             opacity: isMatch ? 1 : 0.85,
                           }}
                         >
-                          {isMatch ? "★ 2.0×破防" : `余${countInHand}`}
+                          {isMatch
+                            ? t("rhetoric.cardMatchTag")
+                            : t("rhetoric.cardCountTag", { count: countInHand })}
                         </span>
                       </div>
-                      <span style={{ fontSize: 12, opacity: 0.9 }}>{cm.subtitle}</span>
-                      <span style={{ fontSize: 11, opacity: 0.78 }}>{cm.hint}</span>
+                      <span style={{ fontSize: 12, opacity: 0.9 }}>
+                        {t(`rhetoric.cards.${cardType}.subtitle`)}
+                      </span>
+                      <span style={{ fontSize: 11, opacity: 0.78 }}>
+                        {t(`rhetoric.cards.${cardType}.hint`)}
+                      </span>
                     </button>
                   );
                 })}
@@ -364,7 +374,12 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                     {outcomeSummary.summary}
                   </strong>
                   <div style={{ fontSize: 12, color: "#4E463D", marginTop: 4 }}>
-                    交情变动：{outcomeSummary.affinityDelta >= 0 ? `+${outcomeSummary.affinityDelta}` : outcomeSummary.affinityDelta}
+                    {t("rhetoric.affinityChange", {
+                      delta:
+                        outcomeSummary.affinityDelta >= 0
+                          ? `+${outcomeSummary.affinityDelta}`
+                          : outcomeSummary.affinityDelta,
+                    })}
                   </div>
                 </div>
                 <button
@@ -376,7 +391,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                   }}
                   data-testid="rhetoric-finish-btn"
                 >
-                  知悉退席
+                  {t("rhetoric.finishBtn")}
                 </button>
               </div>
             )
@@ -384,7 +399,9 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
 
           {/* Classical-Chinese Clash Log */}
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>舌战交锋实录</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+              {t("rhetoric.clashLogHeading")}
+            </div>
             <div
               className="ir-aged-card"
               style={{

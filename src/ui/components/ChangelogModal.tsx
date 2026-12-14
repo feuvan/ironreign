@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import changelogRaw from "../../../CHANGELOG.md?raw";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import {
   APP_BUILD_TIME,
   APP_GIT_SHA,
@@ -46,14 +47,17 @@ function renderFormattedItem(text: string): React.ReactNode {
 }
 
 export const ChangelogModal: React.FC<ChangelogModalProps> = ({ onClose }) => {
-  const releases = useMemo(() => parseChangelog(changelogRaw), []);
+  const { t, i18n } = useTranslation("common");
+  const releases = useMemo(() => parseChangelog(changelogRaw), [i18n.language]);
+  const fixKeywordZh = t("changelog.matchFix", { lng: "zh-CN" });
+  const improveKeywordZh = t("changelog.matchImprove", { lng: "zh-CN" });
 
   return (
     <div
       className="ir-modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="版本更新日志"
+      aria-label={t("changelog.ariaLabel")}
       data-testid="changelog-modal"
       style={{ zIndex: 70 }}
     >
@@ -63,9 +67,9 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ onClose }) => {
       >
         <div className="ir-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <h2 className="ir-modal-title">版本更新日志 · 演进纪要</h2>
+            <h2 className="ir-modal-title">{t("changelog.title")}</h2>
             <span className="ir-badge" data-testid="changelog-current-version">
-              当前版本 v{APP_VERSION}
+              {t("changelog.currentVersion", { version: APP_VERSION })}
             </span>
             <span
               className="ir-badge"
@@ -83,7 +87,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ onClose }) => {
               className="ir-ink-btn"
               style={{ textDecoration: "none", fontSize: 12 }}
             >
-              GitHub Releases ↗
+              {t("changelog.githubReleases")}
             </a>
             <button
               type="button"
@@ -94,7 +98,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ onClose }) => {
               }}
               data-testid="changelog-close-btn"
             >
-              合卷退席
+              {t("actions.closeScrollExit")}
             </button>
           </div>
         </div>
@@ -142,15 +146,17 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ onClose }) => {
                           fontWeight: 700,
                         }}
                       >
-                        当前运行
+                        {t("changelog.currentRunning")}
                       </span>
                     )}
                     {relIdx === 0 && !isCurrent && (
-                      <span className="ir-badge">最新</span>
+                      <span className="ir-badge">{t("changelog.latest")}</span>
                     )}
                   </div>
                   {rel.date && (
-                    <span style={{ fontSize: 12, color: "#5B5146" }}>发布日期：{rel.date}</span>
+                    <span style={{ fontSize: 12, color: "#5B5146" }}>
+                      {t("changelog.releaseDate", { date: rel.date })}
+                    </span>
                   )}
                 </div>
 
@@ -162,15 +168,17 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ onClose }) => {
                           fontSize: 13,
                           fontWeight: 700,
                           color:
-                            sec.heading.includes("修复")
+                            sec.heading.includes(fixKeywordZh) ||
+                            sec.heading.toLowerCase().includes("fix")
                               ? "#2E5B88"
-                              : sec.heading.includes("优化")
+                              : sec.heading.includes(improveKeywordZh) ||
+                                sec.heading.toLowerCase().includes("improv")
                               ? "#4B6D5B"
                               : "#8F221D",
                           marginBottom: 5,
                         }}
                       >
-                        【{sec.heading}】
+                        {t("changelog.sectionHeading", { heading: sec.heading })}
                       </div>
                       <ul
                         style={{

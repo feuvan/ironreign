@@ -1,6 +1,7 @@
 // Song-dynasty 5-tone ink palette, mineral pigments, vermilion seal,
 // aged rice-paper surfaces, and smooth seasonal pigment interpolation.
 
+import { t } from "../i18n/core";
 import type { Season } from "../sim/types";
 
 export interface RGB {
@@ -39,7 +40,6 @@ export const PAPER_SURFACES = {
 
 export interface SeasonPalette {
   season: Season;
-  labelCn: string;
   paperTint: string;
   atmosphereTint: string;
   foliagePrimary: string;
@@ -51,10 +51,13 @@ export interface SeasonPalette {
   rainOpacity: number;
 }
 
+export function getSeasonLabel(season: Season): string {
+  return t(`common:season.palette.${season}`);
+}
+
 export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
   spring: {
     season: "spring",
-    labelCn: "春 · 柳青",
     paperTint: "#F3ECE0",
     atmosphereTint: "rgba(130, 168, 128, 0.08)",
     foliagePrimary: "#6A8E62", // 柳青
@@ -67,7 +70,6 @@ export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
   },
   summer: {
     season: "summer",
-    labelCn: "夏 · 石绿暴雨",
     paperTint: "#EFE8DA",
     atmosphereTint: "rgba(56, 86, 80, 0.12)",
     foliagePrimary: "#3B6B52", // 石绿
@@ -80,7 +82,6 @@ export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
   },
   autumn: {
     season: "autumn",
-    labelCn: "秋 · 赭金",
     paperTint: "#F2E7D3",
     atmosphereTint: "rgba(178, 134, 60, 0.10)",
     foliagePrimary: "#B27435", // 赭金
@@ -93,7 +94,6 @@ export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
   },
   winter: {
     season: "winter",
-    labelCn: "冬 · 留白飞雪",
     paperTint: "#F6F2EA",
     atmosphereTint: "rgba(220, 228, 235, 0.18)",
     foliagePrimary: "#7C8285",
@@ -180,7 +180,6 @@ export function getBlendedSeasonPalette(season: Season, dayOfSeasonProgress = 0)
   const t = Math.max(0, Math.min(1, (dayOfSeasonProgress - 0.72) / 0.28));
   return {
     season: cur.season,
-    labelCn: cur.labelCn,
     paperTint: lerpColor(cur.paperTint, next.paperTint, t),
     atmosphereTint: cur.atmosphereTint,
     foliagePrimary: lerpColor(cur.foliagePrimary, next.foliagePrimary, t),

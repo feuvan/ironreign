@@ -1,0 +1,110 @@
+{
+  "app": {
+    "documentTitle": "Iron Reign · 鉄血の治",
+    "eraPrefix": "大胤"
+  },
+  "seal": {
+    "prefix": "印"
+  },
+  "lang": {
+    "switchToEn": "EN",
+    "switchToZh": "中文",
+    "switchAria": "言語切替"
+  },
+  "actions": {
+    "close": "閉じる",
+    "closeScroll": "巻を閉じる",
+    "closeScrollExit": "巻を閉じ退席",
+    "backToTitle": "← タイトルへ",
+    "titleHome": "タイトル",
+    "random": "ランダム",
+    "collapse": "畳む"
+  },
+  "audio": {
+    "music": "雅楽",
+    "muted": "消音",
+    "titleOn": "雅楽：鳴",
+    "titleOff": "雅楽：静"
+  },
+  "season": {
+    "spring": "春",
+    "summer": "夏",
+    "autumn": "秋",
+    "winter": "冬",
+    "hud": {
+      "spring": "春・柳青",
+      "summer": "夏・豪雨",
+      "autumn": "秋・赭金",
+      "winter": "冬・飛雪"
+    },
+    "palette": {
+      "spring": "春・柳青",
+      "summer": "夏・石緑豪雨",
+      "autumn": "秋・赭金",
+      "winter": "冬・余白飛雪"
+    }
+  },
+  "tracks": {
+    "court": "朝廷官軍",
+    "sect": "武林門派",
+    "merchant": "天下商団",
+    "outlaw": "緑林暗影",
+    "tagline": {
+      "sect": "剣を掲げ江湖を問う・宗門の絶技",
+      "court": "軍を整え武を修む・朝廷の覇を競う",
+      "merchant": "商路を縦横に駆ける・九州随一の豪商",
+      "outlaw": "暗影の奇襲・緑林に集う義徒"
+    }
+  },
+  "stats": {
+    "short": {
+      "martial": "武",
+      "command": "統",
+      "intellect": "知",
+      "politics": "政",
+      "charm": "魅"
+    },
+    "full": {
+      "martial": "武力",
+      "command": "統率",
+      "intellect": "知略",
+      "politics": "政治",
+      "charm": "魅力"
+    }
+  },
+  "arts": {
+    "combat": "武芸",
+    "tactics": "軍学",
+    "commerce": "算術",
+    "governance": "施政",
+    "rhetoric": "弁舌",
+    "stealth": "暗影",
+    "tier": "{{tier}}段"
+  },
+  "character": {
+    "unnamed": "名無しの者",
+    "unnamedHero": "無名の豪傑",
+    "courtesyPrefix": "字は{{name}}",
+    "ageYears": "{{age}}歳",
+    "rankFallback": "{{rank}}階",
+    "portraitAria": "{{name}}の立ち絵",
+    "portraitTagBrokenArm": "隻",
+    "portraitTagWounded": "傷"
+  },
+  "date": {
+    "ymd": "{{year}}年{{month}}月{{day}}日"
+  },
+  "changelog": {
+    "defaultSection": "更新内容",
+    "ariaLabel": "バージョン更新履歴",
+    "title": "バージョン更新履歴・歩み",
+    "currentVersion": "現在のバージョン v{{version}}",
+    "currentRunning": "実行中",
+    "latest": "最新",
+    "releaseDate": "公開日：{{date}}",
+    "sectionHeading": "【{{heading}}】",
+    "githubReleases": "GitHub Releases ↗",
+    "matchFix": "修正",
+    "matchImprove": "改善"
+  }
+}

@@ -3,6 +3,7 @@
 // dynamic age patina, combat scar / eyepatch / broken-arm overlays, rank gold trim,
 // and vermilion surname seal. Falls back cleanly to classical ink silhouette while loading.
 
+import { t } from "../i18n/core";
 import type { Character } from "../sim/types";
 import { getPortraitArtImage } from "./artAssets";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, PAPER_SURFACES } from "./palette";
@@ -122,7 +123,9 @@ export function drawPortrait(
 
   // Dynamic broken-arm / wounded / elder badge seal (bottom-left)
   if (hasBrokenArm || hasInternalWound) {
-    const tag = hasBrokenArm ? "残" : "伤";
+    const tag = hasBrokenArm
+      ? t("common:character.portraitTagBrokenArm")
+      : t("common:character.portraitTagWounded");
     const bx = 5;
     const by = height - 21;
     ctx.fillStyle = "rgba(148, 28, 22, 0.92)";

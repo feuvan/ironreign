@@ -1,0 +1,492 @@
+{
+  "shared": {
+    "stance": {
+      "pojun": "破軍",
+      "lingshe": "霊蛇",
+      "xuanwu": "玄武"
+    },
+    "passive": {
+      "bati": "覇体・吹飛ばし無効",
+      "frost_slow": "寒氷・敵の行動鈍化",
+      "qi_leech": "吸気・命中時に真気吸収",
+      "regen_hp": "洗髄・毎ターン体力回復",
+      "stance_master": "紫霞・有利構え与ダメ+50%",
+      "berserk_low_hp": "狂沙・瀕死時に猛攻",
+      "counter_guard": "太虚・近接反撃",
+      "crippled_surge": "残陽・窮地猛撃",
+      "huti": "護体・真気護身を強化"
+    },
+    "wind": {
+      "N": "北風 ↑",
+      "E": "東風 →",
+      "S": "南風 ↓",
+      "W": "西風 ←"
+    },
+    "windShort": {
+      "N": "北",
+      "E": "東",
+      "S": "南",
+      "W": "西"
+    },
+    "commanderStatus": {
+      "active": "陣頭指揮",
+      "captured": "捕縛",
+      "crippled": "重傷廃功",
+      "dead": "討死"
+    },
+    "propName": {
+      "table": "卓",
+      "pillar": "柱",
+      "cliff": "断崖",
+      "parapet": "胸壁",
+      "brazier": "篝火"
+    },
+    "duelOutcome": {
+      "ongoing": "戦闘中",
+      "win": "勝利",
+      "lose": "敗北",
+      "draw": "引分"
+    },
+    "battleOutcome": {
+      "ongoing": "交戦中",
+      "attacker_win": "攻撃側勝利",
+      "defender_win": "守備側勝利"
+    },
+    "listSeparator": "、"
+  },
+  "duelSim": {
+    "reinforceGuardName": "王府精鋭護衛#{{count}}",
+    "reinforceLog": "警報が鳴り響く（警戒度 {{level}}/{{threshold}}）！{{name}}が増援に駆け付けた！",
+    "pillarCollapseLog": "柱が轟音と共に崩落！3×3の瓦礫の衝撃波が {{count}} 名を巻き込み気絶させた！",
+    "brazierIgniteLog": "篝火が倒れて烈火が噴き上がり、({{x}},{{y}})と周囲四方が3ターンの火の海と化した！",
+    "knockbackImmuneLog": "{{name}}は真気護体（覇体）により磐石のごとく踏み留まり、吹飛ばしを防いだ！",
+    "knockbackEdgeFallLog": "{{name}}は断崖・胸壁より叩き落とされ、そのまま転落して命を落とした！",
+    "knockbackCliffFallLog": "{{name}}は断崖から叩き落とされ、一撃で転落死した！",
+    "knockbackParapetFallLog": "{{name}}は胸壁から叩き落とされ、一撃で転落死した！",
+    "fallbackPlayer": "若侠",
+    "fallbackVip": "護衛対象",
+    "fallbackEnemy": "江湖の好敵手",
+    "guardNightRaid": "屋敷の夜番護衛",
+    "guardEscort": "野盗の頭目",
+    "fallbackSelf": "自軍",
+    "stancePlayerWin": "構え激突！{{playerName}}の【{{playerStance}}】が{{enemyName}}の【{{aiStance}}】を制し、防御崩し＆真気 +1（与ダメ +35%）！",
+    "stanceEnemyWin": "構え激突！{{enemyName}}の【{{aiStance}}】が{{playerName}}の【{{playerStance}}】を制し、防御崩し＆真気 +1！",
+    "stanceTie": "双方ともに【{{stance}}】の構え、気迫が拮抗した！",
+    "noActiveDuel": "現在進行中の武闘はない。",
+    "invalidActor": "行動キャラクターが無効、または戦闘不能である。",
+    "stunnedCannotMove": "{{name}}は気絶しており移動できない。",
+    "outOfBounds": "指定座標は 7×5 の戦場範囲外である。",
+    "alreadyAtTile": "すでにそのマスにいる。",
+    "moveOneTileOnly": "移動は上下左右に1マスのみ（1 AP消費）。",
+    "notEnoughAp": "APが不足している。",
+    "tileBlocked": "指定マスは塞がれているか通行不能である。",
+    "steppedInFire": "{{name}}は火の海に踏み入り、{{damage}} の火傷ダメージを受けた！",
+    "movedTo": "{{name}}は ({{x}},{{y}}) へ移動した。",
+    "noFlippableTable": "倒せる無傷の卓がない。",
+    "mustBeAdjacentToTable": "卓を倒すには隣接している必要がある。",
+    "flippedTableLog": "{{name}}は卓を力任せに倒して遮蔽物とし、護身 +8 を得て周囲の敵を押し退けた！",
+    "flippedTableMsg": "{{name}}は卓を倒して遮蔽を築いた。",
+    "invalidProp": "対象物が無効か、すでに破壊されている。",
+    "propTooFar": "対象物まで距離が遠すぎる。",
+    "struckPillarMsg": "強撃で柱を崩落させ、{{count}} 名を巻き込んだ！",
+    "struckBrazierMsg": "篝火を蹴倒し、周囲5マスを烈火で包んだ！",
+    "smashedTableLog": "{{name}}は一撃で卓を叩き割った！",
+    "struckPropMsg": "{{prop}}に命中した。",
+    "invalidAttacker": "攻撃者が無効、または敗退済みである。",
+    "stunnedCannotPlay": "{{name}}は気絶中で技を繰り出せない。",
+    "cardNotInHand": "その技は手札にない。",
+    "cardDataMissing": "技データが見つからない。",
+    "notEnoughApForCard": "この技を放つAPが不足している。",
+    "notEnoughQiForCard": "この技を放つ真気が不足している。",
+    "targetOutOfBounds": "対象座標が盤面外である。",
+    "outOfCardRange": "射程外である（射程 {{range}} マス以内）。",
+    "projectileBlockedLog": "{{attacker}}が【{{card}}】を放つも、暗器は倒れた卓に阻まれた！",
+    "projectileBlockedMsg": "{{card}}は卓に阻まれた！",
+    "cardHitLog": "{{attacker}}の【{{card}}】が{{target}}に命中、{{damage}} ダメージ！",
+    "cardSelfLog": "{{attacker}}は内功を巡らせ【{{card}}】を発動した。",
+    "cardPlayedMsg": "{{attacker}}は【{{card}}】を繰り出した。",
+    "turnStartBurnLog": "{{name}}は烈火に焼かれ、{{damage}} の火傷ダメージを受けた！",
+    "invalidUnit": "対象が無効、または退場済みである。",
+    "discardedCardMsg": "{{name}}は手札を捨て、次ターンの引き直しに備えた。",
+    "endPlayerTurnMsg": "構えを収め真気を蓄える。敵のターンへ。",
+    "duelDecided": "勝敗はすでに決した。",
+    "nextTurnMsg": "第 {{turn}} ターン開始、自陣の行動順である。",
+    "duelOutcomeMsg": "勝負決着：{{outcome}}",
+    "noEndedDuel": "処置すべき終了済みの武闘はない。",
+    "fateSpareLearned": "{{player}}は寸前で刃を収め{{enemy}}を見逃した。わだかまりが解け、技「{{card}}」を会得した！",
+    "fateSpare": "{{player}}が刃を収めて見逃すと、{{enemy}}は拱手して情けに謝意を表した。",
+    "fateCripple": "{{player}}は{{enemy}}の武功を廃し得物を折って威を示した。{{enemy}}は戦慄しつつ深い遺恨を刻んだ！",
+    "fateExecute": "{{player}}は{{enemy}}を討ち取り秘宝を奪った。江湖は震え、一門と縁者は血の報復を誓った！",
+    "fateGenericWin": "見事な大勝を果たし、その名は九州に轟いた。",
+    "outcomeDrawSummary": "双方力尽きて刃を収め、ひとまず休戦とした。",
+    "outcomeLoseFallback": "力及ばず敗れ、傷を負って撤退した。"
+  },
+  "battleSim": {
+    "tileOccupied": "指定マスにはすでに部隊が布陣している。",
+    "gateClosed": "城門が固く閉じられている。衝車で破門するか、決死隊を登城させ内側から開門せよ。",
+    "cavalryCannotScaleWall": "重騎兵は城壁を登れない。",
+    "halberdBlocksDeadSquad": "敵の鉤鎌槍兵が城壁上を固めており、決死隊は強行登城できない！",
+    "wallNeedsLadder": "城壁が高くそびえている。鉤鎌槍兵で雲梯を架設するか、決死隊で登攀せよ。",
+    "fallbackAttackerOrg": "攻撃軍",
+    "fallbackDefenderOrg": "守備軍",
+    "fallbackField": "野原",
+    "noActiveBattle": "現在進行中の合戦はない。",
+    "awaitingDuelMove": "一騎討ちの最中につき、今は部隊を動かせない。",
+    "invalidMoveUnit": "選択部隊が無効、または壊滅済みである。",
+    "outOfBounds": "指定座標は 14×10 の戦場範囲外である。",
+    "noMoveBudget": "{{name}}は今ターンの移動力を使い切った。",
+    "invalidTile": "指定地形が無効である。",
+    "pathBlocked": "指定マスは通行不能か、今ターンの行軍範囲外である。",
+    "ambushLog": "密林より伏兵出現！{{ambusher}}が{{victim}}を奇襲して {{damage}} の損害を与え、混乱させた（2ターン防御半減）！",
+    "supplyCutLog": "{{name}}が敵本陣へ突入し兵糧道を焼き払った！敵軍の士気が大きく揺らぐ！",
+    "ambushMsg": "{{name}}は林間の伏兵にかかり混乱した！",
+    "movedMsg": "{{name}}は ({{x}},{{y}}) へ進軍した。",
+    "awaitingDuelAttack": "一騎討ちが進行中である。",
+    "invalidAttacker": "攻撃部隊が無効、または壊滅済みである。",
+    "alreadyAttacked": "{{name}}は今ターンすでに攻撃済みである。",
+    "targetOutOfBounds": "目標座標が戦場外である。",
+    "noEnemyAtTile": "指定マスに敵部隊がいない。",
+    "outOfRange": "射程外である（距離 {{dist}}、最大射程 {{maxRange}}）。",
+    "unitRoutedLog": "{{attacker}}が勇戦して敵陣を突き崩し、{{defender}}は全滅・潰走した！",
+    "attackHitLog": "{{attacker}}が{{defender}}へ攻め込み、{{damage}} の兵損を与えた！",
+    "attackHitMsg": "{{attacker}}が{{defender}}に打撃（兵損 {{damage}}）。",
+    "invalidRamUnit": "衝車を操作する部隊が無効である。",
+    "unitAlreadyActed": "{{name}}は今ターンすでに行動済みである。",
+    "cannotOperateRam": "衝車破門は刀盾兵または重歩兵のみ実行できる。",
+    "mustBeAdjacentGate": "衝車で突撃するには城門に隣接している必要がある。",
+    "gateAlreadyOpen": "城門はすでに破壊されている。",
+    "gateBreachedLog": "{{name}}が衝車で城門を轟然と突き破った！全軍突入が可能に！",
+    "gateRammedLog": "{{name}}が衝車で城門を強打、城門耐久が {{gateHp}} に低下！",
+    "gateBreachedMsg": "城門突破！",
+    "gateRammedMsg": "衝車が城門を強打、残耐久 {{gateHp}}。",
+    "invalidUnit": "部隊が無効である。",
+    "cannotDeployLadder": "攻城雲梯は鉤鎌槍兵と歩兵のみ架設できる。",
+    "mustBeNearWall": "雲梯を架設するには城壁に隣接する必要がある。",
+    "ladderDeployedLog": "{{name}}が城壁 ({{x}},{{y}}) に雲梯を架設！歩兵が登城可能となった（登城中は防御半減）！",
+    "ladderDeployedMsg": "({{x}},{{y}}) に雲梯を架設した。",
+    "invalidDeadSquad": "決死隊が無効である。",
+    "onlyDeadSquadOpenGate": "登城潜入して内側から開門できるのは江湖決死隊のみ！",
+    "mustScaleNearGate": "決死隊はまず城壁を登り、城門内側へ接近せねば開門できない。",
+    "halberdBlocksOpenGate": "城内の鉤鎌槍兵が厳重に警戒しており、決死隊は門へ近づけない！",
+    "gateOpenedInsideLog": "{{name}}が城門内側へ潜入し閂を断ち切った！城門が開き、守備軍に動揺が走る！",
+    "gateOpenedInsideMsg": "決死隊が内側から開門した！",
+    "invalidFireUnit": "火計を行う部隊が無効である。",
+    "fireOutOfBounds": "火計の目標座標が戦場外である。",
+    "fireTooFar": "火計の目標が遠すぎる（4マス以内）。",
+    "fireSummerIgniteLog": "{{name}}が夏雨を冒して火計を放つも、雨脚に抑えられ {{count}} マスのみ延焼（1ターンで鎮火）。",
+    "fireWindIgniteLog": "{{name}}が{{wind}}風に乗せて火計を実行！烈火が風下へ広がり {{count}} マスを焼き尽くす！",
+    "fireSummerFailLog": "{{name}}が豪雨の中で火計を試みるも、大雨に阻まれ着火せず！",
+    "fireFailLog": "{{name}}が火計を放つも、湿った地形や焼け跡のため燃え広がらなかった。",
+    "fireIgniteMsg": "火計により {{count}} マスが炎上した。",
+    "fireFailMsg": "火勢が阻まれ着火しなかった。",
+    "fireBurnTickLog": "猛火延焼！{{name}}は炎に焼かれ兵損 {{loss}}、士気 -{{moraleLoss}}！",
+    "attackerSupplyCutLog": "攻撃側の兵糧道が断たれ、全軍の士気 -{{moraleLoss}}！",
+    "defenderSupplyCutLog": "守備側本陣の兵糧道が遮断され、士気 -{{moraleLoss}}！",
+    "windShiftLog": "天候が変わり、戦場の風が【{{wind}}】風へと転じた！",
+    "endPlayerTurnMsg": "自軍の指揮を終えた。敵軍の行動に移る。",
+    "awaitingDuelAi": "一騎討ちが進行中である。",
+    "nextTurnMsg": "第 {{turn}} ターン開始（風向：{{wind}}）、自軍の指揮順である。",
+    "battleDecidedMsg": "合戦決着：{{outcome}}",
+    "advisorSummary": "軍師進言：攻撃側戦力 {{attackerPower}} 対 守備側 {{defenderPower}}、勝算およそ {{pct}}%（想定兵損：攻撃側 {{attackerLosses}}・守備側 {{defenderLosses}}）。",
+    "noBattleToAutoResolve": "自動決着すべき合戦がない。",
+    "recOfficerNotFound": "敵陣に該当武将の部隊が見当たらない。",
+    "recFailed": "旧恩による説得は実を結ばなかった。",
+    "recDefectLog": "{{name}}が陣前で旧恩を思い返し寝返った！敵陣が大混乱に陥る！",
+    "recStandDownLog": "{{name}}は恩人に刃を向けられず、退き鐘を鳴らして兵を引いた！",
+    "recDefectMsg": "{{name}}が部隊ごと寝返り味方についた！",
+    "recStandDownMsg": "{{name}}が部隊を率いて戦線から撤退した。",
+    "noBattleForDuel": "進行中の合戦がなく、一騎討ちを挑めない。",
+    "duelAlreadyActive": "すでに一騎討ちが進行中である。",
+    "enemyCommanderUnavailable": "敵総大将はすでに戦線離脱しており、再度挑む必要はない。",
+    "noEnemyOfficerToDuel": "一騎討ちに応じる敵将がいない。",
+    "fallbackPlayerCommander": "自軍主将",
+    "fallbackEnemyCommander": "敵軍主将",
+    "duelChallengeLog": "陣前の一騎討ち！{{challenger}}が馬を駆り、敵将{{target}}に勝負を挑んだ！",
+    "duelChallengeMsg": "{{challenger}}と{{target}}が 7×5 一騎討ちへ突入！",
+    "noPendingBattleSync": "中断中の合戦が見つからず、一騎討ち結果を反映できない。",
+    "duelDrawFallback": "双方、退き鐘を鳴らして引分とした。",
+    "syncExecuteMsg": "陣前にて敵将を討ち取った！敵全軍が恐慌に陥り、士気 -45！",
+    "syncCrippleMsg": "敵将の得物を砕き重傷を負わせた！敵陣が震撼し、士気 -35！",
+    "fallbackVictor": "勝者",
+    "syncSpareMsg": "敵将を捕縛し情けをもって解放！敵軍士気 -25！",
+    "fallbackDeputy": "副将",
+    "syncDefeatDeputyMsg": "一騎討ちに敗れ自軍士気 -40！幸い{{deputy}}が陣を立て直し、なお戦える。",
+    "syncDefeatRoutMsg": "一騎討ちに敗れ士気崩壊、自軍は総崩れとなった！",
+    "syncDrawMsg": "数十合打ち合うも決着つかず、双方引き揚げた（双方士気 -10）。",
+    "noActiveBattleComplete": "終了すべき進行中の合戦がない。",
+    "fallbackBattlefield": "戦場",
+    "fallbackAttackerShort": "攻撃側",
+    "fallbackDefenderShort": "守備側",
+    "attackerWinSummary": "{{org}}が{{location}}を攻略し、大勝を収めた！",
+    "defenderWinSummary": "{{org}}が{{location}}を守り抜き、寄せ手を撃退した！",
+    "fallbackArmies": "諸軍",
+    "gazetteText": "【九州邸報・{{year}}年{{month}}月】{{summary}}"
+  },
+  "duelView": {
+    "modes": {
+      "duel": {
+        "title": "真剣勝負・一騎討ち",
+        "badge": "一騎討ち",
+        "goal": "敵を倒せば勝利。断崖や胸壁へ吹飛ばせば一撃必殺。"
+      },
+      "brawl": {
+        "title": "群雄乱戦・客桟の死闘",
+        "badge": "乱戦",
+        "goal": "卓の遮蔽・柱の崩落・篝火の炎を駆使し、敵を全滅させよ。"
+      },
+      "escort_vip": {
+        "title": "護衛突破・死線からの脱出",
+        "badge": "護衛",
+        "goal": "「護衛対象」を右端の緑の脱出口へ導くか、襲撃者を全滅させよ。"
+      },
+      "night_raid": {
+        "title": "王府夜襲・隠密斬首",
+        "badge": "夜襲",
+        "goal": "標的を討ち左の撤退点へ脱出するか、護衛を一掃せよ。警戒度上昇による増援に注意！"
+      }
+    },
+    "stances": {
+      "pojun": {
+        "counters": "霊蛇に有利・玄武に不利",
+        "desc": "剛猛果敢な攻めの構え。勝利で防御崩し＋真気 +1・与ダメ +35%。"
+      },
+      "lingshe": {
+        "counters": "玄武に有利・破軍に不利",
+        "desc": "変幻自在の遊撃の構え。重守を躱し防御崩し＋真気 +1・与ダメ +35%。"
+      },
+      "xuanwu": {
+        "counters": "破軍に有利・霊蛇に不利",
+        "desc": "不動鉄壁の守りの構え。剛撃を受け流し防御崩し＋真気 +1・与ダメ +35%。"
+      }
+    },
+    "header": {
+      "gridBadge": "7×5 {{badge}}",
+      "turnBadge": "第 {{turn}} ターン",
+      "alertGauge": "警戒 {{level}}/{{threshold}}",
+      "reinforcements": "増援×{{count}}"
+    },
+    "forecast": {
+      "stanceCounter": "構え有利 ×{{mult}}",
+      "lowHpSurge": "瀕死猛攻 ×1.25",
+      "guardAbsorb": "敵護身で軽減 {{absorbed}}",
+      "cardTitle": "【{{card}}】",
+      "estDamageLabel": "予測ダメージ：",
+      "afterGuard": "（護身後 {{actual}}）",
+      "cliffInstantKo": "★ 断崖転落・一撃必殺！",
+      "lethal": "★ 撃破可能！",
+      "hpRemaining": "残体力 {{hp}}"
+    },
+    "floating": {
+      "stanceWin": "有利 +35%ダメ +1気",
+      "stanceLose": "構え不利！",
+      "stanceTie": "互角",
+      "instantKo": "転落必殺！",
+      "qiGuard": "真気護身",
+      "heal": "調息回復",
+      "channel": "運気"
+    },
+    "banner": {
+      "stanceWin": "【{{playerStance}}】が【{{aiStance}}】を制圧！",
+      "stanceLose": "敵の【{{aiStance}}】に先手を取られた！",
+      "cliffKo": "【{{card}}】で断崖転落・一撃必殺！",
+      "pillarCollapse": "柱崩落・瓦礫が周囲を気絶させた！",
+      "heavyHit": "【{{card}}】が {{damage}} ダメージを与えた！"
+    },
+    "hints": {
+      "commitStanceFirst": "まず今ターンの構え（破軍・霊蛇・玄武）を選んでから行動せよ！",
+      "switchedUnit": "操作対象を「{{name}}」に切り替えた。",
+      "noTableHere": "ここに倒せる卓はない。",
+      "noPropHere": "ここに破壊できる器物（柱・篝火・卓）はない。",
+      "insufficientResources": "APまたは真気が不足しており【{{card}}】を放てない。",
+      "cardSelectedHotkey": "【{{card}}】選択中（射程 {{range}}）。盤面の目標をクリックするか [{{hotkey}}] 再押下で最寄りの敵へ即発動。",
+      "cardSelectedClick": "【{{card}}】選択中（射程 {{range}}）。赤枠の目標をクリックするか、もう一度押して即発動。",
+      "hoverInspectDefault": "盤面マスにカーソルを合わせると地形と仕掛けを確認できる"
+    },
+    "summary": {
+      "titleWin": "勝利確定・退き鐘",
+      "titleDraw": "互角の勝負・休戦",
+      "titleLose": "力尽き敗退・江湖の奇縁",
+      "learnedCard": "新たな技を会得：{{card}}",
+      "lootedItems": "戦利品獲得：{{items}}",
+      "silverSuffix": "・銀 {{silver}} 両",
+      "defeatAdventureLabel": "敗戦後の転機：",
+      "defeatUnlockedCard": "【開眼：{{card}}】",
+      "dismissBtn": "剣を収めて帰還"
+    },
+    "sidebar": {
+      "hpLabel": "体力：",
+      "guardSuffix": "・護身 {{guard}}",
+      "qiLabel": "真気：",
+      "qiRegenSuffix": "（+{{regen}}/ターン）",
+      "apLabel": "AP：",
+      "innerArtsTitle": "運用内功・{{name}}",
+      "passiveWrap": "（{{passive}}）",
+      "defaultInnerArt": "基本吐納法（毎ターン真気 +1）",
+      "alliesTitle": "味方参戦者",
+      "vipTag": "【要人】",
+      "allyBrief": "体{{hp}}・{{ap}}AP",
+      "vipCardLabel": "護衛対象：",
+      "vipCardDetail": "{{name}}（体力 {{hp}}/{{maxHp}}・位置 ({{x}},{{y}})）",
+      "enemiesTitle": "敵陣営",
+      "enemyStats": "武勇 {{martial}}・武芸 {{combat}}段",
+      "targetTag": "【標的】",
+      "enemyHp": "体力 {{hp}}/{{maxHp}}",
+      "koCliff": "転落",
+      "koDefeated": "撃破",
+      "enemyQi": "真気 {{qi}}/{{maxQi}}",
+      "enemyGuard": "・護身 {{guard}}",
+      "enemyStunned": "・気絶",
+      "enemyBleed": "・出血"
+    },
+    "stancePanel": {
+      "prompt": "【三構え同時開示】第 {{turn}} ターン、まず構えを選択せよ：",
+      "triangle": "破軍 > 霊蛇 > 玄武 > 破軍",
+      "buttonTitle": "[{{hotkey}}] {{name}}",
+      "resolvedPrefix": "自軍【{{playerStance}}】 vs 敵軍【{{aiStance}}】 — ",
+      "resolvedWin": "自軍有利（与ダメ×1.35）",
+      "resolvedLose": "敵軍に先手あり",
+      "resolvedTie": "互角"
+    },
+    "fateOverlay": {
+      "title": "勝負決着・敗者の処遇",
+      "subtitle": "敵はすでに倒れた。いかに処するかで江湖の因縁が変わる：",
+      "spare": "命を助ける（恩義＋・技習得の好機）",
+      "cripple": "武功を廃す（威圧＋・深い遺恨）",
+      "execute": "斬首し奪う（秘宝奪取・一門の報復）"
+    },
+    "lossOverlay": {
+      "drawTitle": "両者疲弊・休戦",
+      "loseTitle": "力戦及ばず・命運の岐路",
+      "drawDesc": "双方が兵を引き、息を整えた。",
+      "loseDesc": "勝敗は兵家の常。この敗戦が江湖のいかなる転機を呼ぶか見届けよ。",
+      "concludeBtn": "戦局を閉じる"
+    },
+    "toolbar": {
+      "move": "移動 (1AP)",
+      "flip": "卓を倒す (1AP)",
+      "strike": "柱・篝火破壊 (1AP)",
+      "endTurn": "ターン終了"
+    },
+    "hand": {
+      "title": "手札の技 ({{count}} 枚) — 技を選び盤面の目標へ発動",
+      "pileInfo": "山札 {{draw}}・捨札 {{discard}}・再編 {{reshuffles}}回",
+      "cardStats": "{{ap}}AP・{{qi}}気・射程{{range}}・威{{damage}}",
+      "knockbackSuffix": "・押{{kb}}",
+      "selfCast": "運気",
+      "quickCast": "即発動",
+      "cast": "発動",
+      "discardTitle": "この手札を捨てる",
+      "discardShort": "捨"
+    },
+    "log": {
+      "title": "武闘戦記"
+    }
+  },
+  "battleView": {
+    "fallback": {
+      "location": "九州の戦場",
+      "attacker": "攻撃側",
+      "defender": "守備側",
+      "enemyUnit": "敵部隊"
+    },
+    "header": {
+      "siegeBadge": "14×10 攻城戦",
+      "fieldBadge": "14×10 野戦",
+      "title": "{{location}}の戦い・{{attacker}} vs {{defender}}",
+      "turnBadge": "第 {{turn}} ターン",
+      "windBadge": "風向：{{wind}}",
+      "summerRainBadge": "夏の豪雨（火計弱化・1ターン鎮火）",
+      "attackerMorale": "攻撃側士気 {{morale}}",
+      "defenderMorale": "守備側士気 {{morale}}",
+      "gateOpen": "城門：開門済み",
+      "gateHp": "城門耐久：{{hp}}",
+      "enemyCommander": "敵将：{{status}}"
+    },
+    "forecast": {
+      "counterTag": "{{attacker}}が{{defender}}に有利 (+30%)",
+      "weakTag": "兵科不利 (-25%)",
+      "highGroundTag": "高所斉射 (+25%)",
+      "plainChargeTag": "平地騎馬突撃 (+20%)",
+      "cavalryImpededTag": "悪路騎馬減衰 (-30%)",
+      "halfCrossingTag": "渡河奇襲 (+35%)",
+      "confusedTag": "敵陣混乱 (+45%)",
+      "estLossLabel": "予測兵損：",
+      "estLossValue": "約 {{loss}} 兵",
+      "willWipe": "★ 殲滅可能！",
+      "remaining": "（敵残存 約 {{left}}）",
+      "clickToAttack": "このマスをクリックして即時攻撃"
+    },
+    "hints": {
+      "enemyTurn": "現在は敵軍の行動ターンである。",
+      "switchedUnit": "指揮部隊を「{{name}}」へ切り替えた。",
+      "hoverInspectDefault": "盤面にカーソルを合わせると地形・城門耐久・部隊状態を確認できる"
+    },
+    "floating": {
+      "troopLoss": "-{{lost}} 兵",
+      "clash": "接敵！",
+      "ambush": "林中伏兵！",
+      "gateBreached": "城門突破！",
+      "ramImpact": "衝車破門！",
+      "ladderReady": "雲梯架設",
+      "fireIgnited": "火計 {{count}} マス炎上！",
+      "fireBlocked": "着火失敗"
+    },
+    "banner": {
+      "unitWiped": "敵部隊「{{name}}」を殲滅！",
+      "ambush": "林中伏兵の奇襲・敵陣動揺！",
+      "gateOpen": "城門突破・全軍突入！",
+      "fireSpread": "順風火計・烈火 {{count}} マス延焼！",
+      "deadSquadGate": "決死隊が内側から開門！"
+    },
+    "summary": {
+      "titleWin": "大勝・敵軍撃破",
+      "titleLose": "戦況不利・撤兵",
+      "attackerSurvivors": "攻撃側残兵：{{count}}",
+      "defenderSurvivors": "守備側残兵：{{count}}",
+      "turnsElapsed": "経過：{{turns}} ターン",
+      "conqueredBadge": "城邑攻略・帰属！",
+      "dismissBtn": "陣へ帰還"
+    },
+    "sidebar": {
+      "alliesTitle": "自軍部隊 ({{count}} 隊)",
+      "troopCount": "{{count}}兵",
+      "unitMeta": "{{troop}}・移{{move}}/{{maxMove}}・{{acted}}",
+      "statusActed": "行動済",
+      "statusReady": "待機",
+      "tagHidden": "・潜伏",
+      "tagConfused": "・混乱",
+      "tagOnWall": "・城壁上",
+      "recognitionTitle": "陣前旧恩説得（MemoryGraph）",
+      "recStandDownBtn": "旧恩を説き撤退させる",
+      "recDefectBtn": "寝返りを促す",
+      "enemiesTitle": "敵軍部隊 ({{count}} 隊)",
+      "hiddenEnemyName": "林間の伏兵（潜伏中）",
+      "hiddenEnemyTroops": "???",
+      "coords": "座標 ({{x}},{{y}})"
+    },
+    "toolbar": {
+      "move": "行軍",
+      "attack": "攻撃",
+      "ram": "衝車破門",
+      "ladder": "雲梯架設",
+      "openGate": "決死開門",
+      "fire": "火計",
+      "duelCutIn": "一騎討ち (7×5)",
+      "advisor": "軍師進言",
+      "endTurn": "ターン終了"
+    },
+    "advisor": {
+      "estMorale": "予測士気：攻撃側 {{attacker}} / 守備側 {{defender}}",
+      "autoResolveBtn": "進言通り自動決着"
+    },
+    "completeOverlay": {
+      "attackerWin": "攻撃側の勝利！",
+      "defenderWin": "守備側が城を守り抜いた！",
+      "desc": "大勢は決した。退き鐘を鳴らし九州邸報へ戦果を記録せよ。",
+      "concludeBtn": "戦果を確定"
+    },
+    "log": {
+      "title": "合戦戦報"
+    }
+  }
+}

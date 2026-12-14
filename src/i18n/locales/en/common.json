@@ -1,0 +1,110 @@
+{
+  "app": {
+    "documentTitle": "Iron Reign · Song Ink-Wash SLG",
+    "eraPrefix": "Great Yin"
+  },
+  "seal": {
+    "prefix": "✦"
+  },
+  "lang": {
+    "switchToEn": "EN",
+    "switchToZh": "中文",
+    "switchAria": "Switch Language"
+  },
+  "actions": {
+    "close": "Close",
+    "closeScroll": "Close Scroll",
+    "closeScrollExit": "Close Scroll",
+    "backToTitle": "← Back to Title",
+    "titleHome": "Title",
+    "random": "Random",
+    "collapse": "Hide"
+  },
+  "audio": {
+    "music": "Music",
+    "muted": "Muted",
+    "titleOn": "Music: On",
+    "titleOff": "Music: Off"
+  },
+  "season": {
+    "spring": "Spring",
+    "summer": "Summer",
+    "autumn": "Autumn",
+    "winter": "Winter",
+    "hud": {
+      "spring": "Spring · Willow",
+      "summer": "Summer · Storm",
+      "autumn": "Autumn · Ochre",
+      "winter": "Winter · Snow"
+    },
+    "palette": {
+      "spring": "Spring · Willow Green",
+      "summer": "Summer · Malachite Storm",
+      "autumn": "Autumn · Ochre Gold",
+      "winter": "Winter · Ink Snow"
+    }
+  },
+  "tracks": {
+    "court": "Imperial Court",
+    "sect": "Martial Sects",
+    "merchant": "Merchant Guilds",
+    "outlaw": "Shadow Outlaws",
+    "tagline": {
+      "sect": "Blade & Jianghu · Secret Arts",
+      "court": "Steel & Statecraft · Claim the Throne",
+      "merchant": "Trade Routes · Wealth of Nine Provinces",
+      "outlaw": "Shadow Raids · Greenwoods Brotherhood"
+    }
+  },
+  "stats": {
+    "short": {
+      "martial": "MAR",
+      "command": "CMD",
+      "intellect": "INT",
+      "politics": "POL",
+      "charm": "CHA"
+    },
+    "full": {
+      "martial": "Martial",
+      "command": "Command",
+      "intellect": "Intellect",
+      "politics": "Politics",
+      "charm": "Charm"
+    }
+  },
+  "arts": {
+    "combat": "Combat",
+    "tactics": "Tactics",
+    "commerce": "Commerce",
+    "governance": "Governance",
+    "rhetoric": "Rhetoric",
+    "stealth": "Stealth",
+    "tier": "Lv.{{tier}}"
+  },
+  "character": {
+    "unnamed": "Nameless",
+    "unnamedHero": "Nameless Hero",
+    "courtesyPrefix": "Courtesy: {{name}}",
+    "ageYears": "Age {{age}}",
+    "rankFallback": "Rank {{rank}}",
+    "portraitAria": "Portrait of {{name}}",
+    "portraitTagBrokenArm": "M",
+    "portraitTagWounded": "W"
+  },
+  "date": {
+    "ymd": "Yr {{year}}, M{{month}} D{{day}}"
+  },
+  "changelog": {
+    "defaultSection": "Updates",
+    "ariaLabel": "Version Changelog",
+    "title": "Version Changelog · Chronicle",
+    "currentVersion": "Current v{{version}}",
+    "currentRunning": "Active",
+    "latest": "Latest",
+    "releaseDate": "Released: {{date}}",
+    "sectionHeading": "[{{heading}}]",
+    "githubReleases": "GitHub Releases ↗",
+    "matchFix": "Fix",
+    "matchImprove": "Improve"
+  }
+}

@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { pentatonicSynth, playCue } from "../../audio/pentatonicSynth";
+import {
+  getAppLanguage,
+  LOCALE_AUTONYMS,
+  setAppLanguage,
+  SUPPORTED_LOCALES,
+  useTranslation,
+  type AppLocale,
+} from "../../i18n";
 import { getSceneArtUrl, resolvePortraitArtKey } from "../../ink/artAssets";
 import { platformBridge, type PackSourceInfo } from "../../platform/bridge";
 import { validateCustomCharacterInput } from "../../sim/interpreter/schema";
@@ -36,55 +44,51 @@ export interface TitleWorkshopProps {
   }) => void;
 }
 
-const TRACK_LABELS: Record<TrackId, string> = {
-  court: "庙堂官军",
-  sect: "武林门派",
-  merchant: "天下商帮",
-  outlaw: "绿林暗影",
+const TRACK_COLORS: Record<TrackId, string> = {
+  sect: "#8cc4df",
+  court: "#f08575",
+  merchant: "#f2cf84",
+  outlaw: "#9fd6b0",
 };
 
-const TRACK_FLAVOR: Record<TrackId, { tagline: string; color: string }> = {
-  sect: { tagline: "剑问江湖 · 宗门绝学", color: "#8cc4df" },
-  court: { tagline: "整军经武 · 问鼎庙堂", color: "#f08575" },
-  merchant: { tagline: "纵横商路 · 富甲九州", color: "#f2cf84" },
-  outlaw: { tagline: "暗影奇袭 · 绿林啸聚", color: "#9fd6b0" },
-};
+const OUTFIT_VALUES = [
+  "sect_robe",
+  "wandering_swordsman",
+  "court_official",
+  "general_armor",
+  "merchant_silk",
+  "outlaw_leader",
+  "shadow_assassin",
+] as const;
 
-const OUTFIT_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "sect_robe", label: "宗门道袍" },
-  { value: "wandering_swordsman", label: "游侠劲装" },
-  { value: "court_official", label: "朝堂儒服" },
-  { value: "general_armor", label: "明光重铠" },
-  { value: "merchant_silk", label: "商帮锦袍" },
-  { value: "outlaw_leader", label: "绿林豪装" },
-  { value: "shadow_assassin", label: "暗影夜行衣" },
+const ACCESSORY_KEYS: Array<{ value: string; key: string }> = [
+  { value: "", key: "none" },
+  { value: "jade_pendant", key: "jade_pendant" },
+  { value: "gold_hairpin", key: "gold_hairpin" },
+  { value: "scar_eyepatch", key: "scar_eyepatch" },
+  { value: "iron_mask", key: "iron_mask" },
 ];
 
-const ACCESSORY_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "", label: "无佩饰" },
-  { value: "jade_pendant", label: "温润玉佩" },
-  { value: "gold_hairpin", label: "金钗步摇" },
-  { value: "scar_eyepatch", label: "侠客眼罩" },
-  { value: "iron_mask", label: "玄铁面具" },
-];
-
-function previewCustomAsCharacter(input: CustomCharacterInput): Character {
+function previewCustomAsCharacter(
+  input: CustomCharacterInput,
+  defaults: { name: string; bio: string; title: string }
+): Character {
   return {
     id: input.id ?? "custom_preview",
-    name: input.name || "无名豪杰",
+    name: input.name || defaults.name,
     courtesyName: input.courtesyName,
     gender: input.gender,
     age: input.age,
     alive: true,
     isCore: true,
-    bio: input.bio || "自建豪杰，初出茅庐。",
+    bio: input.bio || defaults.bio,
     stats: input.stats,
     arts: input.arts,
     personality: input.personality,
     track: input.track,
     orgId: input.orgId ?? null,
     rank: input.rank ?? 0,
-    title: "布衣侠士",
+    title: defaults.title,
     concurrentTitles: [],
     locationId: input.locationId,
     wealth: input.wealth ?? 500,
@@ -205,6 +209,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   onOpenChangelog,
   onStartCampaign,
 }) => {
+  const { t } = useTranslation(["title", "common"]);
   const [stage, setStage] = useState<"landing" | "setup">("landing");
   const [setupMode, setSetupMode] = useState<"legends" | "roster" | "workshop">("legends");
   const [showModsModal, setShowModsModal] = useState<boolean>(false);
@@ -221,15 +226,15 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Custom character workshop form state
-  const [customName, setCustomName] = useState<string>("顾长风");
-  const [customCourtesy, setCustomCourtesy] = useState<string>("青崖");
+  const [customName, setCustomName] = useState<string>(() => t("title:workshop.defaultName"));
+  const [customCourtesy, setCustomCourtesy] = useState<string>(() =>
+    t("title:workshop.defaultCourtesy")
+  );
   const [customGender, setCustomGender] = useState<"male" | "female">("male");
   const [customAge, setCustomAge] = useState<number>(22);
   const [customTrack, setCustomTrack] = useState<TrackId>("sect");
   const [customLocId, setCustomLocId] = useState<string>("loc_taihu");
-  const [customBio, setCustomBio] = useState<string>(
-    "少游九州山河，佩剑听风，誓于乱世之中开一番铁血气象。"
-  );
+  const [customBio, setCustomBio] = useState<string>(() => t("title:workshop.defaultBio"));
   const [customStats, setCustomStats] = useState<CharacterStats>({
     martial: 78,
     command: 70,
@@ -298,16 +303,28 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     return map;
   }, [bundle]);
 
+  const previewDefaults = useMemo(
+    () => ({
+      name: t("common:character.unnamedHero"),
+      bio: t("title:workshop.defaultPreviewBio"),
+      title: t("title:workshop.defaultTitle"),
+    }),
+    [t]
+  );
+
   const combinedCharacters = useMemo(() => {
     const roster = bundle?.roster.characters ?? [];
     const customList = customCharacters.map((cc, idx) =>
-      previewCustomAsCharacter({
-        ...cc,
-        id: cc.id ?? `custom_${idx + 1}`,
-      })
+      previewCustomAsCharacter(
+        {
+          ...cc,
+          id: cc.id ?? `custom_${idx + 1}`,
+        },
+        previewDefaults
+      )
     );
     return [...customList, ...roster];
-  }, [bundle, customCharacters]);
+  }, [bundle, customCharacters, previewDefaults]);
 
   // Curated flagship legends across all 4 career tracks with unique portraits (2 per track)
   const curatedLegends = useMemo(() => {
@@ -405,11 +422,11 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
         /[^a-zA-Z0-9_-]/g,
         "x"
       ),
-      name: customName.trim() || "无名豪杰",
+      name: customName.trim() || t("common:character.unnamedHero"),
       courtesyName: customCourtesy.trim() || undefined,
       gender: customGender,
       age: customAge,
-      bio: customBio.trim() || "草莽起家，志在四方。",
+      bio: customBio.trim() || t("title:workshop.defaultFallbackBio"),
       stats: customStats,
       arts: customArts,
       personality: {
@@ -442,25 +459,30 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
       customTraits,
       customGene,
       customCharacters.length,
+      t,
     ]
   );
 
   const previewChar = useMemo(
-    () => previewCustomAsCharacter(workshopPreviewInput),
-    [workshopPreviewInput]
+    () => previewCustomAsCharacter(workshopPreviewInput, previewDefaults),
+    [workshopPreviewInput, previewDefaults]
   );
 
   const handleSaveCustom = async () => {
     const valid = validateCustomCharacterInput(workshopPreviewInput);
     if (!valid.ok) {
-      setWorkshopMsg(`校验未通过：${valid.errors.join("；")}`);
+      setWorkshopMsg(
+        t("title:workshop.validationFailed", {
+          errors: valid.errors.join(t("title:workshop.errorSeparator")),
+        })
+      );
       playCue("alert");
       return;
     }
     const nextList = [workshopPreviewInput, ...customCharacters];
     await onSaveCustomCharacters(selectedPackId, nextList);
     setSelectedCharId(workshopPreviewInput.id ?? "");
-    setWorkshopMsg(`已铸造自建豪杰「${workshopPreviewInput.name}」，可直接执剑入局！`);
+    setWorkshopMsg(t("title:workshop.savedCustom", { name: workshopPreviewInput.name }));
     setSetupMode("legends");
     playCue("seal_stamp");
   };
@@ -477,7 +499,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
       }
       const manifestRaw = fileMap["manifest.json"];
       if (!manifestRaw) {
-        setModStatus("导入失败：所选 JSON 文件中缺少 manifest.json。");
+        setModStatus(t("title:mods.missingManifest"));
         return;
       }
       const parsed = JSON.parse(manifestRaw) as { id?: string };
@@ -485,7 +507,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
       platformBridge.importBrowserMod(packId, fileMap);
       await onRefreshPacks();
       onSelectPack(packId);
-      setModStatus(`已导入外部模组「${packId}」。`);
+      setModStatus(t("title:mods.imported", { packId }));
       playCue("seal_stamp");
     } catch (err) {
       setModStatus(err instanceof Error ? err.message : String(err));
@@ -544,27 +566,31 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               <div className="ir-landing-left">
                 <div className="ir-title-emblem">
                   <span className="ir-title-era-tag">
-                    <span>{activePackMeta?.name ?? "大胤末年·九州割据"}</span>
+                    <span>{activePackMeta?.name ?? t("title:landing.fallbackPackName")}</span>
                     <span>·</span>
-                    <span>{bundle ? `胤历 ${bundle.manifest.startYear} 年` : "九州风云"}</span>
+                    <span>
+                      {bundle
+                        ? t("title:landing.eraYear", { year: bundle.manifest.startYear })
+                        : t("title:landing.eraFallback")}
+                    </span>
                   </span>
                   <h1 className="ir-title-brush">
                     <span className="ir-title-chop" style={{ width: 42, height: 42, fontSize: 15 }} aria-hidden="true">
-                      铁血
+                      {t("title:landing.chopSeal")}
                     </span>
-                    <span>铁血之治</span>
+                    <span>{t("title:landing.mainTitle")}</span>
                   </h1>
-                  <div className="ir-title-subline">IRON REIGN · 九州水墨长卷</div>
+                  <div className="ir-title-subline">{t("title:landing.subline")}</div>
                   <div className="ir-title-divider" />
                 </div>
 
                 {packError && (
                   <div className="ir-error-banner" data-testid="pack-error-banner">
-                    剧本包校验失败：{packError}
+                    {t("title:packError", { error: packError })}
                   </div>
                 )}
 
-                <nav className="ir-game-menu" aria-label="主菜单" data-testid="title-game-menu">
+                <nav className="ir-game-menu" aria-label={t("title:landing.menuAria")} data-testid="title-game-menu">
                   <button
                     type="button"
                     className="ir-game-menu-btn primary"
@@ -577,8 +603,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     }}
                     data-testid="title-new-campaign-btn"
                   >
-                    <span>踏入九州</span>
-                    <span className="ir-menu-sub">新开征程 · 择主入局 →</span>
+                    <span>{t("title:landing.newCampaign")}</span>
+                    <span className="ir-menu-sub">{t("title:landing.newCampaignSub")}</span>
                   </button>
 
                   <button
@@ -590,8 +616,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     }}
                     data-testid="title-open-saveload-btn"
                   >
-                    <span>再续前缘</span>
-                    <span className="ir-menu-sub">读取旧档 · 档卷管理</span>
+                    <span>{t("title:landing.continueSave")}</span>
+                    <span className="ir-menu-sub">{t("title:landing.continueSaveSub")}</span>
                   </button>
 
                   <button
@@ -605,8 +631,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     }}
                     data-testid="title-open-workshop-btn"
                   >
-                    <span>捏将立传</span>
-                    <span className="ir-menu-sub">自建豪杰 · 丹青工坊</span>
+                    <span>{t("title:landing.customWorkshop")}</span>
+                    <span className="ir-menu-sub">{t("title:landing.customWorkshopSub")}</span>
                   </button>
 
                   <button
@@ -618,9 +644,9 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     }}
                     data-testid="title-open-mods-btn"
                   >
-                    <span>剧本卷宗</span>
+                    <span>{t("title:landing.modsArchive")}</span>
                     <span className="ir-menu-sub">
-                      {activePackMeta ? activePackMeta.name : "剧本与模组"}
+                      {activePackMeta ? activePackMeta.name : t("title:landing.modsArchiveFallbackSub")}
                     </span>
                   </button>
                 </nav>
@@ -628,7 +654,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
               {/* Right Vertical Ink Couplet (floats cleanly in upper-right misty sky) */}
               <aside className="ir-landing-couplet" aria-hidden="true">
-                <span>九州风云起乱世 · 庙堂江湖一局棋</span>
+                <span>{t("title:landing.couplet")}</span>
               </aside>
             </div>
 
@@ -637,8 +663,13 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span>
                   {bundle
-                    ? `当前卷宗：${activePackMeta?.name ?? bundle.manifest.name} · ${Object.keys(bundle.geography.regions).length} 州 ${bundle.geography.locations.length} 据点 ${combinedCharacters.length} 豪杰`
-                    : "正在展开九州画卷…"}
+                    ? t("title:landing.footerLoaded", {
+                        packName: activePackMeta?.name ?? bundle.manifest.name,
+                        regions: Object.keys(bundle.geography.regions).length,
+                        locations: bundle.geography.locations.length,
+                        characters: combinedCharacters.length,
+                      })
+                    : t("title:landing.footerLoading")}
                 </span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -648,8 +679,24 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   onClick={toggleMute}
                   data-testid="title-audio-toggle-btn"
                 >
-                  {muted ? "雅乐：静" : "雅乐：鸣"}
+                  {muted ? t("common:audio.titleOff") : t("common:audio.titleOn")}
                 </button>
+                <select
+                  className="ir-whisper-select"
+                  aria-label={t("common:lang.switchAria")}
+                  value={getAppLanguage()}
+                  onChange={(e) => {
+                    playCue("wood_clack");
+                    setAppLanguage(e.target.value as AppLocale);
+                  }}
+                  data-testid="locale-selector"
+                >
+                  {SUPPORTED_LOCALES.map((loc) => (
+                    <option key={loc} value={loc}>
+                      {LOCALE_AUTONYMS[loc]}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   className="ir-whisper-btn"
@@ -659,7 +706,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   }}
                   data-testid="title-open-changelog-btn"
                 >
-                  v{APP_VERSION} · 更新日志
+                  {t("title:landing.changelogBtn", { version: APP_VERSION })}
                 </button>
               </div>
             </footer>
@@ -687,17 +734,19 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 }}
                 data-testid="setup-back-landing-btn"
               >
-                ← 返回题首
+                {t("common:actions.backToTitle")}
               </button>
               <div className="ir-title-chop" aria-hidden="true">
-                择主
+                {t("title:setup.chop")}
               </div>
               <div>
                 <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.14em", color: "#fbf3e3" }}>
-                  九州开卷 · 择主入局
+                  {t("title:setup.title")}
                 </div>
                 <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.76)", marginTop: 1 }}>
-                  {activePackMeta?.name ?? "大胤末年·九州割据"} · 择一时代剧本与豪杰身份，即刻踏入九州
+                  {t("title:setup.subtitle", {
+                    packName: activePackMeta?.name ?? t("title:landing.fallbackPackName"),
+                  })}
                 </div>
               </div>
             </div>
@@ -718,10 +767,10 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 }}
                 data-testid="setup-open-mods-btn"
               >
-                剧本卷宗 / 天命种
+                {t("title:setup.modsBtn")}
               </button>
               <SealStampButton
-                label="执剑入局 · 启程"
+                label={t("title:setup.startCampaignBtn")}
                 onClick={launchCampaign}
                 disabled={!bundle || loadingPack || !activeCharId}
                 testId="start-campaign-btn"
@@ -731,7 +780,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
           {packError && (
             <div className="ir-error-banner" data-testid="pack-error-banner">
-              剧本包校验失败：{packError}
+              {t("title:packError", { error: packError })}
             </div>
           )}
           {modStatus && (
@@ -767,22 +816,22 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         {selectedChar.name}
                         {selectedChar.courtesyName ? (
                           <span style={{ fontSize: 12.5, color: "#d6b268", marginLeft: 6 }}>
-                            字{selectedChar.courtesyName}
+                            {t("common:character.courtesyPrefix", { name: selectedChar.courtesyName })}
                           </span>
                         ) : null}
                       </div>
                       <div
                         style={{
-                          color: TRACK_FLAVOR[selectedChar.track].color,
+                          color: TRACK_COLORS[selectedChar.track],
                           fontWeight: 700,
                           marginTop: 2,
                           fontSize: 12,
                         }}
                       >
-                        {TRACK_LABELS[selectedChar.track]} · {TRACK_FLAVOR[selectedChar.track].tagline}
+                        {t(`common:tracks.${selectedChar.track}`)} · {t(`common:tracks.tagline.${selectedChar.track}`)}
                       </div>
                       <div style={{ color: "rgba(235, 222, 198, 0.78)", marginTop: 2, fontSize: 11.5 }}>
-                        {selectedChar.age}岁 · 起始据点：
+                        {t("title:setup.ageAndStart", { age: selectedChar.age })}
                         <strong style={{ color: "#f2cf84" }}>
                           {bundle?.geography.locations.find((l) => l.id === selectedChar.locationId)?.name ??
                             selectedChar.locationId}
@@ -791,15 +840,17 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 3 }}>
                         {(
                           [
-                            ["武", selectedChar.stats.martial],
-                            ["统", selectedChar.stats.command],
-                            ["智", selectedChar.stats.intellect],
-                            ["政", selectedChar.stats.politics],
-                            ["魅", selectedChar.stats.charm],
+                            ["martial", selectedChar.stats.martial],
+                            ["command", selectedChar.stats.command],
+                            ["intellect", selectedChar.stats.intellect],
+                            ["politics", selectedChar.stats.politics],
+                            ["charm", selectedChar.stats.charm],
                           ] as const
-                        ).map(([lbl, val]) => (
-                          <div key={lbl} className="ir-stat-row">
-                            <span style={{ color: "#d6b268", fontWeight: 700 }}>{lbl}</span>
+                        ).map(([statKey, val]) => (
+                          <div key={statKey} className="ir-stat-row">
+                            <span style={{ color: "#d6b268", fontWeight: 700 }}>
+                              {t(`common:stats.short.${statKey}`)}
+                            </span>
                             <div className="ir-stat-track">
                               <div className="ir-stat-fill" style={{ width: `${Math.min(100, val)}%` }} />
                             </div>
@@ -825,7 +876,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <h3 style={{ margin: 0, fontSize: 14, color: "#f2cf84", letterSpacing: "0.1em" }}>
-                  时代剧本择定
+                  {t("title:setup.scenarioHeading")}
                 </h3>
                 {bundle?.manifest.scenarios.map((sc) => {
                   const isSel = sc.id === activeScenarioId;
@@ -842,8 +893,14 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       data-testid={`scenario-card-${sc.id}`}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }}>
-                        <strong style={{ fontSize: 15, color: "#fbf3e3" }}>「{sc.name}」</strong>
-                        <span className="ir-badge">{sc.mode === "canonical" ? "史诗定局" : "随机洗牌"}</span>
+                        <strong style={{ fontSize: 15, color: "#fbf3e3" }}>
+                          {t("title:setup.scenarioName", { name: sc.name })}
+                        </strong>
+                        <span className="ir-badge">
+                          {sc.mode === "canonical"
+                            ? t("title:setup.modeCanonical")
+                            : t("title:setup.modeShuffle")}
+                        </span>
                       </div>
                       {sc.subtitle && (
                         <div style={{ fontSize: 12, color: "#f2cf84", fontWeight: 600 }}>{sc.subtitle}</div>
@@ -870,7 +927,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     }}
                     data-testid="tab-legends-picker"
                   >
-                    四轨传世名主
+                    {t("title:setup.tabLegends")}
                   </button>
                   <button
                     type="button"
@@ -881,7 +938,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     }}
                     data-testid="tab-roster-picker"
                   >
-                    九州全谱 ({combinedCharacters.length}人)
+                    {t("title:setup.tabRoster", { count: combinedCharacters.length })}
                   </button>
                   <button
                     type="button"
@@ -892,15 +949,15 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     }}
                     data-testid="tab-custom-workshop"
                   >
-                    自建豪杰工坊
+                    {t("title:setup.tabWorkshop")}
                   </button>
                 </div>
                 <span style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.72)" }}>
                   {setupMode === "legends"
-                    ? "精选四轨代表人物，双击可直接启程"
+                    ? t("title:setup.hintLegends")
                     : setupMode === "roster"
-                    ? "九州百余名士皆可扮演"
-                    : "丹青塑像 · 自定义五维六艺"}
+                    ? t("title:setup.hintRoster")
+                    : t("title:setup.hintWorkshop")}
                 </span>
               </div>
 
@@ -908,7 +965,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 <div className="ir-legend-grid" data-testid="curated-legends-grid">
                   {curatedLegends.map((c) => {
                     const isSel = c.id === activeCharId;
-                    const flavor = TRACK_FLAVOR[c.track];
+                    const trackColor = TRACK_COLORS[c.track];
                     const locName =
                       bundle?.geography.locations.find((l) => l.id === c.locationId)?.name ??
                       c.locationId;
@@ -940,18 +997,23 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                             <strong style={{ fontSize: 16, color: "#fbf3e3" }}>{c.name}</strong>
                             {c.id.startsWith("custom_") && (
                               <span className="ir-badge" style={{ color: "#ff9b8c", borderColor: "#e05848" }}>
-                                自建
+                                {t("title:setup.customBadge")}
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: 11.5, fontWeight: 700, color: flavor.color }}>
-                            {TRACK_LABELS[c.track]} · {locName}
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: trackColor }}>
+                            {t(`common:tracks.${c.track}`)} · {locName}
                           </div>
                           <div style={{ fontSize: 11, color: "rgba(235, 222, 198, 0.82)" }}>
-                            {flavor.tagline}
+                            {t(`common:tracks.tagline.${c.track}`)}
                           </div>
                           <div style={{ fontSize: 11, color: "#f2cf84" }}>
-                            武{c.stats.martial} · 统{c.stats.command} · 智{c.stats.intellect} · 魅{c.stats.charm}
+                            {t("title:setup.legendStats", {
+                              martial: c.stats.martial,
+                              command: c.stats.command,
+                              intellect: c.stats.intellect,
+                              charm: c.stats.charm,
+                            })}
                           </div>
                         </div>
                       </button>
@@ -964,7 +1026,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                     <input
                       className="ir-input"
-                      placeholder="搜寻姓名、字号、平生…"
+                      placeholder={t("title:roster.searchPlaceholder")}
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}
                       style={{ width: 185 }}
@@ -976,18 +1038,18 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       onChange={(e) => setTrackFilter(e.target.value as "all" | TrackId)}
                       data-testid="roster-track-filter"
                     >
-                      <option value="all">四轨全录</option>
-                      <option value="court">庙堂官军</option>
-                      <option value="sect">武林门派</option>
-                      <option value="merchant">天下商帮</option>
-                      <option value="outlaw">绿林暗影</option>
+                      <option value="all">{t("title:roster.allTracks")}</option>
+                      <option value="court">{t("common:tracks.court")}</option>
+                      <option value="sect">{t("common:tracks.sect")}</option>
+                      <option value="merchant">{t("common:tracks.merchant")}</option>
+                      <option value="outlaw">{t("common:tracks.outlaw")}</option>
                     </select>
                     <select
                       className="ir-select"
                       value={regionFilter}
                       onChange={(e) => setRegionFilter(e.target.value)}
                     >
-                      <option value="all">九州全境</option>
+                      <option value="all">{t("title:roster.allRegions")}</option>
                       {(bundle?.geography.regions ?? []).map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.name}
@@ -1000,10 +1062,10 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         checked={coreOnly}
                         onChange={(e) => setCoreOnly(e.target.checked)}
                       />
-                      仅看核心名士
+                      {t("title:roster.coreOnly")}
                     </label>
                     <span style={{ fontSize: 12, color: "#d6b268", marginLeft: "auto" }}>
-                      共筛选 {filteredCharacters.length} 位
+                      {t("title:roster.filteredCount", { count: filteredCharacters.length })}
                     </span>
                   </div>
 
@@ -1030,15 +1092,19 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                               </span>
                               {c.id.startsWith("custom_") && (
                                 <span className="ir-badge" style={{ color: "#ff9b8c", borderColor: "#e05848" }}>
-                                  自建
+                                  {t("title:setup.customBadge")}
                                 </span>
                               )}
                             </div>
                             <div style={{ fontSize: 11, color: "#d6b268" }}>
-                              {TRACK_LABELS[c.track]} · {c.age}岁
+                              {t(`common:tracks.${c.track}`)} · {t("common:character.ageYears", { age: c.age })}
                             </div>
                             <div style={{ fontSize: 11, color: "rgba(235, 222, 198, 0.78)" }}>
-                              武{c.stats.martial} · 统{c.stats.command} · 智{c.stats.intellect}
+                              {t("title:roster.cardStats", {
+                                martial: c.stats.martial,
+                                command: c.stats.command,
+                                intellect: c.stats.intellect,
+                              })}
                             </div>
                           </div>
                         </button>
@@ -1053,38 +1119,38 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     <PortraitCanvas character={previewChar} width={180} height={216} />
                     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
                       <label>
-                        衣冠形制：
+                        {t("title:workshop.outfitLabel")}
                         <select
                           className="ir-select"
                           style={{ width: "100%" }}
                           value={customGene.outfitStyle}
                           onChange={(e) => setCustomGene({ ...customGene, outfitStyle: e.target.value })}
                         >
-                          {OUTFIT_OPTIONS.map((o) => (
-                            <option key={o.value} value={o.value}>
-                              {o.label}
+                          {OUTFIT_VALUES.map((val) => (
+                            <option key={val} value={val}>
+                              {t(`title:workshop.outfits.${val}`)}
                             </option>
                           ))}
                         </select>
                       </label>
                       <label>
-                        面容配饰：
+                        {t("title:workshop.accessoryLabel")}
                         <select
                           className="ir-select"
                           style={{ width: "100%" }}
                           value={customGene.accessory ?? ""}
                           onChange={(e) => setCustomGene({ ...customGene, accessory: e.target.value || undefined })}
                         >
-                          {ACCESSORY_OPTIONS.map((a) => (
+                          {ACCESSORY_KEYS.map((a) => (
                             <option key={a.value} value={a.value}>
-                              {a.label}
+                              {t(`title:workshop.accessories.${a.key}`)}
                             </option>
                           ))}
                         </select>
                       </label>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
                         <label>
-                          脸型 {customGene.faceShape}
+                          {t("title:workshop.faceShape", { val: customGene.faceShape })}
                           <input
                             type="range"
                             min={0}
@@ -1095,7 +1161,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           />
                         </label>
                         <label>
-                          眉宇 {customGene.browStyle}
+                          {t("title:workshop.browStyle", { val: customGene.browStyle })}
                           <input
                             type="range"
                             min={0}
@@ -1106,7 +1172,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           />
                         </label>
                         <label>
-                          须髯 {customGene.beardStyle}
+                          {t("title:workshop.beardStyle", { val: customGene.beardStyle })}
                           <input
                             type="range"
                             min={0}
@@ -1117,7 +1183,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           />
                         </label>
                         <label>
-                          肤色 {customGene.skinTone}
+                          {t("title:workshop.skinTone", { val: customGene.skinTone })}
                           <input
                             type="range"
                             min={0}
@@ -1134,7 +1200,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
                       <label style={{ fontSize: 12 }}>
-                        姓名 *
+                        {t("title:workshop.nameLabel")}
                         <input
                           className="ir-input"
                           style={{ width: "100%" }}
@@ -1144,7 +1210,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         />
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        表字
+                        {t("title:workshop.courtesyLabel")}
                         <input
                           className="ir-input"
                           style={{ width: "100%" }}
@@ -1153,19 +1219,19 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         />
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        性别
+                        {t("title:workshop.genderLabel")}
                         <select
                           className="ir-select"
                           style={{ width: "100%" }}
                           value={customGender}
                           onChange={(e) => setCustomGender(e.target.value as "male" | "female")}
                         >
-                          <option value="male">男</option>
-                          <option value="female">女</option>
+                          <option value="male">{t("title:workshop.genderMale")}</option>
+                          <option value="female">{t("title:workshop.genderFemale")}</option>
                         </select>
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        年龄 ({customAge}岁)
+                        {t("title:workshop.ageLabel", { age: customAge })}
                         <input
                           type="range"
                           min={16}
@@ -1176,7 +1242,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         />
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        出身路线
+                        {t("title:workshop.trackLabel")}
                         <select
                           className="ir-select"
                           style={{ width: "100%" }}
@@ -1184,14 +1250,14 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           onChange={(e) => setCustomTrack(e.target.value as TrackId)}
                           data-testid="custom-track-select"
                         >
-                          <option value="court">庙堂官军</option>
-                          <option value="sect">武林门派</option>
-                          <option value="merchant">天下商帮</option>
-                          <option value="outlaw">绿林暗影</option>
+                          <option value="court">{t("common:tracks.court")}</option>
+                          <option value="sect">{t("common:tracks.sect")}</option>
+                          <option value="merchant">{t("common:tracks.merchant")}</option>
+                          <option value="outlaw">{t("common:tracks.outlaw")}</option>
                         </select>
                       </label>
                       <label style={{ fontSize: 12 }}>
-                        起家据点
+                        {t("title:workshop.locationLabel")}
                         <select
                           className="ir-select"
                           style={{ width: "100%" }}
@@ -1209,7 +1275,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     </div>
 
                     <label style={{ fontSize: 12 }}>
-                      平生列传
+                      {t("title:workshop.bioLabel")}
                       <textarea
                         className="ir-textarea"
                         rows={2}
@@ -1221,49 +1287,37 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                       <div className="ir-aged-card" style={{ padding: 8, fontSize: 12 }}>
-                        <strong>五维能力 (1–100)</strong>
-                        {(
-                          [
-                            ["martial", "武力"],
-                            ["command", "统率"],
-                            ["intellect", "智谋"],
-                            ["politics", "政治"],
-                            ["charm", "魅力"],
-                          ] as const
-                        ).map(([key, label]) => (
-                          <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
-                            <span style={{ width: 42 }}>
-                              {label} {customStats[key]}
-                            </span>
-                            <input
-                              type="range"
-                              min={20}
-                              max={95}
-                              value={customStats[key]}
-                              onChange={(e) =>
-                                setCustomStats({ ...customStats, [key]: Number(e.target.value) })
-                              }
-                              style={{ flex: 1 }}
-                            />
-                          </div>
-                        ))}
+                        <strong>{t("title:workshop.statsHeading")}</strong>
+                        {(["martial", "command", "intellect", "politics", "charm"] as const).map(
+                          (key) => (
+                            <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                              <span style={{ minWidth: 52 }}>
+                                {t(`common:stats.full.${key}`)} {customStats[key]}
+                              </span>
+                              <input
+                                type="range"
+                                min={20}
+                                max={95}
+                                value={customStats[key]}
+                                onChange={(e) =>
+                                  setCustomStats({ ...customStats, [key]: Number(e.target.value) })
+                                }
+                                style={{ flex: 1 }}
+                              />
+                            </div>
+                          )
+                        )}
                       </div>
 
                       <div className="ir-aged-card" style={{ padding: 8, fontSize: 12 }}>
-                        <strong>六艺阶位 (1–5)</strong>
+                        <strong>{t("title:workshop.artsHeading")}</strong>
                         {(
-                          [
-                            ["combat", "武艺"],
-                            ["tactics", "军学"],
-                            ["commerce", "商算"],
-                            ["governance", "筑政"],
-                            ["rhetoric", "纵横"],
-                            ["stealth", "暗影"],
-                          ] as const
-                        ).map(([key, label]) => (
+                          ["combat", "tactics", "commerce", "governance", "rhetoric", "stealth"] as const
+                        ).map((key) => (
                           <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
-                            <span style={{ width: 48 }}>
-                              {label} {customArts[key]}阶
+                            <span style={{ minWidth: 58 }}>
+                              {t(`common:arts.${key}`)}{" "}
+                              {t("common:arts.tier", { tier: customArts[key] })}
                             </span>
                             <input
                               type="range"
@@ -1281,28 +1335,22 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     </div>
 
                     <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", fontSize: 12 }}>
-                      <span>特征印记：</span>
-                      {(
-                        [
-                          ["scar_face", "刀疤威慑"],
-                          ["broken_arm", "独臂奇侠"],
-                          ["internal_wound", "内伤宿疾"],
-                        ] as const
-                      ).map(([tid, label]) => (
+                      <span>{t("title:workshop.traitsLabel")}</span>
+                      {(["scar_face", "broken_arm", "internal_wound"] as const).map((tid) => (
                         <label key={tid} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                           <input
                             type="checkbox"
                             checked={customTraits.includes(tid)}
                             onChange={() => handleToggleTrait(tid)}
                           />
-                          {label}
+                          {t(`title:workshop.traits.${tid}`)}
                         </label>
                       ))}
                     </div>
 
                     <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 4 }}>
                       <SealStampButton
-                        label="保存自建豪杰"
+                        label={t("title:workshop.saveBtn")}
                         onClick={() => void handleSaveCustom()}
                         testId="save-custom-char-btn"
                       />
@@ -1321,7 +1369,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
           className="ir-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="剧本卷宗与模组"
+          aria-label={t("title:mods.ariaLabel")}
           data-testid="mods-modal"
           style={{ zIndex: 65 }}
         >
@@ -1331,8 +1379,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
           >
             <div className="ir-modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <h2 className="ir-modal-title">剧本卷宗 · 模组与天命种</h2>
-                <span className="ir-badge">IronScript 解释器驱动</span>
+                <h2 className="ir-modal-title">{t("title:mods.title")}</h2>
+                <span className="ir-badge">{t("title:mods.interpreterBadge")}</span>
               </div>
               <button
                 type="button"
@@ -1343,14 +1391,14 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 }}
                 data-testid="mods-modal-close-btn"
               >
-                合卷
+                {t("common:actions.closeScroll")}
               </button>
             </div>
 
             <div className="ir-modal-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className="ir-aged-card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong style={{ fontSize: 14 }}>选用剧本卷宗（官方正统 / 外部模组）</strong>
+                  <strong style={{ fontSize: 14 }}>{t("title:mods.selectPackHeading")}</strong>
                   <button
                     type="button"
                     className="ir-ink-btn"
@@ -1360,7 +1408,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     }}
                     data-testid="refresh-packs-btn"
                   >
-                    刷新卷宗目录
+                    {t("title:mods.refreshBtn")}
                   </button>
                 </div>
 
@@ -1375,20 +1423,32 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 >
                   {packs.map((p) => (
                     <option key={p.id} value={p.id}>
-                      [{p.source === "builtin" ? "正统" : "模组"}] {p.name} (v{p.version})
+                      {t("title:mods.packOption", {
+                        source:
+                          p.source === "builtin"
+                            ? t("title:mods.sourceBuiltin")
+                            : t("title:mods.sourceMod"),
+                        name: p.name,
+                        version: p.version,
+                      })}
                     </option>
                   ))}
                 </select>
 
                 <div style={{ fontSize: 12.5, color: "#4E463D", lineHeight: 1.55 }}>
                   {bundle
-                    ? `${bundle.manifest.description}（含 ${Object.keys(bundle.geography.regions).length} 州 · ${bundle.geography.locations.length} 据点 · ${combinedCharacters.length} 人物）`
-                    : "正在加载剧本卷宗…"}
+                    ? t("title:mods.packDescLoaded", {
+                        description: bundle.manifest.description,
+                        regions: Object.keys(bundle.geography.regions).length,
+                        locations: bundle.geography.locations.length,
+                        characters: combinedCharacters.length,
+                      })
+                    : t("title:mods.packDescLoading")}
                 </div>
               </div>
 
               <div className="ir-aged-card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-                <strong style={{ fontSize: 14 }}>导入自定义剧本模组 & 随机天命种</strong>
+                <strong style={{ fontSize: 14 }}>{t("title:mods.importHeading")}</strong>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
                   <div>
                     <input
@@ -1405,13 +1465,13 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       onClick={() => fileInputRef.current?.click()}
                       data-testid="import-mod-btn"
                     >
-                      导入外部模组 (.json)
+                      {t("title:mods.importBtn")}
                     </button>
                   </div>
 
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <label htmlFor="campaign-seed-input" style={{ fontSize: 13, fontWeight: 700 }}>
-                      天命种：
+                      {t("title:mods.seedLabel")}
                     </label>
                     <input
                       id="campaign-seed-input"
@@ -1429,7 +1489,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         setSeedInput(String(Math.floor(10000000 + Math.random() * 89999999)));
                       }}
                     >
-                      随机
+                      {t("common:actions.random")}
                     </button>
                   </div>
                 </div>
@@ -1442,7 +1502,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
                 <SealStampButton
-                  label="确认并进入择主"
+                  label={t("title:mods.confirmBtn")}
                   onClick={() => {
                     setShowModsModal(false);
                     setSetupMode("legends");

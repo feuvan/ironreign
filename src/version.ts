@@ -1,3 +1,5 @@
+import { t } from "./i18n/core";
+
 export const APP_VERSION: string =
   typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.4.0";
 
@@ -59,7 +61,7 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
     const itemMatch = line.match(/^-\s+(.+)$/);
     if (itemMatch && currentRelease) {
       if (!currentSection) {
-        currentSection = { heading: "更新内容", items: [] };
+        currentSection = { heading: t("common:changelog.defaultSection"), items: [] };
         currentRelease.sections.push(currentSection);
       }
       currentSection.items.push(itemMatch[1]!.trim());

@@ -1,0 +1,492 @@
+{
+  "shared": {
+    "stance": {
+      "pojun": "破軍",
+      "lingshe": "靈蛇",
+      "xuanwu": "玄武"
+    },
+    "passive": {
+      "bati": "霸體 · 免疫擊退",
+      "frost_slow": "寒冰 · 滯緩敵行",
+      "qi_leech": "吸氣 · 命中汲氣",
+      "regen_hp": "洗髓 · 回合回血",
+      "stance_master": "紫霞 · 剋勢傷增50%",
+      "berserk_low_hp": "狂沙 · 殘血狂攻",
+      "counter_guard": "太虛 · 震反近敵",
+      "crippled_surge": "殘陽 · 絕境猛擊",
+      "huti": "護體 · 穩固真氣盾"
+    },
+    "wind": {
+      "N": "北風 ↑",
+      "E": "東風 →",
+      "S": "南風 ↓",
+      "W": "西風 ←"
+    },
+    "windShort": {
+      "N": "北",
+      "E": "東",
+      "S": "南",
+      "W": "西"
+    },
+    "commanderStatus": {
+      "active": "在陣督戰",
+      "captured": "被擒退陣",
+      "crippled": "重創廢功",
+      "dead": "陣亡隕落"
+    },
+    "propName": {
+      "table": "桌案",
+      "pillar": "梁柱",
+      "cliff": "懸崖",
+      "parapet": "女牆",
+      "brazier": "火盆"
+    },
+    "duelOutcome": {
+      "ongoing": "進行中",
+      "win": "勝",
+      "lose": "敗",
+      "draw": "和"
+    },
+    "battleOutcome": {
+      "ongoing": "進行中",
+      "attacker_win": "攻方勝",
+      "defender_win": "守方勝"
+    },
+    "listSeparator": "、"
+  },
+  "duelSim": {
+    "reinforceGuardName": "王府精銳護衛#{{count}}",
+    "reinforceLog": "警報大作（警戒值 {{level}}/{{threshold}}），{{name}}聞聲殺到增援！",
+    "pillarCollapseLog": "梁柱轟然坍塌！3×3碎石震波波及 {{count}} 人並使其暈眩！",
+    "brazierIgniteLog": "火盆傾覆燃起烈焰，({{x}},{{y}})及周遭四向化為三回合火海！",
+    "knockbackImmuneLog": "{{name}}周身真氣護體（霸體），穩如磐石未受擊退！",
+    "knockbackEdgeFallLog": "{{name}}被震落懸崖女牆，瞬間墜落隕命！",
+    "knockbackCliffFallLog": "{{name}}被震退跌落懸崖，墜落必殺！",
+    "knockbackParapetFallLog": "{{name}}被震退跌落女牆，墜落必殺！",
+    "fallbackPlayer": "少俠",
+    "fallbackVip": "護鏢要客",
+    "fallbackEnemy": "江湖勁敵",
+    "guardNightRaid": "府邸巡夜護衛",
+    "guardEscort": "劫鏢嘍囉頭目",
+    "fallbackSelf": "己方",
+    "stancePlayerWin": "雙方亮招！{{playerName}}【{{playerStance}}】剋制{{enemyName}}【{{aiStance}}】，破防並蓄氣 +1（傷增 +35%）！",
+    "stanceEnemyWin": "雙方亮招！{{enemyName}}【{{aiStance}}】反剋{{playerName}}【{{playerStance}}】，破防並蓄氣 +1！",
+    "stanceTie": "雙方同出【{{stance}}】，氣機相持不下！",
+    "noActiveDuel": "當前無進行中的武鬥。",
+    "invalidActor": "行動角色無效或已退場。",
+    "stunnedCannotMove": "{{name}}處於暈眩狀態，無法移動。",
+    "outOfBounds": "目標座標超出 7×5 戰局邊界。",
+    "alreadyAtTile": "已在目標格位。",
+    "moveOneTileOnly": "每次移動僅限正交一格（耗 1 行動點）。",
+    "notEnoughAp": "行動點不足。",
+    "tileBlocked": "目標格位受阻或不可通行。",
+    "steppedInFire": "{{name}}踏入火海，受灼燒 {{damage}} 點！",
+    "movedTo": "{{name}}移步至 ({{x}},{{y}})。",
+    "noFlippableTable": "無可掀翻的完好桌案。",
+    "mustBeAdjacentToTable": "需靠近桌案方可掀翻。",
+    "flippedTableLog": "{{name}}奮力掀翻桌案化作掩體，格擋 +8 並震推近敵！",
+    "flippedTableMsg": "{{name}}掀翻桌案構築掩體。",
+    "invalidProp": "物件無效或已毀壞。",
+    "propTooFar": "距離物件過遠。",
+    "struckPillarMsg": "重擊震塌梁柱，波及 {{count}} 人！",
+    "struckBrazierMsg": "火盆打翻，烈焰引燃周遭五格！",
+    "smashedTableLog": "{{name}}揮兵劈碎桌案！",
+    "struckPropMsg": "擊中{{prop}}。",
+    "invalidAttacker": "出招者無效或已敗退。",
+    "stunnedCannotPlay": "{{name}}暈眩未解，無法出招。",
+    "cardNotInHand": "手牌中無此招式。",
+    "cardDataMissing": "招式資料缺失。",
+    "notEnoughApForCard": "行動點不足以施展此招。",
+    "notEnoughQiForCard": "真氣不足以催動此招。",
+    "targetOutOfBounds": "目標位置超出棋盤。",
+    "outOfCardRange": "超出招式射程（需 <= {{range}} 格）。",
+    "projectileBlockedLog": "{{attacker}}打出【{{card}}】，暗器卻被桌案掩體擋下！",
+    "projectileBlockedMsg": "{{card}}被桌案阻擋！",
+    "cardHitLog": "{{attacker}}施展【{{card}}】擊中{{target}}，造成 {{damage}} 點傷害！",
+    "cardSelfLog": "{{attacker}}運功施展【{{card}}】。",
+    "cardPlayedMsg": "{{attacker}}打出【{{card}}】。",
+    "turnStartBurnLog": "{{name}}身處烈焰之中，受灼傷 {{damage}} 點！",
+    "invalidUnit": "角色無效或已退場。",
+    "discardedCardMsg": "{{name}}棄置手牌，待回合更替重新調息抽牌。",
+    "endPlayerTurnMsg": "己方收勢蓄氣，輪到敵方出招。",
+    "duelDecided": "戰局已分。",
+    "nextTurnMsg": "第 {{turn}} 回合開始，輪到己方行動。",
+    "duelOutcomeMsg": "戰局已定：{{outcome}}",
+    "noEndedDuel": "當前無已結束的武鬥可處置。",
+    "fateSpareLearned": "{{player}}點到為止饒過{{enemy}}，雙方化敵為友，並觀摩領悟「{{card}}」！",
+    "fateSpare": "{{player}}收兵放行，{{enemy}}抱拳銘感手下留情之恩。",
+    "fateCripple": "{{player}}廢去{{enemy}}武功並斷其兵刃立威，{{enemy}}心膽俱裂卻埋下深仇！",
+    "fateExecute": "{{player}}斬殺{{enemy}}並奪其隨身重寶，江湖震動而其同門親故誓死追殺！",
+    "fateGenericWin": "此戰大獲全勝，揚威九州。",
+    "outcomeDrawSummary": "雙方力竭收兵，暫且罷戰。",
+    "outcomeLoseFallback": "不敵敗陣，負傷退走。"
+  },
+  "battleSim": {
+    "tileOccupied": "目標格位已有部隊駐守。",
+    "gateClosed": "城門緊閉，需以衝車破門或由死士登城內開。",
+    "cavalryCannotScaleWall": "重騎兵無法攀登城牆。",
+    "halberdBlocksDeadSquad": "敵軍鉤鐮長槍扼守牆頭，死士無法強行登牆突入！",
+    "wallNeedsLadder": "城牆高峻，需鉤鐮長槍架設雲梯或由死士攀越。",
+    "fallbackAttackerOrg": "攻方軍旅",
+    "fallbackDefenderOrg": "守軍",
+    "fallbackField": "原野",
+    "noActiveBattle": "當前無進行中的沙盤戰局。",
+    "awaitingDuelMove": "正處於陣前單挑決勝之中，暫不可調動大軍。",
+    "invalidMoveUnit": "所選部隊無效或已潰散。",
+    "outOfBounds": "目標座標超出 14×10 戰場邊界。",
+    "noMoveBudget": "{{name}}本回合行動力已盡。",
+    "invalidTile": "目標地格無效。",
+    "pathBlocked": "目標地格受阻或超出本回合行軍步數。",
+    "ambushLog": "密林伏兵驟起！{{ambusher}}突襲{{victim}}造成 {{damage}} 折損並使其陷入混亂（防禦減半兩回合）！",
+    "supplyCutLog": "{{name}}突入敵軍大營焚斷糧道，敵軍士氣大挫！",
+    "ambushMsg": "{{name}}踏入林間伏擊圈陷入混亂！",
+    "movedMsg": "{{name}}進抵 ({{x}},{{y}})。",
+    "awaitingDuelAttack": "正處於陣前單挑之中。",
+    "invalidAttacker": "攻擊部隊無效或已潰散。",
+    "alreadyAttacked": "{{name}}本回合已出擊。",
+    "targetOutOfBounds": "目標座標超出戰場。",
+    "noEnemyAtTile": "目標格位無敵軍部隊。",
+    "outOfRange": "超出射程（當前距離 {{dist}}，最大射程 {{maxRange}}）。",
+    "unitRoutedLog": "{{attacker}}奮勇破敵，{{defender}}全營潰散！",
+    "attackHitLog": "{{attacker}}攻殺{{defender}}，斬獲 {{damage}} 人！",
+    "attackHitMsg": "{{attacker}}重創{{defender}}（損兵 {{damage}}）。",
+    "invalidRamUnit": "操作衝車的部隊無效。",
+    "unitAlreadyActed": "{{name}}本回合已行動。",
+    "cannotOperateRam": "僅刀盾步兵或重步卒可推衝車撞門。",
+    "mustBeAdjacentGate": "需緊鄰城門方可催動衝車撞擊。",
+    "gateAlreadyOpen": "城門已破，無需再撞。",
+    "gateBreachedLog": "{{name}}推衝車轟然撞碎城門，大軍可長驅直入！",
+    "gateRammedLog": "{{name}}以衝車猛撞城門，城門耐久降至 {{gateHp}}！",
+    "gateBreachedMsg": "城門已破！",
+    "gateRammedMsg": "衝車撞擊城門，餘耐久 {{gateHp}}。",
+    "invalidUnit": "部隊無效。",
+    "cannotDeployLadder": "僅鉤鐮長槍與步卒可架設攻城雲梯。",
+    "mustBeNearWall": "需靠近城牆方能架設雲梯。",
+    "ladderDeployedLog": "{{name}}於 ({{x}},{{y}}) 城牆架設雲梯，步卒可攀援登城（登城時防禦減半）！",
+    "ladderDeployedMsg": "雲梯已架設於 ({{x}},{{y}})。",
+    "invalidDeadSquad": "死士部隊無效。",
+    "onlyDeadSquadOpenGate": "僅江湖死士營可登城潛入斬關開城！",
+    "mustScaleNearGate": "死士須先行攀越城牆抵近城門內側方能斬鎖開城。",
+    "halberdBlocksOpenGate": "城內鉤鐮長槍嚴密戒備，死士受阻難以斬關！",
+    "gateOpenedInsideLog": "{{name}}潛入城門內側斬斷門閂，城門洞開，守軍軍心動搖！",
+    "gateOpenedInsideMsg": "死士從內斬開城門！",
+    "invalidFireUnit": "施計部隊無效。",
+    "fireOutOfBounds": "火攻座標超出戰場邊界。",
+    "fireTooFar": "火攻目標距離過遠（需 <= 4 格）。",
+    "fireSummerIgniteLog": "{{name}}冒夏霖施放火攻，雨勢壓火僅引燃 {{count}} 格（1回合即熄）。",
+    "fireWindIgniteLog": "{{name}}藉{{wind}}風施放火攻，烈焰順風蔓延引燃 {{count}} 格！",
+    "fireSummerFailLog": "{{name}}於夏雨之中施放火攻，奈何大雨傾盆未能起火！",
+    "fireFailLog": "{{name}}施放火攻，然地形潮濕或已焦黑未燃。",
+    "fireIgniteMsg": "火攻引燃 {{count}} 處地格。",
+    "fireFailMsg": "火勢受阻未能引燃。",
+    "fireBurnTickLog": "烈火焚營！{{name}}受火攻煎熬損兵 {{loss}}，士氣 -{{moraleLoss}}！",
+    "attackerSupplyCutLog": "攻方糧道受斷，全軍士氣 -{{moraleLoss}}！",
+    "defenderSupplyCutLog": "守方大營糧道斷絕，軍心浮動士氣 -{{moraleLoss}}！",
+    "windShiftLog": "天時變換，戰陣風向轉為【{{wind}}】風！",
+    "endPlayerTurnMsg": "己方調度已畢，敵軍開始行動。",
+    "awaitingDuelAi": "正處於單挑決勝之中。",
+    "nextTurnMsg": "第 {{turn}} 回合開啟（風向 {{wind}}），輪到己方佈陣。",
+    "battleDecidedMsg": "沙盤戰局已定：{{outcome}}",
+    "advisorSummary": "軍師沙盤推演：攻方戰力 {{attackerPower}} 對 守方 {{defenderPower}}，勝算約 {{pct}}%（預計攻方折損 {{attackerLosses}}、守方折損 {{defenderLosses}}）。",
+    "noBattleToAutoResolve": "當前無待推演之戰局。",
+    "recOfficerNotFound": "未在敵陣中尋得該將領部曲。",
+    "recFailed": "舊恩感召未能生效。",
+    "recDefectLog": "{{name}}臨陣感念舊恩倒戈相向，敵軍軍心大亂！",
+    "recStandDownLog": "{{name}}不忍加兵故人，鳴金退兵三舍！",
+    "recDefectMsg": "{{name}}已率部倒戈歸附！",
+    "recStandDownMsg": "{{name}}已率部退避陣前。",
+    "noBattleForDuel": "當前無進行中的沙盤戰局，無法陣前叫陣。",
+    "duelAlreadyActive": "已有單挑決勝正在進行。",
+    "enemyCommanderUnavailable": "敵軍主將已失陣前戰力，無需再度叫陣。",
+    "noEnemyOfficerToDuel": "敵陣無將可戰。",
+    "fallbackPlayerCommander": "己方主將",
+    "fallbackEnemyCommander": "敵軍主將",
+    "duelChallengeLog": "陣前叫陣！{{challenger}}拍馬出陣，單挑敵帥{{target}}！",
+    "duelChallengeMsg": "{{challenger}}與{{target}}切入 7×5 單挑決勝！",
+    "noPendingBattleSync": "未找到掛起的大軍戰局，無法同步單挑結果。",
+    "duelDrawFallback": "雙方鳴金收兵。",
+    "syncExecuteMsg": "陣前斬殺敵帥！敵軍全軍魂飛魄散，士氣驟降 45！",
+    "syncCrippleMsg": "廢敵主將兵刃！敵陣震駭失措，士氣暴跌 35！",
+    "fallbackVictor": "勝者",
+    "syncSpareMsg": "生擒敵帥並釋以恩義！敵軍士氣折損 25！",
+    "fallbackDeputy": "副將",
+    "syncDefeatDeputyMsg": "單挑失利，己方士氣 -40！所幸{{deputy}}收攏殘陣，大軍猶可一戰。",
+    "syncDefeatRoutMsg": "單挑失利且己方士氣崩潰，全軍當即潰散！",
+    "syncDrawMsg": "雙方大戰數十合難分勝負，各自收兵歸陣（雙方士氣各 -10）。",
+    "noActiveBattleComplete": "當前無進行中之戰局。",
+    "fallbackBattlefield": "戰場",
+    "fallbackAttackerShort": "攻方",
+    "fallbackDefenderShort": "守軍",
+    "attackerWinSummary": "{{org}}攻克{{location}}，大獲全勝！",
+    "defenderWinSummary": "{{org}}力守{{location}}擊退來犯之敵！",
+    "fallbackArmies": "諸軍",
+    "gazetteText": "【九州邸報 · {{year}}年{{month}}月】{{summary}}"
+  },
+  "duelView": {
+    "modes": {
+      "duel": {
+        "title": "生死相搏 · 一對一決鬥",
+        "badge": "決鬥",
+        "goal": "擊倒對手即可獲勝；藉懸崖女牆擊退可一擊制勝。"
+      },
+      "brawl": {
+        "title": "群雄混戰 · 客棧廳堂交鋒",
+        "badge": "群鬥",
+        "goal": "善用桌案掩體、承重梁柱與火盆，擊潰全部敵手。"
+      },
+      "escort_vip": {
+        "title": "護鏢突圍 · 絕境護送",
+        "badge": "護鏢",
+        "goal": "護送「要客」抵達右側綠色突圍口，或殲滅全部攔路之敵。"
+      },
+      "night_raid": {
+        "title": "王府夜襲 · 潛行斬首",
+        "badge": "夜襲",
+        "goal": "伏擊目標並退回左側撤離點，或肅清護衛；慎防警戒值爆表召來援兵！"
+      }
+    },
+    "stances": {
+      "pojun": {
+        "counters": "剋 靈蛇 · 懼 玄武",
+        "desc": "剛猛破鋒之勢，制勝可破防並蓄氣 +1、傷增 +35%。"
+      },
+      "lingshe": {
+        "counters": "剋 玄武 · 懼 破軍",
+        "desc": "詭變游走身法，繞開重守並破防蓄氣 +1、傷增 +35%。"
+      },
+      "xuanwu": {
+        "counters": "剋 破軍 · 懼 靈蛇",
+        "desc": "沉穩禦勁架勢，卸開猛劈並破防蓄氣 +1、傷增 +35%。"
+      }
+    },
+    "header": {
+      "gridBadge": "7×5 {{badge}}",
+      "turnBadge": "第 {{turn}} 回合",
+      "alertGauge": "警戒 {{level}}/{{threshold}}",
+      "reinforcements": "援軍×{{count}}"
+    },
+    "forecast": {
+      "stanceCounter": "架勢剋制 ×{{mult}}",
+      "lowHpSurge": "殘血狂攻 ×1.25",
+      "guardAbsorb": "敵盾抵消 {{absorbed}}",
+      "cardTitle": "【{{card}}】",
+      "estDamageLabel": "預計傷害：",
+      "afterGuard": "（破盾實傷 {{actual}}）",
+      "cliffInstantKo": "★ 絕壁墜落必殺！",
+      "lethal": "★ 可一擊制勝！",
+      "hpRemaining": "餘血 {{hp}}"
+    },
+    "floating": {
+      "stanceWin": "剋制 +35%傷 +1氣",
+      "stanceLose": "架勢受制！",
+      "stanceTie": "勢均力敵",
+      "instantKo": "絕殺墜落！",
+      "qiGuard": "護體真氣",
+      "heal": "調息回血",
+      "channel": "運功"
+    },
+    "banner": {
+      "stanceWin": "【{{playerStance}}】剋【{{aiStance}}】· 氣勢壓制！",
+      "stanceLose": "敵出【{{aiStance}}】佔得先機！",
+      "cliffKo": "【{{card}}】擊落絕壁 · 一擊制勝！",
+      "pillarCollapse": "梁柱轟塌 · 瓦礫震懾周遭！",
+      "heavyHit": "【{{card}}】破敵 {{damage}} 氣血！"
+    },
+    "hints": {
+      "commitStanceFirst": "請先亮出本回合架勢（破軍 / 靈蛇 / 玄武），再行出招移步！",
+      "switchedUnit": "切換操控「{{name}}」。",
+      "noTableHere": "此處並無可掀翻的桌案。",
+      "noPropHere": "此處無可擊破的廳堂物件（梁柱 / 火盆 / 桌案）。",
+      "insufficientResources": "行動點或真氣不足，無法施展【{{card}}】。",
+      "cardSelectedHotkey": "已擇【{{card}}】（射程 {{range}} 格），點棋盤目標或再按 [{{hotkey}}] 直擊最近敵手。",
+      "cardSelectedClick": "已擇【{{card}}】（射程 {{range}} 格），點擊棋盤紅框目標或再點一次直接出招。",
+      "hoverInspectDefault": "懸停棋盤格位可察看地形與機關"
+    },
+    "summary": {
+      "titleWin": "此戰告捷 · 鳴金收兵",
+      "titleDraw": "棋逢對手 · 罷兵言和",
+      "titleLose": "力竭敗退 · 江湖奇遇",
+      "learnedCard": "領悟新招式：{{card}}",
+      "lootedItems": "繳獲寶物：{{items}}",
+      "silverSuffix": " · 銀 {{silver}} 兩",
+      "defeatAdventureLabel": "敗戰遭際：",
+      "defeatUnlockedCard": "【新悟：{{card}}】",
+      "dismissBtn": "收劍歸來"
+    },
+    "sidebar": {
+      "hpLabel": "氣血：",
+      "guardSuffix": " · 護盾 {{guard}}",
+      "qiLabel": "真氣：",
+      "qiRegenSuffix": "（+{{regen}}/回合）",
+      "apLabel": "行動點：",
+      "innerArtsTitle": "運轉心法 · {{name}}",
+      "passiveWrap": "（{{passive}}）",
+      "defaultInnerArt": "尋常吐納心法（每回合回氣 +1）",
+      "alliesTitle": "己方出戰人物",
+      "vipTag": "【要客】",
+      "allyBrief": "血{{hp}} · {{ap}}AP",
+      "vipCardLabel": "護衛要客：",
+      "vipCardDetail": "{{name}}（血 {{hp}}/{{maxHp}} · 位置 ({{x}},{{y}})）",
+      "enemiesTitle": "敵方陣營",
+      "enemyStats": "武力 {{martial}} · 武藝 {{combat}}階",
+      "targetTag": "【目標】",
+      "enemyHp": "血 {{hp}}/{{maxHp}}",
+      "koCliff": "墜崖",
+      "koDefeated": "敗倒",
+      "enemyQi": "真氣 {{qi}}/{{maxQi}}",
+      "enemyGuard": " · 盾 {{guard}}",
+      "enemyStunned": " · 暈眩",
+      "enemyBleed": " · 流血"
+    },
+    "stancePanel": {
+      "prompt": "【三勢同亮 · 擇定架勢】第 {{turn}} 回合先亮招式再行動：",
+      "triangle": "破軍 > 靈蛇 > 玄武 > 破軍",
+      "buttonTitle": "[{{hotkey}}] {{name}}勢",
+      "resolvedPrefix": "己方【{{playerStance}}】 vs 敵方【{{aiStance}}】 — ",
+      "resolvedWin": "己方剋制得勢（傷害×1.35）",
+      "resolvedLose": "敵方反制佔優",
+      "resolvedTie": "勢均力敵"
+    },
+    "fateOverlay": {
+      "title": "勝負已分 · 戰後處置抉擇",
+      "subtitle": "敵手既敗，如何處置全在一念之間（將寫入江湖恩怨圖譜）：",
+      "spare": "點到為止（積恩義 · 機率悟招）",
+      "cripple": "廢功斷刃（立威懾 · 結下深仇）",
+      "execute": "斬首奪寶（奪奇珍 · 親故尋仇）"
+    },
+    "lossOverlay": {
+      "drawTitle": "兩敗俱傷 · 暫且罷戰",
+      "loseTitle": "力戰不敵 · 命途波折",
+      "drawDesc": "雙方各自收兵調息。",
+      "loseDesc": "勝敗乃兵家常事，且看此番敗陣後的江湖遭際。",
+      "concludeBtn": "了結戰局"
+    },
+    "toolbar": {
+      "move": "移步 (1AP)",
+      "flip": "掀桌作掩體 (1AP)",
+      "strike": "震塌柱/翻火盆 (1AP)",
+      "endTurn": "收勢結束回合"
+    },
+    "hand": {
+      "title": "手牌招式 ({{count}} 張) — 擇牌後點選棋盤目標格出招",
+      "pileInfo": "牌堆餘 {{draw}} · 棄牌堆 {{discard}} · 洗牌 {{reshuffles}}次",
+      "cardStats": "{{ap}}AP · {{qi}}氣 · 程{{range}} · 傷{{damage}}",
+      "knockbackSuffix": " · 退{{kb}}",
+      "selfCast": "運功施展",
+      "quickCast": "再點直擊",
+      "cast": "出招",
+      "discardTitle": "棄置此牌",
+      "discardShort": "棄"
+    },
+    "log": {
+      "title": "交鋒戰報"
+    }
+  },
+  "battleView": {
+    "fallback": {
+      "location": "九州戰場",
+      "attacker": "攻方",
+      "defender": "守方",
+      "enemyUnit": "敵部"
+    },
+    "header": {
+      "siegeBadge": "14×10 攻城拔寨",
+      "fieldBadge": "14×10 原野會戰",
+      "title": "{{location}}之戰 · {{attacker}} vs {{defender}}",
+      "turnBadge": "第 {{turn}} 回合",
+      "windBadge": "風向：{{wind}}",
+      "summerRainBadge": "夏霖暴雨（火攻受阻 · 燃1回合）",
+      "attackerMorale": "攻方士氣 {{morale}}",
+      "defenderMorale": "守方士氣 {{morale}}",
+      "gateOpen": "城門：已洞開",
+      "gateHp": "城門耐久：{{hp}}",
+      "enemyCommander": "敵帥：{{status}}"
+    },
+    "forecast": {
+      "counterTag": "{{attacker}}剋制{{defender}} (+30%)",
+      "weakTag": "兵種受制 (-25%)",
+      "highGroundTag": "高地齊射 (+25%)",
+      "plainChargeTag": "平原鐵騎衝鋒 (+20%)",
+      "cavalryImpededTag": "地形阻馬 (-30%)",
+      "halfCrossingTag": "半渡而擊 (+35%)",
+      "confusedTag": "敵陣混亂 (+45%)",
+      "estLossLabel": "預計殺傷：",
+      "estLossValue": "約 {{loss}} 兵",
+      "willWipe": "★ 可一舉全殲！",
+      "remaining": "（敵餘約 {{left}}）",
+      "clickToAttack": "點擊此格直接揮兵出擊"
+    },
+    "hints": {
+      "enemyTurn": "當前為敵軍調遣回合。",
+      "switchedUnit": "改由「{{name}}」領銜行動。",
+      "hoverInspectDefault": "懸停沙盤可察看地形、城門耐久與部曲狀態"
+    },
+    "floating": {
+      "troopLoss": "-{{lost}} 兵",
+      "clash": "接戰！",
+      "ambush": "林中伏兵！",
+      "gateBreached": "城門告破！",
+      "ramImpact": "衝車撞門！",
+      "ladderReady": "雲梯就位",
+      "fireIgnited": "烈火燃 {{count}} 格！",
+      "fireBlocked": "火勢受阻"
+    },
+    "banner": {
+      "unitWiped": "全殲敵部「{{name}}」！",
+      "ambush": "林中伏兵奇襲 · 陣腳動搖！",
+      "gateOpen": "城門轟然洞開 · 三軍突入！",
+      "fireSpread": "順風火攻連營 · 烈焰蔓延 {{count}} 格！",
+      "deadSquadGate": "死士夜登斬關 · 城門洞開！"
+    },
+    "summary": {
+      "titleWin": "兵鋒所指 · 大破敵軍",
+      "titleLose": "戰局不利 · 收攏退兵",
+      "attackerSurvivors": "攻方餘兵：{{count}}",
+      "defenderSurvivors": "守方餘兵：{{count}}",
+      "turnsElapsed": "歷時：{{turns}} 回合",
+      "conqueredBadge": "城池易幟歸附！",
+      "dismissBtn": "收兵回營"
+    },
+    "sidebar": {
+      "alliesTitle": "己方陣營 ({{count}} 營)",
+      "troopCount": "{{count}}人",
+      "unitMeta": "{{troop}} · 步{{move}}/{{maxMove}} · {{acted}}",
+      "statusActed": "已攻",
+      "statusReady": "待命",
+      "tagHidden": " · 潛隱",
+      "tagConfused": " · 混亂",
+      "tagOnWall": " · 城頭",
+      "recognitionTitle": "陣前舊恩感召（MemoryGraph）",
+      "recStandDownBtn": "感念昔恩 · 勸其退兵",
+      "recDefectBtn": "呼其倒戈",
+      "enemiesTitle": "敵軍序列 ({{count}} 營)",
+      "hiddenEnemyName": "林間疑兵（潛隱）",
+      "hiddenEnemyTroops": "???",
+      "coords": "座標 ({{x}},{{y}})"
+    },
+    "toolbar": {
+      "move": "行軍移陣",
+      "attack": "揮兵接戰",
+      "ram": "衝車撞門",
+      "ladder": "架設雲梯",
+      "openGate": "夜登斬關",
+      "fire": "順風火攻",
+      "duelCutIn": "陣前叫陣 (7×5)",
+      "advisor": "軍師沙盤推演",
+      "endTurn": "結束回合"
+    },
+    "advisor": {
+      "estMorale": "預計士氣：攻方 {{attacker}} / 守方 {{defender}}",
+      "autoResolveBtn": "依計自動決勝"
+    },
+    "completeOverlay": {
+      "attackerWin": "攻方克敵制勝！",
+      "defenderWin": "守軍力保城池！",
+      "desc": "大局已定，請鳴金收兵並錄入九州邸報史冊。",
+      "concludeBtn": "結算戰局"
+    },
+    "log": {
+      "title": "軍情戰報"
+    }
+  }
+}

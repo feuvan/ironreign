@@ -2,6 +2,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
+import { t } from "../i18n/core";
 import { addCharacterMerit } from "./career";
 import { resumeContinuation } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
@@ -58,19 +59,25 @@ export interface DebateOutcomeResult {
   summary: string;
 }
 
-const CARD_LABEL_CN: Record<DebateCardType, string> = {
-  favor: "人情",
-  bribe: "利诱",
-  intimidate: "威慑",
-  righteous: "大义",
-};
+function getCardLabel(card: DebateCardType): string {
+  return t(`sim:rhetoric.card.${card}`);
+}
 
-const LEVERAGE_LABEL_CN: Record<DebateLeverage, string> = {
-  greed: "贪财逐利",
-  old_favor: "念旧重情",
-  rival_fear: "忌惮强敌",
-  manual_lust: "痴迷秘籍",
-};
+function getLeverageLabel(leverage: DebateLeverage): string {
+  return t(`sim:rhetoric.leverage.${leverage}`);
+}
+
+function getStakeKeywords(key: string): string[] {
+  const combined = [t(key), t(key, { lng: "zh-CN" })].join(",");
+  return Array.from(
+    new Set(
+      combined
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+}
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -92,7 +99,7 @@ export function scoutDebateTarget(
       ok: false,
       targetCharId,
       discoveredLeverage: [],
-      notes: ["目标人物已故或行踪不明。"],
+      notes: [t("sim:rhetoric.scoutInvalidTarget")],
     };
   }
 
@@ -105,7 +112,7 @@ export function scoutDebateTarget(
   scores.push({
     key: "greed",
     score: greedScore,
-    note: `${target.name}素重财利实惠，可以重金或商路利益动之。`,
+    note: t("sim:rhetoric.scoutNoteGreed", { name: target.name }),
   });
 
   // 2. old_favor
@@ -125,8 +132,8 @@ export function scoutDebateTarget(
     key: "old_favor",
     score: oldFavorScore,
     note: hasPositiveMemory
-      ? `${target.name}曾受恩惠旧谊，最宜以人情旧交相叩。`
-      : `${target.name}颇重情义名节，晓以私谊易令其心软。`,
+      ? t("sim:rhetoric.scoutNoteOldFavorMemory", { name: target.name })
+      : t("sim:rhetoric.scoutNoteOldFavorGeneral", { name: target.name }),
   });
 
   // 3. rival_fear
@@ -144,7 +151,7 @@ export function scoutDebateTarget(
   scores.push({
     key: "rival_fear",
     score: rivalFearScore,
-    note: `${target.name}行事审慎忌惮强藩，若以兵威大势相慑必乱方寸。`,
+    note: t("sim:rhetoric.scoutNoteRivalFear", { name: target.name }),
   });
 
   // 4. manual_lust
@@ -159,7 +166,7 @@ export function scoutDebateTarget(
   scores.push({
     key: "manual_lust",
     score: manualLustScore,
-    note: `${target.name}醉心武道绝学秘籍，若许以奇谱武学最易动心。`,
+    note: t("sim:rhetoric.scoutNoteManualLust", { name: target.name }),
   });
 
   scores.sort((a, b) => {
@@ -260,8 +267,11 @@ export function startDebate(
     discoveredLeverage = scouted.discoveredLeverage;
     intelNotes = scouted.notes;
   } else {
-    intelNotes = discoveredLeverage.map(
-      (l) => `已探知${target?.name ?? "对方"}破绽：【${LEVERAGE_LABEL_CN[l]}】。`
+    intelNotes = discoveredLeverage.map((l) =>
+      t("sim:rhetoric.cachedIntelNote", {
+        name: target?.name ?? t("sim:rhetoric.defaultOpponent"),
+        leverage: getLeverageLabel(l),
+      })
     );
   }
 
@@ -289,8 +299,8 @@ export function startDebate(
     "debate",
     "debate.opening",
     {
-      speaker: player?.name ?? "己方",
-      listener: target?.name ?? "对方",
+      speaker: player?.name ?? t("sim:rhetoric.defaultSelf"),
+      listener: target?.name ?? t("sim:rhetoric.defaultOpponent"),
       topic: spec.topicKey,
     },
     { state, speaker: player, listener: target }
@@ -313,7 +323,9 @@ export function startDebate(
     intelNotes,
     logs: [
       openingLine,
-      ...(intelNotes.length > 0 ? [`探得底细：${intelNotes.join(" ")}`] : []),
+      ...(intelNotes.length > 0
+        ? [t("sim:rhetoric.intelLogPrefix", { notes: intelNotes.join(" ") })]
+        : []),
     ],
     opponentCardHistory: [],
     outcome: "ongoing",
@@ -343,7 +355,7 @@ export function resolveDebateOutcome(
       finalMomentum: 0,
       affinityDelta: 0,
       logs: [],
-      summary: "当前并无进行中的舌战。",
+      summary: t("sim:rhetoric.noOngoingDebate"),
     };
   }
 
@@ -401,16 +413,13 @@ export function resolveDebateOutcome(
     });
     state.statsCounters.memoryEdgesCreated += 1;
 
-    const wantsRecruit =
-      stakes.includes("recruit") ||
-      stakes.includes("defect") ||
-      stakes.includes("登庸") ||
-      stakes.includes("招") ||
-      stakes.includes("降");
-    const wantsAlliance =
-      stakes.includes("alliance") ||
-      stakes.includes("盟") ||
-      stakes.includes("和");
+    const stakesLower = stakes.toLowerCase();
+    const wantsRecruit = getStakeKeywords("sim:rhetoric.recruitStakeKeywords").some(
+      (kw) => stakesLower.includes(kw)
+    );
+    const wantsAlliance = getStakeKeywords("sim:rhetoric.allianceStakeKeywords").some(
+      (kw) => stakesLower.includes(kw)
+    );
 
     if (wantsRecruit && player.orgId && target.orgId !== player.orgId) {
       const targetOrg = target.orgId
@@ -421,7 +430,7 @@ export function resolveDebateOutcome(
         target.track = player.track;
         target.rank = Math.min(2, target.rank);
         logs.push(
-          `${target.name}为${player.name}言辞折服，慨然改投麾下效力！`
+          t("sim:rhetoric.debateRecruited", { target: target.name, player: player.name })
         );
       }
     } else if (wantsAlliance && player.orgId && target.orgId && player.orgId !== target.orgId) {
@@ -436,14 +445,22 @@ export function resolveDebateOutcome(
           pOrg.atWarWith = pOrg.atWarWith.filter((id) => id !== tOrg.id);
           tOrg.atWarWith = tOrg.atWarWith.filter((id) => id !== pOrg.id);
         }
-        logs.push(`${pOrg.name}与${tOrg.name}就此定盟，共商大局。`);
+        logs.push(
+          t("sim:rhetoric.debateAllied", { playerOrg: pOrg.name, targetOrg: tOrg.name })
+        );
       }
     }
   }
 
   const summary = won
-    ? `${player?.name ?? "己方"}三合舌战折服${target?.name ?? "对方"}，正论压席！`
-    : `${target?.name ?? "对方"}言锋犀利寸步不让，${player?.name ?? "己方"}只得暂退另议。`;
+    ? t("sim:rhetoric.debateWinSummary", {
+        player: player?.name ?? t("sim:rhetoric.defaultSelf"),
+        target: target?.name ?? t("sim:rhetoric.defaultOpponent"),
+      })
+    : t("sim:rhetoric.debateLoseSummary", {
+        target: target?.name ?? t("sim:rhetoric.defaultOpponent"),
+        player: player?.name ?? t("sim:rhetoric.defaultSelf"),
+      });
   logs.push(summary);
 
   state.chronicleLog.push({
@@ -509,7 +526,7 @@ export function playDebateCard(
       remainingComposure: 100,
       playerMomentum: 0,
       finished: true,
-      logEntry: "当前并无进行中的舌战。",
+      logEntry: t("sim:rhetoric.noOngoingDebate"),
     };
   }
 
@@ -529,7 +546,7 @@ export function playDebateCard(
       remainingComposure: debate.composure,
       playerMomentum: debate.playerMomentum,
       finished: true,
-      logEntry: "舌战双方人物缺失。",
+      logEntry: t("sim:rhetoric.debateMissingActors"),
     };
   }
 
@@ -587,11 +604,29 @@ export function playDebateCard(
     (debate.opponentCardHistory as string[]).push(opponentCard);
   }
 
-  const cardCn = CARD_LABEL_CN[cardType];
-  const oppCn = CARD_LABEL_CN[opponentCard];
+  const cardLabel = getCardLabel(cardType);
+  const oppLabel = getCardLabel(opponentCard);
   const logEntry = matched
-    ? `第${debate.round}合：${player.name}出【${cardCn}】直击要害（2.0倍破防），${target.name}心神动摇 ${composureDamage} 点（余 ${debate.composure}）；对方以【${oppCn}】反辩，压制 ${opponentCounterDamage} 点。`
-    : `第${debate.round}合：${player.name}出【${cardCn}】未中肯綮（0.5倍受阻），仅动摇 ${target.name} ${composureDamage} 点（余 ${debate.composure}）；对方趁势以【${oppCn}】反诘 ${opponentCounterDamage} 点。`;
+    ? t("sim:rhetoric.debateRoundMatched", {
+        round: debate.round,
+        player: player.name,
+        card: cardLabel,
+        target: target.name,
+        damage: composureDamage,
+        remaining: debate.composure,
+        oppCard: oppLabel,
+        counter: opponentCounterDamage,
+      })
+    : t("sim:rhetoric.debateRoundMismatched", {
+        round: debate.round,
+        player: player.name,
+        card: cardLabel,
+        target: target.name,
+        damage: composureDamage,
+        remaining: debate.composure,
+        oppCard: oppLabel,
+        counter: opponentCounterDamage,
+      });
 
   if (Array.isArray(debate.logs)) {
     (debate.logs as string[]).push(logEntry);

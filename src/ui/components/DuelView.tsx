@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import {
   createCombatJuice,
@@ -28,6 +29,7 @@ import {
   stepDuelAiTurn,
   strikeDuelProp,
   type DuelFateChoice,
+  type DuelMode,
   type DuelOutcome,
   type DuelStance,
   type DuelUnit,
@@ -49,76 +51,22 @@ export interface DuelViewProps {
 
 type InteractionMode = "move" | "flip" | "strike" | "card";
 
-const MODE_META: Record<string, { title: string; badge: string; goal: string }> = {
-  duel: {
-    title: "生死相搏 · 一对一决斗",
-    badge: "决斗",
-    goal: "击倒对手即可获胜；借悬崖女墙击退可一击制胜。",
-  },
-  brawl: {
-    title: "群雄混战 · 客栈厅堂交锋",
-    badge: "群斗",
-    goal: "善用桌案掩体、承重梁柱与火盆，击溃全部敌手。",
-  },
-  escort_vip: {
-    title: "护镖突围 · 绝境护送",
-    badge: "护镖",
-    goal: "护送「要客」抵达右侧绿色突围口，或歼灭全部拦路之敌。",
-  },
-  night_raid: {
-    title: "王府夜袭 · 潜行斩首",
-    badge: "夜袭",
-    goal: "伏击目标并退回左侧撤离点，或肃清护卫；慎防警戒值爆表召来援兵！",
-  },
-};
-
-const STANCE_OPTIONS: Array<{
+const STANCE_CONFIGS: ReadonlyArray<{
   stance: DuelStance;
-  name: string;
-  counters: string;
-  desc: string;
+  hotkey: "Q" | "W" | "E";
   color: string;
 }> = [
-  {
-    stance: "pojun",
-    name: "破军",
-    counters: "克 灵蛇 · 惧 玄武",
-    desc: "刚猛破锋之势，制胜可破防并蓄气 +1、伤增 +35%。",
-    color: "#B8312A",
-  },
-  {
-    stance: "lingshe",
-    name: "灵蛇",
-    counters: "克 玄武 · 惧 破军",
-    desc: "诡变游走身法，绕开重守并破防蓄气 +1、伤增 +35%。",
-    color: "#2E5B88",
-  },
-  {
-    stance: "xuanwu",
-    name: "玄武",
-    counters: "克 破军 · 惧 灵蛇",
-    desc: "沉稳御劲架势，卸开猛劈并破防蓄气 +1、伤增 +35%。",
-    color: "#4B6D5B",
-  },
+  { stance: "pojun", hotkey: "Q", color: "#B8312A" },
+  { stance: "lingshe", hotkey: "W", color: "#2E5B88" },
+  { stance: "xuanwu", hotkey: "E", color: "#4B6D5B" },
 ];
 
-const STANCE_LABEL_CN: Record<DuelStance, string> = {
-  pojun: "破军",
-  lingshe: "灵蛇",
-  xuanwu: "玄武",
-};
-
-const PASSIVE_LABEL_CN: Record<string, string> = {
-  bati: "霸体 · 免疫击退",
-  frost_slow: "寒冰 · 滞缓敌行",
-  qi_leech: "吸气 · 命中汲气",
-  regen_hp: "洗髓 · 回合回血",
-  stance_master: "紫霞 · 克势伤增50%",
-  berserk_low_hp: "狂沙 · 残血狂攻",
-  counter_guard: "太虚 · 震反近敌",
-  crippled_surge: "残阳 · 绝境猛击",
-  huti: "护体 · 稳固真气盾",
-};
+const DUEL_MODES: ReadonlySet<DuelMode> = new Set([
+  "duel",
+  "brawl",
+  "escort_vip",
+  "night_raid",
+]);
 
 function manhattan(ax: number, ay: number, bx: number, by: number): number {
   return Math.abs(ax - bx) + Math.abs(ay - by);
@@ -131,6 +79,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
   onMutateState,
   onDismissSummary,
 }) => {
+  const { t } = useTranslation("combat");
   const duel = getActiveDuel(state);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(36, 760, 480, 3030));
@@ -363,7 +312,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
     if (duel.roundStanceWinner === "player") {
       const mult = activeUnit.passives.includes("stance_master") ? 1.5 : 1.35;
       estDmg = Math.round(estDmg * mult);
-      notes.push(`架势克制 ×${mult}`);
+      notes.push(t("duelView.forecast.stanceCounter", { mult }));
     }
     if (
       (activeUnit.passives.includes("berserk_low_hp") ||
@@ -371,12 +320,12 @@ export const DuelView: React.FC<DuelViewProps> = ({
       activeUnit.hp < activeUnit.maxHp * 0.55
     ) {
       estDmg = Math.round(estDmg * 1.25);
-      notes.push("残血狂攻 ×1.25");
+      notes.push(t("duelView.forecast.lowHpSurge"));
     }
 
     const hpAfterGuard = Math.max(0, estDmg - target.guard);
     if (target.guard > 0) {
-      notes.push(`敌盾抵消 ${Math.min(target.guard, estDmg)}`);
+      notes.push(t("duelView.forecast.guardAbsorb", { absorbed: Math.min(target.guard, estDmg) }));
     }
 
     let cliffInstantKo = false;
@@ -408,7 +357,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
       isLethal,
       notes,
     };
-  }, [duel, activeUnit, needsStanceCommit, interactionMode, selectedCardDef, hoveredCell]);
+  }, [duel, activeUnit, needsStanceCommit, interactionMode, selectedCardDef, hoveredCell, t]);
 
   // Ref-backed keyboard handler for crisp Duel hotkeys (Q/W/E stances, 1-8 cards, Esc, Space end turn)
   const duelKeyHandlersRef = useRef<{
@@ -471,7 +420,13 @@ export const DuelView: React.FC<DuelViewProps> = ({
     ? state.characters[primaryEnemyUnit.charId]
     : undefined;
 
-  const modeInfo = MODE_META[duel?.mode ?? outcomeSummary?.mode ?? "duel"] ?? MODE_META.duel!;
+  const rawMode = duel?.mode ?? outcomeSummary?.mode ?? "duel";
+  const resolvedMode: DuelMode = DUEL_MODES.has(rawMode) ? rawMode : "duel";
+  const modeInfo = {
+    title: t(`duelView.modes.${resolvedMode}.title`),
+    badge: t(`duelView.modes.${resolvedMode}.badge`),
+    goal: t(`duelView.modes.${resolvedMode}.goal`),
+  };
 
   const handleCommitStance = (stance: DuelStance) => {
     if (!duel) return;
@@ -489,14 +444,46 @@ export const DuelView: React.FC<DuelViewProps> = ({
           );
           if (res.winner === "player") {
             triggerBoardShake(juiceRef.current, 6);
-            spawnFloatingText(juiceRef.current, playerUnit.x, playerUnit.y, "克制 +35%伤 +1气", "#f6d88e", 1.12);
-            showClashBanner(`【${STANCE_LABEL_CN[res.playerStance]}】克【${STANCE_LABEL_CN[res.aiStance]}】· 气势压制！`, "gold");
+            spawnFloatingText(
+              juiceRef.current,
+              playerUnit.x,
+              playerUnit.y,
+              t("duelView.floating.stanceWin"),
+              "#f6d88e",
+              1.12
+            );
+            showClashBanner(
+              t("duelView.banner.stanceWin", {
+                playerStance: t(`shared.stance.${res.playerStance}`),
+                aiStance: t(`shared.stance.${res.aiStance}`),
+              }),
+              "gold"
+            );
           } else if (res.winner === "enemy") {
             triggerBoardShake(juiceRef.current, 5);
-            spawnFloatingText(juiceRef.current, playerUnit.x, playerUnit.y, "架势受制！", "#ff8d7a", 1.05);
-            showClashBanner(`敌出【${STANCE_LABEL_CN[res.aiStance]}】占得先机！`, "crimson");
+            spawnFloatingText(
+              juiceRef.current,
+              playerUnit.x,
+              playerUnit.y,
+              t("duelView.floating.stanceLose"),
+              "#ff8d7a",
+              1.05
+            );
+            showClashBanner(
+              t("duelView.banner.stanceLose", {
+                aiStance: t(`shared.stance.${res.aiStance}`),
+              }),
+              "crimson"
+            );
           } else {
-            spawnFloatingText(juiceRef.current, playerUnit.x, playerUnit.y, "势均力敌", "#e8ddc6", 0.95);
+            spawnFloatingText(
+              juiceRef.current,
+              playerUnit.x,
+              playerUnit.y,
+              t("duelView.floating.stanceTie"),
+              "#e8ddc6",
+              0.95
+            );
           }
         }
         setActionHint(res.summary);
@@ -525,7 +512,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
     if (duel.outcome !== "ongoing" || duel.activeTeam !== "player") return;
     if (needsStanceCommit) {
       playCue("alert");
-      setActionHint("请先亮出本回合架势（破军 / 灵蛇 / 玄武），再行出招移步！");
+      setActionHint(t("duelView.hints.commitStanceFirst"));
       return;
     }
 
@@ -536,7 +523,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
     if (clickedAlly && interactionMode === "move" && clickedAlly.id !== activeUnit.id) {
       playCue("wood_clack");
       setSelectedUnitId(clickedAlly.id);
-      setActionHint(`切换操控「${clickedAlly.name}」。`);
+      setActionHint(t("duelView.hints.switchedUnit", { name: clickedAlly.name }));
       return;
     }
 
@@ -553,7 +540,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
     if (interactionMode === "flip") {
       const prop = duel.props.find((p) => p.x === cell.x && p.y === cell.y);
       if (!prop) {
-        setActionHint("此处并无可掀翻的桌案。");
+        setActionHint(t("duelView.hints.noTableHere"));
         return;
       }
       onMutateState((draft) => {
@@ -572,7 +559,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
     if (interactionMode === "strike") {
       const prop = duel.props.find((p) => p.x === cell.x && p.y === cell.y);
       if (!prop) {
-        setActionHint("此处无可击破的厅堂物件（梁柱 / 火盆 / 桌案）。");
+        setActionHint(t("duelView.hints.noPropHere"));
         return;
       }
       onMutateState((draft) => {
@@ -627,13 +614,13 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 : "#74d49e",
             shakePx: res.triggeredInstantKo ? 12 : res.collapsedPillar ? 10 : dmg >= 22 ? 8 : dmg > 0 ? 5 : 2,
             floatingText: res.triggeredInstantKo
-              ? "绝杀坠落！"
+              ? t("duelView.floating.instantKo")
               : dmg > 0
               ? `-${dmg}`
               : selectedCardDef.effect?.includes("guard")
-              ? "护体真气"
+              ? t("duelView.floating.qiGuard")
               : selectedCardDef.effect?.includes("heal")
-              ? "调息回血"
+              ? t("duelView.floating.heal")
               : selectedCardDef.name,
             floatingColor: res.triggeredInstantKo
               ? "#ffdf78"
@@ -643,11 +630,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
             floatingScale: res.triggeredInstantKo ? 1.35 : dmg >= 24 ? 1.22 : 1.05,
           });
           if (res.triggeredInstantKo) {
-            showClashBanner(`【${selectedCardDef.name}】击落绝壁 · 一击制胜！`, "crimson");
+            showClashBanner(t("duelView.banner.cliffKo", { card: selectedCardDef.name }), "crimson");
           } else if (res.collapsedPillar) {
-            showClashBanner(`梁柱轰塌 · 瓦砾震慑周遭！`, "crimson");
+            showClashBanner(t("duelView.banner.pillarCollapse"), "crimson");
           } else if (dmg >= 26) {
-            showClashBanner(`【${selectedCardDef.name}】破敌 ${dmg} 气血！`, "gold");
+            showClashBanner(
+              t("duelView.banner.heavyHit", { card: selectedCardDef.name, damage: dmg }),
+              "gold"
+            );
           }
           setInteractionMode("move");
           setSelectedCardIdx(null);
@@ -669,10 +659,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
         playCue("wood_clack");
         spawnInkSplash(splashesRef.current, activeUnit.x, activeUnit.y, "heal");
         const healText = def?.effect?.includes("heal")
-          ? "调息回血"
+          ? t("duelView.floating.heal")
           : def?.effect?.includes("guard")
-          ? "护体真气"
-          : def?.name ?? "运功";
+          ? t("duelView.floating.qiGuard")
+          : def?.name ?? t("duelView.floating.channel");
         spawnFloatingText(juiceRef.current, activeUnit.x, activeUnit.y, healText, "#82e8ae", 1.08);
         setSelectedCardIdx(null);
         setInteractionMode("move");
@@ -768,7 +758,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
       if (!def) return;
       if (activeUnit.ap < def.apCost || activeUnit.qi < def.qiCost || activeUnit.stunnedTurns > 0) {
         playCue("alert");
-        setActionHint(`行动点或真气不足，无法施展【${def.name}】。`);
+        setActionHint(t("duelView.hints.insufficientResources", { card: def.name }));
         return;
       }
       if (def.range === 0) {
@@ -802,7 +792,11 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 toY: inRangeEnemy.y,
                 beamColor: stanceAccent,
                 shakePx: res.triggeredInstantKo ? 12 : dmg >= 22 ? 8 : 5,
-                floatingText: res.triggeredInstantKo ? "绝杀坠落！" : dmg > 0 ? `-${dmg}` : def.name,
+                floatingText: res.triggeredInstantKo
+                  ? t("duelView.floating.instantKo")
+                  : dmg > 0
+                  ? `-${dmg}`
+                  : def.name,
                 floatingColor: res.triggeredInstantKo ? "#ffdf78" : "#ff8470",
                 floatingScale: res.triggeredInstantKo ? 1.35 : 1.15,
               });
@@ -820,7 +814,13 @@ export const DuelView: React.FC<DuelViewProps> = ({
       playCue("wood_clack");
       setInteractionMode("card");
       setSelectedCardIdx(idx);
-      setActionHint(`已择【${def.name}】（射程 ${def.range} 格），点棋盘目标或再按 [${idx + 1}] 直击最近敌手。`);
+      setActionHint(
+        t("duelView.hints.cardSelectedHotkey", {
+          card: def.name,
+          range: def.range,
+          hotkey: idx + 1,
+        })
+      );
     },
   };
 
@@ -854,12 +854,12 @@ export const DuelView: React.FC<DuelViewProps> = ({
               className="ir-badge"
               style={{ borderColor: "#e67363", color: "#ffb2a6", fontWeight: 700 }}
             >
-              7×5 {modeInfo.badge}
+              {t("duelView.header.gridBadge", { badge: modeInfo.badge })}
             </span>
             <h2 className="ir-modal-title">{modeInfo.title}</h2>
             {duel && (
               <span className="ir-badge" data-testid="duel-turn-badge">
-                第 {duel.turn} 回合
+                {t("duelView.header.turnBadge", { turn: duel.turn })}
               </span>
             )}
             {duel?.mode === "night_raid" && (
@@ -868,7 +868,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 data-testid="night-raid-alert-gauge"
               >
                 <span style={{ fontWeight: 700, color: alertPct >= 75 ? "#ff9282" : "#f2cf84" }}>
-                  警戒 {duel.alertLevel}/{duel.alertThreshold}
+                  {t("duelView.header.alertGauge", {
+                    level: duel.alertLevel,
+                    threshold: duel.alertThreshold,
+                  })}
                 </span>
                 <div
                   style={{
@@ -888,7 +891,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 </div>
                 {duel.reinforcementsSpawned > 0 && (
                   <span className="ir-badge" style={{ color: "#B8312A" }}>
-                    援军×{duel.reinforcementsSpawned}
+                    {t("duelView.header.reinforcements", { count: duel.reinforcementsSpawned })}
                   </span>
                 )}
               </div>
@@ -913,10 +916,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
           >
             <h3 style={{ margin: 0, fontSize: 22, color: outcomeSummary.outcome === "win" ? "#4B6D5B" : "#8F221D" }}>
               {outcomeSummary.outcome === "win"
-                ? "此战告捷 · 鸣金收兵"
+                ? t("duelView.summary.titleWin")
                 : outcomeSummary.outcome === "draw"
-                ? "棋逢对手 · 罢兵言和"
-                : "力竭败退 · 江湖奇遇"}
+                ? t("duelView.summary.titleDraw")
+                : t("duelView.summary.titleLose")}
             </h3>
             <div
               className="ir-aged-card"
@@ -926,14 +929,23 @@ export const DuelView: React.FC<DuelViewProps> = ({
             </div>
             {outcomeSummary.learnedCardId && (
               <div className="ir-badge" style={{ fontSize: 13, color: "#2E5B88", padding: "4px 10px" }}>
-                领悟新招式：{state.martialCards[outcomeSummary.learnedCardId]?.name ?? outcomeSummary.learnedCardId}
+                {t("duelView.summary.learnedCard", {
+                  card:
+                    state.martialCards[outcomeSummary.learnedCardId]?.name ??
+                    outcomeSummary.learnedCardId,
+                })}
               </div>
             )}
             {outcomeSummary.lootedItems.length > 0 && (
               <div className="ir-badge" style={{ fontSize: 13, color: "#8F221D", padding: "4px 10px" }}>
-                缴获宝物：
-                {outcomeSummary.lootedItems.map((id) => state.items[id]?.name ?? id).join("、")}
-                {outcomeSummary.silverLooted > 0 ? ` · 银 ${outcomeSummary.silverLooted} 两` : ""}
+                {t("duelView.summary.lootedItems", {
+                  items: outcomeSummary.lootedItems
+                    .map((id) => state.items[id]?.name ?? id)
+                    .join(t("shared.listSeparator")),
+                })}
+                {outcomeSummary.silverLooted > 0
+                  ? t("duelView.summary.silverSuffix", { silver: outcomeSummary.silverLooted })
+                  : ""}
               </div>
             )}
             {outcomeSummary.defeatAdventure && (
@@ -942,17 +954,21 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 style={{ padding: "10px 14px", maxWidth: 620, fontSize: 13, borderColor: "#B8312A" }}
                 data-testid="defeat-adventure-box"
               >
-                <strong>败战遭际：</strong>
+                <strong>{t("duelView.summary.defeatAdventureLabel")}</strong>
                 {outcomeSummary.defeatAdventure.message}
                 {outcomeSummary.defeatAdventure.cardUnlocked && (
                   <span style={{ marginLeft: 8, color: "#2E5B88" }}>
-                    【新悟：{state.martialCards[outcomeSummary.defeatAdventure.cardUnlocked]?.name ?? outcomeSummary.defeatAdventure.cardUnlocked}】
+                    {t("duelView.summary.defeatUnlockedCard", {
+                      card:
+                        state.martialCards[outcomeSummary.defeatAdventure.cardUnlocked]?.name ??
+                        outcomeSummary.defeatAdventure.cardUnlocked,
+                    })}
                   </span>
                 )}
               </div>
             )}
             <SealStampButton
-              label="收剑归来"
+              label={t("duelView.summary.dismissBtn")}
               onClick={onDismissSummary}
               testId="duel-dismiss-summary-btn"
             />
@@ -987,14 +1003,20 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   {playerUnit && (
                     <>
                       <div>
-                        气血：<strong>{playerUnit.hp}</strong>/{playerUnit.maxHp}
-                        {playerUnit.guard > 0 ? ` · 护盾 ${playerUnit.guard}` : ""}
+                        {t("duelView.sidebar.hpLabel")}
+                        <strong>{playerUnit.hp}</strong>/{playerUnit.maxHp}
+                        {playerUnit.guard > 0
+                          ? t("duelView.sidebar.guardSuffix", { guard: playerUnit.guard })
+                          : ""}
                       </div>
                       <div>
-                        真气：<strong>{playerUnit.qi}</strong>/{playerUnit.maxQi}（+{playerUnit.qiRegen}/回合）
+                        {t("duelView.sidebar.qiLabel")}
+                        <strong>{playerUnit.qi}</strong>/{playerUnit.maxQi}
+                        {t("duelView.sidebar.qiRegenSuffix", { regen: playerUnit.qiRegen })}
                       </div>
                       <div>
-                        行动点：<strong style={{ color: "#B8312A" }}>{playerUnit.ap}</strong>/{playerUnit.maxAp} AP
+                        {t("duelView.sidebar.apLabel")}
+                        <strong style={{ color: "#B8312A" }}>{playerUnit.ap}</strong>/{playerUnit.maxAp} AP
                       </div>
                     </>
                   )}
@@ -1005,12 +1027,15 @@ export const DuelView: React.FC<DuelViewProps> = ({
               {activeUnit && (
                 <div style={{ borderTop: "1px solid rgba(43,37,31,0.2)", paddingTop: 8 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
-                    运转心法 · {activeUnit.name}
+                    {t("duelView.sidebar.innerArtsTitle", { name: activeUnit.name })}
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                     {activeUnit.innerArts.length > 0 ? (
                       activeUnit.innerArts.map((iaId) => {
                         const def = state.innerArts[iaId];
+                        const passiveText = def?.passive
+                          ? t(`shared.passive.${def.passive}`, { defaultValue: def.passive })
+                          : "";
                         return (
                           <span
                             key={iaId}
@@ -1019,12 +1044,16 @@ export const DuelView: React.FC<DuelViewProps> = ({
                             style={{ borderColor: "#2E5B88", color: "#2E5B88" }}
                           >
                             {def?.name ?? iaId}
-                            {def?.passive ? `（${PASSIVE_LABEL_CN[def.passive] ?? def.passive}）` : ""}
+                            {passiveText
+                              ? t("duelView.sidebar.passiveWrap", { passive: passiveText })
+                              : ""}
                           </span>
                         );
                       })
                     ) : (
-                      <span style={{ fontSize: 12, color: "#5B5146" }}>寻常吐纳心法（每回合回气 +1）</span>
+                      <span style={{ fontSize: 12, color: "#5B5146" }}>
+                        {t("duelView.sidebar.defaultInnerArt")}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -1033,7 +1062,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
               {/* Allied Units Selector (for NvM / VIP escort) */}
               {playerAllies.length > 1 && (
                 <div style={{ borderTop: "1px solid rgba(43,37,31,0.2)", paddingTop: 8 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>己方出战人物</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                    {t("duelView.sidebar.alliesTitle")}
+                  </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     {playerAllies.map((u) => (
                       <button
@@ -1049,10 +1080,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       >
                         <span>
                           {u.name}
-                          {u.isVip ? "【要客】" : ""}
+                          {u.isVip ? t("duelView.sidebar.vipTag") : ""}
                         </span>
                         <span>
-                          血{u.hp} · {u.ap}AP
+                          {t("duelView.sidebar.allyBrief", { hp: u.hp, ap: u.ap })}
                         </span>
                       </button>
                     ))}
@@ -1065,21 +1096,32 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   className="ir-woodblock-panel"
                   style={{ padding: 8, fontSize: 12, borderColor: "#C49A3E" }}
                 >
-                  <strong>护卫要客：</strong>
-                  {vipUnit.name}（血 {vipUnit.hp}/{vipUnit.maxHp} · 位置 ({vipUnit.x},{vipUnit.y})）
+                  <strong>{t("duelView.sidebar.vipCardLabel")}</strong>
+                  {t("duelView.sidebar.vipCardDetail", {
+                    name: vipUnit.name,
+                    hp: vipUnit.hp,
+                    maxHp: vipUnit.maxHp,
+                    x: vipUnit.x,
+                    y: vipUnit.y,
+                  })}
                 </div>
               )}
 
               {/* Enemy Roster */}
               <div style={{ borderTop: "1px solid rgba(43,37,31,0.2)", paddingTop: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>敌方阵营</div>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+                  {t("duelView.sidebar.enemiesTitle")}
+                </div>
                 {primaryEnemyChar && (
                   <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
                     <PortraitCanvas character={primaryEnemyChar} width={48} height={58} />
                     <div style={{ fontSize: 12 }}>
                       <div style={{ fontWeight: 700 }}>{primaryEnemyChar.name}</div>
                       <div style={{ color: "#5B5146" }}>
-                        武力 {primaryEnemyChar.stats.martial} · 武艺 {primaryEnemyChar.arts.combat}阶
+                        {t("duelView.sidebar.enemyStats", {
+                          martial: primaryEnemyChar.stats.martial,
+                          combat: primaryEnemyChar.arts.combat,
+                        })}
                       </div>
                     </div>
                   </div>
@@ -1099,16 +1141,22 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
                         <span>
                           {e.name}
-                          {e.isTarget ? "【目标】" : ""}
+                          {e.isTarget ? t("duelView.sidebar.targetTag") : ""}
                         </span>
-                        <span>{e.alive ? `血 ${e.hp}/${e.maxHp}` : e.koReason === "cliff_fall" ? "坠崖" : "败倒"}</span>
+                        <span>
+                          {e.alive
+                            ? t("duelView.sidebar.enemyHp", { hp: e.hp, maxHp: e.maxHp })
+                            : e.koReason === "cliff_fall"
+                            ? t("duelView.sidebar.koCliff")
+                            : t("duelView.sidebar.koDefeated")}
+                        </span>
                       </div>
                       {e.alive && (
                         <div style={{ color: "#5B5146", fontSize: 11 }}>
-                          真气 {e.qi}/{e.maxQi}
-                          {e.guard > 0 ? ` · 盾 ${e.guard}` : ""}
-                          {e.stunnedTurns > 0 ? " · 晕眩" : ""}
-                          {e.bleedTurns > 0 ? " · 流血" : ""}
+                          {t("duelView.sidebar.enemyQi", { qi: e.qi, maxQi: e.maxQi })}
+                          {e.guard > 0 ? t("duelView.sidebar.enemyGuard", { guard: e.guard }) : ""}
+                          {e.stunnedTurns > 0 ? t("duelView.sidebar.enemyStunned") : ""}
+                          {e.bleedTurns > 0 ? t("duelView.sidebar.enemyBleed") : ""}
                         </div>
                       )}
                     </div>
@@ -1142,14 +1190,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <strong style={{ fontSize: 13, color: "#8F221D" }}>
-                      【三势同亮 · 择定架势】第 {duel.turn} 回合先亮招式再行动：
+                      {t("duelView.stancePanel.prompt", { turn: duel.turn })}
                     </strong>
                     <span style={{ fontSize: 11, color: "#5B5146" }}>
-                      破军 &gt; 灵蛇 &gt; 玄武 &gt; 破军
+                      {t("duelView.stancePanel.triangle")}
                     </span>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-                    {STANCE_OPTIONS.map((opt) => (
+                    {STANCE_CONFIGS.map((opt) => (
                       <button
                         key={opt.stance}
                         type="button"
@@ -1167,11 +1215,18 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
                           <strong style={{ color: opt.color, fontSize: 14 }}>
-                            [{opt.stance === "pojun" ? "Q" : opt.stance === "lingshe" ? "W" : "E"}] {opt.name}势
+                            {t("duelView.stancePanel.buttonTitle", {
+                              hotkey: opt.hotkey,
+                              name: t(`shared.stance.${opt.stance}`),
+                            })}
                           </strong>
-                          <span style={{ fontSize: 10, color: "#5B5146" }}>{opt.counters}</span>
+                          <span style={{ fontSize: 10, color: "#5B5146" }}>
+                            {t(`duelView.stances.${opt.stance}.counters`)}
+                          </span>
                         </div>
-                        <span style={{ fontSize: 11, color: "#4E463D", marginTop: 2 }}>{opt.desc}</span>
+                        <span style={{ fontSize: 11, color: "#4E463D", marginTop: 2 }}>
+                          {t(`duelView.stances.${opt.stance}.desc`)}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -1190,8 +1245,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     data-testid="duel-stance-resolution"
                   >
                     <span>
-                      己方【{STANCE_LABEL_CN[duel.lastStanceResolution.playerStance]}】 vs 敌方【
-                      {STANCE_LABEL_CN[duel.lastStanceResolution.aiStance]}】 —{" "}
+                      {t("duelView.stancePanel.resolvedPrefix", {
+                        playerStance: t(`shared.stance.${duel.lastStanceResolution.playerStance}`),
+                        aiStance: t(`shared.stance.${duel.lastStanceResolution.aiStance}`),
+                      })}
                       <strong
                         style={{
                           color:
@@ -1203,10 +1260,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
                         }}
                       >
                         {duel.lastStanceResolution.winner === "player"
-                          ? "己方克制得势（伤害×1.35）"
+                          ? t("duelView.stancePanel.resolvedWin")
                           : duel.lastStanceResolution.winner === "enemy"
-                          ? "敌方反制占优"
-                          : "势均力敌"}
+                          ? t("duelView.stancePanel.resolvedLose")
+                          : t("duelView.stancePanel.resolvedTie")}
                       </strong>
                     </span>
                     <span style={{ color: "#5B5146" }}>{actionHint ?? ""}</span>
@@ -1245,28 +1302,34 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 {duelForecast && (
                   <div className="ir-tactical-forecast" data-testid="duel-damage-forecast">
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <strong style={{ color: "#f2cf84" }}>【{duelForecast.cardName}】</strong>
+                      <strong style={{ color: "#f2cf84" }}>
+                        {t("duelView.forecast.cardTitle", { card: duelForecast.cardName })}
+                      </strong>
                       <span>→ {duelForecast.targetName}</span>
                     </div>
                     <div style={{ marginTop: 2 }}>
-                      预计伤害：
+                      {t("duelView.forecast.estDamageLabel")}
                       <strong style={{ color: "#ff8c78", fontSize: 13.5 }}>
                         {duelForecast.estDmg}
                       </strong>
                       {duelForecast.hpAfterGuard !== duelForecast.estDmg && (
-                        <span>（破盾实伤 {duelForecast.hpAfterGuard}）</span>
+                        <span>
+                          {t("duelView.forecast.afterGuard", { actual: duelForecast.hpAfterGuard })}
+                        </span>
                       )}
                       {duelForecast.cliffInstantKo ? (
                         <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>
-                          ★ 绝壁坠落必杀！
+                          {t("duelView.forecast.cliffInstantKo")}
                         </span>
                       ) : duelForecast.isLethal ? (
                         <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>
-                          ★ 可一击制胜！
+                          {t("duelView.forecast.lethal")}
                         </span>
                       ) : (
                         <span style={{ marginLeft: 6, color: "rgba(235,222,198,0.8)" }}>
-                          余血 {Math.max(0, duelForecast.targetHp - duelForecast.hpAfterGuard)}
+                          {t("duelView.forecast.hpRemaining", {
+                            hp: Math.max(0, duelForecast.targetHp - duelForecast.hpAfterGuard),
+                          })}
                         </span>
                       )}
                     </div>
@@ -1295,24 +1358,24 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     data-testid="duel-fate-overlay"
                   >
                     <div style={{ fontWeight: 700, fontSize: 16, color: "#8F221D" }}>
-                      胜负已分 · 战后处置抉择
+                      {t("duelView.fateOverlay.title")}
                     </div>
                     <div style={{ fontSize: 13, color: "#4E463D" }}>
-                      敌手既败，如何处置全在一念之间（将写入江湖恩怨图谱）：
+                      {t("duelView.fateOverlay.subtitle")}
                     </div>
                     <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                       <SealStampButton
-                        label="点到为止（积恩义 · 几率悟招）"
+                        label={t("duelView.fateOverlay.spare")}
                         onClick={() => handleFateChoice("spare")}
                         testId="duel-fate-spare"
                       />
                       <SealStampButton
-                        label="废功断刃（立威慑 · 结下深仇）"
+                        label={t("duelView.fateOverlay.cripple")}
                         onClick={() => handleFateChoice("cripple")}
                         testId="duel-fate-cripple"
                       />
                       <SealStampButton
-                        label="斩首夺宝（夺奇珍 · 亲故寻仇）"
+                        label={t("duelView.fateOverlay.execute")}
                         onClick={() => handleFateChoice("execute")}
                         testId="duel-fate-execute"
                       />
@@ -1339,16 +1402,18 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   >
                     <div>
                       <strong style={{ fontSize: 15, color: "#8F221D" }}>
-                        {duel.outcome === "draw" ? "两败俱伤 · 暂且罢战" : "力战不敌 · 命途波折"}
+                        {duel.outcome === "draw"
+                          ? t("duelView.lossOverlay.drawTitle")
+                          : t("duelView.lossOverlay.loseTitle")}
                       </strong>
                       <div style={{ fontSize: 13, color: "#4E463D", marginTop: 3 }}>
                         {duel.outcome === "draw"
-                          ? "双方各自收兵调息。"
-                          : "胜败乃兵家常事，且看此番败阵后的江湖遭际。"}
+                          ? t("duelView.lossOverlay.drawDesc")
+                          : t("duelView.lossOverlay.loseDesc")}
                       </div>
                     </div>
                     <SealStampButton
-                      label="了结战局"
+                      label={t("duelView.lossOverlay.concludeBtn")}
                       onClick={handleConcludeLossOrDraw}
                       testId="duel-conclude-loss-btn"
                     />
@@ -1381,7 +1446,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     }}
                     data-testid="duel-mode-move"
                   >
-                    移步 (1AP)
+                    {t("duelView.toolbar.move")}
                   </button>
                   <button
                     type="button"
@@ -1394,7 +1459,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     }}
                     data-testid="duel-mode-flip"
                   >
-                    掀桌作掩体 (1AP)
+                    {t("duelView.toolbar.flip")}
                   </button>
                   <button
                     type="button"
@@ -1407,16 +1472,16 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     }}
                     data-testid="duel-mode-strike"
                   >
-                    震塌柱/翻火盆 (1AP)
+                    {t("duelView.toolbar.strike")}
                   </button>
                 </div>
 
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <span style={{ fontSize: 11, color: "#4E463D" }} data-testid="duel-cell-inspect">
-                    {inspectedInfo ? inspectedInfo.summary : "悬停棋盘格位可察看地形与机关"}
+                    {inspectedInfo ? inspectedInfo.summary : t("duelView.hints.hoverInspectDefault")}
                   </span>
                   <SealStampButton
-                    label="收势结束回合"
+                    label={t("duelView.toolbar.endTurn")}
                     disabled={needsStanceCommit || duel.outcome !== "ongoing"}
                     onClick={handleEndTurn}
                     testId="duel-end-turn-btn"
@@ -1438,11 +1503,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
               >
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#4E463D" }}>
                   <span>
-                    手牌招式 ({activeUnit?.hand.length ?? 0} 张) — 择牌后点选棋盘目标格出招
+                    {t("duelView.hand.title", { count: activeUnit?.hand.length ?? 0 })}
                   </span>
                   <span>
-                    牌堆余 {activeUnit?.drawPile.length ?? 0} · 弃牌堆 {activeUnit?.discardPile.length ?? 0} · 洗牌{" "}
-                    {duel.deckReshuffles}次
+                    {t("duelView.hand.pileInfo", {
+                      draw: activeUnit?.drawPile.length ?? 0,
+                      discard: activeUnit?.discardPile.length ?? 0,
+                      reshuffles: duel.deckReshuffles,
+                    })}
                   </span>
                 </div>
                 <div
@@ -1507,13 +1575,20 @@ export const DuelView: React.FC<DuelViewProps> = ({
                                   backgroundColor: "rgba(0,0,0,0.05)",
                                 }}
                               >
-                                {STANCE_LABEL_CN[def.stance]}
+                                {t(`shared.stance.${def.stance}`)}
                               </span>
                             )}
                           </div>
                           <div style={{ fontSize: 10.5, color: "#4E463D", marginTop: 2, fontWeight: 600 }}>
-                            {def.apCost}AP · {def.qiCost}气 · 程{def.range} · 伤{def.damage}
-                            {def.knockback ? ` · 退${def.knockback}` : ""}
+                            {t("duelView.hand.cardStats", {
+                              ap: def.apCost,
+                              qi: def.qiCost,
+                              range: def.range,
+                              damage: def.damage,
+                            })}
+                            {def.knockback
+                              ? t("duelView.hand.knockbackSuffix", { kb: def.knockback })
+                              : ""}
                           </div>
                           <div style={{ fontSize: 10, color: "#5B5146", marginTop: 2, lineHeight: 1.3 }}>
                             {def.description}
@@ -1569,17 +1644,26 @@ export const DuelView: React.FC<DuelViewProps> = ({
                               playCue("wood_clack");
                               setInteractionMode("card");
                               setSelectedCardIdx(idx);
-                              setActionHint(`已择【${def.name}】（射程 ${def.range} 格），点击棋盘红框目标或再点一次直接出招。`);
+                              setActionHint(
+                                t("duelView.hints.cardSelectedClick", {
+                                  card: def.name,
+                                  range: def.range,
+                                })
+                              );
                             }}
                             data-testid={`duel-card-${idx}`}
                           >
-                            {def.range === 0 ? "运功施展" : isSelected ? "再点直击" : "出招"}
+                            {def.range === 0
+                              ? t("duelView.hand.selfCast")
+                              : isSelected
+                              ? t("duelView.hand.quickCast")
+                              : t("duelView.hand.cast")}
                           </button>
                           <button
                             type="button"
                             className="ir-ink-btn"
                             style={{ padding: "2px 5px", fontSize: 10 }}
-                            title="弃置此牌"
+                            title={t("duelView.hand.discardTitle")}
                             disabled={duel.outcome !== "ongoing"}
                             onClick={() => {
                               onMutateState((draft) => {
@@ -1590,7 +1674,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                               });
                             }}
                           >
-                            弃
+                            {t("duelView.hand.discardShort")}
                           </button>
                         </div>
                       </div>
@@ -1613,7 +1697,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
               data-testid="duel-combat-log"
             >
               <strong style={{ fontSize: 14, borderBottom: "1px solid rgba(43,37,31,0.25)", paddingBottom: 4 }}>
-                交锋战报
+                {t("duelView.log.title")}
               </strong>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, lineHeight: 1.55 }}>
                 {duel.logs

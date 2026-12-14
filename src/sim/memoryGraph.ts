@@ -3,6 +3,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
+import { t } from "../i18n/core";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import type {
@@ -294,8 +295,8 @@ export function evaluateBattleRecognition(
 
   const message =
     action === "defect"
-      ? `${officer.name}阵前认出昔日恩公${opponent.name}，当即倒戈卸甲，愿效前驱！`
-      : `${officer.name}见对面主将乃昔日恩人${opponent.name}，遂鸣金退兵三舍，不忍加兵！`;
+      ? t("sim:memory.battleRecDefect", { officer: officer.name, opponent: opponent.name })
+      : t("sim:memory.battleRecStandDown", { officer: officer.name, opponent: opponent.name });
 
   return {
     recognized: true,
@@ -327,7 +328,11 @@ export function applyBattleRecognition(
       year: state.year,
       month: state.month,
       day: state.day,
-      text: `${officer.name}感念${opponent.name}旧恩，临阵倒戈归顺${newOrg.name}。`,
+      text: t("sim:memory.battleRecDefectChronicle", {
+        officer: officer.name,
+        opponent: opponent.name,
+        org: newOrg.name,
+      }),
     });
     return true;
   }
@@ -336,7 +341,10 @@ export function applyBattleRecognition(
     year: state.year,
     month: state.month,
     day: state.day,
-    text: `${officer.name}念及与${opponent.name}旧谊，阵前退兵三舍。`,
+    text: t("sim:memory.battleRecStandDownChronicle", {
+      officer: officer.name,
+      opponent: opponent.name,
+    }),
   });
   return true;
 }
@@ -364,6 +372,18 @@ function selectImpairmentTraitId(state: WorldState, char: Character): string {
   return anyImpairment?.id ?? "broken_arm";
 }
 
+function getLocalizedKeywords(key: string): string[] {
+  const combined = [t(key), t(key, { lng: "zh-CN" })].join(",");
+  return Array.from(
+    new Set(
+      combined
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+}
+
 function selectCrippledPivotCardId(
   state: WorldState,
   char: Character,
@@ -372,15 +392,16 @@ function selectCrippledPivotCardId(
   const cards = Object.values(state.martialCards).sort((a, b) =>
     a.id.localeCompare(b.id)
   );
-  const crippledMatching = cards.filter(
-    (c) =>
-      !char.martialCards.includes(c.id) &&
-      (c.name.includes("残") ||
-        c.name.includes("断") ||
-        c.description.includes("残") ||
-        c.description.includes("断臂") ||
-        c.effect === "dash_bleed")
-  );
+  const keywords = getLocalizedKeywords("sim:memory.crippledCardKeywords");
+  const crippledMatching = cards.filter((c) => {
+    if (char.martialCards.includes(c.id)) return false;
+    const nameLower = c.name.toLowerCase();
+    const descLower = c.description.toLowerCase();
+    return (
+      keywords.some((kw) => nameLower.includes(kw) || descLower.includes(kw)) ||
+      c.effect === "dash_bleed"
+    );
+  });
   if (crippledMatching.length > 0) {
     return crippledMatching[0]!.id;
   }
@@ -400,13 +421,15 @@ function selectCrippledPivotInnerArtId(
   const arts = Object.values(state.innerArts).sort((a, b) =>
     a.id.localeCompare(b.id)
   );
-  const pivot = arts.find(
-    (a) =>
-      !char.innerArts.includes(a.id) &&
-      (a.passive === "crippled_surge" ||
-        a.name.includes("残") ||
-        a.name.includes("断"))
-  );
+  const keywords = getLocalizedKeywords("sim:memory.crippledInnerArtKeywords");
+  const pivot = arts.find((a) => {
+    if (char.innerArts.includes(a.id)) return false;
+    const nameLower = a.name.toLowerCase();
+    return (
+      a.passive === "crippled_surge" ||
+      keywords.some((kw) => nameLower.includes(kw))
+    );
+  });
   return pivot?.id;
 }
 
@@ -485,7 +508,7 @@ export function resolveDefeatAdventure(
       charId,
       healthAfter: 0,
       inheritanceTriggered: false,
-      message: "人物不存在。",
+      message: t("sim:memory.charNotFound"),
     };
   }
 
@@ -555,7 +578,7 @@ export function resolveDefeatAdventure(
       prepareLegacyInheritance(state, char.id, activeRng);
       inheritanceTriggered = true;
     }
-    message = `${char.name}力战陨落，英魂归天，门人旧故议立薪火传承。`;
+    message = t("sim:memory.defeatDeath", { name: char.name });
   } else if (outcome === "scarred") {
     traitAdded = selectScarTraitId(state, char);
     if (!char.traits.includes(traitAdded)) {
@@ -567,17 +590,22 @@ export function resolveDefeatAdventure(
     char.fame = clamp(char.fame + 10, 0, 10_000);
     char.health = clamp(Math.max(char.health, 42), 25, char.maxHealth);
     const traitName = state.traits[traitAdded]?.name ?? traitAdded;
-    message = `${char.name}虽败犹荣，面部留疤得词条「${traitName}」，威慑更胜往昔！`;
+    message = t("sim:memory.defeatScarred", { name: char.name, trait: traitName });
   } else if (outcome === "broken_arm_pivot") {
     traitAdded = selectImpairmentTraitId(state, char);
     if (!char.traits.includes(traitAdded)) {
       char.traits.push(traitAdded);
     }
-    const blessing = Object.values(state.traits).find(
-      (t) =>
-        t.category === "blessing" &&
-        (t.name.includes("残") || t.description.includes("断臂"))
-    );
+    const blessingKeywords = getLocalizedKeywords("sim:memory.crippledBlessingKeywords");
+    const blessing = Object.values(state.traits).find((tr) => {
+      if (tr.category !== "blessing") return false;
+      const nameLower = tr.name.toLowerCase();
+      const descLower = tr.description.toLowerCase();
+      return (
+        tr.id === "broken_arm_master" ||
+        blessingKeywords.some((kw) => nameLower.includes(kw) || descLower.includes(kw))
+      );
+    });
     if (blessing && !char.traits.includes(blessing.id)) {
       char.traits.push(blessing.id);
     }
@@ -603,8 +631,8 @@ export function resolveDefeatAdventure(
     }
     const cardName = cardUnlocked
       ? state.martialCards[cardUnlocked]?.name ?? cardUnlocked
-      : "独臂奇招";
-    message = `${char.name}重创断臂却破而后立，悟得绝学「${cardName}」！`;
+      : t("sim:memory.defeatDefaultCrippledCard");
+    message = t("sim:memory.defeatBrokenArm", { name: char.name, card: cardName });
   } else if (outcome === "captured_jailbreak") {
     imprisoned = true;
     const captorLocId = victor?.locationId ?? char.locationId;
@@ -641,7 +669,7 @@ export function resolveDefeatAdventure(
       );
     }
     char.health = clamp(Math.max(char.health, 38), 20, char.maxHealth);
-    message = `${char.name}力竭被囚，狱中偶遇奇人指点并伺机越狱脱身，暗影轻功精进！`;
+    message = t("sim:memory.defeatCaptured", { name: char.name });
   } else {
     // exiled
     newLocationId = selectExileDestination(state, char, victor?.id, activeRng);
@@ -671,7 +699,7 @@ export function resolveDefeatAdventure(
       );
     }
     const destName = state.locations[newLocationId]?.name ?? newLocationId;
-    message = `${char.name}突围败走，流亡至${destName}韬光养晦，以图东山再起。`;
+    message = t("sim:memory.defeatExiled", { name: char.name, dest: destName });
   }
 
   state.chronicleLog.push({
@@ -683,6 +711,7 @@ export function resolveDefeatAdventure(
 
   const narrative = options.narrative ?? defaultNarrativeProvider;
   const loc = state.locations[char.locationId];
+  const fallbackRealm = t("sim:memory.defaultRealm");
   state.gazette.push({
     id: `gaz_defeat_${state.totalDays}_${state.gazette.length + 1}`,
     year: state.year,
@@ -692,12 +721,12 @@ export function resolveDefeatAdventure(
     locationId: loc?.id,
     category: "jianghu",
     templateKey: "jianghu.defeat_adventure",
-    params: { actor: char.name, location: loc?.name ?? "九州" },
+    params: { actor: char.name, location: loc?.name ?? fallbackRealm },
     text:
       state.narrativeTemplates["jianghu.defeat_adventure"] !== undefined
         ? narrative.renderRumor(
             "jianghu.defeat_adventure",
-            { actor: char.name, location: loc?.name ?? "九州" },
+            { actor: char.name, location: loc?.name ?? fallbackRealm },
             { state, speaker: char, location: loc }
           )
         : message,
@@ -834,15 +863,15 @@ export function getInheritanceCandidates(
     const protegeId = `char_protege_${state.totalDays}_${Object.keys(state.characters).length + 1}`;
     const protege: Character = {
       id: protegeId,
-      name: `${deceased.name.slice(0, 1)}念遗`,
-      title: "衣钵传人",
+      name: t("sim:memory.protegeName", { surname: deceased.name.slice(0, 1) }),
+      title: t("sim:memory.protegeTitle"),
       gender: "male",
       age: Math.max(18, Math.min(26, deceased.age - 15)),
       health: 100,
       maxHealth: 100,
       alive: true,
       isCore: true,
-      bio: `承接${deceased.name}衣钵之真传弟子，誓继先师遗志。`,
+      bio: t("sim:memory.protegeBio", { name: deceased.name }),
       stats: { ...deceased.stats },
       arts: { ...deceased.arts },
       traits: [],
@@ -934,7 +963,7 @@ export function applyLegacyInheritance(
       inheritedCards: [],
       inheritedInnerArts: [],
       inheritedGrudges: 0,
-      message: "薪火传承目标无效。",
+      message: t("sim:memory.inheritanceInvalid"),
     };
   }
 
@@ -1069,7 +1098,7 @@ export function applyLegacyInheritance(
   if (pSquad) {
     pSquad.ownerCharId = successor.id;
     pSquad.orgId = successor.orgId;
-    pSquad.name = `${successor.name}一行`;
+    pSquad.name = t("sim:memory.squadName", { name: successor.name });
     pSquad.kind =
       successor.track === "merchant"
         ? "caravan"
@@ -1094,7 +1123,10 @@ export function applyLegacyInheritance(
     state.autoPauseReason = null;
   }
 
-  const msg = `${deceased.name}陨落之后，${successor.name}接过遗物秘籍与血海旧仇，薪火相传再履九州！`;
+  const msg = t("sim:memory.inheritanceChronicle", {
+    deceased: deceased.name,
+    successor: successor.name,
+  });
   state.chronicleLog.push({
     year: state.year,
     month: state.month,
@@ -1102,6 +1134,7 @@ export function applyLegacyInheritance(
     text: msg,
   });
 
+  const fallbackRealm = t("sim:memory.defaultRealm");
   state.gazette.push({
     id: `gaz_legacy_${state.totalDays}_${state.gazette.length + 1}`,
     year: state.year,
@@ -1114,7 +1147,7 @@ export function applyLegacyInheritance(
     params: {
       predecessor: deceased.name,
       successor: successor.name,
-      location: succLoc?.name ?? "九州",
+      location: succLoc?.name ?? fallbackRealm,
     },
     text:
       state.narrativeTemplates["legacy.inheritance"] !== undefined
@@ -1123,11 +1156,16 @@ export function applyLegacyInheritance(
             {
               predecessor: deceased.name,
               successor: successor.name,
-              location: succLoc?.name ?? "九州",
+              location: succLoc?.name ?? fallbackRealm,
             },
             { state, speaker: successor, location: succLoc }
           )
-        : `【九州邸报 · ${state.year}年${state.month}月】闻${deceased.name}既逝，${successor.name}尽承其衣钵绝学，继掌旧业再入乱世风云。`,
+        : t("sim:memory.inheritanceGazetteFallback", {
+            year: state.year,
+            month: state.month,
+            deceased: deceased.name,
+            successor: successor.name,
+          }),
   });
 
   return {
@@ -1176,12 +1214,9 @@ const DEFAULT_ENDING_KEY_BY_TRACK: Record<TrackId, string> = {
   outlaw: "ending_outlaw_ascension",
 };
 
-const DEFAULT_ENDING_TITLE_BY_TRACK: Record<TrackId, string> = {
-  court: "天下一统 · 鼎革定邦",
-  sect: "武林至尊 · 止戈剑圣",
-  merchant: "富可敌国 · 商道控局",
-  outlaw: "义军夺鼎 · 影阁翻天",
-};
+function getDefaultEndingTitle(track: TrackId): string {
+  return t(`sim:memory.defaultEndingTitle.${track}`);
+}
 
 function isNarrativeProvider(val: unknown): val is NarrativeProvider {
   return Boolean(
@@ -1199,7 +1234,7 @@ export function generateBiographyScroll(
 ): DetailedBiographyScroll {
   const char = state.characters[charId] ?? state.characters[state.playerCharId];
   const resolvedCharId = char?.id ?? charId;
-  const championName = char?.name ?? "无名豪杰";
+  const championName = char?.name ?? t("sim:memory.unknownHero");
   const track: TrackId = endgameTrack ?? char?.track ?? "court";
 
   const opts: GenerateBiographyOptions = isNarrativeProvider(narrativeOrOptions)
@@ -1208,14 +1243,20 @@ export function generateBiographyScroll(
   const narrative = opts.narrative ?? defaultNarrativeProvider;
 
   const endingKey = opts.endingKey ?? DEFAULT_ENDING_KEY_BY_TRACK[track];
-  const endingTitle = opts.endingTitle ?? DEFAULT_ENDING_TITLE_BY_TRACK[track];
+  const endingTitle = opts.endingTitle ?? getDefaultEndingTitle(track);
 
   const org = char?.orgId ? state.organizations[char.orgId] : undefined;
   const rankDef = state.tracks[track]?.ranks.find((r) => r.rank === (char?.rank ?? 0));
+  const fallbackCombinedTitle =
+    org && rankDef?.title
+      ? t("sim:memory.orgTitleFormat", { org: org.name, title: rankDef.title })
+      : org
+      ? org.name
+      : rankDef?.title ?? "";
   const finalTitle =
     char?.title && char.title.trim().length > 0
       ? char.title
-      : `${org ? org.name : ""}${rankDef?.title ?? ""}` || endingTitle;
+      : fallbackCombinedTitle || endingTitle;
 
   const elapsedYears = Math.max(0, Math.floor(state.totalDays / 360));
   const startYear =
@@ -1262,41 +1303,60 @@ export function generateBiographyScroll(
     ? Object.values(state.locations).filter((l) => l.ownerOrgId === char.orgId).length
     : 0;
 
+  const listSep = t("sim:memory.listSeparator");
   const achievements: string[] = [];
-  achievements.push(`终局功业：${endingTitle}`);
-  achievements.push(`历战沙场 ${majorBattles} 阵，阵前交锋 ${duelsWon} 胜`);
+  achievements.push(t("sim:memory.achEnding", { title: endingTitle }));
+  achievements.push(
+    t("sim:memory.achBattlesDuels", { battles: majorBattles, duels: duelsWon })
+  );
   if (controlledLocCount > 0) {
-    achievements.push(`统辖九州重镇 ${controlledLocCount} 处`);
+    achievements.push(t("sim:memory.achControlledLocs", { count: controlledLocCount }));
   }
   if (char && char.treasures.length > 0) {
     const treasureNames = char.treasures
       .slice(0, 3)
       .map((tid) => state.items[tid]?.name ?? tid)
-      .join("、");
-    achievements.push(`平生佩藏重宝：${treasureNames}`);
+      .join(listSep);
+    achievements.push(t("sim:memory.achTreasures", { items: treasureNames }));
   }
   if (char && char.innerArts.length > 0) {
     const artNames = char.innerArts
       .slice(0, 3)
       .map((aid) => state.innerArts[aid]?.name ?? aid)
-      .join("、");
-    achievements.push(`修习绝世内功：${artNames}`);
+      .join(listSep);
+    achievements.push(t("sim:memory.achInnerArts", { arts: artNames }));
   }
   if (char && char.concurrentTitles.length > 0) {
     achievements.push(
-      `兼领跨脉荣衔：${char.concurrentTitles.map((t) => t.titleName).join("、")}`
+      t("sim:memory.achConcurrentTitles", {
+        titles: char.concurrentTitles.map((ct) => ct.titleName).join(listSep),
+      })
     );
   }
 
   const logHighlights = state.chronicleLog
     .slice(-6)
-    .map((entry) => `${entry.year}年${entry.month}月：${entry.text}`);
+    .map((entry) =>
+      t("sim:memory.logHighlight", {
+        year: entry.year,
+        month: entry.month,
+        text: entry.text,
+      })
+    );
   const bondHighlights = keyBonds
     .slice(0, 3)
     .map((b) =>
       b.relationKind === "gratitude"
-        ? `知遇恩义：与${b.name}结下${b.edgeType}之谊（重 ${b.weight}）`
-        : `宿怨纠葛：与${b.name}存有${b.edgeType}之隙（重 ${b.weight}）`
+        ? t("sim:memory.bondGratitude", {
+            name: b.name,
+            edgeType: b.edgeType,
+            weight: b.weight,
+          })
+        : t("sim:memory.bondGrudge", {
+            name: b.name,
+            edgeType: b.edgeType,
+            weight: b.weight,
+          })
     );
   const highlights = [...achievements, ...bondHighlights, ...logHighlights].slice(0, 12);
 
@@ -1307,20 +1367,31 @@ export function generateBiographyScroll(
     { state, speaker: char, org }
   );
 
-  const trackLabel: Record<TrackId, string> = {
-    court: "庙堂官军",
-    sect: "武林门派",
-    merchant: "天下商帮",
-    outlaw: "绿林暗影",
-  };
   const bondClause =
     keyBonds.length > 0
-      ? `平生知交宿敌凡 ${memSummary.gratitudesCount} 恩 ${memSummary.grudgesCount} 怨，尤以${keyBonds[0]!.name}牵绊最深。`
-      : `平生恩怨凡 ${memSummary.gratitudesCount} 恩 ${memSummary.grudgesCount} 怨，皆随风云散尽。`;
+      ? t("sim:memory.bondClauseWithKey", {
+          gratitudes: memSummary.gratitudesCount,
+          grudges: memSummary.grudgesCount,
+          name: keyBonds[0]!.name,
+        })
+      : t("sim:memory.bondClauseEmpty", {
+          gratitudes: memSummary.gratitudesCount,
+          grudges: memSummary.grudgesCount,
+        });
 
-  const summaryText =
-    `${championName}，号「${finalTitle}」，年${yearsLived}岁，自${startYear}年起于${trackLabel[track]}一脉砥砺前行，至${endYear}年终成「${endingTitle}」。` +
-    `纵横九州期间历大阵 ${majorBattles} 战、决胜武斗 ${duelsWon} 场，${bondClause}${footerLine}`;
+  const summaryText = t("sim:memory.biographySummary", {
+    name: championName,
+    finalTitle,
+    age: yearsLived,
+    startYear,
+    track: t(`sim:memory.trackLabel.${track}`),
+    endYear,
+    endingTitle,
+    battles: majorBattles,
+    duels: duelsWon,
+    bondClause,
+    footer: footerLine,
+  });
 
   const scroll: DetailedBiographyScroll = {
     championCharId: resolvedCharId,

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import {
   getCityHotspots,
   hitTestCityHotspot,
@@ -27,7 +28,7 @@ import {
   trainCombat,
   visitBlacksmith,
 } from "../../sim/timeEngine";
-import type { Character, DelegationPolicy, Location, Season, SimHooks, WorldState } from "../../sim/types";
+import type { Character, Location, Season, SimHooks, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -47,26 +48,16 @@ export interface CityScrollViewProps {
   onExitCity: () => void;
 }
 
-const POLICY_LABEL_CN: Record<DelegationPolicy, string> = {
-  develop_economy: "发展农商",
-  prepare_war: "整军备战",
-  recruit_talent: "招贤纳士",
-  maintain_order: "稳固治安",
-};
+const KNOWN_LEVERAGE_KEYS = new Set(["greed", "old_favor", "rival_fear", "manual_lust"]);
 
-const LEVERAGE_LABEL_CN: Record<string, string> = {
-  greed: "贪财逐利",
-  old_favor: "念旧重情",
-  rival_fear: "忌惮强敌",
-  manual_lust: "痴迷秘籍",
-};
-
-const DOMESTIC_QUICK_BUTTONS: Array<{ kind: DomesticActionKind; label: string; cost: number }> = [
-  { kind: "reclaim_land", label: "开垦屯田", cost: 200 },
-  { kind: "promote_commerce", label: "兴办商市", cost: 240 },
-  { kind: "fortify_wall", label: "修筑城垣", cost: 280 },
-  { kind: "patrol_order", label: "巡查治安", cost: 150 },
+const DOMESTIC_QUICK_SPECS: Array<{ kind: DomesticActionKind; cost: number }> = [
+  { kind: "reclaim_land", cost: 200 },
+  { kind: "promote_commerce", cost: 240 },
+  { kind: "fortify_wall", cost: 280 },
+  { kind: "patrol_order", cost: 150 },
 ];
+
+type DebateStakesKey = "discourse" | "recruit" | "alliance";
 
 export const CityScrollView: React.FC<CityScrollViewProps> = ({
   state,
@@ -83,6 +74,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   onOpenFullGazette,
   onExitCity,
 }) => {
+  const { t } = useTranslation("city");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(55, 1400, 320, 912));
   const [scrollX, setScrollX] = useState(0);
@@ -92,7 +84,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   const [isDusk, setIsDusk] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [giftSilverAmount, setGiftSilverAmount] = useState<number>(100);
-  const [debateStakes, setDebateStakes] = useState<string>("纵横论道");
+  const [debateStakes, setDebateStakes] = useState<DebateStakesKey>("discourse");
   const [tavernIntelNotes, setTavernIntelNotes] = useState<string[]>([]);
   const [scoutTargetId, setScoutTargetId] = useState<string>("");
   const [dojoOpponentId, setDojoOpponentId] = useState<string>("");
@@ -324,6 +316,31 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     }
   };
 
+  const getHotspotLabel = (id: CityHotspotId): string => {
+    switch (id) {
+      case "gov":
+        if (location.type === "sect") return t("cityScroll.hotspots.govSect");
+        if (location.type === "stronghold" || location.type === "port") {
+          return t("cityScroll.hotspots.govStronghold");
+        }
+        return t("cityScroll.hotspots.govCity");
+      case "tavern":
+        return t("cityScroll.hotspots.tavern");
+      case "market":
+        return t("cityScroll.hotspots.market");
+      case "dojo":
+        return location.type === "sect"
+          ? t("cityScroll.hotspots.dojoSect")
+          : t("cityScroll.hotspots.dojoCity");
+      case "blacksmith":
+        return t("cityScroll.hotspots.blacksmith");
+      case "home":
+        return location.type === "sect"
+          ? t("cityScroll.hotspots.homeSect")
+          : t("cityScroll.hotspots.homeCity");
+    }
+  };
+
   return (
     <div className="ir-city-view" data-testid="city-scroll-view">
       {/* Header Bar */}
@@ -333,35 +350,45 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           <span className="ir-badge">
             {state.regions[location.regionId]?.name ?? location.regionId}
           </span>
-          <span className="ir-badge">{ownerOrg ? ownerOrg.name : "无主之地"}</span>
+          <span className="ir-badge">
+            {ownerOrg ? ownerOrg.name : t("cityScroll.header.unclaimed")}
+          </span>
           <span style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.8)" }}>
-            繁荣 <strong style={{ color: "#f2cf84" }}>{location.prosperity}</strong> · 治安{" "}
-            <strong style={{ color: "#f2cf84" }}>{location.order}</strong> · 粮仓{" "}
-            <strong style={{ color: "#f2cf84" }}>{location.granary}</strong> · 守军{" "}
+            {t("cityScroll.header.prosperity")}{" "}
+            <strong style={{ color: "#f2cf84" }}>{location.prosperity}</strong> ·{" "}
+            {t("cityScroll.header.order")}{" "}
+            <strong style={{ color: "#f2cf84" }}>{location.order}</strong> ·{" "}
+            {t("cityScroll.header.granary")}{" "}
+            <strong style={{ color: "#f2cf84" }}>{location.granary}</strong> ·{" "}
+            {t("cityScroll.header.garrison")}{" "}
             <strong style={{ color: "#f2cf84" }}>{location.totalGarrison}</strong>
           </span>
         </div>
 
         <div className="ir-hud-group">
           <span style={{ fontSize: 13, fontWeight: 700 }}>
-            {player?.name} · 银 {player?.wealth ?? 0}两 · 体 {player?.health ?? 0}/
-            {player?.maxHealth ?? 100}
+            {t("cityScroll.header.playerStatus", {
+              name: player?.name ?? "",
+              wealth: player?.wealth ?? 0,
+              health: player?.health ?? 0,
+              maxHealth: player?.maxHealth ?? 100,
+            })}
           </span>
           <button
             type="button"
             className="ir-ink-btn"
             onClick={() => setScrollX((s) => clampScroll(s - 220))}
-            title="卷轴左移"
+            title={t("cityScroll.header.scrollLeftTitle")}
           >
-            ← 观景
+            {t("cityScroll.header.scrollLeft")}
           </button>
           <button
             type="button"
             className="ir-ink-btn"
             onClick={() => setScrollX((s) => clampScroll(s + 220))}
-            title="卷轴右移"
+            title={t("cityScroll.header.scrollRightTitle")}
           >
-            观景 →
+            {t("cityScroll.header.scrollRight")}
           </button>
           <button
             type="button"
@@ -372,10 +399,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             }}
             data-testid="city-dusk-toggle"
           >
-            {isDusk ? "夜色灯火" : "白昼晴光"}
+            {isDusk ? t("cityScroll.header.dusk") : t("cityScroll.header.daylight")}
           </button>
           <SealStampButton
-            label="出城 · 返回九州舆图"
+            label={t("cityScroll.header.exitCity")}
             onClick={onExitCity}
             testId="exit-city-btn"
           />
@@ -409,7 +436,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             }}
             data-testid={`hotspot-btn-${spot.id}`}
           >
-            <span>{spot.label}</span>
+            <span>{getHotspotLabel(spot.id)}</span>
           </button>
         ))}
         {feedbackMsg && (
@@ -432,7 +459,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
       <div className="ir-city-lower">
         <section className="ir-woodblock-panel ir-city-pane" data-testid="city-residents-pane">
           <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>
-            挂牌拜访 · 城中人物 ({residents.length}人)
+            {t("cityScroll.residents.heading", { count: residents.length })}
           </h3>
           <div className="ir-plaque-list">
             {residents.map((npc) => {
@@ -447,13 +474,13 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               const isSworn = Boolean(player?.swornSiblings?.includes(npc.id));
               const isSameOrg = Boolean(!isSelf && player?.orgId && npc.orgId === player.orgId);
               const bondTag = isSworn
-                ? { text: "结义", color: "#8F221D", bg: "#f9e3d8" }
+                ? { text: t("cityScroll.residents.bondSworn"), color: "#8F221D", bg: "#f9e3d8" }
                 : relScore <= -15
-                ? { text: "深仇", color: "#9e1c16", bg: "#f9dad7" }
+                ? { text: t("cityScroll.residents.bondFeud"), color: "#9e1c16", bg: "#f9dad7" }
                 : relScore >= 15
-                ? { text: "恩义", color: "#2d5f43", bg: "#dfeee5" }
+                ? { text: t("cityScroll.residents.bondGratitude"), color: "#2d5f43", bg: "#dfeee5" }
                 : isSameOrg
-                ? { text: "同门", color: "#2e5b88", bg: "#ddeaf6" }
+                ? { text: t("cityScroll.residents.bondSameOrg"), color: "#2e5b88", bg: "#ddeaf6" }
                 : null;
               return (
                 <button
@@ -471,7 +498,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     <div style={{ fontSize: 13.5, fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                         {npc.name}
-                        {isSelf ? " (己身)" : ""}
+                        {isSelf ? t("cityScroll.residents.selfSuffix") : ""}
                         {bondTag && (
                           <span
                             style={{
@@ -490,12 +517,16 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       </span>
                       {!isSelf && (
                         <span style={{ fontSize: 11, opacity: 0.85 }}>
-                          好感 {npc.affinityToPlayer}
+                          {t("cityScroll.residents.affinity", { value: npc.affinityToPlayer })}
                         </span>
                       )}
                     </div>
                     <span style={{ fontSize: 11.5, opacity: 0.82 }}>
-                      {rankText} · 武{npc.stats.martial} 智{npc.stats.intellect}
+                      {t("cityScroll.residents.statsShort", {
+                        rank: rankText,
+                        martial: npc.stats.martial,
+                        intellect: npc.stats.intellect,
+                      })}
                     </span>
                   </div>
                 </button>
@@ -522,10 +553,13 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               data-testid="city-active-mission-banner"
             >
               <div style={{ fontSize: 12.5 }}>
-                <strong style={{ color: "#8F221D" }}>【在身评定主命】</strong>
+                <strong style={{ color: "#8F221D" }}>{t("cityScroll.mission.bannerTag")}</strong>
                 <span>{activeMission.title}</span>
                 <span style={{ marginLeft: 8, color: "#4E463D" }}>
-                  （功勋 +{activeMission.rewardMerit} · 赏银 +{activeMission.rewardSilver}两）
+                  {t("cityScroll.mission.reward", {
+                    merit: activeMission.rewardMerit,
+                    silver: activeMission.rewardSilver,
+                  })}
                 </span>
               </div>
               <button
@@ -537,7 +571,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   onOpenCouncil();
                 }}
               >
-                前往评定复命
+                {t("cityScroll.mission.reportBtn")}
               </button>
             </div>
           )}
@@ -550,25 +584,35 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <strong style={{ fontSize: 17 }}>
                       {selectedNpc.name}
-                      {selectedNpc.courtesyName ? `（字${selectedNpc.courtesyName}）` : ""}
+                      {selectedNpc.courtesyName
+                        ? t("cityScroll.npc.courtesyName", { name: selectedNpc.courtesyName })
+                        : ""}
                     </strong>
                     <button
                       type="button"
                       className="ir-ink-btn"
                       onClick={() => setSelectedNpcId(null)}
                     >
-                      返回建筑
+                      {t("cityScroll.npc.backToBuilding")}
                     </button>
                   </div>
                   <div style={{ color: "#8F221D", fontWeight: 600 }}>
-                    {state.tracks[selectedNpc.track]?.name} ·{" "}
-                    {selectedNpc.orgId ? state.organizations[selectedNpc.orgId]?.name : "散人"} · 好感{" "}
-                    {selectedNpc.affinityToPlayer}
+                    {t("cityScroll.npc.meta", {
+                      track: state.tracks[selectedNpc.track]?.name ?? selectedNpc.track,
+                      org: selectedNpc.orgId
+                        ? state.organizations[selectedNpc.orgId]?.name ?? t("shared.unaffiliated")
+                        : t("shared.unaffiliated"),
+                      affinity: selectedNpc.affinityToPlayer,
+                    })}
                   </div>
                   <div style={{ marginTop: 4 }}>
-                    武力 {selectedNpc.stats.martial} / 统率 {selectedNpc.stats.command} / 智谋{" "}
-                    {selectedNpc.stats.intellect} / 政治 {selectedNpc.stats.politics} / 魅力{" "}
-                    {selectedNpc.stats.charm}
+                    {t("cityScroll.npc.statsLine", {
+                      martial: selectedNpc.stats.martial,
+                      command: selectedNpc.stats.command,
+                      intellect: selectedNpc.stats.intellect,
+                      politics: selectedNpc.stats.politics,
+                      charm: selectedNpc.stats.charm,
+                    })}
                   </div>
                   <div style={{ color: "#4E463D", marginTop: 4 }}>{selectedNpc.bio}</div>
                 </div>
@@ -587,10 +631,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       <SealStampButton
                         label={
                           alreadyTalkedToday
-                            ? "今日已把盏"
+                            ? t("cityScroll.npc.talkAlready")
                             : lowStamina
-                            ? "把盏交谈 (体力不足)"
-                            : "把盏交谈 (-8体)"
+                            ? t("cityScroll.npc.talkLowStamina")
+                            : t("cityScroll.npc.talkBtn")
                         }
                         disabled={alreadyTalkedToday || lowStamina}
                         onClick={() => {
@@ -599,7 +643,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                             playCue(res.ok ? "wood_clack" : "alert");
                             setFeedbackMsg(
                               res.ok
-                                ? `${res.text}（好感 +2 · 消耗体力 ${res.staminaCost}）`
+                                ? t("cityScroll.npc.talkFeedback", {
+                                    text: res.text,
+                                    cost: res.staminaCost,
+                                  })
                                 : res.text
                             );
                             return res.ok ? res.text : null;
@@ -616,9 +663,9 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       value={giftSilverAmount}
                       onChange={(e) => setGiftSilverAmount(Number(e.target.value))}
                     >
-                      <option value={50}>赠银 50 两</option>
-                      <option value={100}>赠银 100 两</option>
-                      <option value={200}>赠银 200 两</option>
+                      <option value={50}>{t("cityScroll.npc.giftSilverOption", { amount: 50 })}</option>
+                      <option value={100}>{t("cityScroll.npc.giftSilverOption", { amount: 100 })}</option>
+                      <option value={200}>{t("cityScroll.npc.giftSilverOption", { amount: 200 })}</option>
                     </select>
                     <button
                       type="button"
@@ -635,7 +682,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       }}
                       data-testid="npc-gift-silver-btn"
                     >
-                      送银结交
+                      {t("cityScroll.npc.giftSilverBtn")}
                     </button>
                   </div>
 
@@ -654,7 +701,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       }}
                       data-testid={`npc-gift-item-${gi.id}`}
                     >
-                      赠「{gi.name}」(余{gi.count})
+                      {t("cityScroll.npc.giftItemBtn", { name: gi.name, count: gi.count })}
                     </button>
                   ))}
                 </div>
@@ -674,30 +721,30 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                         playCue(res.ok ? "wood_clack" : "alert");
                         setFeedbackMsg(
                           res.notes.length > 0
-                            ? `探知破绽：${res.notes.join(" ")}`
-                            : "未能探出更多破绽。"
+                            ? t("cityScroll.npc.scoutFound", { notes: res.notes.join(" ") })
+                            : t("cityScroll.npc.scoutNone")
                         );
                         return null;
                       });
                     }}
                     data-testid="npc-scout-btn"
                   >
-                    打探破绽
+                    {t("cityScroll.npc.scoutBtn")}
                   </button>
 
                   <select
                     className="ir-select"
                     value={debateStakes}
-                    onChange={(e) => setDebateStakes(e.target.value)}
+                    onChange={(e) => setDebateStakes(e.target.value as DebateStakesKey)}
                     data-testid="npc-debate-stakes-select"
                   >
-                    <option value="纵横论道">纵横论道</option>
-                    <option value="游说登庸">游说登庸 (招揽入伙)</option>
-                    <option value="共结盟好">共结盟好 (升好感缔盟)</option>
+                    <option value="discourse">{t("cityScroll.npc.stakesOption.discourse")}</option>
+                    <option value="recruit">{t("cityScroll.npc.stakesOption.recruit")}</option>
+                    <option value="alliance">{t("cityScroll.npc.stakesOption.alliance")}</option>
                   </select>
 
                   <SealStampButton
-                    label="游说 / 舌战"
+                    label={t("cityScroll.npc.debateBtn")}
                     onClick={() => {
                       onMutateState((draft) => {
                         startDebate(
@@ -723,7 +770,9 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       className="ir-badge"
                       style={{ color: "#8F221D", borderColor: "#B8312A" }}
                     >
-                      破绽：{LEVERAGE_LABEL_CN[lev] ?? lev}
+                      {t("cityScroll.npc.leverageBadge", {
+                        label: KNOWN_LEVERAGE_KEYS.has(lev) ? t(`shared.leverage.${lev}`) : lev,
+                      })}
                     </span>
                   ))}
                 </div>
@@ -735,7 +784,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   style={{ padding: 10, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}
                 >
                   <SealStampButton
-                    label="7×5 切磋较量"
+                    label={t("cityScroll.npc.duelBtn")}
                     onClick={() => {
                       onMutateState((draft) => {
                         startDuel(
@@ -778,7 +827,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     }}
                     data-testid="npc-assassinate-btn"
                   >
-                    夜袭刺杀 (7×5)
+                    {t("cityScroll.npc.assassinateBtn")}
                   </button>
                   {onOpenMemoryGraph && (
                     <button
@@ -790,7 +839,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       }}
                       data-testid="npc-memory-btn"
                     >
-                      察看恩怨图谱
+                      {t("cityScroll.npc.memoryBtn")}
                     </button>
                   )}
                 </div>
@@ -800,7 +849,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="hotspot-panel-gov">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                 <h3 style={{ margin: 0, fontSize: 16 }}>
-                  {hotspots.find((h) => h.id === "gov")?.label} · 地方军政总览
+                  {t("cityScroll.gov.heading", { label: getHotspotLabel("gov") })}
                 </h3>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button
@@ -812,7 +861,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     }}
                     data-testid="gov-open-council-btn"
                   >
-                    月朔评定 / 职阶委任
+                    {t("cityScroll.gov.openCouncilBtn")}
                   </button>
                   <button
                     type="button"
@@ -823,7 +872,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     }}
                     data-testid="gov-open-domestic-btn"
                   >
-                    内政全卷
+                    {t("cityScroll.gov.openDomesticBtn")}
                   </button>
                 </div>
               </div>
@@ -831,38 +880,62 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 {location.description}
               </p>
               <div className="ir-aged-card" style={{ padding: 10, fontSize: 13, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-                <span>守御主官：{ruler?.name ?? "暂无"}</span>
-                <span>归属势力：{ownerOrg?.name ?? "在野中立"}</span>
-                <span>城内人口：{location.population.toLocaleString()}</span>
-                <span>府库银两：{location.treasury}</span>
-                <span>常备守军：{location.totalGarrison}</span>
-                <span>地方特产：{location.specialtyGoods.map((id) => state.items[id]?.name ?? id).join("、")}</span>
+                <span>
+                  {t("cityScroll.gov.ruler", { name: ruler?.name ?? t("cityScroll.gov.rulerNone") })}
+                </span>
+                <span>
+                  {t("cityScroll.gov.ownerOrg", {
+                    name: ownerOrg?.name ?? t("cityScroll.gov.ownerNeutral"),
+                  })}
+                </span>
+                <span>
+                  {t("cityScroll.gov.population", { value: location.population.toLocaleString() })}
+                </span>
+                <span>{t("cityScroll.gov.treasury", { value: location.treasury })}</span>
+                <span>{t("cityScroll.gov.garrison", { value: location.totalGarrison })}</span>
+                <span>
+                  {t("cityScroll.gov.specialty", {
+                    items: location.specialtyGoods
+                      .map((id) => state.items[id]?.name ?? id)
+                      .join(t("shared.listSeparator")),
+                  })}
+                </span>
                 {(state.delegationPolicies[location.id] ?? location.delegationPolicy) && (
                   <span style={{ gridColumn: "1 / -1", color: "#8F221D", fontWeight: 700 }}>
-                    当前委任方针：
-                    {POLICY_LABEL_CN[(state.delegationPolicies[location.id] ?? location.delegationPolicy)!]}
+                    {t("cityScroll.gov.delegationPolicy", {
+                      policy: t(
+                        `shared.policies.${
+                          (state.delegationPolicies[location.id] ?? location.delegationPolicy)!
+                        }`
+                      ),
+                    })}
                   </span>
                 )}
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <SealStampButton
-                  label="征募乡勇 (+200 守军)"
+                  label={t("cityScroll.gov.conscriptBtn")}
                   onClick={() => {
                     onMutateState((draft) => {
                       const n = conscriptTroops(draft, location.id, 200);
                       if (n > 0) {
                         playCue("war_drum");
-                        setFeedbackMsg(`于${location.name}新募兵丁 ${n} 人。`);
+                        setFeedbackMsg(
+                          t("cityScroll.gov.conscriptSuccess", {
+                            location: location.name,
+                            count: n,
+                          })
+                        );
                       } else {
                         playCue("alert");
-                        setFeedbackMsg("兵额已满或丁口不足，暂不可征募。");
+                        setFeedbackMsg(t("cityScroll.gov.conscriptFail"));
                       }
                       return null;
                     });
                   }}
                   testId="gov-conscript-btn"
                 />
-                {DOMESTIC_QUICK_BUTTONS.map((btn) => (
+                {DOMESTIC_QUICK_SPECS.map((btn) => (
                   <button
                     key={btn.kind}
                     type="button"
@@ -884,7 +957,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     }}
                     data-testid={`gov-domestic-${btn.kind}`}
                   >
-                    {btn.label} ({btn.cost}两)
+                    {t("cityScroll.gov.domesticQuickBtn", {
+                      label: t(`shared.domesticActions.${btn.kind}.title`),
+                      cost: btn.cost,
+                    })}
                   </button>
                 ))}
               </div>
@@ -900,21 +976,27 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     alignItems: "center",
                   }}
                 >
-                  <strong style={{ fontSize: 13 }}>出兵征伐 (14×10 战阵)：</strong>
+                  <strong style={{ fontSize: 13 }}>{t("cityScroll.gov.campaignHeading")}</strong>
                   <select
                     className="ir-select"
                     value={effectiveBattleTargetLocId}
                     onChange={(e) => setBattleTargetLocId(e.target.value)}
                     data-testid="gov-battle-target-select"
                   >
-                    {hostileLocationTargets.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}（{t.ownerOrgId ? state.organizations[t.ownerOrgId]?.name : "中立"} · 守军{t.totalGarrison}）
+                    {hostileLocationTargets.map((targetLoc) => (
+                      <option key={targetLoc.id} value={targetLoc.id}>
+                        {t("cityScroll.gov.battleTargetOption", {
+                          name: targetLoc.name,
+                          org: targetLoc.ownerOrgId
+                            ? state.organizations[targetLoc.ownerOrgId]?.name ?? t("shared.neutral")
+                            : t("shared.neutral"),
+                          garrison: targetLoc.totalGarrison,
+                        })}
                       </option>
                     ))}
                   </select>
                   <SealStampButton
-                    label="点将出师"
+                    label={t("cityScroll.gov.launchBattleBtn")}
                     disabled={!effectiveBattleTargetLocId}
                     onClick={() => {
                       const target = state.locations[effectiveBattleTargetLocId];
@@ -933,24 +1015,24 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           ) : selectedHotspot === "tavern" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="hotspot-panel-tavern">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <h3 style={{ margin: 0, fontSize: 16 }}>酒楼 · 本境风闻与九州邸报</h3>
+                <h3 style={{ margin: 0, fontSize: 16 }}>{t("cityScroll.tavern.heading")}</h3>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button
                     type="button"
                     className="ir-ink-btn"
                     onClick={() => {
                       playCue("wine_cup");
-                      setFeedbackMsg("小二筛来一壶陈年杜康，满堂豪客谈笑生风。");
+                      setFeedbackMsg(t("cityScroll.tavern.drinkFeedback"));
                     }}
                   >
-                    沽酒小酌
+                    {t("cityScroll.tavern.drinkBtn")}
                   </button>
                   <button
                     type="button"
                     className="ir-plaque-btn"
                     onClick={onOpenFullGazette}
                   >
-                    展开全卷邸报
+                    {t("cityScroll.tavern.openGazetteBtn")}
                   </button>
                 </div>
               </div>
@@ -967,7 +1049,9 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   }}
                 >
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                    <span style={{ fontSize: 13, fontWeight: 700 }}>市井探闻 · 打探人物底细：</span>
+                    <span style={{ fontSize: 13, fontWeight: 700 }}>
+                      {t("cityScroll.tavern.intelHeading")}
+                    </span>
                     <select
                       className="ir-select"
                       value={effectiveScoutTargetId}
@@ -976,7 +1060,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     >
                       {scoutCandidates.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}（{state.organizations[c.orgId ?? ""]?.name ?? "散人"}）
+                          {t("cityScroll.tavern.scoutCandidateOption", {
+                            name: c.name,
+                            org: state.organizations[c.orgId ?? ""]?.name ?? t("shared.unaffiliated"),
+                          })}
                         </option>
                       ))}
                     </select>
@@ -991,15 +1078,15 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           setTavernIntelNotes(res.notes);
                           setFeedbackMsg(
                             res.notes.length > 0
-                              ? `酒楼听风得悉：${res.notes.join(" ")}`
-                              : "暂无额外风声。"
+                              ? t("cityScroll.tavern.scoutFound", { notes: res.notes.join(" ") })
+                              : t("cityScroll.tavern.scoutNone")
                           );
                           return null;
                         });
                       }}
                       data-testid="tavern-scout-btn"
                     >
-                      打探舌战破绽
+                      {t("cityScroll.tavern.scoutBtn")}
                     </button>
                   </div>
                   {tavernIntelNotes.length > 0 && (
@@ -1014,13 +1101,13 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
 
               {localGazette.length === 0 ? (
                 <div className="ir-aged-card" style={{ padding: 12, fontSize: 13 }}>
-                  掌柜擦拭酒案道：「眼下四方尚算平静，待月朔驿使抵埠，便有新消息传出。」
+                  {t("cityScroll.tavern.emptyGazette")}
                 </div>
               ) : (
                 localGazette.slice(0, 6).map((g) => (
                   <div key={g.id} className="ir-aged-card" style={{ padding: "8px 10px", fontSize: 13 }}>
                     <span style={{ color: "#5B5146", marginRight: 8 }}>
-                      [{g.year}年{g.month}月]
+                      [{t("shared.dateYM", { year: g.year, month: g.month })}]
                     </span>
                     {g.text}
                   </div>
@@ -1030,9 +1117,9 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           ) : selectedHotspot === "market" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-testid="hotspot-panel-market">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                <h3 style={{ margin: 0, fontSize: 16 }}>市集 · 奇货盐茶行市</h3>
+                <h3 style={{ margin: 0, fontSize: 16 }}>{t("cityScroll.market.heading")}</h3>
                 <SealStampButton
-                  label="跨省比价 · 派遣商队"
+                  label={t("cityScroll.market.openModalBtn")}
                   onClick={() => onOpenMarketModal("trade")}
                   testId="market-open-modal-btn"
                 />
@@ -1040,10 +1127,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               <table className="ir-table">
                 <thead>
                   <tr>
-                    <th>货物</th>
-                    <th>行市(两)</th>
-                    <th>存货</th>
-                    <th>操作</th>
+                    <th>{t("cityScroll.market.colItem")}</th>
+                    <th>{t("cityScroll.market.colPrice")}</th>
+                    <th>{t("cityScroll.market.colStock")}</th>
+                    <th>{t("cityScroll.market.colActions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1066,7 +1153,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           }}
                           data-testid={`market-buy-${row.itemId}`}
                         >
-                          购入
+                          {t("cityScroll.market.buyBtn")}
                         </button>
                         <button
                           type="button"
@@ -1081,7 +1168,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           }}
                           data-testid={`market-sell-${row.itemId}`}
                         >
-                          售出
+                          {t("cityScroll.market.sellBtn")}
                         </button>
                       </td>
                     </tr>
@@ -1092,40 +1179,56 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           ) : selectedHotspot === "dojo" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="hotspot-panel-dojo">
               <h3 style={{ margin: 0, fontSize: 16 }}>
-                {hotspots.find((h) => h.id === "dojo")?.label} · 习武参悟
+                {t("cityScroll.dojo.heading", { label: getHotspotLabel("dojo") })}
               </h3>
               <div className="ir-aged-card" style={{ padding: 10, fontSize: 13 }}>
                 <div>
-                  当前武力：<strong>{player?.stats.martial ?? 0}</strong> · 武艺阶位：
-                  <strong>{player?.arts.combat ?? 1} 阶</strong>（修习进度{" "}
-                  {player?.artXp?.combat ?? 0}/100）
+                  {t("cityScroll.dojo.martialLabel")}
+                  <strong>{player?.stats.martial ?? 0}</strong>
+                  {t("cityScroll.dojo.combatRankLabel")}
+                  <strong>
+                    {t("cityScroll.dojo.combatRankValue", { rank: player?.arts.combat ?? 1 })}
+                  </strong>
+                  {t("cityScroll.dojo.xpProgress", { xp: player?.artXp?.combat ?? 0 })}
                 </div>
                 <div style={{ marginTop: 6 }}>
-                  已修内功：
-                  {(player?.innerArts ?? []).map((id) => state.innerArts[id]?.name ?? id).join("、") ||
-                    "无"}
+                  {t("cityScroll.dojo.innerArts", {
+                    list:
+                      (player?.innerArts ?? [])
+                        .map((id) => state.innerArts[id]?.name ?? id)
+                        .join(t("shared.listSeparator")) || t("shared.none"),
+                  })}
                 </div>
                 <div style={{ marginTop: 4 }}>
-                  已习招式：
-                  {(player?.martialCards ?? [])
-                    .map((id) => state.martialCards[id]?.name ?? id)
-                    .join("、") || "无"}
+                  {t("cityScroll.dojo.martialCards", {
+                    list:
+                      (player?.martialCards ?? [])
+                        .map((id) => state.martialCards[id]?.name ?? id)
+                        .join(t("shared.listSeparator")) || t("shared.none"),
+                  })}
                 </div>
                 {location.sectManuals && location.sectManuals.length > 0 && (
                   <div style={{ marginTop: 4, color: "#8F221D" }}>
-                    镇派秘藏：{location.sectManuals.map((id) => state.items[id]?.name ?? id).join("、")}
+                    {t("cityScroll.dojo.sectManuals", {
+                      list: location.sectManuals
+                        .map((id) => state.items[id]?.name ?? id)
+                        .join(t("shared.listSeparator")),
+                    })}
                   </div>
                 )}
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                 <SealStampButton
-                  label="演武练剑 (+35 武艺经验 / +1 武力)"
+                  label={t("cityScroll.dojo.trainBtn")}
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = trainCombat(draft);
                       playCue("blade_clash");
                       setFeedbackMsg(
-                        `苦练一番！武艺 ${res.combatRank}阶，武力升至 ${res.martialStat}。`
+                        t("cityScroll.dojo.trainFeedback", {
+                          rank: res.combatRank,
+                          martial: res.martialStat,
+                        })
                       );
                       return null;
                     });
@@ -1143,12 +1246,15 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     >
                       {scoutCandidates.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}（武{c.stats.martial}）
+                          {t("cityScroll.dojo.sparringOption", {
+                            name: c.name,
+                            martial: c.stats.martial,
+                          })}
                         </option>
                       ))}
                     </select>
                     <SealStampButton
-                      label="7×5 擂台切磋"
+                      label={t("cityScroll.dojo.sparringBtn")}
                       disabled={!effectiveDojoOpponentId}
                       onClick={() => {
                         if (!effectiveDojoOpponentId) return;
@@ -1176,14 +1282,14 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             </div>
           ) : selectedHotspot === "blacksmith" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-testid="hotspot-panel-blacksmith">
-              <h3 style={{ margin: 0, fontSize: 16 }}>铁匠铺 · 神兵名驹</h3>
+              <h3 style={{ margin: 0, fontSize: 16 }}>{t("cityScroll.blacksmith.heading")}</h3>
               <table className="ir-table">
                 <thead>
                   <tr>
-                    <th>器物</th>
-                    <th>品阶</th>
-                    <th>价银</th>
-                    <th>操作</th>
+                    <th>{t("cityScroll.blacksmith.colItem")}</th>
+                    <th>{t("cityScroll.blacksmith.colTier")}</th>
+                    <th>{t("cityScroll.blacksmith.colPrice")}</th>
+                    <th>{t("cityScroll.blacksmith.colAction")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1199,12 +1305,12 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           <strong>{it.name}</strong>
                           <div style={{ fontSize: 11, color: "#5B5146" }}>{it.description}</div>
                         </td>
-                        <td>{it.tier}品</td>
-                        <td>{it.basePrice}两</td>
+                        <td>{t("cityScroll.blacksmith.tierValue", { tier: it.tier })}</td>
+                        <td>{t("cityScroll.blacksmith.priceValue", { price: it.basePrice })}</td>
                         <td>
                           {equipped ? (
                             <span className="ir-badge" style={{ color: "#B8312A" }}>
-                              已佩挂
+                              {t("cityScroll.blacksmith.equippedBadge")}
                             </span>
                           ) : owned ? (
                             <button
@@ -1219,7 +1325,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                                 });
                               }}
                             >
-                              佩挂
+                              {t("cityScroll.blacksmith.equipBtn")}
                             </button>
                           ) : (
                             <button
@@ -1234,7 +1340,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                                 });
                               }}
                             >
-                              购置
+                              {t("cityScroll.blacksmith.buyBtn")}
                             </button>
                           )}
                         </td>
@@ -1248,31 +1354,51 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             /* home */
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="hotspot-panel-home">
               <h3 style={{ margin: 0, fontSize: 16 }}>
-                {hotspots.find((h) => h.id === "home")?.label} · 休养整备
+                {t("cityScroll.home.heading", { label: getHotspotLabel("home") })}
               </h3>
               <div className="ir-aged-card" style={{ padding: 10, fontSize: 13, lineHeight: 1.65 }}>
                 <div>
-                  当前体力：{player?.health ?? 0}/{player?.maxHealth ?? 100}
+                  {t("cityScroll.home.stamina", {
+                    health: player?.health ?? 0,
+                    maxHealth: player?.maxHealth ?? 100,
+                  })}
                 </div>
                 <div>
-                  佩兵：{player?.equippedWeaponId ? state.items[player.equippedWeaponId]?.name : "未佩"} ·
-                  护甲：{player?.equippedArmorId ? state.items[player.equippedArmorId]?.name : "常服"} ·
-                  坐骑：{player?.equippedSteedId ? state.items[player.equippedSteedId]?.name : "步行"}
+                  {t("cityScroll.home.equipment", {
+                    weapon: player?.equippedWeaponId
+                      ? state.items[player.equippedWeaponId]?.name ?? t("cityScroll.home.noWeapon")
+                      : t("cityScroll.home.noWeapon"),
+                    armor: player?.equippedArmorId
+                      ? state.items[player.equippedArmorId]?.name ?? t("cityScroll.home.noArmor")
+                      : t("cityScroll.home.noArmor"),
+                    steed: player?.equippedSteedId
+                      ? state.items[player.equippedSteedId]?.name ?? t("cityScroll.home.noSteed")
+                      : t("cityScroll.home.noSteed"),
+                  })}
                 </div>
                 <div>
-                  随身行囊：
-                  {(player?.treasures ?? []).length > 0
-                    ? player!.treasures.map((id) => state.items[id]?.name ?? id).join("、")
-                    : "空无长物"}
+                  {t("cityScroll.home.bag", {
+                    items:
+                      (player?.treasures ?? []).length > 0
+                        ? player!.treasures
+                            .map((id) => state.items[id]?.name ?? id)
+                            .join(t("shared.listSeparator"))
+                        : t("cityScroll.home.bagEmpty"),
+                  })}
                 </div>
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <SealStampButton
-                  label="休养生息 (+25 体力 · 推进1日)"
+                  label={t("cityScroll.home.restBtn")}
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = restAtHome(draft);
-                      setFeedbackMsg(`歇息一夜，体力恢复 ${res.healed} 点（当前 ${res.health}）。`);
+                      setFeedbackMsg(
+                        t("cityScroll.home.restFeedback", {
+                          healed: res.healed,
+                          health: res.health,
+                        })
+                      );
                       return null;
                     });
                     onAdvanceOneDay();
@@ -1285,7 +1411,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   onClick={onOpenSaveLoad}
                   data-testid="home-saveload-btn"
                 >
-                  档卷存读 / 导出列传
+                  {t("cityScroll.home.saveLoadBtn")}
                 </button>
               </div>
             </div>

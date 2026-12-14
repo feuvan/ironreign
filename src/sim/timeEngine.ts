@@ -2,6 +2,7 @@
 // proximity interception, and M1 City Scroll actions.
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
+import { t } from "../i18n/core";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { resolveSeasonForMonth } from "./packLoader";
@@ -529,7 +530,7 @@ export function resolveInterception(
 ): { resolved: boolean; outcome: "win" | "lose" | "avoided" | "assisted" | "duel_started"; detail: string } {
   const pending = state.pendingInterception;
   if (!pending) {
-    return { resolved: false, outcome: "avoided", detail: "无拦截事件。" };
+    return { resolved: false, outcome: "avoided", detail: t("sim:time.interceptionNone") };
   }
   const player = state.characters[state.playerCharId];
   const targetChar = state.characters[pending.targetCharId];
@@ -539,7 +540,7 @@ export function resolveInterception(
   if (action === "avoid") {
     state.pendingInterception = null;
     state.autoPauseReason = null;
-    return { resolved: true, outcome: "avoided", detail: "避其锋芒，各自绕道而行。" };
+    return { resolved: true, outcome: "avoided", detail: t("sim:time.interceptionAvoided") };
   }
 
   if (action === "assist" && pending.kind === "reinforce_ally") {
@@ -560,7 +561,7 @@ export function resolveInterception(
     }
     state.pendingInterception = null;
     state.autoPauseReason = null;
-    return { resolved: true, outcome: "assisted", detail: "驰援友军解围，获其深恩。" };
+    return { resolved: true, outcome: "assisted", detail: t("sim:time.interceptionAssisted") };
   }
 
   if (hooks?.onStartDuel && targetChar) {
@@ -579,7 +580,7 @@ export function resolveInterception(
         scopeBindings: { target: targetChar.id },
       }
     );
-    return { resolved: true, outcome: "duel_started", detail: "刀兵相见，切入武斗！" };
+    return { resolved: true, outcome: "duel_started", detail: t("sim:time.interceptionDuelStarted") };
   }
 
   // M1 deterministic skirmish resolution when duel hook is unmounted
@@ -623,7 +624,10 @@ export function resolveInterception(
     return {
       resolved: true,
       outcome: "win",
-      detail: silverLoot > 0 ? `截击大胜，缴获银两 ${silverLoot}！` : "截击得手，击退敌部！",
+      detail:
+        silverLoot > 0
+          ? t("sim:time.interceptionWinLoot", { silver: silverLoot })
+          : t("sim:time.interceptionWin"),
     };
   } else {
     if (player) {
@@ -632,7 +636,7 @@ export function resolveInterception(
     return {
       resolved: true,
       outcome: "lose",
-      detail: "遭遇顽抗，负伤退避。",
+      detail: t("sim:time.interceptionLose"),
     };
   }
 }
@@ -728,7 +732,7 @@ function handleMonthBoundary(
     const text = narrative.renderRumor(
       "monthly_overview",
       {
-        location: sampleLoc?.name ?? "九州",
+        location: sampleLoc?.name ?? t("sim:time.defaultRealm"),
         year: state.year,
         month: state.month,
       },
@@ -854,7 +858,7 @@ export function restAtHome(state: WorldState): { healed: number; health: number 
     year: state.year,
     month: state.month,
     day: state.day,
-    text: `${player.name}于居所休养生息，体力恢复 ${healed} 点。`,
+    text: t("sim:time.restHealed", { name: player.name, healed }),
   });
   return { healed, health: player.health };
 }
@@ -876,7 +880,7 @@ export function talkToResident(
   const player = state.characters[state.playerCharId];
   const target = state.characters[targetCharId];
   if (!player || !target || !target.alive) {
-    return { ok: false, text: "此人已不在城中。", affinity: 0, staminaCost: 0 };
+    return { ok: false, text: t("sim:time.talkNotInCity"), affinity: 0, staminaCost: 0 };
   }
   const talkedKey = `talked_day_${targetCharId}`;
   if (state.vars[talkedKey] === state.totalDays) {
@@ -884,7 +888,7 @@ export function talkToResident(
       ok: false,
       alreadyTalkedToday: true,
       staminaCost: 0,
-      text: `今日已与${target.name}把盏叙旧，宾主尽欢，改日再来拜访吧。`,
+      text: t("sim:time.talkAlreadyToday", { name: target.name }),
       affinity: target.affinityToPlayer,
     };
   }
@@ -892,7 +896,11 @@ export function talkToResident(
     return {
       ok: false,
       staminaCost: 0,
-      text: `体力不支（当前 ${player.health}/${player.maxHealth}，需至少 ${TALK_MIN_HEALTH} 点），请先回静室休养生息后再行把盏。`,
+      text: t("sim:time.talkLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth: TALK_MIN_HEALTH,
+      }),
       affinity: target.affinityToPlayer,
     };
   }
@@ -902,7 +910,7 @@ export function talkToResident(
   target.affinityToPlayer = clamp(target.affinityToPlayer + 2, -100, 100);
   const text = narrative.renderDialogue(
     "city.talk_greeting",
-    { listener: player.name, topic: "九州近况" },
+    { listener: player.name, topic: t("sim:time.talkDefaultTopic") },
     { state, speaker: target, listener: player, location: loc }
   );
   return {
@@ -921,7 +929,7 @@ export function giftResident(
   const player = state.characters[state.playerCharId];
   const target = state.characters[targetCharId];
   if (!player || !target || !target.alive) {
-    return { ok: false, affinityDelta: 0, message: "赠礼对象无效。" };
+    return { ok: false, affinityDelta: 0, message: t("sim:time.giftInvalidTarget") };
   }
 
   let affinityDelta = 0;
@@ -930,7 +938,7 @@ export function giftResident(
   if (gift.itemId) {
     const idx = player.treasures.indexOf(gift.itemId);
     if (idx < 0) {
-      return { ok: false, affinityDelta: 0, message: "行囊中并无此物。" };
+      return { ok: false, affinityDelta: 0, message: t("sim:time.giftItemMissing") };
     }
     player.treasures.splice(idx, 1);
     target.treasures.push(gift.itemId);
@@ -939,14 +947,14 @@ export function giftResident(
     giftLabel = itemDef?.name ?? gift.itemId;
   } else if (gift.silver && gift.silver > 0) {
     if (player.wealth < gift.silver) {
-      return { ok: false, affinityDelta: 0, message: "私财不足。" };
+      return { ok: false, affinityDelta: 0, message: t("sim:time.giftInsufficientWealth") };
     }
     player.wealth -= gift.silver;
     target.wealth += gift.silver;
     affinityDelta = clamp(Math.round(gift.silver / 25), 4, 25);
-    giftLabel = `${gift.silver}两纹银`;
+    giftLabel = t("sim:time.giftSilverLabel", { silver: gift.silver });
   } else {
-    return { ok: false, affinityDelta: 0, message: "请择一礼相赠。" };
+    return { ok: false, affinityDelta: 0, message: t("sim:time.giftNoneSelected") };
   }
 
   target.affinityToPlayer = clamp(target.affinityToPlayer + affinityDelta, -100, 100);
@@ -968,13 +976,13 @@ export function giftResident(
     year: state.year,
     month: state.month,
     day: state.day,
-    text: `${player.name}向${target.name}敬赠${giftLabel}，交情大增。`,
+    text: t("sim:time.giftChronicle", { player: player.name, target: target.name, gift: giftLabel }),
   });
 
   return {
     ok: true,
     affinityDelta,
-    message: `赠予${target.name}${giftLabel}，好感提升 +${affinityDelta}。`,
+    message: t("sim:time.giftSuccess", { target: target.name, gift: giftLabel, delta: affinityDelta }),
   };
 }
 
@@ -1014,19 +1022,19 @@ export function visitBlacksmith(
 ): { ok: boolean; message: string } {
   const player = state.characters[state.playerCharId];
   const item = state.items[itemId];
-  if (!player || !item) return { ok: false, message: "器物不存在。" };
+  if (!player || !item) return { ok: false, message: t("sim:time.blacksmithInvalidItem") };
 
   if (action === "buy") {
     if (player.wealth < item.basePrice) {
-      return { ok: false, message: "银两不足。" };
+      return { ok: false, message: t("sim:time.blacksmithInsufficientSilver") };
     }
     player.wealth -= item.basePrice;
     player.treasures.push(item.id);
-    return { ok: true, message: `购得${item.name}。` };
+    return { ok: true, message: t("sim:time.blacksmithBought", { item: item.name }) };
   }
 
   if (!player.treasures.includes(item.id)) {
-    return { ok: false, message: "行囊中未持有此物。" };
+    return { ok: false, message: t("sim:time.blacksmithNotOwned") };
   }
   if (item.kind === "weapon") {
     player.equippedWeaponId = item.id;
@@ -1035,9 +1043,9 @@ export function visitBlacksmith(
   } else if (item.kind === "steed") {
     player.equippedSteedId = item.id;
   } else {
-    return { ok: false, message: "此物非兵甲鞍马，无需穿戴。" };
+    return { ok: false, message: t("sim:time.blacksmithNotEquippable") };
   }
-  return { ok: true, message: `已佩挂${item.name}。` };
+  return { ok: true, message: t("sim:time.blacksmithEquipped", { item: item.name }) };
 }
 
 export function buyMarketItem(
@@ -1046,18 +1054,18 @@ export function buyMarketItem(
   quantity = 1
 ): { ok: boolean; totalCost: number; message: string } {
   const player = state.characters[state.playerCharId];
-  if (!player || quantity <= 0) return { ok: false, totalCost: 0, message: "数量无效。" };
+  if (!player || quantity <= 0) return { ok: false, totalCost: 0, message: t("sim:time.marketInvalidQty") };
   const loc = state.locations[player.locationId];
-  if (!loc) return { ok: false, totalCost: 0, message: "所在据点无效。" };
+  if (!loc) return { ok: false, totalCost: 0, message: t("sim:time.marketInvalidLocation") };
 
   const stock = loc.marketStock[itemId] ?? 0;
   if (stock < quantity) {
-    return { ok: false, totalCost: 0, message: "市集存货不足。" };
+    return { ok: false, totalCost: 0, message: t("sim:time.marketInsufficientStock") };
   }
   const unitPrice = loc.marketPrices[itemId] ?? state.items[itemId]?.basePrice ?? 50;
   const totalCost = unitPrice * quantity;
   if (player.wealth < totalCost) {
-    return { ok: false, totalCost: 0, message: "盘缠不足。" };
+    return { ok: false, totalCost: 0, message: t("sim:time.marketInsufficientFunds") };
   }
 
   player.wealth -= totalCost;
@@ -1066,7 +1074,11 @@ export function buyMarketItem(
     player.treasures.push(itemId);
   }
   const name = state.items[itemId]?.name ?? itemId;
-  return { ok: true, totalCost, message: `购入 ${name} ×${quantity}，耗银 ${totalCost} 两。` };
+  return {
+    ok: true,
+    totalCost,
+    message: t("sim:time.marketBought", { item: name, qty: quantity, cost: totalCost }),
+  };
 }
 
 export function sellMarketItem(
@@ -1075,21 +1087,21 @@ export function sellMarketItem(
   quantity = 1
 ): { ok: boolean; revenue: number; message: string } {
   const player = state.characters[state.playerCharId];
-  if (!player || quantity <= 0) return { ok: false, revenue: 0, message: "数量无效。" };
+  if (!player || quantity <= 0) return { ok: false, revenue: 0, message: t("sim:time.marketInvalidQty") };
   const loc = state.locations[player.locationId];
-  if (!loc) return { ok: false, revenue: 0, message: "所在据点无效。" };
+  if (!loc) return { ok: false, revenue: 0, message: t("sim:time.marketInvalidLocation") };
 
   let ownedCount = 0;
-  for (const t of player.treasures) {
-    if (t === itemId) ownedCount += 1;
+  for (const tItem of player.treasures) {
+    if (tItem === itemId) ownedCount += 1;
   }
   if (ownedCount < quantity) {
-    return { ok: false, revenue: 0, message: "行囊存货不足。" };
+    return { ok: false, revenue: 0, message: t("sim:time.marketInsufficientInventory") };
   }
 
   let removed = 0;
-  player.treasures = player.treasures.filter((t) => {
-    if (t === itemId && removed < quantity) {
+  player.treasures = player.treasures.filter((tItem) => {
+    if (tItem === itemId && removed < quantity) {
       removed += 1;
       return false;
     }
@@ -1104,7 +1116,11 @@ export function sellMarketItem(
   player.wealth += revenue;
   loc.marketStock[itemId] = (loc.marketStock[itemId] ?? 0) + quantity;
   const name = state.items[itemId]?.name ?? itemId;
-  return { ok: true, revenue, message: `售出 ${name} ×${quantity}，得银 ${revenue} 两。` };
+  return {
+    ok: true,
+    revenue,
+    message: t("sim:time.marketSold", { item: name, qty: quantity, revenue }),
+  };
 }
 
 export function getLocationGazette(state: WorldState, locationId?: string): GazetteEntry[] {

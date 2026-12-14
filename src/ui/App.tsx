@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pentatonicSynth, playCue } from "../audio/pentatonicSynth";
+import { useTranslation } from "../i18n";
 import { preloadCoreArtwork } from "../ink/artAssets";
 import { createWeatherParticles, type WeatherParticle } from "../ink/paperShader";
 import {
@@ -65,6 +66,7 @@ function cloneWorld(state: WorldState): WorldState {
 }
 
 export const App: React.FC = () => {
+  const { t } = useTranslation(["map", "common"]);
   const [packs, setPacks] = useState<PackSourceInfo[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<string>("dayin-core");
   const [bundle, setBundle] = useState<PackBundle | null>(null);
@@ -375,22 +377,31 @@ export const App: React.FC = () => {
       setScreenMode("map");
       viewportRef.current = null;
       pentatonicSynth.startAmbient();
-      const locName = player ? ws.locations[player.locationId]?.name ?? "九州" : "九州";
-      const trackName = player ? ws.tracks[player.track]?.name ?? "江湖" : "江湖";
+      const locName = player
+        ? ws.locations[player.locationId]?.name ?? t("map:opening.fallbackRegion")
+        : t("map:opening.fallbackRegion");
+      const trackName = player
+        ? ws.tracks[player.track]?.name ?? t("map:opening.fallbackTrack")
+        : t("map:opening.fallbackTrack");
       if (openingCurtainTimerRef.current !== null && typeof window !== "undefined") {
         window.clearTimeout(openingCurtainTimerRef.current);
       }
       setOpeningCurtain({
         id: Date.now(),
-        era: `大胤 ${ws.year}年 · ${ws.season === "spring" ? "春" : ws.season === "summer" ? "夏" : ws.season === "autumn" ? "秋" : "冬"}`,
-        headline: `${player?.name ?? "无名豪杰"} · 踏入九州`,
-        subline: `立身${locName}（${trackName}），风云由此而始`,
+        era: t("map:opening.era", {
+          year: ws.year,
+          season: t(`common:season.${ws.season}`),
+        }),
+        headline: t("map:opening.headline", {
+          name: player?.name ?? t("common:character.unnamedHero"),
+        }),
+        subline: t("map:opening.subline", { location: locName, track: trackName }),
       });
       if (typeof window !== "undefined") {
         openingCurtainTimerRef.current = window.setTimeout(() => setOpeningCurtain(null), 3300);
       }
     },
-    [bundle, commitWorldState]
+    [bundle, commitWorldState, t]
   );
 
   const handleLoadWorld = useCallback(
@@ -865,7 +876,12 @@ export const App: React.FC = () => {
     } else if (hit?.kind === "squad") {
       const sq = worldState.squads[hit.squadId];
       if (sq) {
-        setTravelNotice(`前方行旅：${sq.name ?? sq.id}（目的地：${worldState.locations[sq.destinationId]?.name ?? sq.destinationId}）`);
+        setTravelNotice(
+          t("map:travel.squadSpotted", {
+            name: sq.name ?? sq.id,
+            dest: worldState.locations[sq.destinationId]?.name ?? sq.destinationId,
+          })
+        );
       }
     }
   };
@@ -898,8 +914,8 @@ export const App: React.FC = () => {
         playCue("alert");
         setTravelNotice(
           travelMode === "regular"
-            ? "官道受关津阻隔或河冰未合，暂无法通行！可改切「密径」或待冬日踏冰。"
-            : "暂无可达路径。"
+            ? t("map:travel.blockedRegular")
+            : t("map:travel.blockedAny")
         );
         return;
       }
@@ -909,13 +925,13 @@ export const App: React.FC = () => {
       commitWorldState(next);
       setTravelNotice(
         res.usedWinterIce
-          ? `已踏冰渡河启程前往「${destName}」。`
+          ? t("map:travel.departedIce", { dest: destName })
           : res.usedTrail
-          ? `已循山野密径潜行前往「${destName}」。`
-          : `已沿官道启程前往「${destName}」。`
+          ? t("map:travel.departedTrail", { dest: destName })
+          : t("map:travel.departedRoad", { dest: destName })
       );
     },
-    [travelMode, commitWorldState]
+    [travelMode, commitWorldState, t]
   );
 
   const handleEnterLocation = useCallback(

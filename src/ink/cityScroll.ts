@@ -3,6 +3,7 @@
 // animated dusk lantern glow, drifting seasonal weather, and floating gold-and-lacquer
 // interactive architectural plaques.
 
+import { t } from "../i18n/core";
 import type { Location, LocationType, Season } from "../sim/types";
 import { getSceneArt, resolveCityArtKey } from "./artAssets";
 import { hexWithAlpha, MINERAL_PIGMENTS } from "./palette";
@@ -30,18 +31,20 @@ export const SCROLL_VIRTUAL_HEIGHT = 460;
 export function getCityHotspots(locationType: LocationType): CityHotspot[] {
   const govLabel =
     locationType === "sect"
-      ? "山门正殿"
+      ? t("map:cityHotspots.govSect")
       : locationType === "stronghold" || locationType === "port"
-      ? "总舵议事堂"
-      : "官署";
-  const dojoLabel = locationType === "sect" ? "藏经阁" : "武馆";
-  const homeLabel = locationType === "sect" ? "静室 / 客栈" : "自宅 / 客栈";
+      ? t("map:cityHotspots.govStronghold")
+      : t("map:cityHotspots.govCity");
+  const dojoLabel =
+    locationType === "sect" ? t("map:cityHotspots.dojoSect") : t("map:cityHotspots.dojoCity");
+  const homeLabel =
+    locationType === "sect" ? t("map:cityHotspots.homeSect") : t("map:cityHotspots.homeCity");
 
   return [
     {
       id: "gov",
       label: govLabel,
-      subtitle: "军政文书 · 辖境巡视",
+      subtitle: t("map:cityHotspots.govSubtitle"),
       x: 110,
       y: 135,
       width: 210,
@@ -49,8 +52,8 @@ export function getCityHotspots(locationType: LocationType): CityHotspot[] {
     },
     {
       id: "tavern",
-      label: "醉仙酒楼",
-      subtitle: "九州邸报 · 江湖风闻",
+      label: t("map:cityHotspots.tavern"),
+      subtitle: t("map:cityHotspots.tavernSubtitle"),
       x: 360,
       y: 175,
       width: 190,
@@ -58,8 +61,8 @@ export function getCityHotspots(locationType: LocationType): CityHotspot[] {
     },
     {
       id: "market",
-      label: "南北商市",
-      subtitle: "奇货盐茶 · 礼物采买",
+      label: t("map:cityHotspots.market"),
+      subtitle: t("map:cityHotspots.marketSubtitle"),
       x: 600,
       y: 200,
       width: 205,
@@ -68,7 +71,7 @@ export function getCityHotspots(locationType: LocationType): CityHotspot[] {
     {
       id: "dojo",
       label: dojoLabel,
-      subtitle: "演武修习 · 参悟剑谱",
+      subtitle: t("map:cityHotspots.dojoSubtitle"),
       x: 855,
       y: 155,
       width: 195,
@@ -76,8 +79,8 @@ export function getCityHotspots(locationType: LocationType): CityHotspot[] {
     },
     {
       id: "blacksmith",
-      label: "百炼铁坊",
-      subtitle: "铸剑锻甲 · 佩挂整备",
+      label: t("map:cityHotspots.blacksmith"),
+      subtitle: t("map:cityHotspots.blacksmithSubtitle"),
       x: 1095,
       y: 195,
       width: 175,
@@ -86,7 +89,7 @@ export function getCityHotspots(locationType: LocationType): CityHotspot[] {
     {
       id: "home",
       label: homeLabel,
-      subtitle: "休养生息 · 行囊档卷",
+      subtitle: t("map:cityHotspots.homeSubtitle"),
       x: 1310,
       y: 155,
       width: 180,
@@ -138,12 +141,15 @@ function drawFloatingArchitecturalPlaque(
   const cx = spot.x + spot.width * 0.5;
   const anchorY = spot.y + spot.height * 0.62;
   const floatOffset = Math.sin(timeSec * 2.1 + spot.x * 0.015) * 3;
-  const plaqueW = Math.max(114, spot.label.length * 19 + 36);
+  ctx.save();
+  ctx.font = '700 15px "Songti SC", "Noto Serif SC", serif';
+  const labelW = ctx.measureText(spot.label).width;
+  ctx.font = '500 10.5px "Songti SC", "Noto Serif SC", serif';
+  const subW = ctx.measureText(spot.subtitle).width;
+  const plaqueW = Math.max(114, Math.ceil(Math.max(labelW, subW)) + 28);
   const plaqueH = 44;
   const px = cx - plaqueW * 0.5;
   const py = spot.y + 8 + floatOffset;
-
-  ctx.save();
 
   // Warm ambient lantern glow pool on the painted building below
   if (isHovered || isSelected || isDusk) {

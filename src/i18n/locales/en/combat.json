@@ -1,0 +1,492 @@
+{
+  "shared": {
+    "stance": {
+      "pojun": "Breaker",
+      "lingshe": "Serpent",
+      "xuanwu": "Tortoise"
+    },
+    "passive": {
+      "bati": "Iron Will · Knockback Immune",
+      "frost_slow": "Frost Palm · Slows Foe AP",
+      "qi_leech": "Qi Siphon · Steals Qi on Hit",
+      "regen_hp": "Marrow Wash · Regen HP/Turn",
+      "stance_master": "Violet Mist · +50% Stance Counter",
+      "berserk_low_hp": "Wild Sand · Low-HP Surge",
+      "counter_guard": "Grand Void · Melee Thorns",
+      "crippled_surge": "Dying Sun · Desperation Surge",
+      "huti": "Qi Aegis · Steady Guard Shield"
+    },
+    "wind": {
+      "N": "North ↑",
+      "E": "East →",
+      "S": "South ↓",
+      "W": "West ←"
+    },
+    "windShort": {
+      "N": "North",
+      "E": "East",
+      "S": "South",
+      "W": "West"
+    },
+    "commanderStatus": {
+      "active": "Commanding",
+      "captured": "Captured",
+      "crippled": "Crippled",
+      "dead": "Slain"
+    },
+    "propName": {
+      "table": "the table",
+      "pillar": "the pillar",
+      "cliff": "the cliff",
+      "parapet": "the parapet",
+      "brazier": "the brazier"
+    },
+    "duelOutcome": {
+      "ongoing": "Ongoing",
+      "win": "Victory",
+      "lose": "Defeat",
+      "draw": "Draw"
+    },
+    "battleOutcome": {
+      "ongoing": "Ongoing",
+      "attacker_win": "Attacker Victory",
+      "defender_win": "Defender Victory"
+    },
+    "listSeparator": ", "
+  },
+  "duelSim": {
+    "reinforceGuardName": "Manor Elite Guard #{{count}}",
+    "reinforceLog": "Alarms blare (Alert {{level}}/{{threshold}})—{{name}} rushes in to reinforce!",
+    "pillarCollapseLog": "The pillar crashes down! A 3×3 shockwave of rubble strikes and stuns {{count}} fighter(s)!",
+    "brazierIgniteLog": "The brazier overturns in roaring flames, turning ({{x}},{{y}}) and its four adjacent tiles into a 3-turn inferno!",
+    "knockbackImmuneLog": "{{name}} channels Iron Will Qi, standing firm as rock against the knockback!",
+    "knockbackEdgeFallLog": "{{name}} is blasted over the precipice and plunges to an instant defeat!",
+    "knockbackCliffFallLog": "{{name}} is hurled off the cliff—an instant fatal plunge!",
+    "knockbackParapetFallLog": "{{name}} is hurled over the parapet—an instant fatal plunge!",
+    "fallbackPlayer": "Young Hero",
+    "fallbackVip": "Escort VIP",
+    "fallbackEnemy": "Jianghu Rival",
+    "guardNightRaid": "Manor Night-Watch Guard",
+    "guardEscort": "Bandit Raider Captain",
+    "fallbackSelf": "Our Side",
+    "stancePlayerWin": "Stances clash! {{playerName}}'s [{{playerStance}}] counters {{enemyName}}'s [{{aiStance}}]—Guard broken, +1 Qi, and +35% damage!",
+    "stanceEnemyWin": "Stances clash! {{enemyName}}'s [{{aiStance}}] counters {{playerName}}'s [{{playerStance}}]—Guard broken and +1 Qi!",
+    "stanceTie": "Both sides commit to [{{stance}}]—a deadlocked clash of Qi!",
+    "noActiveDuel": "There is no active duel.",
+    "invalidActor": "Combatant is invalid or incapacitated.",
+    "stunnedCannotMove": "{{name}} is stunned and cannot move.",
+    "outOfBounds": "Target coordinates exceed the 7×5 arena bounds.",
+    "alreadyAtTile": "Already on the target tile.",
+    "moveOneTileOnly": "Each move is limited to 1 orthogonal tile (costs 1 AP).",
+    "notEnoughAp": "Not enough AP.",
+    "tileBlocked": "Target tile is blocked or impassable.",
+    "steppedInFire": "{{name}} steps into the flames and suffers {{damage}} burn damage!",
+    "movedTo": "{{name}} moves to ({{x}},{{y}}).",
+    "noFlippableTable": "No intact table available to flip.",
+    "mustBeAdjacentToTable": "Must stand adjacent to a table to flip it.",
+    "flippedTableLog": "{{name}} overturns the table for cover, gaining +8 Guard and shoving nearby foes!",
+    "flippedTableMsg": "{{name}} flips the table to take cover.",
+    "invalidProp": "Prop is invalid or already destroyed.",
+    "propTooFar": "Too far from the prop.",
+    "struckPillarMsg": "Heavy strike collapses the pillar, catching {{count}} fighter(s)!",
+    "struckBrazierMsg": "The brazier topples, igniting five tiles in roaring flames!",
+    "smashedTableLog": "{{name}} cleaves the table to splinters!",
+    "struckPropMsg": "Struck {{prop}}.",
+    "invalidAttacker": "Attacker is invalid or defeated.",
+    "stunnedCannotPlay": "{{name}} is stunned and cannot strike.",
+    "cardNotInHand": "That technique is not in hand.",
+    "cardDataMissing": "Martial technique data is missing.",
+    "notEnoughApForCard": "Not enough AP to perform this technique.",
+    "notEnoughQiForCard": "Not enough Qi to channel this technique.",
+    "targetOutOfBounds": "Target tile is out of bounds.",
+    "outOfCardRange": "Target is out of range (max {{range}} tiles).",
+    "projectileBlockedLog": "{{attacker}} unleashes [{{card}}], but the projectile is blocked by table cover!",
+    "projectileBlockedMsg": "{{card}} was blocked by the table!",
+    "cardHitLog": "{{attacker}} executes [{{card}}] against {{target}}, dealing {{damage}} damage!",
+    "cardSelfLog": "{{attacker}} channels [{{card}}].",
+    "cardPlayedMsg": "{{attacker}} plays [{{card}}].",
+    "turnStartBurnLog": "{{name}} stands amidst the flames and takes {{damage}} burn damage!",
+    "invalidUnit": "Combatant is invalid or incapacitated.",
+    "discardedCardMsg": "{{name}} discards a card to cycle the hand next turn.",
+    "endPlayerTurnMsg": "You settle your stance and gather Qi. Enemy turn begins.",
+    "duelDecided": "The duel is decided.",
+    "nextTurnMsg": "Turn {{turn}} begins—your move.",
+    "duelOutcomeMsg": "Duel concluded: {{outcome}}",
+    "noEndedDuel": "No concluded duel to resolve.",
+    "fateSpareLearned": "{{player}} stays their blade and spares {{enemy}}, turning rivalry into respect and mastering '{{card}}'!",
+    "fateSpare": "{{player}} sheathes their weapon; {{enemy}} salutes in gratitude for the mercy shown.",
+    "fateCripple": "{{player}} shatters {{enemy}}'s weapon and cripples their martial arts—leaving {{enemy}} terrified, yet sowing bitter hatred!",
+    "fateExecute": "{{player}} slays {{enemy}} and claims their prized possessions—shocking the Jianghu as kin and sect-mates swear blood vengeance!",
+    "fateGenericWin": "A resounding victory that echoes across the Nine Provinces.",
+    "outcomeDrawSummary": "Both sides withdraw exhausted, calling a temporary truce.",
+    "outcomeLoseFallback": "Outmatched and wounded, you are forced to retreat."
+  },
+  "battleSim": {
+    "tileOccupied": "Target tile is already occupied by a unit.",
+    "gateClosed": "The city gate is sealed—breach it with a battering ram or unbar it from inside with a Death Squad.",
+    "cavalryCannotScaleWall": "Heavy cavalry cannot scale city walls.",
+    "halberdBlocksDeadSquad": "Enemy Hooked Halberdiers hold the parapet—the Death Squad cannot force a wall climb!",
+    "wallNeedsLadder": "The walls stand sheer—deploy siege ladders with Halberdiers or scale them with a Death Squad.",
+    "fallbackAttackerOrg": "Attacking Force",
+    "fallbackDefenderOrg": "Garrison",
+    "fallbackField": "the Open Field",
+    "noActiveBattle": "There is no active battlefield engagement.",
+    "awaitingDuelMove": "A commander duel is underway—armies cannot maneuver yet.",
+    "invalidMoveUnit": "Selected unit is invalid or routed.",
+    "outOfBounds": "Target coordinates exceed the 14×10 battlefield bounds.",
+    "noMoveBudget": "{{name}} has no movement remaining this turn.",
+    "invalidTile": "Target tile is invalid.",
+    "pathBlocked": "Target tile is blocked or beyond this turn's march range.",
+    "ambushLog": "Forest ambush! {{ambusher}} strikes {{victim}} for {{damage}} casualties and inflicts Confusion (-50% defense for 2 turns)!",
+    "supplyCutLog": "{{name}} storms the enemy camp and torches their supply train—shattering enemy morale!",
+    "ambushMsg": "{{name}} walks into a forest ambush and falls into confusion!",
+    "movedMsg": "{{name}} advances to ({{x}},{{y}}).",
+    "awaitingDuelAttack": "A commander duel is currently in progress.",
+    "invalidAttacker": "Attacking unit is invalid or routed.",
+    "alreadyAttacked": "{{name}} has already attacked this turn.",
+    "targetOutOfBounds": "Target tile is outside the battlefield.",
+    "noEnemyAtTile": "No enemy unit occupies the target tile.",
+    "outOfRange": "Out of range (distance {{dist}}, max range {{maxRange}}).",
+    "unitRoutedLog": "{{attacker}} smashes through the line—{{defender}} is completely routed!",
+    "attackHitLog": "{{attacker}} engages {{defender}}, inflicting {{damage}} casualties!",
+    "attackHitMsg": "{{attacker}} strikes {{defender}} ({{damage}} troops lost).",
+    "invalidRamUnit": "Invalid unit for operating the battering ram.",
+    "unitAlreadyActed": "{{name}} has already acted this turn.",
+    "cannotOperateRam": "Only Sword-Shield or heavy infantry can push the battering ram.",
+    "mustBeAdjacentGate": "Must be adjacent to the city gate to ram it.",
+    "gateAlreadyOpen": "The city gate is already breached.",
+    "gateBreachedLog": "{{name}} rams the city gate to splinters—the main army can pour straight through!",
+    "gateRammedLog": "{{name}} batters the city gate, dropping Gate HP to {{gateHp}}!",
+    "gateBreachedMsg": "The city gate is breached!",
+    "gateRammedMsg": "Battering ram strikes the gate—{{gateHp}} HP remaining.",
+    "invalidUnit": "Invalid unit.",
+    "cannotDeployLadder": "Only Hooked Halberdiers and infantry can deploy siege ladders.",
+    "mustBeNearWall": "Must be close to a wall to deploy siege ladders.",
+    "ladderDeployedLog": "{{name}} raises siege ladders at wall ({{x}},{{y}})—infantry may now scale the wall (-50% defense while climbing)!",
+    "ladderDeployedMsg": "Siege ladders deployed at ({{x}},{{y}}).",
+    "invalidDeadSquad": "Invalid Death Squad unit.",
+    "onlyDeadSquadOpenGate": "Only a Jianghu Death Squad can scale the wall and unbar the gate from within!",
+    "mustScaleNearGate": "The Death Squad must first scale the wall and reach the inner side of the gate.",
+    "halberdBlocksOpenGate": "Enemy Hooked Halberdiers guard the inner gate—the Death Squad is blocked!",
+    "gateOpenedInsideLog": "{{name}} slips behind the gate and severs the crossbar—the gate swings wide and defender morale wavers!",
+    "gateOpenedInsideMsg": "Death Squad unbars the city gate from inside!",
+    "invalidFireUnit": "Invalid unit for launching a Fire Attack.",
+    "fireOutOfBounds": "Fire Attack coordinates exceed the battlefield bounds.",
+    "fireTooFar": "Fire Attack target is too far (max 4 tiles).",
+    "fireSummerIgniteLog": "{{name}} launches a Fire Attack through summer rain—downpours dampen the blaze to {{count}} tile(s) (burns 1 turn).",
+    "fireWindIgniteLog": "{{name}} rides the {{wind}} wind with a Fire Attack—flames sweep downwind across {{count}} tile(s)!",
+    "fireSummerFailLog": "{{name}} attempts a Fire Attack in the summer downpour, but torrential rain snuffs the sparks!",
+    "fireFailLog": "{{name}} launches a Fire Attack, but damp or scorched ground refuses to catch.",
+    "fireIgniteMsg": "Fire Attack ignites {{count}} tile(s).",
+    "fireFailMsg": "The blaze fails to catch.",
+    "fireBurnTickLog": "Raging flames! {{name}} suffers {{loss}} burn casualties and -{{moraleLoss}} Morale!",
+    "attackerSupplyCutLog": "Attacker supply lines are severed—army morale -{{moraleLoss}}!",
+    "defenderSupplyCutLog": "Defender camp supply lines are cut—morale drops by -{{moraleLoss}}!",
+    "windShiftLog": "The skies turn—battlefield winds shift to the {{wind}}!",
+    "endPlayerTurnMsg": "Orders complete—the enemy army moves.",
+    "awaitingDuelAi": "A commander duel is underway.",
+    "nextTurnMsg": "Turn {{turn}} begins (Wind: {{wind}})—your command.",
+    "battleDecidedMsg": "Battle decided: {{outcome}}",
+    "advisorSummary": "Advisor's Forecast: Attacker strength {{attackerPower}} vs. Defender {{defenderPower}} — ~{{pct}}% win chance (Est. casualties: Attacker {{attackerLosses}}, Defender {{defenderLosses}}).",
+    "noBattleToAutoResolve": "No active battle to auto-resolve.",
+    "recOfficerNotFound": "Could not locate that officer's unit in the enemy ranks.",
+    "recFailed": "The appeal to past gratitude failed to take hold.",
+    "recDefectLog": "{{name}} remembers past kindness and defects mid-battle, throwing enemy ranks into turmoil!",
+    "recStandDownLog": "Unable to raise arms against a benefactor, {{name}} sounds the gong and withdraws from the field!",
+    "recDefectMsg": "{{name}} defects and joins your side!",
+    "recStandDownMsg": "{{name}} withdraws their troops from the line.",
+    "noBattleForDuel": "No active battle in which to issue a duel challenge.",
+    "duelAlreadyActive": "A commander duel is already underway.",
+    "enemyCommanderUnavailable": "The enemy commander is already out of action—no need to challenge again.",
+    "noEnemyOfficerToDuel": "No enemy officer available to duel.",
+    "fallbackPlayerCommander": "Allied Commander",
+    "fallbackEnemyCommander": "Enemy Commander",
+    "duelChallengeLog": "Challenge before the lines! {{challenger}} rides forth to duel enemy commander {{target}}!",
+    "duelChallengeMsg": "{{challenger}} and {{target}} clash in a 7×5 commander duel!",
+    "noPendingBattleSync": "No suspended battlefield found to sync duel results.",
+    "duelDrawFallback": "Both commanders sound the retreat.",
+    "syncExecuteMsg": "Enemy commander slain before the lines! Panic sweeps their army—Morale -45!",
+    "syncCrippleMsg": "Enemy commander crippled and disarmed! Their ranks reel in dread—Morale -35!",
+    "fallbackVictor": "the Victor",
+    "syncSpareMsg": "Enemy commander captured and shown mercy! Enemy Morale -25!",
+    "fallbackDeputy": "the Deputy",
+    "syncDefeatDeputyMsg": "Duel lost—allied Morale -40! Fortunately {{deputy}} rallies the line to keep fighting.",
+    "syncDefeatRoutMsg": "Duel lost and morale collapses—your army shatters into a rout!",
+    "syncDrawMsg": "Dozens of fierce exchanges yield no victor; both sides withdraw to their lines (-10 Morale each).",
+    "noActiveBattleComplete": "No active battle to conclude.",
+    "fallbackBattlefield": "the Battlefield",
+    "fallbackAttackerShort": "The Attackers",
+    "fallbackDefenderShort": "The Defenders",
+    "attackerWinSummary": "{{org}} captures {{location}} in a decisive victory!",
+    "defenderWinSummary": "{{org}} holds {{location}} and drives back the invaders!",
+    "fallbackArmies": "The Armies",
+    "gazetteText": "[Imperial Gazette · Year {{year}}, Month {{month}}] {{summary}}"
+  },
+  "duelView": {
+    "modes": {
+      "duel": {
+        "title": "Fight to the Finish · 1v1 Duel",
+        "badge": "Duel",
+        "goal": "Defeat your opponent to win; knock them off a cliff or parapet for an instant KO."
+      },
+      "brawl": {
+        "title": "Tavern Brawl · Hallway Skirmish",
+        "badge": "Brawl",
+        "goal": "Use table cover, load-bearing pillars, and braziers to rout every foe."
+      },
+      "escort_vip": {
+        "title": "Escort Breakout · Desperate Defense",
+        "badge": "Escort",
+        "goal": "Escort the VIP to the green extraction zone on the right, or eliminate all ambushers."
+      },
+      "night_raid": {
+        "title": "Manor Night Raid · Stealth Strike",
+        "badge": "Night Raid",
+        "goal": "Eliminate the target and reach the left exit—or clear all guards. Watch the Alert gauge lest reinforcements arrive!"
+      }
+    },
+    "stances": {
+      "pojun": {
+        "counters": "Beats Serpent · Weak to Tortoise",
+        "desc": "Fierce overwhelming assault—winning breaks Guard, grants +1 Qi, and +35% damage."
+      },
+      "lingshe": {
+        "counters": "Beats Tortoise · Weak to Breaker",
+        "desc": "Sinuous, elusive footwork—bypasses heavy defense to break Guard, gain +1 Qi, and +35% damage."
+      },
+      "xuanwu": {
+        "counters": "Beats Breaker · Weak to Serpent",
+        "desc": "Grounded iron defense—deflects brute force to break Guard, gain +1 Qi, and +35% damage."
+      }
+    },
+    "header": {
+      "gridBadge": "7×5 {{badge}}",
+      "turnBadge": "Turn {{turn}}",
+      "alertGauge": "Alert {{level}}/{{threshold}}",
+      "reinforcements": "Reinforcements ×{{count}}"
+    },
+    "forecast": {
+      "stanceCounter": "Stance Counter ×{{mult}}",
+      "lowHpSurge": "Low-HP Surge ×1.25",
+      "guardAbsorb": "Guard Absorbs {{absorbed}}",
+      "cardTitle": "[{{card}}]",
+      "estDamageLabel": "Est. Damage: ",
+      "afterGuard": " ({{actual}} after Guard)",
+      "cliffInstantKo": "★ Lethal Cliff Plunge!",
+      "lethal": "★ Lethal Strike!",
+      "hpRemaining": "HP Left {{hp}}"
+    },
+    "floating": {
+      "stanceWin": "Counter! +35% Dmg +1 Qi",
+      "stanceLose": "Stance Countered!",
+      "stanceTie": "Evenly Matched",
+      "instantKo": "Fatal Plunge!",
+      "qiGuard": "Qi Guard",
+      "heal": "Breath Recovery",
+      "channel": "Channel Qi"
+    },
+    "banner": {
+      "stanceWin": "[{{playerStance}}] Crushes [{{aiStance}}] · Dominance!",
+      "stanceLose": "Foe's [{{aiStance}}] Seizes the Initiative!",
+      "cliffKo": "[{{card}}] Cliff Plunge · Instant KO!",
+      "pillarCollapse": "Pillar Collapse · Rubble Stuns All Around!",
+      "heavyHit": "[{{card}}] Strikes for {{damage}} Damage!"
+    },
+    "hints": {
+      "commitStanceFirst": "Commit your stance (Breaker / Serpent / Tortoise) before moving or striking!",
+      "switchedUnit": "Switched control to '{{name}}'.",
+      "noTableHere": "No flippable table on this tile.",
+      "noPropHere": "No breakable prop here (pillar / brazier / table).",
+      "insufficientResources": "Not enough AP or Qi to perform [{{card}}].",
+      "cardSelectedHotkey": "Selected [{{card}}] (Range {{range}}). Click a board target or press [{{hotkey}}] again to strike the nearest foe.",
+      "cardSelectedClick": "Selected [{{card}}] (Range {{range}}). Click a red-highlighted target or click again to quick-cast.",
+      "hoverInspectDefault": "Hover any tile to inspect terrain and props"
+    },
+    "summary": {
+      "titleWin": "Victory Claimed · Sound the Gong",
+      "titleDraw": "Evenly Matched · Truce Called",
+      "titleLose": "Defeated · A Twist of Fate",
+      "learnedCard": "Technique Mastered: {{card}}",
+      "lootedItems": "Spoils Claimed: {{items}}",
+      "silverSuffix": " · {{silver}} Taels Silver",
+      "defeatAdventureLabel": "Aftermath of Defeat: ",
+      "defeatUnlockedCard": "[Insight: {{card}}]",
+      "dismissBtn": "Sheathe Blade & Return"
+    },
+    "sidebar": {
+      "hpLabel": "HP: ",
+      "guardSuffix": " · Guard {{guard}}",
+      "qiLabel": "Qi: ",
+      "qiRegenSuffix": " (+{{regen}}/turn)",
+      "apLabel": "Action: ",
+      "innerArtsTitle": "Inner Arts · {{name}}",
+      "passiveWrap": " ({{passive}})",
+      "defaultInnerArt": "Basic Breathing Art (+1 Qi/turn)",
+      "alliesTitle": "Allied Fighters",
+      "vipTag": " [VIP]",
+      "allyBrief": "HP {{hp}} · {{ap}} AP",
+      "vipCardLabel": "VIP to Escort: ",
+      "vipCardDetail": "{{name}} (HP {{hp}}/{{maxHp}} · Pos ({{x}},{{y}}))",
+      "enemiesTitle": "Enemy Forces",
+      "enemyStats": "Martial {{martial}} · Combat Tier {{combat}}",
+      "targetTag": " [Target]",
+      "enemyHp": "HP {{hp}}/{{maxHp}}",
+      "koCliff": "Fell",
+      "koDefeated": "KO'd",
+      "enemyQi": "Qi {{qi}}/{{maxQi}}",
+      "enemyGuard": " · Guard {{guard}}",
+      "enemyStunned": " · Stunned",
+      "enemyBleed": " · Bleeding"
+    },
+    "stancePanel": {
+      "prompt": "[Simultaneous Stance Reveal] Turn {{turn}} — Choose your stance first:",
+      "triangle": "Breaker > Serpent > Tortoise > Breaker",
+      "buttonTitle": "[{{hotkey}}] {{name}}",
+      "resolvedPrefix": "You [{{playerStance}}] vs. Foe [{{aiStance}}] — ",
+      "resolvedWin": "Counter Advantage (Dmg ×1.35)",
+      "resolvedLose": "Foe Holds the Edge",
+      "resolvedTie": "Evenly Matched"
+    },
+    "fateOverlay": {
+      "title": "Victory Decided · Choose Their Fate",
+      "subtitle": "Your foe lies defeated. Your choice will be etched into the Jianghu Memory Graph:",
+      "spare": "Spare (+Gratitude · Chance to Learn Art)",
+      "cripple": "Cripple (+Dread · Deep Grudge)",
+      "execute": "Execute (+Loot · Blood Vendetta)"
+    },
+    "lossOverlay": {
+      "drawTitle": "Mutual Exhaustion · Truce",
+      "loseTitle": "Outmatched · A Turn of Fate",
+      "drawDesc": "Both sides step back to catch their breath.",
+      "loseDesc": "Defeat is a stepping stone in the Jianghu—see what fate awaits.",
+      "concludeBtn": "Conclude Duel"
+    },
+    "toolbar": {
+      "move": "Move (1 AP)",
+      "flip": "Flip Table (1 AP)",
+      "strike": "Smash Pillar / Brazier (1 AP)",
+      "endTurn": "End Turn"
+    },
+    "hand": {
+      "title": "Martial Hand ({{count}}) — Select a card, then click a board target",
+      "pileInfo": "Draw {{draw}} · Discard {{discard}} · Shuffles {{reshuffles}}",
+      "cardStats": "{{ap}} AP · {{qi}} Qi · Rng {{range}} · Dmg {{damage}}",
+      "knockbackSuffix": " · KB {{kb}}",
+      "selfCast": "Channel",
+      "quickCast": "Strike Now",
+      "cast": "Play",
+      "discardTitle": "Discard this card",
+      "discardShort": "Drop"
+    },
+    "log": {
+      "title": "Duel Log"
+    }
+  },
+  "battleView": {
+    "fallback": {
+      "location": "Nine Provinces Battlefield",
+      "attacker": "Attacker",
+      "defender": "Defender",
+      "enemyUnit": "Enemy Unit"
+    },
+    "header": {
+      "siegeBadge": "14×10 Siege Assault",
+      "fieldBadge": "14×10 Field Battle",
+      "title": "Battle of {{location}} · {{attacker}} vs. {{defender}}",
+      "turnBadge": "Turn {{turn}}",
+      "windBadge": "Wind: {{wind}}",
+      "summerRainBadge": "Summer Downpour (Fire dampened · 1 turn)",
+      "attackerMorale": "Attacker Morale {{morale}}",
+      "defenderMorale": "Defender Morale {{morale}}",
+      "gateOpen": "Gate: Breached",
+      "gateHp": "Gate HP: {{hp}}",
+      "enemyCommander": "Enemy Cmdr: {{status}}"
+    },
+    "forecast": {
+      "counterTag": "{{attacker}} counters {{defender}} (+30%)",
+      "weakTag": "Unit Countered (-25%)",
+      "highGroundTag": "High-Ground Volley (+25%)",
+      "plainChargeTag": "Plains Cavalry Charge (+20%)",
+      "cavalryImpededTag": "Rough Terrain Impedes Cavalry (-30%)",
+      "halfCrossingTag": "Mid-Crossing Strike (+35%)",
+      "confusedTag": "Enemy Confused (+45%)",
+      "estLossLabel": "Est. Casualties: ",
+      "estLossValue": "~{{loss}} troops",
+      "willWipe": "★ Lethal—Full Rout!",
+      "remaining": " (~{{left}} left)",
+      "clickToAttack": "Click tile to attack directly"
+    },
+    "hints": {
+      "enemyTurn": "It is currently the enemy army's turn.",
+      "switchedUnit": "Command shifted to '{{name}}'.",
+      "hoverInspectDefault": "Hover any tile to inspect terrain, gate HP, and unit status"
+    },
+    "floating": {
+      "troopLoss": "-{{lost}}",
+      "clash": "Clash!",
+      "ambush": "Forest Ambush!",
+      "gateBreached": "Gate Breached!",
+      "ramImpact": "Ram Impact!",
+      "ladderReady": "Ladders Up",
+      "fireIgnited": "Fire Ignites {{count}}!",
+      "fireBlocked": "Flames Fizzled"
+    },
+    "banner": {
+      "unitWiped": "Enemy unit '{{name}}' wiped out!",
+      "ambush": "Forest Ambush · Ranks Shaken!",
+      "gateOpen": "The Gate Falls · Charge!",
+      "fireSpread": "Wind-Fed Fire Attack · {{count}} Tiles Ablaze!",
+      "deadSquadGate": "Death Squad Unbars the Gate!"
+    },
+    "summary": {
+      "titleWin": "Decisive Triumph · Enemy Routed",
+      "titleLose": "Tactical Setback · Sound the Retreat",
+      "attackerSurvivors": "Attacker Survivors: {{count}}",
+      "defenderSurvivors": "Defender Survivors: {{count}}",
+      "turnsElapsed": "Duration: {{turns}} Turns",
+      "conqueredBadge": "Settlement Captured!",
+      "dismissBtn": "Return to Camp"
+    },
+    "sidebar": {
+      "alliesTitle": "Allied Forces ({{count}} Units)",
+      "troopCount": "{{count}} men",
+      "unitMeta": "{{troop}} · Mov {{move}}/{{maxMove}} · {{acted}}",
+      "statusActed": "Acted",
+      "statusReady": "Ready",
+      "tagHidden": " · Hidden",
+      "tagConfused": " · Confused",
+      "tagOnWall": " · On Wall",
+      "recognitionTitle": "Mid-Battle Recognition (MemoryGraph)",
+      "recStandDownBtn": "Appeal to Past Debt · Stand Down",
+      "recDefectBtn": "Call to Defect",
+      "enemiesTitle": "Enemy Forces ({{count}} Units)",
+      "hiddenEnemyName": "Hidden Forest Unit (Stealthed)",
+      "hiddenEnemyTroops": "???",
+      "coords": "Pos ({{x}},{{y}})"
+    },
+    "toolbar": {
+      "move": "March",
+      "attack": "Attack",
+      "ram": "Ram Gate",
+      "ladder": "Deploy Ladder",
+      "openGate": "Unbar Gate",
+      "fire": "Fire Attack",
+      "duelCutIn": "Duel Challenge (7×5)",
+      "advisor": "Advisor Forecast",
+      "endTurn": "End Turn"
+    },
+    "advisor": {
+      "estMorale": "Est. Morale: Attacker {{attacker}} / Defender {{defender}}",
+      "autoResolveBtn": "Auto-Resolve Battle"
+    },
+    "completeOverlay": {
+      "attackerWin": "Attacker Claims Victory!",
+      "defenderWin": "Defenders Hold the Field!",
+      "desc": "The battle is decided—sound the gong and record it in the Imperial Gazette.",
+      "concludeBtn": "Conclude Battle"
+    },
+    "log": {
+      "title": "Battle Log"
+    }
+  }
+}

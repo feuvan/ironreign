@@ -251,7 +251,7 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     // Verify in-game Changelog entry point & version display
     await page.locator('[data-testid="title-open-changelog-btn"]').click();
     await expect(page.locator('[data-testid="changelog-modal"]')).toBeVisible();
-    await expect(page.locator('[data-testid="changelog-current-version"]')).toContainText("v0.5.0");
+    await expect(page.locator('[data-testid="changelog-current-version"]')).toContainText("v0.6.0");
     await page.locator('[data-testid="changelog-close-btn"]').click();
     await expect(page.locator('[data-testid="changelog-modal"]')).toHaveCount(0);
 

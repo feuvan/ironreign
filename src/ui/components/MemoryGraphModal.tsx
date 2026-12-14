@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import {
   getIncomingEdges,
   getMemorySummaryForCharacter,
@@ -7,7 +8,7 @@ import {
   isGratitudeEdge,
   isGrudgeEdge,
 } from "../../sim/memoryGraph";
-import type { MemoryEdge, MemoryEdgeType, WorldState } from "../../sim/types";
+import type { MemoryEdge, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 
 export interface MemoryGraphModalProps {
@@ -16,60 +17,57 @@ export interface MemoryGraphModalProps {
   onClose: () => void;
 }
 
-const EDGE_TYPE_CN: Record<MemoryEdgeType, string> = {
-  saved_life: "救命之恩",
-  mentored: "授艺知遇",
-  generous_gift: "赠礼厚谊",
-  betrayal: "背信弃义",
-  conquered_home: "破城夺土",
-  crippled: "废功断刃",
-  slain_kin_or_master: "杀亲弑师",
+const FALLBACK_NOTE_KEYS: Record<string, string> = {
+  "memory.duel_spared": "duel_spared",
+  "memory.duel_crippled": "duel_crippled",
+  "memory.blood_feud": "blood_feud",
+  "memory.broken_arm_feud": "broken_arm_feud",
+  "memory.prison_mentor": "prison_mentor",
+  "memory.exiled_defeat": "exiled_defeat",
+  "memory.slain_in_battle": "slain_in_battle",
+  "memory.inherited_feud": "inherited_feud",
+  "memory.legacy_torch": "legacy_torch",
+  "memory.reinforce_ally": "reinforce_ally",
+  "memory.intercept_raid": "intercept_raid",
+  "memory.generous_gift": "generous_gift",
 };
-
-const FALLBACK_NOTE_LABELS: Record<string, string> = {
-  "memory.duel_spared": "比武败北蒙 {victor} 点到为止饶命",
-  "memory.duel_crippled": "遭 {victor} 废功断刃之辱",
-  "memory.blood_feud": "亲故 {detail} 遭其斩杀，誓报血仇",
-  "memory.broken_arm_feud": "重创断臂之恨（{detail}）",
-  "memory.prison_mentor": "身陷囹圄蒙 {detail} 传功指点",
-  "memory.exiled_defeat": "败走流亡之恨（{detail}）",
-  "memory.slain_in_battle": "阵前力战陨落（{victim}）",
-  "memory.inherited_feud": "承继先主 {predecessor} 未了血仇",
-  "memory.legacy_torch": "承继 {predecessor} 薪火衣钵",
-  "memory.reinforce_ally": "途遇险境蒙袍泽驰援解围",
-  "memory.intercept_raid": "半途遭截道劫镖结怨",
-  "memory.generous_gift": "受赠 {gift}，铭感厚谊",
-};
-
-function formatMemoryNote(state: WorldState, edge: MemoryEdge): string {
-  const rawTpl =
-    state.narrativeTemplates[edge.noteKey] ??
-    FALLBACK_NOTE_LABELS[edge.noteKey] ??
-    EDGE_TYPE_CN[edge.type];
-
-  const params: Record<string, string | number> = {
-    ...(edge.params ?? {}),
-  };
-  if (params.detail === undefined) {
-    params.detail =
-      state.characters[edge.toCharId]?.name ??
-      state.characters[edge.fromCharId]?.name ??
-      "江湖旧事";
-  }
-  return rawTpl.replace(/\{([a-zA-Z0-9_]+)\}/g, (full, k: string) => {
-    const v = params[k];
-    return v !== undefined ? String(v) : full;
-  });
-}
 
 export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
   state,
   initialCharId,
   onClose,
 }) => {
+  const { t } = useTranslation("city");
   const [selectedCharId, setSelectedCharId] = useState<string>(
     initialCharId && state.characters[initialCharId] ? initialCharId : state.playerCharId
   );
+
+  const formatMemoryNote = (edge: MemoryEdge): string => {
+    const params: Record<string, string | number> = {
+      ...(edge.params ?? {}),
+    };
+    if (params.detail === undefined) {
+      params.detail =
+        state.characters[edge.toCharId]?.name ??
+        state.characters[edge.fromCharId]?.name ??
+        t("memoryGraph.fallbackDetail");
+    }
+
+    const scenarioTpl = state.narrativeTemplates[edge.noteKey];
+    if (scenarioTpl) {
+      return scenarioTpl.replace(/\{([a-zA-Z0-9_]+)\}/g, (full, k: string) => {
+        const v = params[k];
+        return v !== undefined ? String(v) : full;
+      });
+    }
+
+    const noteSubKey = FALLBACK_NOTE_KEYS[edge.noteKey];
+    if (noteSubKey) {
+      return t(`memoryGraph.fallbackNotes.${noteSubKey}`, params);
+    }
+
+    return t(`memoryGraph.edgeTypes.${edge.type}`);
+  };
 
   const inspectableChars = useMemo(() => {
     const connectedIds = new Set<string>([state.playerCharId]);
@@ -135,8 +133,10 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
       <div className="ir-woodblock-panel ir-modal-card" style={{ width: "min(960px, 96vw)" }}>
         <div className="ir-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <h2 className="ir-modal-title">江湖恩怨图谱 · 因果簿</h2>
-            <span className="ir-badge">全图谱 {state.memoryGraph.length} 桩羁绊</span>
+            <h2 className="ir-modal-title">{t("memoryGraph.title")}</h2>
+            <span className="ir-badge">
+              {t("memoryGraph.totalBondsBadge", { count: state.memoryGraph.length })}
+            </span>
           </div>
           <button
             type="button"
@@ -147,7 +147,7 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
             }}
             data-testid="memory-graph-close-btn"
           >
-            关闭
+            {t("shared.close")}
           </button>
         </div>
 
@@ -169,7 +169,7 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
               <div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <label htmlFor="memory-char-select" style={{ fontWeight: 700, fontSize: 13 }}>
-                    察看人物：
+                    {t("memoryGraph.inspectLabel")}
                   </label>
                   <select
                     id="memory-char-select"
@@ -184,17 +184,22 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                     {inspectableChars.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
-                        {c.id === state.playerCharId ? "（主角）" : ""}
-                        {!c.alive ? "（已故）" : ""}
+                        {c.id === state.playerCharId ? t("memoryGraph.protagonistSuffix") : ""}
+                        {!c.alive ? t("memoryGraph.deceasedSuffix") : ""}
                       </option>
                     ))}
                   </select>
                 </div>
                 {targetChar && (
                   <div style={{ fontSize: 12, color: "#5B5146", marginTop: 4 }}>
-                    {state.tracks[targetChar.track]?.name} ·{" "}
-                    {targetChar.orgId ? state.organizations[targetChar.orgId]?.name : "散人"} · 声望{" "}
-                    {targetChar.fame} · 恶名 {targetChar.infamy}
+                    {t("memoryGraph.charMeta", {
+                      track: state.tracks[targetChar.track]?.name ?? targetChar.track,
+                      org: targetChar.orgId
+                        ? state.organizations[targetChar.orgId]?.name ?? t("shared.unaffiliated")
+                        : t("shared.unaffiliated"),
+                      fame: targetChar.fame,
+                      infamy: targetChar.infamy,
+                    })}
                   </div>
                 )}
               </div>
@@ -207,10 +212,10 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                 data-testid="memory-gratitude-summary"
               >
                 <div style={{ color: "#4B6D5B", fontWeight: 700 }}>
-                  恩义羁绊：{summary.gratitudesCount} 桩
+                  {t("memoryGraph.gratitudeSummary", { count: summary.gratitudesCount })}
                 </div>
                 <div style={{ fontSize: 11, color: "#4E463D" }}>
-                  总情分权重 {summary.totalGratitudeWeight}
+                  {t("memoryGraph.gratitudeWeight", { weight: summary.totalGratitudeWeight })}
                 </div>
               </div>
               <div
@@ -219,16 +224,16 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                 data-testid="memory-grudge-summary"
               >
                 <div style={{ color: "#B8312A", fontWeight: 700 }}>
-                  血海深仇：{summary.grudgesCount} 桩
+                  {t("memoryGraph.grudgeSummary", { count: summary.grudgesCount })}
                 </div>
                 <div style={{ fontSize: 11, color: "#4E463D" }}>
-                  总怨恨权重 {summary.totalGrudgeWeight}
+                  {t("memoryGraph.grudgeWeight", { weight: summary.totalGrudgeWeight })}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Two-Column Split: 恩义羁绊 vs 血海深仇 */}
+          {/* Two-Column Split: Gratitude vs Grudge */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             {/* Gratitude Column */}
             <section
@@ -245,11 +250,11 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                   paddingBottom: 6,
                 }}
               >
-                恩义羁绊（saved_life / mentored / generous_gift）
+                {t("memoryGraph.gratitudeColHeading")}
               </h3>
               {gratitudeEntries.length === 0 ? (
                 <div style={{ fontSize: 12, color: "#5B5146", padding: 8 }}>
-                  暂未录得深厚恩义羁绊。可藉救危驰援、师门传艺或赠礼结交积攒善缘。
+                  {t("memoryGraph.gratitudeEmpty")}
                 </div>
               ) : (
                 gratitudeEntries.map(({ edge, direction }) => {
@@ -257,8 +262,14 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                   const other = state.characters[otherId];
                   const relationDesc =
                     direction === "incoming"
-                      ? `${other?.name ?? otherId} 铭记 ${targetChar?.name ?? "此人"} 之恩`
-                      : `${targetChar?.name ?? "此人"} 感念 ${other?.name ?? otherId} 之恩`;
+                      ? t("memoryGraph.gratitudeIncoming", {
+                          other: other?.name ?? otherId,
+                          target: targetChar?.name ?? t("memoryGraph.fallbackPerson"),
+                        })
+                      : t("memoryGraph.gratitudeOutgoing", {
+                          target: targetChar?.name ?? t("memoryGraph.fallbackPerson"),
+                          other: other?.name ?? otherId,
+                        });
                   return (
                     <div
                       key={edge.id}
@@ -273,12 +284,21 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <strong>{relationDesc}</strong>
                         <span className="ir-badge" style={{ color: "#4B6D5B", borderColor: "#4B6D5B" }}>
-                          {EDGE_TYPE_CN[edge.type]} · 权重 {edge.weight}
+                          {t("memoryGraph.gratitudeBadge", {
+                            type: t(`memoryGraph.edgeTypes.${edge.type}`),
+                            weight: edge.weight,
+                          })}
                         </span>
                       </div>
-                      <div style={{ color: "#4E463D", marginTop: 3 }}>{formatMemoryNote(state, edge)}</div>
+                      <div style={{ color: "#4E463D", marginTop: 3 }}>{formatMemoryNote(edge)}</div>
                       <div style={{ fontSize: 11, color: "#7A6F62", marginTop: 2 }}>
-                        记于 {edge.createdYear}年{edge.createdMonth}月{edge.createdDay}日
+                        {t("memoryGraph.recordedOn", {
+                          date: t("shared.dateYMD", {
+                            year: edge.createdYear,
+                            month: edge.createdMonth,
+                            day: edge.createdDay,
+                          }),
+                        })}
                       </div>
                     </div>
                   );
@@ -301,11 +321,11 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                   paddingBottom: 6,
                 }}
               >
-                血海深仇（betrayal / conquered_home / crippled / slain_kin_or_master）
+                {t("memoryGraph.grudgeColHeading")}
               </h3>
               {grudgeEntries.length === 0 ? (
                 <div style={{ fontSize: 12, color: "#5B5146", padding: 8 }}>
-                  尚无未了血海深仇。然江湖路险，败战废功或斩杀名宿皆将引来同门寻仇。
+                  {t("memoryGraph.grudgeEmpty")}
                 </div>
               ) : (
                 grudgeEntries.map(({ edge, direction }) => {
@@ -313,8 +333,14 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                   const other = state.characters[otherId];
                   const relationDesc =
                     direction === "incoming"
-                      ? `${other?.name ?? otherId} 仇恨 ${targetChar?.name ?? "此人"}`
-                      : `${targetChar?.name ?? "此人"} 仇视 ${other?.name ?? otherId}`;
+                      ? t("memoryGraph.grudgeIncoming", {
+                          other: other?.name ?? otherId,
+                          target: targetChar?.name ?? t("memoryGraph.fallbackPerson"),
+                        })
+                      : t("memoryGraph.grudgeOutgoing", {
+                          target: targetChar?.name ?? t("memoryGraph.fallbackPerson"),
+                          other: other?.name ?? otherId,
+                        });
                   return (
                     <div
                       key={edge.id}
@@ -329,12 +355,21 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <strong>{relationDesc}</strong>
                         <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
-                          {EDGE_TYPE_CN[edge.type]} · 仇重 {edge.weight}
+                          {t("memoryGraph.grudgeBadge", {
+                            type: t(`memoryGraph.edgeTypes.${edge.type}`),
+                            weight: edge.weight,
+                          })}
                         </span>
                       </div>
-                      <div style={{ color: "#4E463D", marginTop: 3 }}>{formatMemoryNote(state, edge)}</div>
+                      <div style={{ color: "#4E463D", marginTop: 3 }}>{formatMemoryNote(edge)}</div>
                       <div style={{ fontSize: 11, color: "#7A6F62", marginTop: 2 }}>
-                        记于 {edge.createdYear}年{edge.createdMonth}月{edge.createdDay}日
+                        {t("memoryGraph.recordedOn", {
+                          date: t("shared.dateYMD", {
+                            year: edge.createdYear,
+                            month: edge.createdMonth,
+                            day: edge.createdDay,
+                          }),
+                        })}
                       </div>
                     </div>
                   );

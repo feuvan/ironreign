@@ -1,16 +1,14 @@
 // Offline LocalClassicalNarrativeProvider reading pack-driven WorldState.narrativeTemplates.
 // Zero external network/LLM calls, zero hardcoded character/city/sect names or IDs.
 
+import { t } from "../i18n/core";
 import type { NarrativeContext, NarrativeProvider, Season } from "./types";
 
 export type { NarrativeContext, NarrativeProvider } from "./types";
 
-const SEASON_CN: Record<Season, string> = {
-  spring: "春",
-  summer: "夏",
-  autumn: "秋",
-  winter: "冬",
-};
+function getSeasonLabel(season: Season): string {
+  return t(`sim:narrative.season.${season}`);
+}
 
 function interpolate(
   template: string,
@@ -22,7 +20,7 @@ function interpolate(
     merged.year = ctx.state.year;
     merged.month = ctx.state.month;
     merged.day = ctx.state.day;
-    merged.season = SEASON_CN[ctx.state.season];
+    merged.season = getSeasonLabel(ctx.state.season);
     if (ctx.speaker) merged.speaker = ctx.speaker.name;
     if (ctx.listener) merged.listener = ctx.listener.name;
     if (ctx.location) merged.location = ctx.location.name;
@@ -47,12 +45,17 @@ export class LocalClassicalNarrativeProvider implements NarrativeProvider {
     if (tpl !== undefined) {
       return interpolate(tpl, params, ctx);
     }
-    const speakerName = ctx.speaker?.name ?? (params.speaker ? String(params.speaker) : "来人");
+    const speakerName =
+      ctx.speaker?.name ??
+      (params.speaker ? String(params.speaker) : t("sim:narrative.defaultSpeaker"));
     const topic = params.topic ?? params.subject ?? params.detail;
     if (topic !== undefined) {
-      return `${speakerName}拱手而言：「${String(topic)}，尚祈明察。」`;
+      return t("sim:narrative.dialogueFallbackWithTopic", {
+        speaker: speakerName,
+        topic: String(topic),
+      });
     }
-    return `${speakerName}神色凝重，拱手道：「时局多艰，当早作绸缪。」`;
+    return t("sim:narrative.dialogueFallbackDefault", { speaker: speakerName });
   }
 
   public renderRumor(
@@ -66,10 +69,20 @@ export class LocalClassicalNarrativeProvider implements NarrativeProvider {
     if (tpl !== undefined) {
       return interpolate(tpl, params, ctx);
     }
-    const locName = ctx.location?.name ?? (params.location ? String(params.location) : "九州某地");
-    const actorName = ctx.speaker?.name ?? (params.actor ? String(params.actor) : "四方豪杰");
-    const seasonLabel = SEASON_CN[ctx.state.season];
-    return `【九州邸报 · ${ctx.state.year}年${seasonLabel}${ctx.state.month}月】闻${locName}近日风波骤起，${actorName}动向引人瞩目。`;
+    const locName =
+      ctx.location?.name ??
+      (params.location ? String(params.location) : t("sim:narrative.defaultLocation"));
+    const actorName =
+      ctx.speaker?.name ??
+      (params.actor ? String(params.actor) : t("sim:narrative.defaultActor"));
+    const seasonLabel = getSeasonLabel(ctx.state.season);
+    return t("sim:narrative.rumorFallback", {
+      year: ctx.state.year,
+      season: seasonLabel,
+      month: ctx.state.month,
+      location: locName,
+      actor: actorName,
+    });
   }
 
   public renderDispatch(
@@ -85,18 +98,7 @@ export class LocalClassicalNarrativeProvider implements NarrativeProvider {
     if (tpl !== undefined) {
       return interpolate(tpl, params, ctx);
     }
-    switch (kind) {
-      case "council":
-        return interpolate("月朔评定议事已启，诸将群僚各陈方略。", params, ctx);
-      case "debate":
-        return interpolate("纵横论辩，一言足以定兴衰。", params, ctx);
-      case "duel":
-        return interpolate("剑拔弩张，方寸之间分生死。", params, ctx);
-      case "battle":
-        return interpolate("战鼓雷动，旌旗蔽空，胜负在此一举。", params, ctx);
-      case "biography":
-        return interpolate("生平事迹，已勒石铭志，流传九州。", params, ctx);
-    }
+    return interpolate(t(`sim:narrative.dispatch.${kind}`), params, ctx);
   }
 }
 

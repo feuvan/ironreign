@@ -3,6 +3,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
+import { t } from "../i18n/core";
 import { addCharacterMerit, getTotalStipend, hasTradePermit } from "./career";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
@@ -273,7 +274,7 @@ export function dispatchCaravanSquad(
   const toLoc = state.locations[toLocId];
 
   if (!owner || !owner.alive || !fromLoc || !toLoc || fromLocId === toLocId) {
-    return { ok: false, expectedProfit: 0, message: "商队出发地或目的地无效。" };
+    return { ok: false, expectedProfit: 0, message: t("sim:economy.caravanInvalidRoute") };
   }
 
   const pathRes = pathfind(
@@ -290,7 +291,7 @@ export function dispatchCaravanSquad(
       ok: false,
       pathResult: null,
       expectedProfit: 0,
-      message: `官道受阻，暂无法从${fromLoc.name}通商至${toLoc.name}。`,
+      message: t("sim:economy.caravanRoadBlocked", { from: fromLoc.name, to: toLoc.name }),
     };
   }
 
@@ -323,7 +324,7 @@ export function dispatchCaravanSquad(
       ok: false,
       pathResult: pathRes,
       expectedProfit: 0,
-      message: "所选货物在当地存货不足，未能成行。",
+      message: t("sim:economy.caravanInsufficientStock"),
     };
   }
 
@@ -338,7 +339,7 @@ export function dispatchCaravanSquad(
         ok: false,
         pathResult: pathRes,
         expectedProfit,
-        message: `私财不足（需纹银 ${totalCost} 两）。`,
+        message: t("sim:economy.caravanInsufficientPersonalFunds", { cost: totalCost }),
       };
     }
     owner.wealth = clamp(owner.wealth - totalCost, 0, MAX_TREASURY_CAP);
@@ -348,7 +349,7 @@ export function dispatchCaravanSquad(
         ok: false,
         pathResult: pathRes,
         expectedProfit,
-        message: `势力商本不足（需纹银 ${totalCost} 两）。`,
+        message: t("sim:economy.caravanInsufficientOrgFunds", { cost: totalCost }),
       };
     }
     org.treasury = clamp(org.treasury - totalCost, 0, MAX_TREASURY_CAP);
@@ -364,7 +365,7 @@ export function dispatchCaravanSquad(
   const squadId = `sq_caravan_${state.totalDays}_${Object.keys(state.squads).length + 1}`;
   const squad: Squad = {
     id: squadId,
-    name: `${owner.name}商队`,
+    name: t("sim:economy.caravanSquadName", { owner: owner.name }),
     ownerCharId: owner.id,
     orgId: owner.orgId,
     kind: "caravan",
@@ -388,7 +389,12 @@ export function dispatchCaravanSquad(
     year: state.year,
     month: state.month,
     day: state.day,
-    text: `${owner.name}自${fromLoc.name}发遣商队赴${toLoc.name}行商（本银 ${totalCost} 两）。`,
+    text: t("sim:economy.caravanDispatchedChronicle", {
+      owner: owner.name,
+      from: fromLoc.name,
+      to: toLoc.name,
+      cost: totalCost,
+    }),
   });
 
   return {
@@ -396,7 +402,7 @@ export function dispatchCaravanSquad(
     squad,
     pathResult: pathRes,
     expectedProfit,
-    message: `商队已启程前往${toLoc.name}，预计净利约 ${expectedProfit} 两。`,
+    message: t("sim:economy.caravanDispatched", { to: toLoc.name, profit: expectedProfit }),
   };
 }
 
@@ -414,7 +420,7 @@ export function settleCaravan(
       destinationId: "",
       grossRevenue: 0,
       netProfit: 0,
-      message: "商队不存在或非商旅编队。",
+      message: t("sim:economy.caravanNotFound"),
     };
   }
 
@@ -433,7 +439,7 @@ export function settleCaravan(
       destinationId: targetLocId,
       grossRevenue: 0,
       netProfit: 0,
-      message: "商队目的据点失效。",
+      message: t("sim:economy.caravanInvalidDest"),
     };
   }
 
@@ -520,7 +526,11 @@ export function settleCaravan(
     destinationId: destLoc.id,
     grossRevenue,
     netProfit,
-    message: `商队安抵${destLoc.name}结账，入账纹银 ${grossRevenue} 两（净利 ${netProfit} 两）。`,
+    message: t("sim:economy.caravanSettled", {
+      dest: destLoc.name,
+      gross: grossRevenue,
+      net: netProfit,
+    }),
   };
 }
 
@@ -544,7 +554,7 @@ export function executeDomesticAction(
       locationId: locId,
       cost: 0,
       triggeredEventId: null,
-      message: "政务目标据点或执行者无效。",
+      message: t("sim:economy.domesticInvalid"),
     };
   }
 
@@ -568,7 +578,7 @@ export function executeDomesticAction(
       locationId: loc.id,
       cost,
       triggeredEventId: null,
-      message: `${loc.name}府库与个人盘缠皆不足 ${cost} 两，难以兴办此政。`,
+      message: t("sim:economy.domesticInsufficientFunds", { loc: loc.name, cost }),
     };
   }
 
@@ -586,14 +596,24 @@ export function executeDomesticAction(
       loc.granary = clamp(loc.granary + grainGain, 0, MAX_GRANARY_CAP);
       loc.population = clamp(loc.population + popGain, 100, Math.max(loc.population, maxPop));
       loc.prosperity = clamp(loc.prosperity + 2, 0, 100);
-      detailText = `${actor.name}于${loc.name}主持开垦屯田，仓粮 +${grainGain}、编户 +${popGain}。`;
+      detailText = t("sim:economy.domesticReclaimLand", {
+        actor: actor.name,
+        loc: loc.name,
+        grain: grainGain,
+        pop: popGain,
+      });
       break;
     }
     case "promote_commerce": {
       const taxBoost = Math.round(320 * govBonus);
       loc.prosperity = clamp(loc.prosperity + 4, 0, 100);
       loc.treasury = clamp(loc.treasury + taxBoost, 0, MAX_TREASURY_CAP);
-      detailText = `${actor.name}于${loc.name}兴办商市，繁荣度升至 ${loc.prosperity}，商税 +${taxBoost}。`;
+      detailText = t("sim:economy.domesticPromoteCommerce", {
+        actor: actor.name,
+        loc: loc.name,
+        prosperity: loc.prosperity,
+        tax: taxBoost,
+      });
       break;
     }
     case "fortify_wall": {
@@ -611,13 +631,29 @@ export function executeDomesticAction(
           (loc.garrisonTroops.sword_shield ?? 0) + addGarrison;
         loc.totalGarrison = Math.min(maxGarrison, loc.totalGarrison + addGarrison);
       }
-      detailText = `${actor.name}于${loc.name}修筑城垣守备，治安升至 ${loc.order}${addGarrison > 0 ? `，增编守卒 ${addGarrison}` : ""}。`;
+      detailText =
+        addGarrison > 0
+          ? t("sim:economy.domesticFortifyWallWithGarrison", {
+              actor: actor.name,
+              loc: loc.name,
+              order: loc.order,
+              garrison: addGarrison,
+            })
+          : t("sim:economy.domesticFortifyWall", {
+              actor: actor.name,
+              loc: loc.name,
+              order: loc.order,
+            });
       break;
     }
     case "patrol_order": {
       loc.order = clamp(loc.order + Math.round(6 * govBonus), 0, 100);
       actor.fame = clamp(actor.fame + 10, 0, 10_000);
-      detailText = `${actor.name}率队巡查${loc.name}坊市四境，地方治安大振至 ${loc.order}。`;
+      detailText = t("sim:economy.domesticPatrolOrder", {
+        actor: actor.name,
+        loc: loc.name,
+        order: loc.order,
+      });
       break;
     }
   }

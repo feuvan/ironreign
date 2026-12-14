@@ -3,6 +3,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
+import { t } from "../i18n/core";
 import { generateBiographyScroll } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -230,7 +231,7 @@ export function canPromote(
       currentMerit: 0,
       requiredMerit: 100,
       nextTitle: "",
-      reason: "角色无效或已故。",
+      reason: t("sim:career.invalidOrDead"),
     };
   }
   if (!ch.orgId || !state.organizations[ch.orgId]) {
@@ -241,7 +242,7 @@ export function canPromote(
       currentMerit: getCharacterMerit(state, charId),
       requiredMerit: getPromotionThreshold(ch.rank),
       nextTitle: getRankTitle(state, ch.track, ch.rank),
-      reason: "尚未效命任何势力或宗门商帮。",
+      reason: t("sim:career.noOrg"),
     };
   }
   if (ch.rank >= 4) {
@@ -252,7 +253,7 @@ export function canPromote(
       currentMerit: getCharacterMerit(state, charId),
       requiredMerit: 999_999,
       nextTitle: getRankTitle(state, ch.track, 4),
-      reason: "已居本脉极品尊位。",
+      reason: t("sim:career.maxRankReached"),
     };
   }
 
@@ -269,7 +270,7 @@ export function canPromote(
       currentMerit,
       requiredMerit,
       nextTitle,
-      reason: `功勋尚差 ${requiredMerit - currentMerit} 点。`,
+      reason: t("sim:career.meritShort", { needed: requiredMerit - currentMerit }),
     };
   }
 
@@ -295,7 +296,7 @@ export function promoteCharacter(
       newRank: 0,
       newTitle: "",
       remainingMerit: 0,
-      message: "角色无效，无法升迁。",
+      message: t("sim:career.promoteInvalidChar"),
     };
   }
 
@@ -306,7 +307,7 @@ export function promoteCharacter(
       newRank: ch.rank,
       newTitle: getRankTitle(state, ch.track, ch.rank),
       remainingMerit: check.currentMerit,
-      message: check.reason ?? "功勋未足，暂难升迁。",
+      message: check.reason ?? t("sim:career.promoteInsufficientMerit"),
     };
   }
 
@@ -316,7 +317,7 @@ export function promoteCharacter(
       newRank: 4,
       newTitle: getRankTitle(state, ch.track, 4),
       remainingMerit: check.currentMerit,
-      message: "位极本脉，无可再升。",
+      message: t("sim:career.promoteMaxRank"),
     };
   }
 
@@ -333,7 +334,18 @@ export function promoteCharacter(
   ch.fame = clamp(ch.fame + 25 * nextRank, 0, 10_000);
 
   const org = ch.orgId ? state.organizations[ch.orgId] : undefined;
-  const msg = `${ch.name}积功晋升为${org ? org.name : ""}${newTitle}（${nextRank}阶）。`;
+  const msg = org
+    ? t("sim:career.promotedWithOrg", {
+        name: ch.name,
+        org: org.name,
+        title: newTitle,
+        rank: nextRank,
+      })
+    : t("sim:career.promotedNoOrg", {
+        name: ch.name,
+        title: newTitle,
+        rank: nextRank,
+      });
   state.chronicleLog.push({
     year: state.year,
     month: state.month,
@@ -365,14 +377,17 @@ export function grantConcurrentTitle(
   const ch = state.characters[charId];
   const targetOrg = state.organizations[targetOrgId];
   if (!ch || !ch.alive || !targetOrg) {
-    return { ok: false, costPaid: 0, message: "兼职授衔目标势力或人物无效。" };
+    return { ok: false, costPaid: 0, message: t("sim:career.concurrentInvalid") };
   }
 
   if (ch.orgId === targetOrgId) {
     return {
       ok: false,
       costPaid: 0,
-      message: `${ch.name}本即隶属${targetOrg.name}，无需另授兼衔。`,
+      message: t("sim:career.concurrentAlreadyMember", {
+        name: ch.name,
+        org: targetOrg.name,
+      }),
     };
   }
 
@@ -391,17 +406,30 @@ export function grantConcurrentTitle(
   const defaultTitleName =
     matchedRule?.name ??
     (ch.track === "merchant"
-      ? "捐官皇商"
+      ? t("sim:career.defaultTitleMerchant")
       : targetOrg.track === "court"
-      ? "供奉客卿"
-      : `${targetOrg.name}客卿`);
+      ? t("sim:career.defaultTitleCourt")
+      : t("sim:career.defaultTitleGuest", { org: targetOrg.name }));
 
   const titleName = options.titleName ?? defaultTitleName;
 
   // Determine whether this is a purchased merchant/court concurrent title
+  const purchasedKeywords = Array.from(
+    new Set(
+      [
+        t("sim:career.purchasedTitleKeywords"),
+        t("sim:career.purchasedTitleKeywords", { lng: "zh-CN" }),
+      ]
+        .join(",")
+        .split(",")
+        .map((k) => k.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+  const titleLower = titleName.toLowerCase();
   const isPurchasedTitle =
     ch.track === "merchant" ||
-    titleName.includes("捐") ||
+    purchasedKeywords.some((kw) => titleLower.includes(kw)) ||
     Boolean(matchedRule?.id.includes("juanguan"));
   const cost =
     options.bypassCost === true
@@ -416,7 +444,7 @@ export function grantConcurrentTitle(
     return {
       ok: false,
       costPaid: 0,
-      message: `纳银不足（需纹银 ${cost} 两），暂未能请授「${titleName}」。`,
+      message: t("sim:career.concurrentInsufficientSilver", { cost, title: titleName }),
     };
   }
 
@@ -463,7 +491,11 @@ export function grantConcurrentTitle(
     100
   );
 
-  const msg = `${ch.name}获${targetOrg.name}兼授「${titleName}」，不废原职而享俸禄通行之便。`;
+  const msg = t("sim:career.concurrentGranted", {
+    name: ch.name,
+    org: targetOrg.name,
+    title: titleName,
+  });
   state.chronicleLog.push({
     year: state.year,
     month: state.month,
@@ -498,7 +530,7 @@ export function changeTrack(
       newOrgId: null,
       newTitle: "",
       preservedTroops: 0,
-      message: "角色无效，无法转轨。",
+      message: t("sim:career.transitionInvalidChar"),
     };
   }
 
@@ -592,7 +624,9 @@ export function changeTrack(
   ch.orgId = finalOrgId;
   ch.rank = newRank;
   const newTitle = getRankTitle(state, targetTrack, newRank);
-  ch.title = `${resolvedOrg ? resolvedOrg.name : ""}${newTitle}`;
+  ch.title = resolvedOrg
+    ? t("sim:career.orgTitleFormat", { org: resolvedOrg.name, title: newTitle })
+    : newTitle;
 
   // Clear stale leader pointer on previous org if character left it
   if (prevOrgId && prevOrgId !== finalOrgId) {
@@ -624,15 +658,13 @@ export function changeTrack(
     }
   }
 
-  const label =
-    mode === "zhaoan"
-      ? "招安授爵"
-      : mode === "retire"
-      ? "弃官归隐"
-      : mode === "outlaw"
-      ? "落草入影"
-      : "易帜转途";
-  const msg = `${ch.name}行「${label}」，改入${resolvedOrg ? resolvedOrg.name : targetTrack}，授阶「${newTitle}」。`;
+  const label = t(`sim:career.transitionMode.${mode}`);
+  const msg = t("sim:career.transitionChronicle", {
+    name: ch.name,
+    mode: label,
+    org: resolvedOrg ? resolvedOrg.name : targetTrack,
+    title: newTitle,
+  });
   state.chronicleLog.push({
     year: state.year,
     month: state.month,
@@ -690,8 +722,12 @@ function generateCouncilMissions(
       id: `${prefix}_domestic`,
       orgId: org.id,
       category: "domestic",
-      title: `整饬内政（${homeLoc?.name ?? "本镇"}）`,
-      description: `赴${homeLoc?.name ?? "辖境"}督办开垦、筑城与巡防，充实府库粮仓。`,
+      title: t("sim:career.mission.courtDomesticTitle", {
+        loc: homeLoc?.name ?? t("sim:career.fallbackLoc.homeTown"),
+      }),
+      description: t("sim:career.mission.courtDomesticDesc", {
+        loc: homeLoc?.name ?? t("sim:career.fallbackLoc.territory"),
+      }),
       targetLocationId: homeLoc?.id,
       rewardMerit: meritBase,
       rewardSilver: silverBase,
@@ -704,8 +740,10 @@ function generateCouncilMissions(
       id: `${prefix}_bandit`,
       orgId: org.id,
       category: "bandit_hunt",
-      title: `清剿流寇（${homeLoc?.name ?? "近畿"}）`,
-      description: `巡缉地方盗匪，肃清官道商旅隐患，稳固城防治安。`,
+      title: t("sim:career.mission.courtBanditTitle", {
+        loc: homeLoc?.name ?? t("sim:career.fallbackLoc.capitalArea"),
+      }),
+      description: t("sim:career.mission.courtBanditDesc"),
       targetLocationId: homeLoc?.id,
       rewardMerit: meritBase + 20,
       rewardSilver: silverBase + 60,
@@ -719,8 +757,8 @@ function generateCouncilMissions(
         id: `${prefix}_persuade`,
         orgId: org.id,
         category: "persuade",
-        title: `游说登庸（${persuadeTarget.name}）`,
-        description: `持本镇书信往见${persuadeTarget.name}，以礼义利害游说其归附。`,
+        title: t("sim:career.mission.courtPersuadeTitle", { target: persuadeTarget.name }),
+        description: t("sim:career.mission.courtPersuadeDesc", { target: persuadeTarget.name }),
         targetCharId: persuadeTarget.id,
         targetLocationId: persuadeTarget.locationId,
         rewardMerit: meritBase + 35,
@@ -735,8 +773,12 @@ function generateCouncilMissions(
       id: `${prefix}_expedition`,
       orgId: org.id,
       category: "expedition",
-      title: `整军经武（${rivalLoc?.name ?? "边陲"}）`,
-      description: `点校兵马粮秣，耀兵威于${rivalLoc?.name ?? "边关"}，备战征伐。`,
+      title: t("sim:career.mission.courtExpeditionTitle", {
+        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.frontier"),
+      }),
+      description: t("sim:career.mission.courtExpeditionDesc", {
+        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.borderPass"),
+      }),
       targetLocationId: rivalLoc?.id,
       targetOrgId: rivalLoc?.ownerOrgId ?? undefined,
       rewardMerit: meritBase + 45,
@@ -751,8 +793,12 @@ function generateCouncilMissions(
       id: `${prefix}_sect_trial`,
       orgId: org.id,
       category: "sect_trial",
-      title: `门派大比护镖（${homeLoc?.name ?? "山门"}）`,
-      description: `于宗门演武论剑，或护送江湖重镖往返${tradeDest?.name ?? "名镇"}。`,
+      title: t("sim:career.mission.sectTrialTitle", {
+        loc: homeLoc?.name ?? t("sim:career.fallbackLoc.sectGate"),
+      }),
+      description: t("sim:career.mission.sectTrialDesc", {
+        loc: tradeDest?.name ?? t("sim:career.fallbackLoc.renownedTown"),
+      }),
       targetLocationId: tradeDest?.id ?? homeLoc?.id,
       rewardMerit: meritBase + 15,
       rewardSilver: silverBase,
@@ -765,8 +811,10 @@ function generateCouncilMissions(
       id: `${prefix}_bandit`,
       orgId: org.id,
       category: "bandit_hunt",
-      title: `仗剑除恶（${rivalLoc?.name ?? "四方"}）`,
-      description: `行侠除暴，清剿扰民恶徒，扬本门清名于九州。`,
+      title: t("sim:career.mission.sectBanditTitle", {
+        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.everywhere"),
+      }),
+      description: t("sim:career.mission.sectBanditDesc"),
       targetLocationId: rivalLoc?.id,
       rewardMerit: meritBase + 25,
       rewardSilver: silverBase + 40,
@@ -780,8 +828,8 @@ function generateCouncilMissions(
         id: `${prefix}_persuade`,
         orgId: org.id,
         category: "persuade",
-        title: `结交侠士（${persuadeTarget.name}）`,
-        description: `拜会${persuadeTarget.name}，互通武林讯息，化敌为友或延揽入盟。`,
+        title: t("sim:career.mission.sectPersuadeTitle", { target: persuadeTarget.name }),
+        description: t("sim:career.mission.sectPersuadeDesc", { target: persuadeTarget.name }),
         targetCharId: persuadeTarget.id,
         targetLocationId: persuadeTarget.locationId,
         rewardMerit: meritBase + 30,
@@ -797,8 +845,12 @@ function generateCouncilMissions(
       id: `${prefix}_trade`,
       orgId: org.id,
       category: "trade",
-      title: `跨省行商（${tradeDest?.name ?? "商埠"}）`,
-      description: `采买本地特产运往${tradeDest?.name ?? "远埠"}，赚取差价并开拓商路。`,
+      title: t("sim:career.mission.merchantTradeTitle", {
+        loc: tradeDest?.name ?? t("sim:career.fallbackLoc.tradePort"),
+      }),
+      description: t("sim:career.mission.merchantTradeDesc", {
+        loc: tradeDest?.name ?? t("sim:career.fallbackLoc.distantPort"),
+      }),
       targetLocationId: tradeDest?.id,
       rewardMerit: meritBase + 15,
       rewardSilver: silverBase + 160,
@@ -811,8 +863,10 @@ function generateCouncilMissions(
       id: `${prefix}_escort`,
       orgId: org.id,
       category: "sect_trial",
-      title: `重货押镖（${rivalLoc?.name ?? "远途"}）`,
-      description: `护送盐茶丝锦大车队安然过关，防备绿林截道。`,
+      title: t("sim:career.mission.merchantEscortTitle", {
+        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.longRoad"),
+      }),
+      description: t("sim:career.mission.merchantEscortDesc"),
       targetLocationId: rivalLoc?.id,
       rewardMerit: meritBase + 25,
       rewardSilver: silverBase + 120,
@@ -826,8 +880,8 @@ function generateCouncilMissions(
         id: `${prefix}_persuade`,
         orgId: org.id,
         category: "persuade",
-        title: `洽谈商契（${persuadeTarget.name}）`,
-        description: `赴会游说${persuadeTarget.name}，洽定免税通关与长年货栈之约。`,
+        title: t("sim:career.mission.merchantPersuadeTitle", { target: persuadeTarget.name }),
+        description: t("sim:career.mission.merchantPersuadeDesc", { target: persuadeTarget.name }),
         targetCharId: persuadeTarget.id,
         targetLocationId: persuadeTarget.locationId,
         rewardMerit: meritBase + 30,
@@ -844,8 +898,12 @@ function generateCouncilMissions(
       id: `${prefix}_espionage`,
       orgId: org.id,
       category: "espionage",
-      title: `刺探暗杀（${rivalLoc?.name ?? "要镇"}）`,
-      description: `潜入${rivalLoc?.name ?? "敌城"}刺探军政密信，或对悬赏目标施行暗杀。`,
+      title: t("sim:career.mission.outlawEspionageTitle", {
+        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.keyTown"),
+      }),
+      description: t("sim:career.mission.outlawEspionageDesc", {
+        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.enemyCity"),
+      }),
       targetLocationId: rivalLoc?.id,
       targetCharId: persuadeTarget?.id,
       rewardMerit: meritBase + 30,
@@ -859,8 +917,12 @@ function generateCouncilMissions(
       id: `${prefix}_raid`,
       orgId: org.id,
       category: "trade",
-      title: `劫镖筹饷（${tradeDest?.name ?? "商道"}）`,
-      description: `于${tradeDest?.name ?? "官道"}沿途截获贪官盐茶私货，充盈山寨钱粮。`,
+      title: t("sim:career.mission.outlawRaidTitle", {
+        loc: tradeDest?.name ?? t("sim:career.fallbackLoc.tradeRoad"),
+      }),
+      description: t("sim:career.mission.outlawRaidDesc", {
+        loc: tradeDest?.name ?? t("sim:career.fallbackLoc.imperialRoad"),
+      }),
       targetLocationId: tradeDest?.id,
       rewardMerit: meritBase + 20,
       rewardSilver: silverBase + 150,
@@ -873,8 +935,10 @@ function generateCouncilMissions(
       id: `${prefix}_expedition`,
       orgId: org.id,
       category: "expedition",
-      title: `聚义破镇（${rivalLoc?.name ?? "城关"}）`,
-      description: `联合周边义军起事突袭，夺取粮仓甲仗。`,
+      title: t("sim:career.mission.outlawExpeditionTitle", {
+        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.fortress"),
+      }),
+      description: t("sim:career.mission.outlawExpeditionDesc"),
       targetLocationId: rivalLoc?.id,
       targetOrgId: rivalLoc?.ownerOrgId ?? undefined,
       rewardMerit: meritBase + 45,
@@ -901,13 +965,13 @@ export function openCouncil(
     return {
       ok: false,
       session: null,
-      message: "无所属势力或未入仕途门派，暂无法召开月朔评定会议。",
+      message: t("sim:career.councilNoOrg"),
     };
   }
   const org = state.organizations[ch.orgId];
   if (!org) {
     state.pendingCouncil = false;
-    return { ok: false, session: null, message: "所属组织未登记。" };
+    return { ok: false, session: null, message: t("sim:career.councilOrgMissing") };
   }
   const isLeader = org.leaderId === ch.id;
   if (ch.rank < 1 && !isLeader) {
@@ -915,7 +979,7 @@ export function openCouncil(
     return {
       ok: false,
       session: null,
-      message: "需晋升至一阶以上或为首领，方有资格列席评定会议。",
+      message: t("sim:career.councilRankTooLow"),
     };
   }
 
@@ -984,7 +1048,7 @@ export function openCouncil(
   const openingMsg = narrative.renderDispatch(
     "council",
     "council.opening",
-    { location: hqLoc?.name ?? "正堂", org: org.name },
+    { location: hqLoc?.name ?? t("sim:career.fallbackLoc.mainHall"), org: org.name },
     { state, speaker: ch, location: hqLoc, org }
   );
 
@@ -1022,27 +1086,27 @@ export function acceptCouncilMission(
 ): { ok: boolean; mission: CouncilMission | null; message: string } {
   const ch = state.characters[charId];
   if (!ch || !ch.orgId) {
-    return { ok: false, mission: null, message: "角色无所属组织，无法领命。" };
+    return { ok: false, mission: null, message: t("sim:career.missionNoOrg") };
   }
   const key = councilVarKey(ch.orgId);
   const raw = state.vars[key];
   if (typeof raw !== "string") {
-    return { ok: false, mission: null, message: "当月尚无评定议题。" };
+    return { ok: false, mission: null, message: t("sim:career.missionNoSession") };
   }
 
   let session: CouncilSession;
   try {
     session = JSON.parse(raw) as CouncilSession;
   } catch {
-    return { ok: false, mission: null, message: "评定记录异常。" };
+    return { ok: false, mission: null, message: t("sim:career.missionCorruptSession") };
   }
 
   const mission = session.missions.find((m) => m.id === missionId);
   if (!mission) {
-    return { ok: false, mission: null, message: "未找到所选评定任务。" };
+    return { ok: false, mission: null, message: t("sim:career.missionNotFound") };
   }
   if (mission.status === "completed") {
-    return { ok: false, mission, message: "该任务已交差完成。" };
+    return { ok: false, mission, message: t("sim:career.missionAlreadyCompleted") };
   }
 
   mission.status = "accepted";
@@ -1054,13 +1118,13 @@ export function acceptCouncilMission(
     year: state.year,
     month: state.month,
     day: state.day,
-    text: `${ch.name}于月朔评定领命：「${mission.title}」。`,
+    text: t("sim:career.missionAcceptedChronicle", { name: ch.name, title: mission.title }),
   });
 
   return {
     ok: true,
     mission,
-    message: `已领主命：${mission.title}。`,
+    message: t("sim:career.missionAccepted", { title: mission.title }),
   };
 }
 
@@ -1077,7 +1141,13 @@ export function completeCouncilMission(
 } {
   const ch = state.characters[charId];
   if (!ch) {
-    return { ok: false, meritGained: 0, silverGained: 0, promoted: false, message: "角色无效。" };
+    return {
+      ok: false,
+      meritGained: 0,
+      silverGained: 0,
+      promoted: false,
+      message: t("sim:career.missionInvalidChar"),
+    };
   }
 
   const active = getActiveCouncilMission(state, charId);
@@ -1087,7 +1157,7 @@ export function completeCouncilMission(
       meritGained: 0,
       silverGained: 0,
       promoted: false,
-      message: "当前并无待缴令之评定任务。",
+      message: t("sim:career.missionNoActive"),
     };
   }
 
@@ -1158,7 +1228,12 @@ export function completeCouncilMission(
     promoted = promo.ok;
   }
 
-  const msg = `${ch.name}圆满完成「${active.title}」，获功勋 +${active.rewardMerit}、赏银 ${active.rewardSilver} 两。`;
+  const msg = t("sim:career.missionCompleted", {
+    name: ch.name,
+    title: active.title,
+    merit: active.rewardMerit,
+    silver: active.rewardSilver,
+  });
   state.chronicleLog.push({
     year: state.year,
     month: state.month,
@@ -1184,7 +1259,7 @@ export function issueDelegationPolicy(
   const ch = state.characters[charId];
   const loc = state.locations[locationId];
   if (!ch || !ch.alive || !loc) {
-    return { ok: false, locationId, policy, message: "据点或委任官员无效。" };
+    return { ok: false, locationId, policy, message: t("sim:career.delegationInvalid") };
   }
 
   const org = ch.orgId ? state.organizations[ch.orgId] : undefined;
@@ -1194,31 +1269,29 @@ export function issueDelegationPolicy(
       ok: false,
       locationId,
       policy,
-      message: "需晋至二阶以上（太守/真传/掌柜/分舵主）或为首领，方可行使方针委任。",
+      message: t("sim:career.delegationRankTooLow"),
     };
   }
   const hasOrgControl =
     loc.ownerOrgId === ch.orgId ||
-    ch.concurrentTitles.some((t) => t.orgId === loc.ownerOrgId);
+    ch.concurrentTitles.some((tItem) => tItem.orgId === loc.ownerOrgId);
   if (!hasOrgControl) {
     return {
       ok: false,
       locationId,
       policy,
-      message: `${loc.name}非本脉所辖，无法遥领委任方针。`,
+      message: t("sim:career.delegationNotOwned", { loc: loc.name }),
     };
   }
 
   state.delegationPolicies[locationId] = policy;
   loc.delegationPolicy = policy;
 
-  const policyLabel: Record<DelegationPolicy, string> = {
-    develop_economy: "发展农商",
-    prepare_war: "整军备战",
-    recruit_talent: "招贤纳士",
-    maintain_order: "稳固治安",
-  };
-  const msg = `${ch.name}向${loc.name}下达委任方针：【${policyLabel[policy]}】。`;
+  const msg = t("sim:career.delegationIssued", {
+    name: ch.name,
+    loc: loc.name,
+    policy: t(`sim:career.policy.${policy}`),
+  });
   state.chronicleLog.push({
     year: state.year,
     month: state.month,
@@ -1251,7 +1324,11 @@ function applyDelegationPolicyToLocation(
       const grainGain = Math.round(140 + loc.population * 0.005);
       loc.treasury = clamp(loc.treasury + silverGain, 0, 10_000_000);
       loc.granary = clamp(loc.granary + grainGain, 0, 5_000_000);
-      return `${loc.name}依「发展农商」之策，市井繁盛，库银 +${silverGain}、仓粮 +${grainGain}。`;
+      return t("sim:career.delegationReportEconomy", {
+        loc: loc.name,
+        silver: silverGain,
+        grain: grainGain,
+      });
     }
     case "prepare_war": {
       const recruitCost = 180;
@@ -1262,10 +1339,13 @@ function applyDelegationPolicyToLocation(
         loc.garrisonTroops[preferredTroop] =
           (loc.garrisonTroops[preferredTroop] ?? 0) + addCount;
         loc.totalGarrison = Math.min(maxGarrison, loc.totalGarrison + addCount);
-        return `${loc.name}依「整军备战」之策，增练新卒 ${addCount} 人。`;
+        return t("sim:career.delegationReportWarRecruit", {
+          loc: loc.name,
+          count: addCount,
+        });
       }
       loc.order = clamp(loc.order + 1, 0, 100);
-      return `${loc.name}例行操演军伍，严整武备。`;
+      return t("sim:career.delegationReportWarDrill", { loc: loc.name });
     }
     case "recruit_talent": {
       const residents = Object.values(state.characters)
@@ -1282,11 +1362,11 @@ function applyDelegationPolicyToLocation(
         }
       }
       loc.prosperity = clamp(loc.prosperity + 1, 0, 100);
-      return `${loc.name}广贴招贤榜，礼遇四方名士。`;
+      return t("sim:career.delegationReportRecruit", { loc: loc.name });
     }
     case "maintain_order": {
       loc.order = clamp(loc.order + 4, 0, 100);
-      return `${loc.name}巡查坊市乡野，治安稳固提升至 ${loc.order}。`;
+      return t("sim:career.delegationReportOrder", { loc: loc.name, order: loc.order });
     }
   }
 }
@@ -1339,12 +1419,16 @@ export interface CareerEndgameEvaluation {
   tracks: Record<TrackId, CareerEndgameTrackStatus>;
 }
 
-const ENDGAME_META: Record<TrackId, { key: string; title: string }> = {
-  court: { key: "ending_court_unification", title: "天下一统 · 鼎革定邦" },
-  sect: { key: "ending_sect_supreme", title: "武林至尊 · 止戈剑圣" },
-  merchant: { key: "ending_merchant_hegemon", title: "富可敌国 · 商道控局" },
-  outlaw: { key: "ending_outlaw_ascension", title: "义军夺鼎 · 影阁翻天" },
+const ENDGAME_KEY_BY_TRACK: Record<TrackId, string> = {
+  court: "ending_court_unification",
+  sect: "ending_sect_supreme",
+  merchant: "ending_merchant_hegemon",
+  outlaw: "ending_outlaw_ascension",
 };
+
+function getEndgameTitle(track: TrackId): string {
+  return t(`sim:career.endgameTitle.${track}`);
+}
 
 export function evaluateCareerEndgame(
   state: WorldState,
@@ -1525,38 +1609,58 @@ export function evaluateCareerEndgame(
     court: {
       track: "court",
       eligible: courtEligible,
-      endingKey: ENDGAME_META.court.key,
-      endingTitle: ENDGAME_META.court.title,
+      endingKey: ENDGAME_KEY_BY_TRACK.court,
+      endingTitle: getEndgameTitle("court"),
       progressValue: controlledLocs.length,
       thresholdValue: 20,
-      progressText: `辖城 ${controlledLocs.length}/20（重镇 ${controlledCities.length}/${cityThreshold75}${hasImperialSeat ? "，已克皇城" : ""}）`,
+      progressText: hasImperialSeat
+        ? t("sim:career.endgameProgressCourtImperial", {
+            controlled: controlledLocs.length,
+            cities: controlledCities.length,
+            cityThreshold: cityThreshold75,
+          })
+        : t("sim:career.endgameProgressCourt", {
+            controlled: controlledLocs.length,
+            cities: controlledCities.length,
+            cityThreshold: cityThreshold75,
+          }),
     },
     sect: {
       track: "sect",
       eligible: sectEligible,
-      endingKey: ENDGAME_META.sect.key,
-      endingTitle: ENDGAME_META.sect.title,
+      endingKey: ENDGAME_KEY_BY_TRACK.sect,
+      endingTitle: getEndgameTitle("sect"),
       progressValue: unifiedSectsCount,
       thresholdValue: Math.max(1, totalSects),
-      progressText: `宗门一统 ${unifiedSectsCount}/${Math.max(1, totalSects)}（阶位 ${actor?.rank ?? 0}/4）`,
+      progressText: t("sim:career.endgameProgressSect", {
+        unified: unifiedSectsCount,
+        total: Math.max(1, totalSects),
+        rank: actor?.rank ?? 0,
+      }),
     },
     merchant: {
       track: "merchant",
       eligible: merchantEligible,
-      endingKey: ENDGAME_META.merchant.key,
-      endingTitle: ENDGAME_META.merchant.title,
+      endingKey: ENDGAME_KEY_BY_TRACK.merchant,
+      endingTitle: getEndgameTitle("merchant"),
       progressValue: effectiveRouteShare,
       thresholdValue: 60,
-      progressText: `商道控盘 ${effectiveRouteShare}%/60%（私产 ${actor?.wealth ?? 0}/${MERCHANT_ENDGAME_WEALTH_THRESHOLD}）`,
+      progressText: t("sim:career.endgameProgressMerchant", {
+        share: effectiveRouteShare,
+        wealth: actor?.wealth ?? 0,
+        threshold: MERCHANT_ENDGAME_WEALTH_THRESHOLD,
+      }),
     },
     outlaw: {
       track: "outlaw",
       eligible: outlawEligible,
-      endingKey: ENDGAME_META.outlaw.key,
-      endingTitle: ENDGAME_META.outlaw.title,
+      endingKey: ENDGAME_KEY_BY_TRACK.outlaw,
+      endingTitle: getEndgameTitle("outlaw"),
       progressValue: outlawNodesCount,
       thresholdValue: 6,
-      progressText: `水寨暗桩据点 ${outlawNodesCount}/6${imperialToppled ? "（已倾旧鼎）" : ""}`,
+      progressText: imperialToppled
+        ? t("sim:career.endgameProgressOutlawToppled", { nodes: outlawNodesCount })
+        : t("sim:career.endgameProgressOutlaw", { nodes: outlawNodesCount }),
     },
   };
 
@@ -1594,9 +1698,8 @@ export function triggerCareerEndgame(
   const actor = state.characters[actorId] ?? state.characters[state.playerCharId];
   const resolvedTrack: TrackId =
     track ?? evaluation.bestTrack ?? actor?.track ?? "court";
-  const meta = ENDGAME_META[resolvedTrack];
-  const endingKey = options.endingKey ?? meta.key;
-  const endingTitle = options.endingTitle ?? meta.title;
+  const endingKey = options.endingKey ?? ENDGAME_KEY_BY_TRACK[resolvedTrack];
+  const endingTitle = options.endingTitle ?? getEndgameTitle(resolvedTrack);
 
   const biography = generateBiographyScroll(state, actorId, resolvedTrack, {
     endingKey,
@@ -1617,7 +1720,10 @@ export function triggerCareerEndgame(
   state.speed = "paused";
   state.autoPauseReason = "endgame";
 
-  const chronicleText = `${biography.championName}功业既成，达成终局「${endingTitle}」，史馆勒石立传。`;
+  const chronicleText = t("sim:career.endgameChronicle", {
+    name: biography.championName,
+    title: endingTitle,
+  });
   state.chronicleLog.push({
     year: state.year,
     month: state.month,
@@ -1626,6 +1732,7 @@ export function triggerCareerEndgame(
   });
 
   const loc = actor ? state.locations[actor.locationId] : undefined;
+  const fallbackRealm = t("sim:career.fallbackLoc.realm");
   state.gazette.push({
     id: `gaz_endgame_${state.totalDays}_${state.gazette.length + 1}`,
     year: state.year,
@@ -1635,15 +1742,20 @@ export function triggerCareerEndgame(
     locationId: loc?.id,
     category: resolvedTrack === "merchant" ? "economy" : resolvedTrack === "sect" ? "jianghu" : "politics",
     templateKey: "endgame.rumor.crowned",
-    params: { actor: biography.championName, location: loc?.name ?? "九州" },
+    params: { actor: biography.championName, location: loc?.name ?? fallbackRealm },
     text:
       state.narrativeTemplates["endgame.rumor.crowned"] !== undefined
         ? narrative.renderRumor(
             "endgame.rumor.crowned",
-            { actor: biography.championName, location: loc?.name ?? "九州" },
+            { actor: biography.championName, location: loc?.name ?? fallbackRealm },
             { state, speaker: actor, location: loc }
           )
-        : `【九州邸报 · ${state.year}年${state.month}月】天下大势已定！${biography.championName}成就「${endingTitle}」，九州传檄共庆升平。`,
+        : t("sim:career.endgameGazetteFallback", {
+            year: state.year,
+            month: state.month,
+            name: biography.championName,
+            title: endingTitle,
+          }),
   });
 
   return result;

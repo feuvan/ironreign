@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import { platformBridge, type PackSourceInfo, type SaveSlotMeta } from "../../platform/bridge";
 import {
   deserializeSave,
@@ -28,6 +29,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
   onLoadWorld,
   onClose,
 }) => {
+  const { t } = useTranslation("city");
   const [slots, setSlots] = useState<SaveSlotMeta[]>([]);
   const [customSlotId, setCustomSlotId] = useState("slot_1");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       const payload = serializeSave(state);
       await platformBridge.saveSlot(cleanId, payload);
       playCue("seal_stamp");
-      setStatusMsg(`已将当前战局刻录至档卷「${cleanId}」。`);
+      setStatusMsg(t("saveLoad.saveSuccess", { slotId: cleanId }));
       await refreshSlots();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -78,16 +80,19 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       const restored = restoreWorldFromSave(saveData, packs);
       playCue("seal_stamp");
       if (compat.versionMismatch) {
-        setStatusMsg(`已载入档卷「${slotId}」（剧本版本略有差异）。`);
+        setStatusMsg(t("saveLoad.loadVersionMismatch", { slotId }));
       }
       onLoadWorld(restored);
     } catch (err) {
       if (err instanceof MissingPackError) {
         setErrorMsg(
-          `缺失必需剧本包/模组「${err.packId}」（需要版本 ${err.requiredVersion}），无法载入此档卷。`
+          t("saveLoad.missingPackError", {
+            packId: err.packId,
+            version: err.requiredVersion,
+          })
         );
       } else if (err instanceof SaveCorruptedError) {
-        setErrorMsg(`档卷校验失败：${err.message}`);
+        setErrorMsg(t("saveLoad.corruptedError", { message: err.message }));
       } else {
         setErrorMsg(err instanceof Error ? err.message : String(err));
       }
@@ -104,7 +109,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
     try {
       await platformBridge.deleteSlot(slotId);
       playCue("wood_clack");
-      setStatusMsg(`已销毁档卷「${slotId}」。`);
+      setStatusMsg(t("saveLoad.deleteSuccess", { slotId }));
       await refreshSlots();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -122,7 +127,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       const outPath = await platformBridge.exportChronicle(`ironreign-${heroName}.md`, md);
       playCue("seal_stamp");
       if (outPath) {
-        setStatusMsg(`人物生平列传已导出：${outPath}`);
+        setStatusMsg(t("saveLoad.exportSuccess", { path: outPath }));
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -137,7 +142,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
     <div className="ir-modal-backdrop" role="dialog" aria-modal="true" data-testid="save-load-modal">
       <div className="ir-woodblock-panel ir-modal-card">
         <div className="ir-modal-header">
-          <h2 className="ir-modal-title">档卷存读 · 九州列传</h2>
+          <h2 className="ir-modal-title">{t("saveLoad.title")}</h2>
           <div style={{ display: "flex", gap: 8 }}>
             {state && (
               <button
@@ -146,7 +151,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                 onClick={handleExportChronicle}
                 data-testid="export-chronicle-btn"
               >
-                导出列传 (.md)
+                {t("saveLoad.exportChronicleBtn")}
               </button>
             )}
             <button
@@ -158,7 +163,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
               }}
               data-testid="saveload-close-btn"
             >
-              关闭
+              {t("shared.close")}
             </button>
           </div>
         </div>
@@ -193,7 +198,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <label htmlFor="custom-slot-input" style={{ fontSize: 13, fontWeight: 700 }}>
-                  指定档名：
+                  {t("saveLoad.customSlotLabel")}
                 </label>
                 <input
                   id="custom-slot-input"
@@ -205,7 +210,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                 />
               </div>
               <SealStampButton
-                label="存入此档"
+                label={t("saveLoad.saveCustomBtn")}
                 onClick={() => void handleSave(customSlotId)}
                 disabled={busy || !customSlotId.trim()}
                 testId="save-custom-slot-btn"
@@ -232,15 +237,21 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                     <div style={{ fontWeight: 700, fontSize: 14 }}>
-                      档位「{slotId}」
+                      {t("saveLoad.slotTitle", { slotId })}
                       {meta?.protagonistName ? ` · ${meta.protagonistName}` : ""}
                     </div>
                     <div style={{ fontSize: 12, color: "#5B5146" }}>
                       {meta
-                        ? `剧本包 ${meta.packId ?? "?"} / ${meta.scenarioId ?? "?"} · ${
-                            meta.year ?? "?"
-                          }年${meta.month ?? "?"}月${meta.day ?? "?"}日`
-                        : "尚无存录"}
+                        ? t("saveLoad.slotMeta", {
+                            packId: meta.packId ?? "?",
+                            scenarioId: meta.scenarioId ?? "?",
+                            date: t("shared.dateYMD", {
+                              year: meta.year ?? "?",
+                              month: meta.month ?? "?",
+                              day: meta.day ?? "?",
+                            }),
+                          })
+                        : t("saveLoad.slotEmpty")}
                     </div>
                   </div>
 
@@ -253,7 +264,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                         onClick={() => void handleSave(slotId)}
                         data-testid={`save-btn-${slotId}`}
                       >
-                        覆写保存
+                        {t("saveLoad.overwriteBtn")}
                       </button>
                     )}
                     <button
@@ -263,7 +274,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                       onClick={() => void handleLoad(slotId)}
                       data-testid={`load-btn-${slotId}`}
                     >
-                      读档启程
+                      {t("saveLoad.loadBtn")}
                     </button>
                     {meta && (
                       <button
@@ -273,7 +284,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                         onClick={() => void handleDelete(slotId)}
                         data-testid={`delete-btn-${slotId}`}
                       >
-                        删除
+                        {t("saveLoad.deleteBtn")}
                       </button>
                     )}
                   </div>

@@ -3,6 +3,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
+import { t } from "../i18n/core";
 import {
   applyMonthlyEconomyAndUpkeep,
   calculateTradeProfit,
@@ -37,24 +38,12 @@ export const TARGET_REPLENISH_NPCS = 126;
 export const MAX_ALIVE_NPCS = 180;
 export const MAX_ACTIVE_AI_SQUADS = 18;
 
-const SURNAME_CHARS = [
-  "卫", "蒋", "褚", "尤", "许", "何", "吕", "施", "孔", "曹",
-  "严", "华", "金", "魏", "陶", "姜", "戚", "谢", "邹", "喻",
-  "柏", "窦", "章", "云", "苏", "潘", "葛", "范", "彭", "郎",
-  "鲁", "韦", "昌", "马", "苗", "凤", "花", "俞", "任", "袁",
-] as const;
-
-const GIVEN_FIRST_CHARS = [
-  "子", "仲", "伯", "季", "文", "武", "景", "明", "清", "玄",
-  "靖", "元", "承", "德", "志", "行", "怀", "远", "振", "守",
-  "长", "安", "平", "定", "青", "松", "凌", "霄", "剑", "孤",
-] as const;
-
-const GIVEN_SECOND_CHARS = [
-  "轩", "宇", "衡", "策", "晏", "澜", "风", "山", "海", "岳",
-  "川", "锋", "羽", "尘", "舟", "林", "泉", "石", "霜", "雪",
-  "阳", "歌", "笑", "寒", "影", "竹", "鹤", "龙", "虎", "鹰",
-] as const;
+function getNamePool(key: string): string[] {
+  return t(key)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return min;
@@ -187,14 +176,21 @@ function resolveAiArmyAssault(
       category: "war",
       templateKey: "rumor.war_declared",
       params: { org: attackerOrg.name, location: destLoc.name },
-      text: `${destLoc.name}易帜！${attackerOrg.name}攻克此镇（原属${defenderOrg?.name ?? prevOrgId}）。`,
+      text: t("sim:agentAi.settlementCapturedGazette", {
+        loc: destLoc.name,
+        attacker: attackerOrg.name,
+        defender: defenderOrg?.name ?? prevOrgId,
+      }),
     });
     if (text && state.chronicleLog.length < 300) {
       state.chronicleLog.push({
         year: state.year,
         month: state.month,
         day: state.day,
-        text: `${attackerOrg.name}兵临${destLoc.name}，破城夺旗。`,
+        text: t("sim:agentAi.settlementCapturedChronicle", {
+          attacker: attackerOrg.name,
+          loc: destLoc.name,
+        }),
       });
     }
   } else {
@@ -386,7 +382,7 @@ function ensureSuccessorsAndRulers(
         year: state.year,
         month: state.month,
         day: state.day,
-        text: `${org.name}群龙不可无首，众推${successor.name}继任新主。`,
+        text: t("sim:agentAi.successorElected", { org: org.name, name: successor.name }),
       });
     }
   }
@@ -426,10 +422,17 @@ function generateArchetypeNpc(
   while (state.characters[`char_gen_${idx}`]) idx += 1;
   const charId = `char_gen_${idx}`;
 
-  const surname = rng.pick(SURNAME_CHARS) ?? "卫";
-  const g1 = rng.pick(GIVEN_FIRST_CHARS) ?? "子";
-  const g2 = rng.pick(GIVEN_SECOND_CHARS) ?? "风";
-  const name = rng.next() < 0.72 ? `${surname}${g1}${g2}` : `${surname}${g2}`;
+  const surnames = getNamePool("sim:agentAi.nameSurnames");
+  const givenFirst = getNamePool("sim:agentAi.nameGivenFirst");
+  const givenSecond = getNamePool("sim:agentAi.nameGivenSecond");
+  const surname = rng.pick(surnames) ?? surnames[0] ?? "";
+  const g1 = rng.pick(givenFirst) ?? givenFirst[0] ?? "";
+  const g2 = rng.pick(givenSecond) ?? givenSecond[0] ?? "";
+  const g2Cap = g2.length > 0 ? g2.charAt(0).toUpperCase() + g2.slice(1) : g2;
+  const name =
+    rng.next() < 0.72
+      ? t("sim:agentAi.nameFormatThree", { surname, g1, g2 })
+      : t("sim:agentAi.nameFormatTwo", { surname, g2: g2Cap });
   const gender: "male" | "female" = rng.next() < 0.25 ? "female" : "male";
 
   const baseStat = 45 + rng.int(0, 35);
@@ -453,14 +456,19 @@ function generateArchetypeNpc(
   return {
     id: charId,
     name,
-    title: org ? `${org.name}江湖新秀` : "江湖游侠",
+    title: org
+      ? t("sim:agentAi.npcTitleWithOrg", { org: org.name })
+      : t("sim:agentAi.npcTitleWanderer"),
     gender,
     age: rng.int(18, 32),
     health: 95,
     maxHealth: 100,
     alive: true,
     isCore: false,
-    bio: `乱世涌现于${location.name}之${track === "sect" ? "武林新秀" : track === "merchant" ? "行商才俊" : track === "outlaw" ? "绿林豪客" : "军旅俊彦"}。`,
+    bio: t("sim:agentAi.npcBio", {
+      loc: location.name,
+      role: t(`sim:agentAi.npcTrackRole.${track}`),
+    }),
     stats: {
       martial: clamp(baseStat + (track === "sect" || track === "outlaw" ? 12 : 0), 30, 92),
       command: clamp(baseStat + (track === "court" ? 12 : -5), 25, 90),
@@ -571,7 +579,7 @@ function maintainWorldPopulationAndRoster(
             year: state.year,
             month: state.month,
             day: state.day,
-            text: `${ch.name}年迈寿终，门下诸将议立继任。`,
+            text: t("sim:agentAi.leaderNaturalDeath", { name: ch.name }),
           });
         }
       }
@@ -712,7 +720,11 @@ function evaluateMemoryDrivenDiplomacyAndGrudges(
             year: state.year,
             month: state.month,
             day: state.day,
-            text: `${officer.name}感念${benefactor.name}旧恩，辞旧主而投${newOrg.name}。`,
+            text: t("sim:agentAi.officerDefected", {
+              officer: officer.name,
+              benefactor: benefactor.name,
+              org: newOrg.name,
+            }),
           });
         }
       }
@@ -796,7 +808,7 @@ function handleUprisingsAndUnrest(
         const sqId = `sq_rebel_${state.totalDays}_${activeCount + 1}`;
         state.squads[sqId] = {
           id: sqId,
-          name: `${rebelOrg.name}义军`,
+          name: t("sim:agentAi.rebelSquadName", { org: rebelOrg.name }),
           ownerCharId: rebelLeader.id,
           orgId: rebelOrg.id,
           kind: "army",
@@ -824,7 +836,11 @@ function handleUprisingsAndUnrest(
       category: "disaster",
       templateKey: "rumor.war_declared",
       params: { org: rebelOrg.name, location: loc.name },
-      text: `【九州邸报 · ${state.year}年${state.month}月】${loc.name}民怨沸腾，绿林义士揭竿起义，烽烟再起！`,
+      text: t("sim:agentAi.uprisingGazette", {
+        year: state.year,
+        month: state.month,
+        loc: loc.name,
+      }),
     });
   }
 }
@@ -899,7 +915,7 @@ function runFactionMilitaryAndTradeAi(
         const hq = state.locations[org.hqLocationId];
         const text = narrative.renderRumor(
           "rumor.war_declared",
-          { org: org.name, location: hq?.name ?? "边陲" },
+          { org: org.name, location: hq?.name ?? t("sim:agentAi.fallbackFrontier") },
           { state, org, location: hq, speaker: leader }
         );
         state.gazette.push({
@@ -911,7 +927,7 @@ function runFactionMilitaryAndTradeAi(
           locationId: hq?.id,
           category: "war",
           templateKey: "rumor.war_declared",
-          params: { org: org.name, location: hq?.name ?? "边陲" },
+          params: { org: org.name, location: hq?.name ?? t("sim:agentAi.fallbackFrontier") },
           text,
         });
       }
@@ -964,7 +980,7 @@ function runFactionMilitaryAndTradeAi(
             const sqId = `sq_army_${state.totalDays}_${activeSquadCount + 1}`;
             state.squads[sqId] = {
               id: sqId,
-              name: `${org.name}征伐军`,
+              name: t("sim:agentAi.armySquadName", { org: org.name }),
               ownerCharId: commander.id,
               orgId: org.id,
               kind: "army",
@@ -1063,7 +1079,7 @@ function runFactionMilitaryAndTradeAi(
           "mentored",
           22,
           "memory.sect_sparring",
-          { location: hq?.name ?? "山门" }
+          { location: hq?.name ?? t("sim:agentAi.fallbackSectGate") }
         );
       }
     }
@@ -1116,7 +1132,7 @@ function runFactionMilitaryAndTradeAi(
           const sqId = `sq_vendetta_${state.totalDays}_${Object.keys(state.squads).length + 1}`;
           state.squads[sqId] = {
             id: sqId,
-            name: `${avenger.name}寻仇`,
+            name: t("sim:agentAi.vendettaSquadName", { name: avenger.name }),
             ownerCharId: avenger.id,
             orgId: avenger.orgId,
             kind: avenger.track === "outlaw" ? "assassin" : "martial",

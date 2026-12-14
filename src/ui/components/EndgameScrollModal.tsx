@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import { platformBridge } from "../../platform/bridge";
 import { generateBiographyScroll } from "../../sim/memoryGraph";
 import { exportChronicleMarkdown } from "../../sim/saveLoad";
-import type { TrackId, WorldState } from "../../sim/types";
+import type { WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -13,25 +14,12 @@ export interface EndgameScrollModalProps {
   onReturnTitle?: () => void;
 }
 
-const TRACK_LABEL_CN: Record<TrackId, string> = {
-  court: "庙堂官军",
-  sect: "武林门派",
-  merchant: "天下商帮",
-  outlaw: "绿林暗影",
-};
-
-const SEAL_TEXT_BY_TRACK: Record<TrackId, string> = {
-  court: "受命定鼎",
-  sect: "止戈剑圣",
-  merchant: "九州金令",
-  outlaw: "义旗翻天",
-};
-
 export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
   state,
   onClose,
   onReturnTitle,
 }) => {
+  const { t } = useTranslation("city");
   const endgame = state.endgameResult;
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
@@ -53,26 +41,40 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
       const baseMd = exportChronicleMarkdown(state);
       const extraLines = [
         "",
-        `## 生平列传长卷 · ${detailedBio.endingTitle}`,
+        t("endgame.mdHeading", { title: detailedBio.endingTitle }),
         "",
-        `- **传主**: ${detailedBio.championName}（${detailedBio.finalTitle}）`,
-        `- **仕途脉络**: ${TRACK_LABEL_CN[detailedBio.careerTrack]}`,
-        `- **纪年**: 第 ${detailedBio.startYear} 年 — 第 ${detailedBio.endYear} 年（享寿/历年 ${detailedBio.yearsLived} 岁）`,
-        `- **战功**: 沙场大战 ${detailedBio.majorBattles} 阵 · 阵前武斗 ${detailedBio.duelsWon} 胜`,
+        t("endgame.mdChampion", {
+          name: detailedBio.championName,
+          finalTitle: detailedBio.finalTitle,
+        }),
+        t("endgame.mdTrack", { track: t(`shared.tracks.${detailedBio.careerTrack}`) }),
+        t("endgame.mdYears", {
+          startYear: detailedBio.startYear,
+          endYear: detailedBio.endYear,
+          yearsLived: detailedBio.yearsLived,
+        }),
+        t("endgame.mdBattles", {
+          battles: detailedBio.majorBattles,
+          duels: detailedBio.duelsWon,
+        }),
         "",
         detailedBio.summaryText,
         "",
-        "### 功业纪要",
+        t("endgame.mdAchievementsHeading"),
         ...detailedBio.achievements.map((a) => `- ${a}`),
       ];
       const fullContent = `${baseMd}\n${extraLines.join("\n")}\n`;
       const defaultName = `ironreign-chronicle-${detailedBio.championName}.md`;
       const savedPath = await platformBridge.exportChronicle(defaultName, fullContent);
       playCue("seal_stamp");
-      setExportNotice(`生平列传已导出：${savedPath}`);
+      setExportNotice(t("endgame.exportSuccess", { path: savedPath }));
     } catch (err) {
       playCue("alert");
-      setExportNotice(`导出失败：${err instanceof Error ? err.message : String(err)}`);
+      setExportNotice(
+        t("endgame.exportFail", {
+          message: err instanceof Error ? err.message : String(err),
+        })
+      );
     }
   };
 
@@ -98,7 +100,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
               className="ir-badge"
               style={{ borderColor: "#B8312A", color: "#8F221D", fontWeight: 700 }}
             >
-              九州史馆 · 生平列传长卷
+              {t("endgame.archiveBadge")}
             </span>
             <h2 className="ir-modal-title">{detailedBio.endingTitle}</h2>
           </div>
@@ -111,7 +113,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
             }}
             data-testid="endgame-close-btn"
           >
-            封卷暂退
+            {t("endgame.closeBtn")}
           </button>
         </div>
 
@@ -139,17 +141,26 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
                   </span>
                 </div>
                 <div style={{ color: "#4E463D" }}>
-                  主脉：<strong>{TRACK_LABEL_CN[detailedBio.careerTrack]}</strong> · 历年：第{" "}
-                  {detailedBio.startYear} 年至第 {detailedBio.endYear} 年（{detailedBio.yearsLived} 岁）
+                  {t("endgame.trackLabel")}
+                  <strong>{t(`shared.tracks.${detailedBio.careerTrack}`)}</strong>
+                  {t("endgame.yearsSpan", {
+                    startYear: detailedBio.startYear,
+                    endYear: detailedBio.endYear,
+                    yearsLived: detailedBio.yearsLived,
+                  })}
                 </div>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
-                  <span className="ir-badge">大战 {detailedBio.majorBattles} 场</span>
-                  <span className="ir-badge">单挑 {detailedBio.duelsWon} 胜</span>
+                  <span className="ir-badge">
+                    {t("endgame.statBattles", { count: detailedBio.majorBattles })}
+                  </span>
+                  <span className="ir-badge">
+                    {t("endgame.statDuels", { count: detailedBio.duelsWon })}
+                  </span>
                   <span className="ir-badge" style={{ color: "#4B6D5B" }}>
-                    恩义 {detailedBio.gratitudesCount} 桩
+                    {t("endgame.statGratitudes", { count: detailedBio.gratitudesCount })}
                   </span>
                   <span className="ir-badge" style={{ color: "#B8312A" }}>
-                    宿怨 {detailedBio.grudgesCount} 桩
+                    {t("endgame.statGrudges", { count: detailedBio.grudgesCount })}
                   </span>
                 </div>
               </div>
@@ -178,7 +189,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
               }}
               data-testid="endgame-vermilion-seal"
             >
-              {SEAL_TEXT_BY_TRACK[detailedBio.careerTrack]}
+              {t(`endgame.sealText.${detailedBio.careerTrack}`)}
             </div>
           </div>
 
@@ -200,7 +211,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <section className="ir-aged-card" style={{ padding: 12 }}>
               <h3 style={{ margin: "0 0 8px 0", fontSize: 15, color: "#8F221D" }}>
-                一生功业录
+                {t("endgame.achievementsHeading")}
               </h3>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.7 }}>
                 {detailedBio.achievements.map((ach, idx) => (
@@ -211,11 +222,11 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
 
             <section className="ir-aged-card" style={{ padding: 12 }}>
               <h3 style={{ margin: "0 0 8px 0", fontSize: 15, color: "#2E5B88" }}>
-                生平恩怨故人 ({detailedBio.keyBonds.length})
+                {t("endgame.keyBondsHeading", { count: detailedBio.keyBonds.length })}
               </h3>
               {detailedBio.keyBonds.length === 0 ? (
                 <div style={{ fontSize: 13, color: "#5B5146" }}>
-                  独行九州，不留牵绊。
+                  {t("endgame.keyBondsEmpty")}
                 </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
@@ -234,7 +245,8 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
                       }}
                     >
                       <span>
-                        <strong>{bond.name}</strong>（{bond.edgeType}）
+                        <strong>{bond.name}</strong>
+                        {t("endgame.bondTypeParen", { edgeType: bond.edgeType })}
                       </span>
                       <span
                         style={{
@@ -242,7 +254,9 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
                           fontWeight: 700,
                         }}
                       >
-                        {bond.relationKind === "gratitude" ? "恩义" : "宿怨"} · {bond.weight}
+                        {bond.relationKind === "gratitude"
+                          ? t("endgame.bondGratitude", { weight: bond.weight })
+                          : t("endgame.bondGrudge", { weight: bond.weight })}
                       </span>
                     </div>
                   ))}
@@ -264,7 +278,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
           {/* Footer Actions */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
             <SealStampButton
-              label="导出列传长卷 (.md)"
+              label={t("endgame.exportBtn")}
               onClick={() => {
                 void handleExportMarkdown();
               }}
@@ -280,7 +294,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
                 }}
                 data-testid="endgame-continue-btn"
               >
-                留存九州沙盘继续游历
+                {t("endgame.continueBtn")}
               </button>
               {onReturnTitle && (
                 <button
@@ -292,7 +306,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
                   }}
                   data-testid="endgame-return-title-btn"
                 >
-                  返回题首
+                  {t("endgame.returnTitleBtn")}
                 </button>
               )}
             </div>

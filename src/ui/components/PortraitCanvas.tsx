@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "../../i18n";
 import { onArtAssetLoaded } from "../../ink/artAssets";
 import { drawPortrait } from "../../ink/portraitGen";
 import type { Character } from "../../sim/types";
@@ -16,6 +17,7 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
   height = 120,
   className = "",
 }) => {
+  const { t, i18n } = useTranslation("common");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [artTick, setArtTick] = useState(0);
 
@@ -35,7 +37,7 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawPortrait(ctx, character, width, height);
-  }, [character, width, height, artTick]);
+  }, [character, width, height, artTick, i18n.language]);
 
   return (
     <canvas
@@ -51,7 +53,7 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
         flexShrink: 0,
         display: "block",
       }}
-      aria-label={`${character.name}立绘`}
+      aria-label={t("character.portraitAria", { name: character.name })}
     />
   );
 };

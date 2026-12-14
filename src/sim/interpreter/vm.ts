@@ -2,6 +2,7 @@
 // suspends/resumes choices and SimHooks continuations.
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
+import { t } from "../../i18n/core";
 import { defaultNarrativeProvider } from "../narrative";
 import { DeterministicRNG } from "../rng";
 import type {
@@ -388,7 +389,7 @@ function runStepQueue(
           const squadId = `sq_${state.totalDays}_${Object.keys(state.squads).length + 1}`;
           const newSquad: Squad = {
             id: squadId,
-            name: `${owner.name}部`,
+            name: t("sim:vm.spawnSquadName", { name: owner.name }),
             ownerCharId: owner.id,
             orgId: owner.orgId,
             kind: stmt.kind,
@@ -422,14 +423,16 @@ function runStepQueue(
             : stmt.text;
         dialogueLines.push({
           speakerId: speaker?.id ?? null,
-          speakerName: speaker?.name ?? "旁白",
+          speakerName: speaker?.name ?? t("sim:vm.narrator"),
           text,
         });
         state.chronicleLog.push({
           year: state.year,
           month: state.month,
           day: state.day,
-          text: speaker ? `${speaker.name}：${text}` : text,
+          text: speaker
+            ? t("sim:vm.speakerDialogue", { speaker: speaker.name, text })
+            : text,
         });
         break;
       }

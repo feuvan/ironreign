@@ -2,6 +2,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded character, city, sect, or scenario IDs.
 
+import { t } from "../i18n/core";
 import {
   SchemaValidationException,
   validateCustomCharacterInput,
@@ -133,7 +134,7 @@ export function injectCustomCharacter(
     maxHealth: 100,
     alive: true,
     isCore: true,
-    bio: d.bio ?? "草莽起家，志在四方。",
+    bio: d.bio ?? t("sim:packLoader.defaultCustomBio"),
     stats: { ...d.stats },
     arts: { ...d.arts },
     traits: d.traits ? d.traits.slice() : [],
@@ -381,7 +382,7 @@ function spawnInitialAmbientSquads(state: WorldState, rng: DeterministicRNG): vo
     const squadId = `sq_init_${ch.id}`;
     state.squads[squadId] = {
       id: squadId,
-      name: `${ch.name}部`,
+      name: t("sim:packLoader.ambientSquadName", { name: ch.name }),
       ownerCharId: ch.id,
       orgId: ch.orgId,
       kind,
@@ -569,7 +570,7 @@ export function createWorldFromPack(
   const playerLoc = state.locations[player.locationId]!;
   state.squads[state.playerSquadId] = {
     id: state.playerSquadId,
-    name: `${player.name}一行`,
+    name: t("sim:packLoader.playerSquadName", { name: player.name }),
     ownerCharId: player.id,
     orgId: player.orgId,
     kind:

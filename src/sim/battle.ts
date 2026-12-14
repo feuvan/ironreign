@@ -6,6 +6,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
+import { t } from "../i18n/core";
 import {
   completeDuel,
   getActiveDuel,
@@ -473,27 +474,27 @@ function canUnitEnterTile(
       // Stepping onto hidden enemy unit triggers forest ambush!
       return { passable: true, hiddenEnemy: occupant };
     }
-    return { passable: false, reason: "目标格位已有部队驻守。" };
+    return { passable: false, reason: t("combat:battleSim.tileOccupied") };
   }
 
   if (tile.terrain === "gate" && !battle.gateOpen && !tile.gateOpen) {
-    return { passable: false, reason: "城门紧闭，需以冲车破门或由死士登城内开。" };
+    return { passable: false, reason: t("combat:battleSim.gateClosed") };
   }
 
   if (tile.terrain === "wall") {
     if (unit.troopType === "heavy_cavalry") {
-      return { passable: false, reason: "重骑兵无法攀登城墙。" };
+      return { passable: false, reason: t("combat:battleSim.cavalryCannotScaleWall") };
     }
     if (troopDef?.canScaleWalls) {
       if (isHalberdBlockingDeadSquad(battle, unit, tile.x, tile.y)) {
-        return { passable: false, reason: "敌军钩镰长枪扼守墙头，死士无法强行登墙突入！" };
+        return { passable: false, reason: t("combat:battleSim.halberdBlocksDeadSquad") };
       }
       return { passable: true };
     }
     if (tile.ladderDeployed) {
       return { passable: true };
     }
-    return { passable: false, reason: "城墙高峻，需钩镰长枪架设云梯或由死士攀越。" };
+    return { passable: false, reason: t("combat:battleSim.wallNeedsLadder") };
   }
 
   return { passable: true };
@@ -789,7 +790,7 @@ export function startBattle(
         team: "attacker",
         isPlayerTeam: playerTeam === "attacker",
         char: assignedChar,
-        fallbackName: atkOrg?.name ?? "攻方军旅",
+        fallbackName: atkOrg?.name ?? t("combat:battleSim.fallbackAttackerOrg"),
         stack,
         x: spot.x,
         y: spot.y,
@@ -813,7 +814,7 @@ export function startBattle(
         team: "defender",
         isPlayerTeam: playerTeam === "defender",
         char: assignedChar,
-        fallbackName: defOrg?.name ?? "守军",
+        fallbackName: defOrg?.name ?? t("combat:battleSim.fallbackDefenderOrg"),
         stack,
         x: spot.x,
         y: spot.y,
@@ -825,7 +826,7 @@ export function startBattle(
   const openingLine = narrative.renderDispatch(
     "battle",
     "battle.opening",
-    { location: loc?.name ?? "原野" },
+    { location: loc?.name ?? t("combat:battleSim.fallbackField") },
     { state, speaker: player, location: loc, org: atkOrg }
   );
 
@@ -882,32 +883,32 @@ export function moveBattleUnit(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   if (battle.awaitingDuelCutIn) {
-    return { ok: false, message: "正处于阵前单挑决胜之中，暂不可调动大军。" };
+    return { ok: false, message: t("combat:battleSim.awaitingDuelMove") };
   }
   const unit = battle.units.find((u) => u.id === unitId && u.alive);
   if (!unit) {
-    return { ok: false, message: "所选部队无效或已溃散。" };
+    return { ok: false, message: t("combat:battleSim.invalidMoveUnit") };
   }
   if (!inBounds(targetX, targetY)) {
-    return { ok: false, message: "目标坐标超出 14×10 战场边界。" };
+    return { ok: false, message: t("combat:battleSim.outOfBounds") };
   }
   if (unit.moveBudget <= 0) {
-    return { ok: false, message: `${unit.name}本回合行动力已尽。` };
+    return { ok: false, message: t("combat:battleSim.noMoveBudget", { name: unit.name }) };
   }
 
   const destTile = getBattleTile(battle, targetX, targetY);
   if (!destTile) {
-    return { ok: false, message: "目标地格无效。" };
+    return { ok: false, message: t("combat:battleSim.invalidTile") };
   }
 
   const pathRes = findBattleMovePath(state, battle, unit, targetX, targetY);
   if (!pathRes || pathRes.path.length === 0) {
     return {
       ok: false,
-      message: pathRes?.reason ?? "目标地格受阻或超出本回合行军步数。",
+      message: pathRes?.reason ?? t("combat:battleSim.pathBlocked"),
     };
   }
 
@@ -950,7 +951,11 @@ export function moveBattleUnit(
         unit.alive = false;
       }
       battle.logs.push(
-        `密林伏兵骤起！${occupant.name}突袭${unit.name}造成 ${ambushDmg} 折损并使其陷入混乱（防御减半两回合）！`
+        t("combat:battleSim.ambushLog", {
+          ambusher: occupant.name,
+          victim: unit.name,
+          damage: ambushDmg,
+        })
       );
       break;
     }
@@ -989,7 +994,7 @@ export function moveBattleUnit(
       } else {
         battle.defenderSupplyCut = true;
       }
-      battle.logs.push(`${unit.name}突入敌军大营焚断粮道，敌军士气大挫！`);
+      battle.logs.push(t("combat:battleSim.supplyCutLog", { name: unit.name }));
     }
   }
 
@@ -999,7 +1004,7 @@ export function moveBattleUnit(
   if (ambushTriggered) {
     return {
       ok: true,
-      message: `${unit.name}踏入林间伏击圈陷入混乱！`,
+      message: t("combat:battleSim.ambushMsg", { name: unit.name }),
       troopsLost: ambushDamage,
       ambushTriggered: true,
       outcome,
@@ -1008,7 +1013,7 @@ export function moveBattleUnit(
 
   return {
     ok: true,
-    message: `${unit.name}进抵 (${unit.x},${unit.y})。`,
+    message: t("combat:battleSim.movedMsg", { name: unit.name, x: unit.x, y: unit.y }),
     outcome,
   };
 }
@@ -1022,26 +1027,26 @@ export function attackBattleUnit(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   if (battle.awaitingDuelCutIn) {
-    return { ok: false, message: "正处于阵前单挑之中。" };
+    return { ok: false, message: t("combat:battleSim.awaitingDuelAttack") };
   }
 
   const attacker = battle.units.find((u) => u.id === attackerId && u.alive);
   if (!attacker) {
-    return { ok: false, message: "攻击部队无效或已溃散。" };
+    return { ok: false, message: t("combat:battleSim.invalidAttacker") };
   }
   if (attacker.acted) {
-    return { ok: false, message: `${attacker.name}本回合已出击。` };
+    return { ok: false, message: t("combat:battleSim.alreadyAttacked", { name: attacker.name }) };
   }
   if (!inBounds(targetX, targetY)) {
-    return { ok: false, message: "目标坐标超出战场。" };
+    return { ok: false, message: t("combat:battleSim.targetOutOfBounds") };
   }
 
   const defender = getUnitAt(battle, targetX, targetY);
   if (!defender || defender.team === attacker.team) {
-    return { ok: false, message: "目标格位无敌军部队。" };
+    return { ok: false, message: t("combat:battleSim.noEnemyAtTile") };
   }
 
   const atkDef = state.troopTypes[attacker.troopType];
@@ -1050,7 +1055,7 @@ export function attackBattleUnit(
   if (dist > maxRange) {
     return {
       ok: false,
-      message: `超出射程（当前距离 ${dist}，最大射程 ${maxRange}）。`,
+      message: t("combat:battleSim.outOfRange", { dist, maxRange }),
     };
   }
 
@@ -1091,7 +1096,12 @@ export function attackBattleUnit(
     } else {
       battle.defenderMorale = clamp(battle.defenderMorale - 15, 0, 100);
     }
-    battle.logs.push(`${attacker.name}奋勇破敌，${defender.name}全营溃散！`);
+    battle.logs.push(
+      t("combat:battleSim.unitRoutedLog", {
+        attacker: attacker.name,
+        defender: defender.name,
+      })
+    );
   } else {
     const moraleHit = Math.max(2, Math.round((dmg / Math.max(100, defender.maxTroops)) * 12));
     if (defender.team === "attacker") {
@@ -1099,7 +1109,13 @@ export function attackBattleUnit(
     } else {
       battle.defenderMorale = clamp(battle.defenderMorale - moraleHit, 0, 100);
     }
-    battle.logs.push(`${attacker.name}攻杀${defender.name}，斩获 ${dmg} 人！`);
+    battle.logs.push(
+      t("combat:battleSim.attackHitLog", {
+        attacker: attacker.name,
+        defender: defender.name,
+        damage: dmg,
+      })
+    );
   }
 
   const outcome = updateBattleOutcome(battle);
@@ -1107,7 +1123,11 @@ export function attackBattleUnit(
 
   return {
     ok: true,
-    message: `${attacker.name}重创${defender.name}（损兵 ${dmg}）。`,
+    message: t("combat:battleSim.attackHitMsg", {
+      attacker: attacker.name,
+      defender: defender.name,
+      damage: dmg,
+    }),
     damageDealt: dmg,
     troopsLost: dmg,
     outcome,
@@ -1122,14 +1142,14 @@ export function ramGate(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   const unit = battle.units.find((u) => u.id === unitId && u.alive);
   if (!unit) {
-    return { ok: false, message: "操作冲车的部队无效。" };
+    return { ok: false, message: t("combat:battleSim.invalidRamUnit") };
   }
   if (unit.acted) {
-    return { ok: false, message: `${unit.name}本回合已行动。` };
+    return { ok: false, message: t("combat:battleSim.unitAlreadyActed", { name: unit.name }) };
   }
 
   const troopDef = state.troopTypes[unit.troopType];
@@ -1138,7 +1158,7 @@ export function ramGate(
     unit.troopType === "sword_shield" ||
     unit.troopType === "halberd";
   if (!canOperate) {
-    return { ok: false, message: "仅刀盾步兵或重步卒可推冲车撞门。" };
+    return { ok: false, message: t("combat:battleSim.cannotOperateRam") };
   }
 
   // Locate target gate tile adjacent to unit
@@ -1161,10 +1181,10 @@ export function ramGate(
   }
 
   if (!gateTile) {
-    return { ok: false, message: "需紧邻城门方可催动冲车撞击。" };
+    return { ok: false, message: t("combat:battleSim.mustBeAdjacentGate") };
   }
   if (battle.gateOpen || battle.gateHp <= 0) {
-    return { ok: false, message: "城门已破，无需再撞。" };
+    return { ok: false, message: t("combat:battleSim.gateAlreadyOpen") };
   }
 
   const baseRamDmg = troopDef?.canOperateRam || unit.troopType === "sword_shield" ? 120 : 90;
@@ -1187,15 +1207,19 @@ export function ramGate(
   if (battle.gateHp <= 0) {
     battle.gateOpen = true;
     battle.defenderMorale = clamp(battle.defenderMorale - 12, 0, 100);
-    battle.logs.push(`${unit.name}推冲车轰然撞碎城门，大军可长驱直入！`);
+    battle.logs.push(t("combat:battleSim.gateBreachedLog", { name: unit.name }));
   } else {
-    battle.logs.push(`${unit.name}以冲车猛撞城门，城门耐久降至 ${battle.gateHp}！`);
+    battle.logs.push(
+      t("combat:battleSim.gateRammedLog", { name: unit.name, gateHp: battle.gateHp })
+    );
   }
 
   const outcome = updateBattleOutcome(battle);
   return {
     ok: true,
-    message: battle.gateOpen ? "城门已破！" : `冲车撞击城门，余耐久 ${battle.gateHp}。`,
+    message: battle.gateOpen
+      ? t("combat:battleSim.gateBreachedMsg")
+      : t("combat:battleSim.gateRammedMsg", { gateHp: battle.gateHp }),
     damageDealt: dmg,
     gateHp: battle.gateHp,
     gateOpen: battle.gateOpen,
@@ -1211,14 +1235,14 @@ export function deployLadder(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   const unit = battle.units.find((u) => u.id === unitId && u.alive);
   if (!unit) {
-    return { ok: false, message: "部队无效。" };
+    return { ok: false, message: t("combat:battleSim.invalidUnit") };
   }
   if (unit.acted) {
-    return { ok: false, message: `${unit.name}本回合已行动。` };
+    return { ok: false, message: t("combat:battleSim.unitAlreadyActed", { name: unit.name }) };
   }
 
   const troopDef = state.troopTypes[unit.troopType];
@@ -1227,7 +1251,7 @@ export function deployLadder(
     unit.troopType !== "halberd" &&
     unit.troopType !== "sword_shield"
   ) {
-    return { ok: false, message: "仅钩镰长枪与步卒可架设攻城云梯。" };
+    return { ok: false, message: t("combat:battleSim.cannotDeployLadder") };
   }
 
   let wallTile: BattleTile | null = null;
@@ -1249,16 +1273,22 @@ export function deployLadder(
   }
 
   if (!wallTile) {
-    return { ok: false, message: "需靠近城墙方能架设云梯。" };
+    return { ok: false, message: t("combat:battleSim.mustBeNearWall") };
   }
 
   wallTile.ladderDeployed = true;
   unit.acted = true;
-  battle.logs.push(`${unit.name}于 (${wallTile.x},${wallTile.y}) 城墙架设云梯，步卒可攀援登城（登城时防御减半）！`);
+  battle.logs.push(
+    t("combat:battleSim.ladderDeployedLog", {
+      name: unit.name,
+      x: wallTile.x,
+      y: wallTile.y,
+    })
+  );
 
   return {
     ok: true,
-    message: `云梯已架设于 (${wallTile.x},${wallTile.y})。`,
+    message: t("combat:battleSim.ladderDeployedMsg", { x: wallTile.x, y: wallTile.y }),
     outcome: battle.outcome,
   };
 }
@@ -1269,15 +1299,15 @@ export function openGateFromInside(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   const unit = battle.units.find((u) => u.id === unitId && u.alive);
   if (!unit) {
-    return { ok: false, message: "死士部队无效。" };
+    return { ok: false, message: t("combat:battleSim.invalidDeadSquad") };
   }
   const troopDef = state.troopTypes[unit.troopType];
   if (!troopDef?.canScaleWalls && unit.troopType !== "dead_squad") {
-    return { ok: false, message: "仅江湖死士营可登城潜入斩关开城！" };
+    return { ok: false, message: t("combat:battleSim.onlyDeadSquadOpenGate") };
   }
 
   // Must be on/past wall line (x >= 9) and near a gate tile
@@ -1291,11 +1321,11 @@ export function openGateFromInside(
     }
   }
   if (!nearGate || unit.x < 9) {
-    return { ok: false, message: "死士须先行攀越城墙抵近城门内侧方能斩锁开城。" };
+    return { ok: false, message: t("combat:battleSim.mustScaleNearGate") };
   }
 
   if (isHalberdBlockingDeadSquad(battle, unit, unit.x, unit.y)) {
-    return { ok: false, message: "城内钩镰长枪严密戒备，死士受阻难以斩关！" };
+    return { ok: false, message: t("combat:battleSim.halberdBlocksOpenGate") };
   }
 
   battle.gateHp = 0;
@@ -1310,12 +1340,12 @@ export function openGateFromInside(
   }
   unit.acted = true;
   battle.defenderMorale = clamp(battle.defenderMorale - 15, 0, 100);
-  battle.logs.push(`${unit.name}潜入城门内侧斩断门闩，城门洞开，守军军心动摇！`);
+  battle.logs.push(t("combat:battleSim.gateOpenedInsideLog", { name: unit.name }));
 
   const outcome = updateBattleOutcome(battle);
   return {
     ok: true,
-    message: "死士从内斩开城门！",
+    message: t("combat:battleSim.gateOpenedInsideMsg"),
     gateHp: 0,
     gateOpen: true,
     outcome,
@@ -1331,20 +1361,20 @@ export function fireAttack(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   const unit = battle.units.find((u) => u.id === attackerUnitId && u.alive);
   if (!unit) {
-    return { ok: false, message: "施计部队无效。" };
+    return { ok: false, message: t("combat:battleSim.invalidFireUnit") };
   }
   if (unit.acted) {
-    return { ok: false, message: `${unit.name}本回合已行动。` };
+    return { ok: false, message: t("combat:battleSim.unitAlreadyActed", { name: unit.name }) };
   }
   if (!inBounds(targetX, targetY)) {
-    return { ok: false, message: "火攻坐标超出战场边界。" };
+    return { ok: false, message: t("combat:battleSim.fireOutOfBounds") };
   }
   if (manhattan(unit.x, unit.y, targetX, targetY) > 4) {
-    return { ok: false, message: "火攻目标距离过远（需 <= 4 格）。" };
+    return { ok: false, message: t("combat:battleSim.fireTooFar") };
   }
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
@@ -1380,14 +1410,18 @@ export function fireAttack(
   if (ignitedTiles > 0) {
     battle.logs.push(
       isSummerRain
-        ? `${unit.name}冒夏霖施放火攻，雨势压火仅引燃 ${ignitedTiles} 格（1回合即熄）。`
-        : `${unit.name}借${battle.windDir}风施放火攻，烈焰顺风蔓延引燃 ${ignitedTiles} 格！`
+        ? t("combat:battleSim.fireSummerIgniteLog", { name: unit.name, count: ignitedTiles })
+        : t("combat:battleSim.fireWindIgniteLog", {
+            name: unit.name,
+            wind: t(`combat:shared.windShort.${battle.windDir}`),
+            count: ignitedTiles,
+          })
     );
   } else {
     battle.logs.push(
       isSummerRain
-        ? `${unit.name}于夏雨之中施放火攻，奈何大雨倾盆未能起火！`
-        : `${unit.name}施放火攻，然地形潮湿或已焦黑未燃。`
+        ? t("combat:battleSim.fireSummerFailLog", { name: unit.name })
+        : t("combat:battleSim.fireFailLog", { name: unit.name })
     );
   }
 
@@ -1396,8 +1430,8 @@ export function fireAttack(
     ok: true,
     message:
       ignitedTiles > 0
-        ? `火攻引燃 ${ignitedTiles} 处地格。`
-        : "火势受阻未能引燃。",
+        ? t("combat:battleSim.fireIgniteMsg", { count: ignitedTiles })
+        : t("combat:battleSim.fireFailMsg"),
     ignitedTiles,
     outcome: battle.outcome,
   };
@@ -1436,7 +1470,11 @@ function tickBattleFireAndSupply(
             unit.alive = false;
           }
           battle.logs.push(
-            `烈火焚营！${unit.name}受火攻煎熬损兵 ${loss}，士气 -${BATTLE_FIRE_MORALE_LOSS}！`
+            t("combat:battleSim.fireBurnTickLog", {
+              name: unit.name,
+              loss,
+              moraleLoss: BATTLE_FIRE_MORALE_LOSS,
+            })
           );
         }
 
@@ -1457,7 +1495,11 @@ function tickBattleFireAndSupply(
       0,
       100
     );
-    battle.logs.push(`攻方粮道受断，全军士气 -${BATTLE_SUPPLY_CUT_MORALE_LOSS}！`);
+    battle.logs.push(
+      t("combat:battleSim.attackerSupplyCutLog", {
+        moraleLoss: BATTLE_SUPPLY_CUT_MORALE_LOSS,
+      })
+    );
   }
   if (battle.defenderSupplyCut) {
     battle.defenderMorale = clamp(
@@ -1465,7 +1507,11 @@ function tickBattleFireAndSupply(
       0,
       100
     );
-    battle.logs.push(`守方大营粮道断绝，军心浮动士气 -${BATTLE_SUPPLY_CUT_MORALE_LOSS}！`);
+    battle.logs.push(
+      t("combat:battleSim.defenderSupplyCutLog", {
+        moraleLoss: BATTLE_SUPPLY_CUT_MORALE_LOSS,
+      })
+    );
   }
 
   // 3. Decrement confusion status on units
@@ -1481,7 +1527,11 @@ function tickBattleFireAndSupply(
     const idx = WIND_CYCLE.indexOf(battle.windDir);
     const shift = rng.int(1, 3);
     battle.windDir = WIND_CYCLE[(idx + shift) % WIND_CYCLE.length]!;
-    battle.logs.push(`天时变换，战阵风向转为【${battle.windDir}】风！`);
+    battle.logs.push(
+      t("combat:battleSim.windShiftLog", {
+        wind: t(`combat:shared.windShort.${battle.windDir}`),
+      })
+    );
   }
 }
 
@@ -1491,7 +1541,7 @@ export function endBattlePlayerTurn(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
 
@@ -1508,7 +1558,7 @@ export function endBattlePlayerTurn(
   state.rngState = activeRng.getState();
   return {
     ok: true,
-    message: "己方调度已毕，敌军开始行动。",
+    message: t("combat:battleSim.endPlayerTurnMsg"),
     outcome,
   };
 }
@@ -1519,10 +1569,10 @@ export function stepBattleAiTurn(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   if (battle.awaitingDuelCutIn) {
-    return { ok: false, message: "正处于单挑决胜之中。" };
+    return { ok: false, message: t("combat:battleSim.awaitingDuelAi") };
   }
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
@@ -1625,8 +1675,13 @@ export function stepBattleAiTurn(
     ok: true,
     message:
       outcome === "ongoing"
-        ? `第 ${battle.turn} 回合开启（风向 ${battle.windDir}），轮到己方布阵。`
-        : `沙盘战局已定：${outcome}`,
+        ? t("combat:battleSim.nextTurnMsg", {
+            turn: battle.turn,
+            wind: t(`combat:shared.wind.${battle.windDir}`),
+          })
+        : t("combat:battleSim.battleDecidedMsg", {
+            outcome: t(`combat:shared.battleOutcome.${outcome}`),
+          }),
     outcome,
   };
 }
@@ -1768,7 +1823,13 @@ export function predictBattleOutcome(
       : clamp(Math.round(defMorale - 48), 0, 100);
 
   const pct = Math.round(winProbability * 100);
-  const advisorSummary = `军师沙盘推演：攻方战力 ${attackerPower} 对 守方 ${defenderPower}，胜算约 ${pct}%（预计攻方折损 ${estimatedAttackerLosses}、守方折损 ${estimatedDefenderLosses}）。`;
+  const advisorSummary = t("combat:battleSim.advisorSummary", {
+    attackerPower,
+    defenderPower,
+    pct,
+    attackerLosses: estimatedAttackerLosses,
+    defenderLosses: estimatedDefenderLosses,
+  });
 
   return {
     winProbability,
@@ -1805,7 +1866,7 @@ export function autoResolveBattle(
       attackerMorale: 0,
       defenderMorale: 0,
       turnsElapsed: 0,
-      summary: "当前无待推演之战局。",
+      summary: t("combat:battleSim.noBattleToAutoResolve"),
     };
   }
 
@@ -1889,18 +1950,18 @@ export function resolveBattleRecognition(
 ): BattleActionResult {
   const battle = getActiveBattle(state);
   if (!battle || battle.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的沙盘战局。" };
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
   const unit = battle.units.find(
     (u) => u.alive && u.charId === officerCharId && !u.isPlayerTeam
   );
   if (!unit) {
-    return { ok: false, message: "未在敌阵中寻得该将领部曲。" };
+    return { ok: false, message: t("combat:battleSim.recOfficerNotFound") };
   }
 
   const applied = applyBattleRecognition(state, officerCharId, opponentCharId, action);
   if (!applied) {
-    return { ok: false, message: "旧恩感召未能生效。" };
+    return { ok: false, message: t("combat:battleSim.recFailed") };
   }
 
   if (action === "defect") {
@@ -1915,7 +1976,7 @@ export function resolveBattleRecognition(
       battle.attackerMorale = clamp(battle.attackerMorale - 18, 0, 100);
       battle.defenderMorale = clamp(battle.defenderMorale + 10, 0, 100);
     }
-    battle.logs.push(`${unit.name}临阵感念旧恩倒戈相向，敌军军心大乱！`);
+    battle.logs.push(t("combat:battleSim.recDefectLog", { name: unit.name }));
   } else {
     unit.alive = false;
     if (battle.playerTeam === "attacker") {
@@ -1923,7 +1984,7 @@ export function resolveBattleRecognition(
     } else {
       battle.attackerMorale = clamp(battle.attackerMorale - 10, 0, 100);
     }
-    battle.logs.push(`${unit.name}不忍加兵故人，鸣金退兵三舍！`);
+    battle.logs.push(t("combat:battleSim.recStandDownLog", { name: unit.name }));
   }
 
   const outcome = updateBattleOutcome(battle);
@@ -1931,8 +1992,8 @@ export function resolveBattleRecognition(
     ok: true,
     message:
       action === "defect"
-        ? `${unit.name}已率部倒戈归附！`
-        : `${unit.name}已率部退避阵前。`,
+        ? t("combat:battleSim.recDefectMsg", { name: unit.name })
+        : t("combat:battleSim.recStandDownMsg", { name: unit.name }),
     outcome,
   };
 }
@@ -1955,7 +2016,7 @@ export function triggerBattleDuelCutIn(
       duel: null,
       challengerCharId: "",
       targetCharId: "",
-      message: "当前无进行中的沙盘战局，无法阵前叫阵。",
+      message: t("combat:battleSim.noBattleForDuel"),
     };
   }
   if (battle.awaitingDuelCutIn || getActiveDuel(state)) {
@@ -1964,7 +2025,7 @@ export function triggerBattleDuelCutIn(
       duel: getActiveDuel(state),
       challengerCharId: battle.duelCutInContext?.challengerCharId ?? "",
       targetCharId: battle.duelCutInContext?.targetCharId ?? "",
-      message: "已有单挑决胜正在进行。",
+      message: t("combat:battleSim.duelAlreadyActive"),
     };
   }
 
@@ -1979,7 +2040,7 @@ export function triggerBattleDuelCutIn(
       duel: null,
       challengerCharId: "",
       targetCharId: "",
-      message: "敌军主将已失阵前战力，无需再度叫阵。",
+      message: t("combat:battleSim.enemyCommanderUnavailable"),
     };
   }
   const challengerCharId =
@@ -2007,7 +2068,7 @@ export function triggerBattleDuelCutIn(
       duel: null,
       challengerCharId,
       targetCharId: "",
-      message: "敌阵无将可战。",
+      message: t("combat:battleSim.noEnemyOfficerToDuel"),
     };
   }
 
@@ -2032,9 +2093,16 @@ export function triggerBattleDuelCutIn(
     narrative
   );
 
-  const challengerName = state.characters[challengerCharId]?.name ?? "己方主将";
-  const targetName = state.characters[targetCharId]?.name ?? "敌军主将";
-  battle.logs.push(`阵前叫阵！${challengerName}拍马出阵，单挑敌帅${targetName}！`);
+  const challengerName =
+    state.characters[challengerCharId]?.name ?? t("combat:battleSim.fallbackPlayerCommander");
+  const targetName =
+    state.characters[targetCharId]?.name ?? t("combat:battleSim.fallbackEnemyCommander");
+  battle.logs.push(
+    t("combat:battleSim.duelChallengeLog", {
+      challenger: challengerName,
+      target: targetName,
+    })
+  );
   state.rngState = activeRng.getState();
 
   return {
@@ -2042,7 +2110,10 @@ export function triggerBattleDuelCutIn(
     duel,
     challengerCharId,
     targetCharId,
-    message: `${challengerName}与${targetName}切入 7×5 单挑决胜！`,
+    message: t("combat:battleSim.duelChallengeMsg", {
+      challenger: challengerName,
+      target: targetName,
+    }),
   };
 }
 
@@ -2062,7 +2133,7 @@ export function syncBattleDuelCutIn(
       attackerMorale: 0,
       defenderMorale: 0,
       battleOutcome: "defender_win",
-      message: "未找到挂起的大军战局，无法同步单挑结果。",
+      message: t("combat:battleSim.noPendingBattleSync"),
     };
   }
 
@@ -2085,7 +2156,7 @@ export function syncBattleDuelCutIn(
         silverLooted: 0,
         vipSurvived: true,
         turnsElapsed: 1,
-        summary: "双方鸣金收兵。",
+        summary: t("combat:battleSim.duelDrawFallback"),
       };
     }
   }
@@ -2120,11 +2191,11 @@ export function syncBattleDuelCutIn(
         state.characters[enemyCmdId]!.alive = false;
         state.characters[enemyCmdId]!.health = 0;
       }
-      message = "阵前斩杀敌帅！敌军全军魂飞魄散，士气骤降 45！";
+      message = t("combat:battleSim.syncExecuteMsg");
     } else if (fate === "cripple") {
       enemyCmdStatus = "crippled";
       moraleShock = 35;
-      message = "废敌主将兵刃！敌阵震骇失措，士气暴跌 35！";
+      message = t("combat:battleSim.syncCrippleMsg");
     } else {
       enemyCmdStatus = "captured";
       moraleShock = 25;
@@ -2143,11 +2214,11 @@ export function syncBattleDuelCutIn(
             "saved_life",
             30,
             "memory.battle_duel_spared",
-            { victor: state.characters[playerCmdId]?.name ?? "胜者" }
+            { victor: state.characters[playerCmdId]?.name ?? t("combat:battleSim.fallbackVictor") }
           );
         }
       }
-      message = "生擒敌帅并释以恩义！敌军士气折损 25！";
+      message = t("combat:battleSim.syncSpareMsg");
     }
 
     if (playerIsAttacker) {
@@ -2203,17 +2274,17 @@ export function syncBattleDuelCutIn(
         battle.deputyCharId = deputyUnit.charId;
       }
       const deputyName = battle.deputyCharId
-        ? state.characters[battle.deputyCharId]?.name ?? "副将"
-        : "副将";
-      message = `单挑失利，己方士气 -40！所幸${deputyName}收拢残阵，大军犹可一战。`;
+        ? state.characters[battle.deputyCharId]?.name ?? t("combat:battleSim.fallbackDeputy")
+        : t("combat:battleSim.fallbackDeputy");
+      message = t("combat:battleSim.syncDefeatDeputyMsg", { deputy: deputyName });
     } else {
-      message = "单挑失利且己方士气崩溃，全军当即溃散！";
+      message = t("combat:battleSim.syncDefeatRoutMsg");
     }
   } else {
     // Draw: -10 morale to both sides
     battle.attackerMorale = clamp(battle.attackerMorale - 10, 0, 100);
     battle.defenderMorale = clamp(battle.defenderMorale - 10, 0, 100);
-    message = "双方大战数十合难分胜负，各自收兵归阵（双方士气各 -10）。";
+    message = t("combat:battleSim.syncDrawMsg");
   }
 
   battle.awaitingDuelCutIn = false;
@@ -2262,7 +2333,7 @@ export function completeBattle(
       attackerMorale: 0,
       defenderMorale: 0,
       turnsElapsed: 0,
-      summary: "当前无进行中之战局。",
+      summary: t("combat:battleSim.noActiveBattleComplete"),
     };
   }
 
@@ -2345,11 +2416,17 @@ export function completeBattle(
 
   state.statsCounters.battlesFought += 1;
 
-  const locName = loc?.name ?? "战场";
+  const locName = loc?.name ?? t("combat:battleSim.fallbackBattlefield");
   const summary =
     outcome === "attacker_win"
-      ? `${atkOrg?.name ?? "攻方"}攻克${locName}，大获全胜！`
-      : `${defOrg?.name ?? "守军"}力守${locName}击退来犯之敌！`;
+      ? t("combat:battleSim.attackerWinSummary", {
+          org: atkOrg?.name ?? t("combat:battleSim.fallbackAttackerShort"),
+          location: locName,
+        })
+      : t("combat:battleSim.defenderWinSummary", {
+          org: defOrg?.name ?? t("combat:battleSim.fallbackDefenderShort"),
+          location: locName,
+        });
 
   state.chronicleLog.push({
     year: state.year,
@@ -2368,10 +2445,16 @@ export function completeBattle(
     category: "war",
     templateKey: "rumor.war_declared",
     params: {
-      org: (outcome === "attacker_win" ? atkOrg?.name : defOrg?.name) ?? "诸军",
+      org:
+        (outcome === "attacker_win" ? atkOrg?.name : defOrg?.name) ??
+        t("combat:battleSim.fallbackArmies"),
       location: locName,
     },
-    text: `【九州邸报 · ${state.year}年${state.month}月】${summary}`,
+    text: t("combat:battleSim.gazetteText", {
+      year: state.year,
+      month: state.month,
+      summary,
+    }),
   });
 
   const cont = battle.continuation ?? state.pendingContinuation ?? null;

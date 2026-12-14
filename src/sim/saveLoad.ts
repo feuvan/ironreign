@@ -2,6 +2,7 @@
 // and Markdown chronicle export.
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
+import { t } from "../i18n/core";
 import type { PackSourceInfo, SaveData, SaveSlotMeta, WorldState } from "./types";
 
 export const SAVE_SCHEMA_VERSION = 1;
@@ -70,7 +71,7 @@ export function buildSaveData(
     packVersion: clonedState.packVersion,
     scenarioId: clonedState.scenarioId,
     savedAtIso,
-    playerName: player?.name ?? "无名氏",
+    playerName: player?.name ?? t("sim:saveLoad.nameless"),
     year: clonedState.year,
     month: clonedState.month,
     day: clonedState.day,
@@ -192,32 +193,62 @@ export function exportChronicleMarkdown(state: WorldState): string {
   const trackDef = player ? state.tracks[player.track] : undefined;
   const rankTitle =
     player && trackDef
-      ? trackDef.ranks.find((r) => r.rank === player.rank)?.title ?? `阶${player.rank}`
+      ? trackDef.ranks.find((r) => r.rank === player.rank)?.title ??
+        t("sim:saveLoad.rankFallback", { rank: player.rank })
       : "";
 
   const lines: string[] = [];
-  lines.push(`# 九州列传 · ${player?.name ?? "无名氏"}`);
+  lines.push(t("sim:saveLoad.mdTitle", { name: player?.name ?? t("sim:saveLoad.nameless") }));
   lines.push("");
   lines.push(
-    `- **剧本包**: \`${state.packId}\` (${state.packVersion}) / 剧本 \`${state.scenarioId}\``
+    t("sim:saveLoad.mdPack", {
+      packId: state.packId,
+      packVersion: state.packVersion,
+      scenarioId: state.scenarioId,
+    })
   );
-  lines.push(`- **纪年**: 第 ${state.year} 年 ${state.month} 月 ${state.day} 日`);
+  lines.push(
+    t("sim:saveLoad.mdDate", {
+      year: state.year,
+      month: state.month,
+      day: state.day,
+    })
+  );
   if (player) {
     lines.push(
-      `- **身份**: ${trackDef?.name ?? player.track} · ${rankTitle}${
-        playerOrg ? `（${playerOrg.name}）` : "（在野）"
-      }`
+      t("sim:saveLoad.mdIdentity", {
+        track: trackDef?.name ?? player.track,
+        rank: rankTitle,
+        org: playerOrg
+          ? t("sim:saveLoad.mdOrgAffiliated", { org: playerOrg.name })
+          : t("sim:saveLoad.mdOrgUnaffiliated"),
+      })
     );
-    lines.push(`- **行迹**: ${playerLoc?.name ?? player.locationId} · 享年/现龄 ${player.age} 岁`);
     lines.push(
-      `- **五维**: 武力 ${player.stats.martial} / 统率 ${player.stats.command} / 智谋 ${player.stats.intellect} / 政治 ${player.stats.politics} / 魅力 ${player.stats.charm}`
+      t("sim:saveLoad.mdWhereabouts", {
+        loc: playerLoc?.name ?? player.locationId,
+        age: player.age,
+      })
     );
-    lines.push(`- **私财**: ${player.wealth} 两`);
+    lines.push(
+      t("sim:saveLoad.mdStats", {
+        martial: player.stats.martial,
+        command: player.stats.command,
+        intellect: player.stats.intellect,
+        politics: player.stats.politics,
+        charm: player.stats.charm,
+      })
+    );
+    lines.push(t("sim:saveLoad.mdWealth", { wealth: player.wealth }));
   }
 
   if (state.endgameResult) {
     lines.push("");
-    lines.push(`## 终局盖棺: ${state.endgameResult.biography.endingTitle}`);
+    lines.push(
+      t("sim:saveLoad.mdEndgameHeading", {
+        title: state.endgameResult.biography.endingTitle,
+      })
+    );
     lines.push("");
     lines.push(state.endgameResult.biography.summary);
   }
@@ -227,32 +258,52 @@ export function exportChronicleMarkdown(state: WorldState): string {
   );
   if (playerEdges.length > 0) {
     lines.push("");
-    lines.push("## 恩怨羁绊");
+    lines.push(t("sim:saveLoad.mdBondsHeading"));
     lines.push("");
     for (const edge of playerEdges.slice(-30)) {
       const fromName = state.characters[edge.fromCharId]?.name ?? edge.fromCharId;
       const toName = state.characters[edge.toCharId]?.name ?? edge.toCharId;
       lines.push(
-        `- [${edge.createdYear}年${edge.createdMonth}月] ${fromName} → ${toName}（${edge.type}, 权重 ${edge.weight}）`
+        t("sim:saveLoad.mdBondEntry", {
+          year: edge.createdYear,
+          month: edge.createdMonth,
+          from: fromName,
+          to: toName,
+          type: edge.type,
+          weight: edge.weight,
+        })
       );
     }
   }
 
   if (state.chronicleLog.length > 0) {
     lines.push("");
-    lines.push("## 生平纪事");
+    lines.push(t("sim:saveLoad.mdChronicleHeading"));
     lines.push("");
     for (const entry of state.chronicleLog.slice(-60)) {
-      lines.push(`- [${entry.year}年${entry.month}月${entry.day}日] ${entry.text}`);
+      lines.push(
+        t("sim:saveLoad.mdChronicleEntry", {
+          year: entry.year,
+          month: entry.month,
+          day: entry.day,
+          text: entry.text,
+        })
+      );
     }
   }
 
   if (state.gazette.length > 0) {
     lines.push("");
-    lines.push("## 九州邸报摘录");
+    lines.push(t("sim:saveLoad.mdGazetteHeading"));
     lines.push("");
     for (const g of state.gazette.slice(-20)) {
-      lines.push(`- [${g.year}年${g.month}月] ${g.text}`);
+      lines.push(
+        t("sim:saveLoad.mdGazetteEntry", {
+          year: g.year,
+          month: g.month,
+          text: g.text,
+        })
+      );
     }
   }
 

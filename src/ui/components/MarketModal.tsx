@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { useTranslation } from "../../i18n";
 import { hasTradePermit } from "../../sim/career";
 import {
   calculateTradeProfit,
@@ -21,36 +22,14 @@ export interface MarketModalProps {
   onClose: () => void;
 }
 
-const DOMESTIC_ACTIONS: Array<{
+const DOMESTIC_ACTION_SPECS: Array<{
   kind: DomesticActionKind;
-  title: string;
   cost: number;
-  effectDesc: string;
 }> = [
-  {
-    kind: "reclaim_land",
-    title: "开垦屯田",
-    cost: 200,
-    effectDesc: "增仓粮、添编户丁口、稳步提升地方繁荣度。",
-  },
-  {
-    kind: "promote_commerce",
-    title: "兴办商市",
-    cost: 240,
-    effectDesc: "兴旺市井商贸、大幅提升繁荣度并充实地方商税。",
-  },
-  {
-    kind: "fortify_wall",
-    title: "修筑城垣",
-    cost: 280,
-    effectDesc: "加固城防、提升治安并增编城池守军。",
-  },
-  {
-    kind: "patrol_order",
-    title: "巡查治安",
-    cost: 150,
-    effectDesc: "巡缉四境肃清盗匪，大振治安并积累声望功勋。",
-  },
+  { kind: "reclaim_land", cost: 200 },
+  { kind: "promote_commerce", cost: 240 },
+  { kind: "fortify_wall", cost: 280 },
+  { kind: "patrol_order", cost: 150 },
 ];
 
 export const MarketModal: React.FC<MarketModalProps> = ({
@@ -61,6 +40,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
   onMutateState,
   onClose,
 }) => {
+  const { t } = useTranslation("city");
   const player = state.characters[state.playerCharId];
   const originLocId = initialLocationId ?? player?.locationId ?? "";
   const originLoc = state.locations[originLocId];
@@ -207,12 +187,14 @@ export const MarketModal: React.FC<MarketModalProps> = ({
         <div className="ir-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h2 className="ir-modal-title">
-              九州行商与内政治理 · {originLoc.name}
+              {t("market.title", { location: originLoc.name })}
             </h2>
-            <span className="ir-badge">私财 {player.wealth} 两</span>
+            <span className="ir-badge">
+              {t("market.wealthBadge", { wealth: player.wealth })}
+            </span>
             {hasPermit && (
               <span className="ir-badge" style={{ color: "#f2cf84", borderColor: "#e6b85c" }}>
-                持商牒通关 (+8% 售利)
+                {t("market.permitBadge")}
               </span>
             )}
           </div>
@@ -225,7 +207,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
             }}
             data-testid="market-close-btn"
           >
-            闭市退席
+            {t("market.closeBtn")}
           </button>
         </div>
 
@@ -244,7 +226,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               }}
               data-testid="market-tab-trade"
             >
-              跨省行商 · 商队比价
+              {t("market.tabTrade")}
             </button>
             <button
               type="button"
@@ -255,7 +237,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               }}
               data-testid="market-tab-domestic"
             >
-              地方内政 · 治境安民
+              {t("market.tabDomestic")}
             </button>
           </div>
 
@@ -290,10 +272,10 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <strong style={{ fontSize: 13, color: "#8F221D" }}>
-                      ★ 牙行急报 · 本埠最佳套利商路（官道直达）
+                      {t("market.arbitrageTitle")}
                     </strong>
                     <span style={{ fontSize: 11.5, color: "#5B5146" }}>
-                      点选即自动锁定目的埠并按财力装车
+                      {t("market.arbitrageHint")}
                     </span>
                   </div>
                   <div
@@ -334,7 +316,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             setCaravanQtys({ [r.itemId]: affordableQty });
                             setFeedbackError(false);
                             setFeedback(
-                              `已选定「${r.itemName} → ${r.destName}」并预装 ${affordableQty} 件（单件净利 +${r.unitProfit} 两），点下方「发遣商队启程」即可发车！`
+                              t("market.arbitrageFeedback", {
+                                item: r.itemName,
+                                dest: r.destName,
+                                qty: affordableQty,
+                                profit: r.unitProfit,
+                              })
                             );
                           }}
                           data-testid={`arbitrage-route-${idx}`}
@@ -344,11 +331,17 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                               {r.itemName} → {r.destName}
                             </strong>
                             <span style={{ fontSize: 12.5, fontWeight: 800, color: "#2d6b47" }}>
-                              +{r.unitProfit}两/件
+                              {t("market.arbitrageUnitProfit", { profit: r.unitProfit })}
                             </span>
                           </div>
                           <div style={{ fontSize: 11, color: "#5B5146" }}>
-                            {r.regionName} · 买{r.buyPrice} → 售{r.sellPrice} · 存{r.stock} · 程{r.distance}
+                            {t("market.arbitrageDetail", {
+                              region: r.regionName,
+                              buy: r.buyPrice,
+                              sell: r.sellPrice,
+                              stock: r.stock,
+                              distance: r.distance,
+                            })}
                           </div>
                         </button>
                       );
@@ -371,7 +364,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <label htmlFor="caravan-dest-select" style={{ fontSize: 13, fontWeight: 700 }}>
-                    远途比价 / 商队目的埠：
+                    {t("market.destLabel")}
                   </label>
                   <select
                     id="caravan-dest-select"
@@ -385,16 +378,22 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   >
                     {otherLocations.map((loc) => (
                       <option key={loc.id} value={loc.id}>
-                        [{state.regions[loc.regionId]?.name ?? loc.regionId}] {loc.name}（特产：
-                        {loc.specialtyGoods.map((id) => state.items[id]?.name ?? id).join("、") || "常规"}）
+                        {t("market.destOption", {
+                          region: state.regions[loc.regionId]?.name ?? loc.regionId,
+                          name: loc.name,
+                          specialties:
+                            loc.specialtyGoods
+                              .map((id) => state.items[id]?.name ?? id)
+                              .join(t("shared.listSeparator")) || t("market.destSpecialtyRegular"),
+                        })}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div style={{ fontSize: 12, color: "#4E463D" }}>
                   {marketRows[0]?.estimate?.routeExists
-                    ? `官道通畅 · 路程 ${marketRows[0]?.estimate?.distance ?? 0}`
-                    : "⚠ 官道受阻或关津未通（商队无法走密径）"}
+                    ? t("market.routeOpen", { distance: marketRows[0]?.estimate?.distance ?? 0 })
+                    : t("market.routeBlocked")}
                 </div>
               </div>
 
@@ -403,14 +402,14 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 <table className="ir-table" data-testid="market-price-table">
                   <thead>
                     <tr>
-                      <th>货物名目</th>
-                      <th>本地价(两)</th>
-                      <th>存货</th>
-                      <th>随身</th>
-                      <th>目的埠估售(两)</th>
-                      <th>单件净利</th>
-                      <th>本地买卖</th>
-                      <th>商队装车</th>
+                      <th>{t("market.colItem")}</th>
+                      <th>{t("market.colLocalPrice")}</th>
+                      <th>{t("market.colStock")}</th>
+                      <th>{t("market.colOwned")}</th>
+                      <th>{t("market.colDestPrice")}</th>
+                      <th>{t("market.colUnitProfit")}</th>
+                      <th>{t("market.colLocalTrade")}</th>
+                      <th>{t("market.colCaravanLoad")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -424,7 +423,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             <strong>{row.name}</strong>
                             {originLoc.specialtyGoods.includes(row.itemId) && (
                               <span className="ir-badge" style={{ marginLeft: 6, color: "#4B6D5B" }}>
-                                本地特产
+                                {t("market.localSpecialtyBadge")}
                               </span>
                             )}
                           </td>
@@ -457,7 +456,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                                   });
                                 }}
                               >
-                                买1
+                                {t("market.buy1Btn")}
                               </button>
                               <button
                                 type="button"
@@ -474,7 +473,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                                   });
                                 }}
                               >
-                                卖1
+                                {t("market.sell1Btn")}
                               </button>
                             </div>
                           </td>
@@ -531,8 +530,11 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 }}
               >
                 <div style={{ fontSize: 13 }}>
-                  已选货载：<strong>{caravanSummary.totalUnits}</strong> 件 · 预估本银：
-                  <strong>{caravanSummary.totalCost}</strong> 两 · 预计净利：
+                  {t("market.caravanUnitsLabel")}
+                  <strong>{caravanSummary.totalUnits}</strong>
+                  {t("market.caravanUnitsUnit")}
+                  <strong>{caravanSummary.totalCost}</strong>
+                  {t("market.caravanCostUnit")}
                   <strong
                     style={{
                       color: caravanSummary.totalProfit >= 0 ? "#4B6D5B" : "#B8312A",
@@ -540,12 +542,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   >
                     {caravanSummary.totalProfit >= 0
                       ? `+${caravanSummary.totalProfit}`
-                      : caravanSummary.totalProfit}{" "}
-                    两
+                      : caravanSummary.totalProfit}
+                    {t("market.caravanProfitUnit")}
                   </strong>
                 </div>
                 <SealStampButton
-                  label="发遣商队启程"
+                  label={t("market.dispatchBtn")}
                   disabled={caravanSummary.totalUnits <= 0}
                   onClick={() => {
                     onMutateState((draft) => {
@@ -576,7 +578,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               {activeCaravans.length > 0 && (
                 <div className="ir-aged-card" style={{ padding: "8px 12px" }}>
                   <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
-                    在途商队 ({activeCaravans.length})
+                    {t("market.activeCaravansHeading", { count: activeCaravans.length })}
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                     {activeCaravans.map((sq) => (
@@ -604,7 +606,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <label htmlFor="domestic-loc-select" style={{ fontSize: 13, fontWeight: 700 }}>
-                    施政据点：
+                    {t("market.domesticLocLabel")}
                   </label>
                   <select
                     id="domestic-loc-select"
@@ -615,15 +617,23 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   >
                     {controllableLocations.map((loc) => (
                       <option key={loc.id} value={loc.id}>
-                        {loc.name}（{state.regions[loc.regionId]?.name ?? loc.regionId}）
+                        {t("market.domesticLocOption", {
+                          name: loc.name,
+                          region: state.regions[loc.regionId]?.name ?? loc.regionId,
+                        })}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div style={{ fontSize: 12, color: "#4E463D" }}>
-                  人口 {domesticLoc.population.toLocaleString()} · 繁荣 {domesticLoc.prosperity} · 治安{" "}
-                  {domesticLoc.order} · 府库 {domesticLoc.treasury}两 · 仓粮 {domesticLoc.granary} · 守军{" "}
-                  {domesticLoc.totalGarrison}
+                  {t("market.domesticStats", {
+                    population: domesticLoc.population.toLocaleString(),
+                    prosperity: domesticLoc.prosperity,
+                    order: domesticLoc.order,
+                    treasury: domesticLoc.treasury,
+                    granary: domesticLoc.granary,
+                    garrison: domesticLoc.totalGarrison,
+                  })}
                 </div>
               </div>
 
@@ -634,56 +644,62 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   gap: 10,
                 }}
               >
-                {DOMESTIC_ACTIONS.map((act) => (
-                  <div
-                    key={act.kind}
-                    className="ir-aged-card"
-                    style={{
-                      padding: 12,
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                      gap: 10,
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <strong style={{ fontSize: 15 }}>{act.title}</strong>
-                        <span className="ir-badge">耗银 {act.cost} 两</span>
-                      </div>
-                      <div style={{ fontSize: 12, color: "#4E463D", marginTop: 6, lineHeight: 1.5 }}>
-                        {act.effectDesc}
-                      </div>
-                    </div>
-                    <SealStampButton
-                      label={`施行「${act.title}」`}
-                      onClick={() => {
-                        let triggeredEvent = false;
-                        onMutateState((draft) => {
-                          const res = executeDomesticAction(
-                            draft,
-                            act.kind,
-                            domesticLoc.id,
-                            draft.playerCharId,
-                            simHooks,
-                            defaultNarrativeProvider
-                          );
-                          setFeedbackError(!res.ok);
-                          setFeedback(res.message);
-                          if (!res.ok) playCue("alert");
-                          if (res.triggeredEventId || draft.pendingEvent) {
-                            triggeredEvent = true;
-                          }
-                          return res.ok ? res.message : null;
-                        });
-                        if (triggeredEvent) {
-                          onClose();
-                        }
+                {DOMESTIC_ACTION_SPECS.map((act) => {
+                  const title = t(`shared.domesticActions.${act.kind}.title`);
+                  const desc = t(`shared.domesticActions.${act.kind}.desc`);
+                  return (
+                    <div
+                      key={act.kind}
+                      className="ir-aged-card"
+                      style={{
+                        padding: 12,
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "space-between",
+                        gap: 10,
                       }}
-                      testId={`domestic-action-${act.kind}`}
-                    />
-                  </div>
-                ))}
+                    >
+                      <div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <strong style={{ fontSize: 15 }}>{title}</strong>
+                          <span className="ir-badge">
+                            {t("market.domesticCostBadge", { cost: act.cost })}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12, color: "#4E463D", marginTop: 6, lineHeight: 1.5 }}>
+                          {desc}
+                        </div>
+                      </div>
+                      <SealStampButton
+                        label={t("market.domesticExecuteBtn", { title })}
+                        onClick={() => {
+                          let triggeredEvent = false;
+                          onMutateState((draft) => {
+                            const res = executeDomesticAction(
+                              draft,
+                              act.kind,
+                              domesticLoc.id,
+                              draft.playerCharId,
+                              simHooks,
+                              defaultNarrativeProvider
+                            );
+                            setFeedbackError(!res.ok);
+                            setFeedback(res.message);
+                            if (!res.ok) playCue("alert");
+                            if (res.triggeredEventId || draft.pendingEvent) {
+                              triggeredEvent = true;
+                            }
+                            return res.ok ? res.message : null;
+                          });
+                          if (triggeredEvent) {
+                            onClose();
+                          }
+                        }}
+                        testId={`domestic-action-${act.kind}`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

@@ -1,0 +1,136 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+const SCREENSHOT_DIR =
+  process.env.IRONREIGN_SCREENSHOT_DIR ||
+  path.resolve(process.cwd(), "test-results/screenshots");
+
+function ensureDir() {
+  fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+}
+
+async function assertNoViewportOverflow(page: Page, label: string) {
+  const metrics = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    clientW: document.documentElement.clientWidth,
+  }));
+  expect(
+    metrics.scrollW,
+    `${label}: horizontal overflow detected (${metrics.scrollW} > ${metrics.clientW})`
+  ).toBeLessThanOrEqual(metrics.clientW + 2);
+}
+
+async function assertHudBarFitsCleanly(page: Page, label: string) {
+  const hud = page.locator('[data-testid="map-hud-bar"]');
+  await expect(hud).toBeVisible();
+  const box = await hud.boundingBox();
+  expect(box, `${label}: map-hud-bar bounding box`).not.toBeNull();
+  // Ensure the top HUD bar doesn't blow up vertically into 3+ cramped rows on 1440x900
+  expect(box!.height, `${label}: map-hud-bar too tall (${box!.height}px)`).toBeLessThanOrEqual(116);
+  expect(box!.x + box!.width, `${label}: map-hud-bar exceeds viewport width`).toBeLessThanOrEqual(1442);
+
+  const dock = page.locator(".ir-hud-dock");
+  await expect(dock).toBeVisible();
+  const dockBox = await dock.boundingBox();
+  expect(dockBox, `${label}: dock bounding box`).not.toBeNull();
+  expect(dockBox!.x, `${label}: dock left edge clipped`).toBeGreaterThanOrEqual(0);
+  expect(dockBox!.x + dockBox!.width, `${label}: dock right edge clipped`).toBeLessThanOrEqual(1442);
+}
+
+test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => {
+  test("auto-detects browser locale for en-US, ja-JP, and zh-TW with zero errors", async ({
+    browser,
+  }) => {
+    const cases: Array<{ browserLocale: string; expectedLang: string; expectedMenuText: RegExp }> = [
+      { browserLocale: "en-US", expectedLang: "en", expectedMenuText: /Enter the Nine Provinces|Enter Kyushu|New Campaign/i },
+      { browserLocale: "ja-JP", expectedLang: "ja", expectedMenuText: /九州|新|踏み出/ },
+      { browserLocale: "zh-TW", expectedLang: "zh-TW", expectedMenuText: /踏入九州/ },
+    ];
+
+    for (const c of cases) {
+      const ctx = await browser.newContext({
+        locale: c.browserLocale,
+        viewport: { width: 1440, height: 900 },
+      });
+      const page = await ctx.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text());
+      });
+
+      await page.goto("/");
+      await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", c.expectedLang);
+      await expect(page.locator('[data-testid="locale-selector"]')).toHaveValue(c.expectedLang);
+      await expect(page.locator('[data-testid="title-new-campaign-btn"]')).toContainText(
+        c.expectedMenuText
+      );
+      await assertNoViewportOverflow(page, `auto-detect ${c.expectedLang}`);
+      expect(errors, `runtime errors for ${c.expectedLang}`).toEqual([]);
+      await ctx.close();
+    }
+  });
+
+  test("persists selected locale across reloads and validates layout & screenshots in zh-TW, ja, and en", async ({
+    page,
+  }) => {
+    ensureDir();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+
+    await page.goto("/");
+    await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
+
+    // Switch to English, reload, and confirm localStorage persistence
+    await page.locator('[data-testid="locale-selector"]').selectOption("en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.reload();
+    await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator('[data-testid="locale-selector"]')).toHaveValue("en");
+
+    // Audit Title, Setup, Map HUD, City Scroll, and Duel in en, ja, and zh-TW
+    for (const locale of ["en", "ja", "zh-TW"] as const) {
+      await page.locator('[data-testid="locale-selector"]').selectOption(locale);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      await assertNoViewportOverflow(page, `${locale} landing`);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_01_landing_${locale}.png`) });
+
+      await page.locator('[data-testid="title-new-campaign-btn"]').click();
+      await expect(page.locator('[data-testid="campaign-setup-stage"]')).toBeVisible();
+      await assertNoViewportOverflow(page, `${locale} setup`);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_02_setup_${locale}.png`) });
+
+      await page.locator('[data-testid="start-campaign-btn"]').click();
+      await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+      await assertNoViewportOverflow(page, `${locale} map`);
+      await assertHudBarFitsCleanly(page, `${locale} map`);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_03_map_${locale}.png`) });
+
+      // Enter city & verify layout
+      await page.locator('[data-testid="enter-current-location-btn"]').click();
+      await expect(page.locator('[data-testid="city-scroll-view"]')).toBeVisible();
+      await assertNoViewportOverflow(page, `${locale} city`);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_04_city_${locale}.png`) });
+
+      // Exit city, trigger quick spar to inspect Duel layout in this locale
+      await page.locator('[data-testid="exit-city-btn"]').click();
+      await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+      await page.locator('[data-testid="compass-quick-spar-btn"]').click();
+      await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
+      await assertNoViewportOverflow(page, `${locale} duel`);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_05_duel_${locale}.png`) });
+
+      // Return to Title for next locale via reload (clean state while preserving persisted locale)
+      await page.reload();
+      await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
+    }
+
+    expect(errors, `Unexpected runtime errors: ${errors.join(" | ")}`).toEqual([]);
+  });
+});

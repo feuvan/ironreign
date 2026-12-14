@@ -4,6 +4,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
+import { t } from "../i18n/core";
 import { resumeContinuation } from "./interpreter/vm";
 import {
   recordMemoryEdge,
@@ -487,13 +488,19 @@ function checkNightRaidAlertAndReinforce(
       team: "enemy",
       isPlayer: false,
       isGuard: true,
-      fallbackName: `王府精锐护卫#${duel.reinforcementsSpawned}`,
+      fallbackName: t("combat:duelSim.reinforceGuardName", { count: duel.reinforcementsSpawned }),
       x: spot.x,
       y: spot.y,
       rng,
     });
     duel.units.push(guardUnit);
-    duel.logs.push(`警报大作（警戒值 ${duel.alertLevel}/${duel.alertThreshold}），${guardUnit.name}闻声杀到增援！`);
+    duel.logs.push(
+      t("combat:duelSim.reinforceLog", {
+        level: duel.alertLevel,
+        threshold: duel.alertThreshold,
+        name: guardUnit.name,
+      })
+    );
     spawned += 1;
   }
   return spawned;
@@ -582,7 +589,7 @@ function collapsePillarProp(
     }
   }
 
-  duel.logs.push(`梁柱轰然坍塌！3×3碎石震波波及 ${affectedCount} 人并使其晕眩！`);
+  duel.logs.push(t("combat:duelSim.pillarCollapseLog", { count: affectedCount }));
   if (duel.mode === "night_raid") {
     checkNightRaidAlertAndReinforce(state, duel, 45, rng);
   }
@@ -623,7 +630,7 @@ function igniteBrazierProp(
     }
   }
 
-  duel.logs.push(`火盆倾覆燃起烈焰，(${brazier.x},${brazier.y})及周遭四向化为三回合火海！`);
+  duel.logs.push(t("combat:duelSim.brazierIgniteLog", { x: brazier.x, y: brazier.y }));
   return { ignited: true };
 }
 
@@ -637,7 +644,7 @@ function applyKnockback(
   if (distance <= 0 || !target.alive) return { moved: 0, instantKo: false };
   // 霸体 (bati) inner art grants knockback immunity
   if (target.passives.includes("bati")) {
-    duel.logs.push(`${target.name}周身真气护体（霸体），稳如磐石未受击退！`);
+    duel.logs.push(t("combat:duelSim.knockbackImmuneLog", { name: target.name }));
     return { moved: 0, instantKo: false };
   }
 
@@ -661,7 +668,7 @@ function applyKnockback(
         target.hp = 0;
         target.alive = false;
         target.koReason = "cliff_fall";
-        duel.logs.push(`${target.name}被震落悬崖女墙，瞬间坠落陨命！`);
+        duel.logs.push(t("combat:duelSim.knockbackEdgeFallLog", { name: target.name }));
         return { moved, instantKo: true };
       }
       break;
@@ -674,7 +681,14 @@ function applyKnockback(
       target.hp = 0;
       target.alive = false;
       target.koReason = "cliff_fall";
-      duel.logs.push(`${target.name}被震退跌落${prop.kind === "cliff" ? "悬崖" : "女墙"}，坠落秒杀！`);
+      duel.logs.push(
+        t(
+          prop.kind === "cliff"
+            ? "combat:duelSim.knockbackCliffFallLog"
+            : "combat:duelSim.knockbackParapetFallLog",
+          { name: target.name }
+        )
+      );
       return { moved: moved + 1, instantKo: true };
     }
 
@@ -714,7 +728,7 @@ export function startDuel(
       id: `duel_player_${state.playerCharId}`,
       team: "player",
       isPlayer: true,
-      fallbackName: player?.name ?? "少侠",
+      fallbackName: player?.name ?? t("combat:duelSim.fallbackPlayer"),
       x: playerStart.x,
       y: playerStart.y,
       rng: activeRng,
@@ -753,7 +767,7 @@ export function startDuel(
         team: "player",
         isPlayer: false,
         isVip: true,
-        fallbackName: options.vipName ?? "护镖要客",
+        fallbackName: options.vipName ?? t("combat:duelSim.fallbackVip"),
         x: 0,
         y: 2,
         rng: activeRng,
@@ -779,7 +793,7 @@ export function startDuel(
         team: "enemy",
         isPlayer: false,
         isTarget: spec.mode === "night_raid" && i === 0,
-        fallbackName: enemyChar?.name ?? "江湖劲敌",
+        fallbackName: enemyChar?.name ?? t("combat:duelSim.fallbackEnemy"),
         x: spot.x,
         y: spot.y,
         rng: activeRng,
@@ -798,7 +812,10 @@ export function startDuel(
         team: "enemy",
         isPlayer: false,
         isGuard: true,
-        fallbackName: spec.mode === "night_raid" ? "府邸巡夜护卫" : "劫镖喽啰头目",
+        fallbackName:
+          spec.mode === "night_raid"
+            ? t("combat:duelSim.guardNightRaid")
+            : t("combat:duelSim.guardEscort"),
         x: 4,
         y: 3,
         rng: activeRng,
@@ -840,7 +857,7 @@ export function startDuel(
   const openingLine = narrative.renderDispatch(
     "duel",
     "duel.opening",
-    { speaker: player?.name ?? "己方" },
+    { speaker: player?.name ?? t("combat:duelSim.fallbackSelf") },
     { state, speaker: player }
   );
 
@@ -952,17 +969,24 @@ export function commitStancesAndResolve(
     }
   }
 
-  const stanceCn: Record<DuelStance, string> = {
-    pojun: "破军",
-    lingshe: "灵蛇",
-    xuanwu: "玄武",
-  };
+  const playerStanceLabel = t(`combat:shared.stance.${playerStance}`);
+  const aiStanceLabel = t(`combat:shared.stance.${aiStance}`);
   const summary =
     winner === "player"
-      ? `双方亮招！${playerUnit.name}【${stanceCn[playerStance]}】克制${enemyUnit.name}【${stanceCn[aiStance]}】，破防并蓄气 +1（伤增 +35%）！`
+      ? t("combat:duelSim.stancePlayerWin", {
+          playerName: playerUnit.name,
+          playerStance: playerStanceLabel,
+          enemyName: enemyUnit.name,
+          aiStance: aiStanceLabel,
+        })
       : winner === "enemy"
-      ? `双方亮招！${enemyUnit.name}【${stanceCn[aiStance]}】反克${playerUnit.name}【${stanceCn[playerStance]}】，破防并蓄气 +1！`
-      : `双方同出【${stanceCn[playerStance]}】，气机相持不下！`;
+      ? t("combat:duelSim.stanceEnemyWin", {
+          enemyName: enemyUnit.name,
+          aiStance: aiStanceLabel,
+          playerName: playerUnit.name,
+          playerStance: playerStanceLabel,
+        })
+      : t("combat:duelSim.stanceTie", { stance: playerStanceLabel });
 
   const resolution: StanceResolution = {
     turn: duel.turn,
@@ -997,31 +1021,31 @@ export function moveDuelUnit(
 ): DuelActionResult {
   const duel = getActiveDuel(state);
   if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的武斗。" };
+    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
   }
   const unit = duel.units.find((u) => u.id === unitId && u.alive);
   if (!unit) {
-    return { ok: false, message: "行动角色无效或已退场。" };
+    return { ok: false, message: t("combat:duelSim.invalidActor") };
   }
   if (unit.stunnedTurns > 0) {
-    return { ok: false, message: `${unit.name}处于晕眩状态，无法移动。` };
+    return { ok: false, message: t("combat:duelSim.stunnedCannotMove", { name: unit.name }) };
   }
   if (!inBounds(targetX, targetY)) {
-    return { ok: false, message: "目标坐标超出 7×5 战局边界。" };
+    return { ok: false, message: t("combat:duelSim.outOfBounds") };
   }
 
   const dist = manhattan(unit.x, unit.y, targetX, targetY);
   if (dist === 0) {
-    return { ok: false, message: "已在目标格位。" };
+    return { ok: false, message: t("combat:duelSim.alreadyAtTile") };
   }
   if (dist !== 1) {
-    return { ok: false, message: "每次移动仅限正交一格（耗 1 行动点）。" };
+    return { ok: false, message: t("combat:duelSim.moveOneTileOnly") };
   }
   if (unit.ap < 1) {
-    return { ok: false, message: "行动点不足。" };
+    return { ok: false, message: t("combat:duelSim.notEnoughAp") };
   }
   if (!isTilePassable(duel, targetX, targetY)) {
-    return { ok: false, message: "目标格位受阻或不可通行。" };
+    return { ok: false, message: t("combat:duelSim.tileBlocked") };
   }
 
   unit.x = targetX;
@@ -1032,7 +1056,7 @@ export function moveDuelUnit(
   const burn = duel.burnTiles.find((b) => b.x === targetX && b.y === targetY && b.turnsRemaining > 0);
   if (burn) {
     unit.hp = Math.max(0, unit.hp - burn.damage);
-    duel.logs.push(`${unit.name}踏入火海，受灼烧 ${burn.damage} 点！`);
+    duel.logs.push(t("combat:duelSim.steppedInFire", { name: unit.name, damage: burn.damage }));
     if (unit.hp <= 0) {
       unit.alive = false;
       unit.koReason = "hp";
@@ -1060,7 +1084,7 @@ export function moveDuelUnit(
   const outcome = updateDuelOutcome(duel);
   return {
     ok: true,
-    message: `${unit.name}移步至 (${targetX},${targetY})。`,
+    message: t("combat:duelSim.movedTo", { name: unit.name, x: targetX, y: targetY }),
     alertRaised,
     reinforcementsSpawned,
     outcome,
@@ -1074,18 +1098,18 @@ export function flipDuelProp(
 ): DuelActionResult {
   const duel = getActiveDuel(state);
   if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的武斗。" };
+    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
   }
   const actor = duel.units.find((u) => u.id === actorId && u.alive);
   const prop = duel.props.find((p) => p.id === propId);
   if (!actor || !prop || prop.kind !== "table" || prop.collapsed || prop.flipped) {
-    return { ok: false, message: "无可掀翻的完好桌案。" };
+    return { ok: false, message: t("combat:duelSim.noFlippableTable") };
   }
   if (actor.ap < 1) {
-    return { ok: false, message: "行动点不足。" };
+    return { ok: false, message: t("combat:duelSim.notEnoughAp") };
   }
   if (manhattan(actor.x, actor.y, prop.x, prop.y) > 1) {
-    return { ok: false, message: "需靠近桌案方可掀翻。" };
+    return { ok: false, message: t("combat:duelSim.mustBeAdjacentToTable") };
   }
 
   actor.ap -= 1;
@@ -1117,11 +1141,11 @@ export function flipDuelProp(
     instantKo = kb.instantKo;
   }
 
-  duel.logs.push(`${actor.name}奋力掀翻桌案化作掩体，格挡 +8 并震推近敌！`);
+  duel.logs.push(t("combat:duelSim.flippedTableLog", { name: actor.name }));
   const outcome = updateDuelOutcome(duel);
   return {
     ok: true,
-    message: `${actor.name}掀翻桌案构筑掩体。`,
+    message: t("combat:duelSim.flippedTableMsg", { name: actor.name }),
     triggeredInstantKo: instantKo,
     outcome,
   };
@@ -1136,19 +1160,19 @@ export function strikeDuelProp(
 ): DuelActionResult {
   const duel = getActiveDuel(state);
   if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的武斗。" };
+    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
   }
   const actor = duel.units.find((u) => u.id === actorId && u.alive);
   const prop = duel.props.find((p) => p.id === propId);
   if (!actor || !prop || prop.collapsed) {
-    return { ok: false, message: "物件无效或已毁坏。" };
+    return { ok: false, message: t("combat:duelSim.invalidProp") };
   }
   const costAp = heavy && prop.kind === "pillar" ? 1 : 1;
   if (actor.ap < costAp) {
-    return { ok: false, message: "行动点不足。" };
+    return { ok: false, message: t("combat:duelSim.notEnoughAp") };
   }
   if (manhattan(actor.x, actor.y, prop.x, prop.y) > 2) {
-    return { ok: false, message: "距离物件过远。" };
+    return { ok: false, message: t("combat:duelSim.propTooFar") };
   }
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
@@ -1161,7 +1185,7 @@ export function strikeDuelProp(
       state.rngState = activeRng.getState();
       return {
         ok: true,
-        message: `重击震塌梁柱，波及 ${res.affectedCount} 人！`,
+        message: t("combat:duelSim.struckPillarMsg", { count: res.affectedCount }),
         collapsedPillar: true,
         alertRaised: duel.mode === "night_raid" ? 45 : 0,
         outcome,
@@ -1177,21 +1201,23 @@ export function strikeDuelProp(
     state.rngState = activeRng.getState();
     return {
       ok: true,
-      message: "火盆打翻，烈焰引燃周遭五格！",
+      message: t("combat:duelSim.struckBrazierMsg"),
       ignitedBrazier: true,
       outcome,
     };
   } else if (prop.kind === "table") {
     prop.collapsed = true;
     prop.hp = 0;
-    duel.logs.push(`${actor.name}挥兵劈碎桌案！`);
+    duel.logs.push(t("combat:duelSim.smashedTableLog", { name: actor.name }));
   }
 
   const outcome = updateDuelOutcome(duel);
   state.rngState = activeRng.getState();
   return {
     ok: true,
-    message: `击中${prop.kind}。`,
+    message: t("combat:duelSim.struckPropMsg", {
+      prop: t(`combat:shared.propName.${prop.kind}`),
+    }),
     outcome,
   };
 }
@@ -1206,31 +1232,31 @@ export function playDuelCard(
 ): DuelActionResult {
   const duel = getActiveDuel(state);
   if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的武斗。" };
+    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
   }
   const attacker = duel.units.find((u) => u.id === attackerId && u.alive);
   if (!attacker) {
-    return { ok: false, message: "出招者无效或已败退。" };
+    return { ok: false, message: t("combat:duelSim.invalidAttacker") };
   }
   if (attacker.stunnedTurns > 0) {
-    return { ok: false, message: `${attacker.name}晕眩未解，无法出招。` };
+    return { ok: false, message: t("combat:duelSim.stunnedCannotPlay", { name: attacker.name }) };
   }
   const cardIdx = attacker.hand.indexOf(cardId);
   if (cardIdx < 0) {
-    return { ok: false, message: "手牌中无此招式。" };
+    return { ok: false, message: t("combat:duelSim.cardNotInHand") };
   }
   const cardDef: MartialCardDef | undefined = state.martialCards[cardId];
   if (!cardDef) {
-    return { ok: false, message: "招式数据缺失。" };
+    return { ok: false, message: t("combat:duelSim.cardDataMissing") };
   }
   if (attacker.ap < cardDef.apCost) {
-    return { ok: false, message: "行动点不足以施展此招。" };
+    return { ok: false, message: t("combat:duelSim.notEnoughApForCard") };
   }
   if (attacker.qi < cardDef.qiCost) {
-    return { ok: false, message: "真气不足以催动此招。" };
+    return { ok: false, message: t("combat:duelSim.notEnoughQiForCard") };
   }
   if (!inBounds(targetX, targetY)) {
-    return { ok: false, message: "目标位置超出棋盘。" };
+    return { ok: false, message: t("combat:duelSim.targetOutOfBounds") };
   }
 
   const dist = manhattan(attacker.x, attacker.y, targetX, targetY);
@@ -1239,7 +1265,7 @@ export function playDuelCard(
     targetX = attacker.x;
     targetY = attacker.y;
   } else if (cardDef.range > 0 && dist > cardDef.range) {
-    return { ok: false, message: `超出招式射程（需 <= ${cardDef.range} 格）。` };
+    return { ok: false, message: t("combat:duelSim.outOfCardRange", { range: cardDef.range }) };
   }
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
@@ -1336,12 +1362,17 @@ export function playDuelCard(
       effect.includes("projectile"));
   const targetUnit = getUnitAt(duel, targetX, targetY);
   if (isRanged && targetUnit && isProjectileBlockedByTable(duel, attacker.x, attacker.y, targetX, targetY)) {
-    duel.logs.push(`${attacker.name}打出【${cardDef.name}】，暗器却被桌案掩体挡下！`);
+    duel.logs.push(
+      t("combat:duelSim.projectileBlockedLog", {
+        attacker: attacker.name,
+        card: cardDef.name,
+      })
+    );
     const outcome = updateDuelOutcome(duel);
     state.rngState = activeRng.getState();
     return {
       ok: true,
-      message: `${cardDef.name}被桌案阻挡！`,
+      message: t("combat:duelSim.projectileBlockedMsg", { card: cardDef.name }),
       damageDealt: 0,
       collapsedPillar,
       ignitedBrazier,
@@ -1483,8 +1514,16 @@ export function playDuelCard(
 
   duel.logs.push(
     targetUnit
-      ? `${attacker.name}施展【${cardDef.name}】击中${targetUnit.name}，造成 ${damageDealt} 点伤害！`
-      : `${attacker.name}运功施展【${cardDef.name}】。`
+      ? t("combat:duelSim.cardHitLog", {
+          attacker: attacker.name,
+          card: cardDef.name,
+          target: targetUnit.name,
+          damage: damageDealt,
+        })
+      : t("combat:duelSim.cardSelfLog", {
+          attacker: attacker.name,
+          card: cardDef.name,
+        })
   );
 
   const outcome = updateDuelOutcome(duel);
@@ -1492,7 +1531,10 @@ export function playDuelCard(
 
   return {
     ok: true,
-    message: `${attacker.name}打出【${cardDef.name}】。`,
+    message: t("combat:duelSim.cardPlayedMsg", {
+      attacker: attacker.name,
+      card: cardDef.name,
+    }),
     damageDealt,
     triggeredInstantKo: instantKo,
     collapsedPillar,
@@ -1514,7 +1556,7 @@ function beginUnitTurn(
   const burn = duel.burnTiles.find((b) => b.x === unit.x && b.y === unit.y && b.turnsRemaining > 0);
   if (burn) {
     unit.hp = Math.max(0, unit.hp - burn.damage);
-    duel.logs.push(`${unit.name}身处烈焰之中，受灼伤 ${burn.damage} 点！`);
+    duel.logs.push(t("combat:duelSim.turnStartBurnLog", { name: unit.name, damage: burn.damage }));
     if (unit.hp <= 0) {
       unit.alive = false;
       unit.koReason = "hp";
@@ -1570,21 +1612,21 @@ export function discardDuelCard(
 ): DuelActionResult {
   const duel = getActiveDuel(state);
   if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的武斗。" };
+    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
   }
   const unit = duel.units.find((u) => u.id === unitId && u.alive);
   if (!unit) {
-    return { ok: false, message: "角色无效或已退场。" };
+    return { ok: false, message: t("combat:duelSim.invalidUnit") };
   }
   const idx = unit.hand.indexOf(cardId);
   if (idx < 0) {
-    return { ok: false, message: "手牌中无此招式。" };
+    return { ok: false, message: t("combat:duelSim.cardNotInHand") };
   }
   unit.hand.splice(idx, 1);
   unit.discardPile.push(cardId);
   return {
     ok: true,
-    message: `${unit.name}弃置手牌，待回合更替重新调息抽牌。`,
+    message: t("combat:duelSim.discardedCardMsg", { name: unit.name }),
     outcome: duel.outcome,
   };
 }
@@ -1595,7 +1637,7 @@ export function endDuelPlayerTurn(
 ): DuelActionResult {
   const duel = getActiveDuel(state);
   if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的武斗。" };
+    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
   }
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
 
@@ -1610,7 +1652,7 @@ export function endDuelPlayerTurn(
   state.rngState = activeRng.getState();
   return {
     ok: true,
-    message: "己方收势蓄气，轮到敌方出招。",
+    message: t("combat:duelSim.endPlayerTurnMsg"),
     outcome,
   };
 }
@@ -1621,7 +1663,7 @@ export function stepDuelAiTurn(
 ): DuelActionResult {
   const duel = getActiveDuel(state);
   if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: "当前无进行中的武斗。" };
+    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
   }
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
 
@@ -1630,7 +1672,7 @@ export function stepDuelAiTurn(
     if (duel.outcome !== "ongoing") {
       return {
         ok: true,
-        message: "战局已分。",
+        message: t("combat:duelSim.duelDecided"),
         outcome: duel.outcome,
       };
     }
@@ -1748,8 +1790,10 @@ export function stepDuelAiTurn(
     ok: true,
     message:
       duel.outcome === "ongoing"
-        ? `第 ${duel.turn} 回合开始，轮到己方行动。`
-        : `战局已定：${duel.outcome}`,
+        ? t("combat:duelSim.nextTurnMsg", { turn: duel.turn })
+        : t("combat:duelSim.duelOutcomeMsg", {
+            outcome: t(`combat:shared.duelOutcome.${duel.outcome}`),
+          }),
     outcome: duel.outcome,
   };
 }
@@ -1773,7 +1817,7 @@ export function applyDuelFateChoice(
       silverLooted: 0,
       vipSurvived: false,
       turnsElapsed: 0,
-      summary: "当前无已结束的武斗可处置。",
+      summary: t("combat:duelSim.noEndedDuel"),
     };
   }
 
@@ -1825,8 +1869,15 @@ export function applyDuelFateChoice(
         ? state.martialCards[learnedCardId]?.name ?? learnedCardId
         : "";
       summary = learnedCardId
-        ? `${player.name}点到为止饶过${primaryEnemy.name}，双方化敌为友，并观摩领悟「${cardLabel}」！`
-        : `${player.name}收兵放行，${primaryEnemy.name}抱拳铭感手下留情之恩。`;
+        ? t("combat:duelSim.fateSpareLearned", {
+            player: player.name,
+            enemy: primaryEnemy.name,
+            card: cardLabel,
+          })
+        : t("combat:duelSim.fateSpare", {
+            player: player.name,
+            enemy: primaryEnemy.name,
+          });
     } else if (fate === "cripple") {
       const impTrait =
         Object.values(state.traits).find(
@@ -1854,7 +1905,10 @@ export function applyDuelFateChoice(
         "memory.duel_crippled",
         { victor: player.name }
       );
-      summary = `${player.name}废去${primaryEnemy.name}武功并断其兵刃立威，${primaryEnemy.name}心胆俱裂却埋下深仇！`;
+      summary = t("combat:duelSim.fateCripple", {
+        player: player.name,
+        enemy: primaryEnemy.name,
+      });
     } else {
       // execute
       primaryEnemy.alive = false;
@@ -1910,10 +1964,13 @@ export function applyDuelFateChoice(
         );
       }
 
-      summary = `${player.name}斩杀${primaryEnemy.name}并夺其随身重宝，江湖震动而其同门亲故誓死追杀！`;
+      summary = t("combat:duelSim.fateExecute", {
+        player: player.name,
+        enemy: primaryEnemy.name,
+      });
     }
   } else {
-    summary = "此战大获全胜，扬威九州。";
+    summary = t("combat:duelSim.fateGenericWin");
   }
 
   state.chronicleLog.push({
@@ -1985,7 +2042,7 @@ export function completeDuel(
       silverLooted: 0,
       vipSurvived: false,
       turnsElapsed: 0,
-      summary: "当前无进行中的武斗。",
+      summary: t("combat:duelSim.noActiveDuel"),
     };
   }
 
@@ -2039,8 +2096,8 @@ export function completeDuel(
 
   const summary =
     outcome === "draw"
-      ? "双方力竭收兵，暂且罢战。"
-      : defeatAdventure?.message ?? "不敌败阵，负伤退走。";
+      ? t("combat:duelSim.outcomeDrawSummary")
+      : defeatAdventure?.message ?? t("combat:duelSim.outcomeLoseFallback");
 
   state.pendingDuel = null;
   if (state.autoPauseReason === "duel") {

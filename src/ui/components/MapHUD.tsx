@@ -1,5 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { pentatonicSynth, playCue } from "../../audio/pentatonicSynth";
+import {
+  getAppLanguage,
+  LOCALE_AUTONYMS,
+  setAppLanguage,
+  SUPPORTED_LOCALES,
+  useTranslation,
+  type AppLocale,
+} from "../../i18n";
 import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
 import type { MapHitResult } from "../../ink/worldMapCanvas";
 import { evaluateCareerEndgame } from "../../sim/career";
@@ -44,20 +52,6 @@ export interface MapHUDProps {
   onReturnTitle: () => void;
 }
 
-const SEASON_LABELS: Record<Season, string> = {
-  spring: "春 · 柳青",
-  summer: "夏 · 暴雨",
-  autumn: "秋 · 赭金",
-  winter: "冬 · 飞雪",
-};
-
-const INTERCEPTION_TITLES: Record<string, string> = {
-  raid_caravan: "半途劫粮 / 劫镖",
-  ambush_squad: "林中设伏",
-  reinforce_ally: "紧急驰援",
-  duel_encounter: "狭路相逢",
-};
-
 export const MapHUD: React.FC<MapHUDProps> = ({
   state,
   selectedLocationId,
@@ -88,6 +82,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onOpenChangelog,
   onReturnTitle,
 }) => {
+  const { t } = useTranslation(["map", "common"]);
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
   const [rosterSearch, setRosterSearch] = useState("");
   const [compassCollapsed, setCompassCollapsed] = useState(false);
@@ -98,7 +93,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const playerTrack = player ? state.tracks[player.track] : undefined;
   const rankTitle =
     player && playerTrack
-      ? playerTrack.ranks.find((r) => r.rank === player.rank)?.title ?? `阶${player.rank}`
+      ? playerTrack.ranks.find((r) => r.rank === player.rank)?.title ??
+        t("common:character.rankFallback", { rank: player.rank })
       : "";
   const playerSquad = state.squads[state.playerSquadId];
   const isTraveling =
@@ -126,11 +122,11 @@ export const MapHUD: React.FC<MapHUDProps> = ({
       ).length;
       const ownerName = loc.ownerOrgId
         ? state.organizations[loc.ownerOrgId]?.name ?? loc.ownerOrgId
-        : "无主之地";
+        : t("map:tooltip.unownedLand");
       const regionName = state.regions[loc.regionId]?.name ?? loc.regionId;
       const isHere = player.locationId === loc.id;
 
-      let etaText = "当前所在（右键或双击进城）";
+      let etaText = t("map:tooltip.etaHere");
       let etaTone: "gold" | "emerald" | "crimson" = "gold";
       if (!isHere) {
         const passOrgs = getCharacterPassAccessOrgIds(state, player.id);
@@ -153,8 +149,12 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         );
         if (res) {
           const days = Math.max(1, Math.ceil(res.totalDistance / Math.max(1, dailySpeed)));
-          const via = res.usedWinterIce ? "冬冰渡河" : res.usedTrail ? "山野密径" : "官道正途";
-          etaText = `${via}约 ${days} 日抵达（右键即刻启程）`;
+          const via = res.usedWinterIce
+            ? t("map:tooltip.viaIce")
+            : res.usedTrail
+            ? t("map:tooltip.viaTrail")
+            : t("map:tooltip.viaRoad");
+          etaText = t("map:tooltip.etaDays", { via, days });
           etaTone = "emerald";
         } else if (travelMode === "regular") {
           const martialRes = pathfind(
@@ -171,14 +171,14 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               1,
               Math.ceil(martialRes.totalDistance / Math.max(1, 45 * getMovementSpeedMultiplier(state)))
             );
-            etaText = `官道受阻 · 切「密径」约 ${days} 日可达`;
+            etaText = t("map:tooltip.etaBlockedUseTrail", { days });
             etaTone = "crimson";
           } else {
-            etaText = "关津阻绝 · 暂不可达";
+            etaText = t("map:tooltip.etaBlockedPass");
             etaTone = "crimson";
           }
         } else {
-          etaText = "暂无可达路径";
+          etaText = t("map:tooltip.etaUnreachable");
           etaTone = "crimson";
         }
       }
@@ -186,7 +186,11 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         kind: "location" as const,
         title: loc.name,
         subtitle: `${regionName} · ${ownerName}`,
-        meta: `守军 ${loc.totalGarrison} · 驻城人物 ${residentsCount} 人 · 繁荣 ${loc.prosperity}`,
+        meta: t("map:tooltip.locMeta", {
+          garrison: loc.totalGarrison,
+          residents: residentsCount,
+          prosperity: loc.prosperity,
+        }),
         etaText,
         etaTone,
         x: hoveredMapInfo.x,
@@ -198,29 +202,31 @@ export const MapHUD: React.FC<MapHUDProps> = ({
       const sq = state.squads[hit.squadId];
       if (!sq) return null;
       const leader = state.characters[sq.ownerCharId];
-      const orgName = sq.orgId ? state.organizations[sq.orgId]?.name : "江湖散客";
+      const orgName = sq.orgId ? state.organizations[sq.orgId]?.name : t("map:tooltip.freelancer");
       const destName = state.locations[sq.destinationId]?.name ?? sq.destinationId;
       const kindLabel =
         sq.kind === "caravan"
-          ? "商队"
+          ? t("map:tooltip.squadKind.caravan")
           : sq.kind === "army"
-          ? "行军兵马"
+          ? t("map:tooltip.squadKind.army")
           : sq.kind === "assassin"
-          ? "暗影刺客"
-          : "江湖侠旅";
+          ? t("map:tooltip.squadKind.assassin")
+          : t("map:tooltip.squadKind.martial");
       return {
         kind: "squad" as const,
         title: sq.name ?? leader?.name ?? sq.id,
-        subtitle: `${kindLabel} · ${orgName ?? "散人"}`,
-        meta: `领队：${leader?.name ?? "无名"}`,
-        etaText: `正前往「${destName}」`,
+        subtitle: `${kindLabel} · ${orgName ?? t("map:tooltip.freelancerShort")}`,
+        meta: t("map:tooltip.squadLeader", {
+          name: leader?.name ?? t("map:tooltip.unnamedShort"),
+        }),
+        etaText: t("map:tooltip.squadHeading", { dest: destName }),
         etaTone: "gold" as const,
         x: hoveredMapInfo.x,
         y: hoveredMapInfo.y,
       };
     }
     return null;
-  }, [hoveredMapInfo, state, player, playerSquad, travelMode]);
+  }, [hoveredMapInfo, state, player, playerSquad, travelMode, t]);
 
   const rosterList = useMemo(() => {
     const q = rosterSearch.trim().toLowerCase();
@@ -248,14 +254,17 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           {player && <PortraitCanvas character={player} width={44} height={52} />}
           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             <div style={{ fontWeight: 700, fontSize: 15, color: "#fbf3e3", display: "flex", alignItems: "center", gap: 6 }}>
-              <span>{player?.name ?? "无名氏"}</span>
+              <span>{player?.name ?? t("common:character.unnamed")}</span>
               <span className="ir-badge">
                 {playerTrack?.name ?? ""} · {rankTitle}
               </span>
             </div>
             <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.8)" }}>
-              行迹：<strong style={{ color: "#f2cf84" }}>{currentLoc?.name ?? "在途"}</strong> · 银两：
-              <strong style={{ color: "#f2cf84" }}>{player?.wealth ?? 0}</strong> · 体力：
+              {t("map:hud.locationLabel")}
+              <strong style={{ color: "#f2cf84" }}>{currentLoc?.name ?? t("map:hud.inTransit")}</strong> ·{" "}
+              {t("map:hud.wealthLabel")}
+              <strong style={{ color: "#f2cf84" }}>{player?.wealth ?? 0}</strong> ·{" "}
+              {t("map:hud.healthLabel")}
               {player?.health ?? 0}/{player?.maxHealth ?? 100}
             </div>
           </div>
@@ -276,20 +285,20 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             }}
             data-testid="hud-date"
           >
-            {state.year}年{state.month}月{state.day}日
+            {t("common:date.ymd", { year: state.year, month: state.month, day: state.day })}
           </div>
 
           <span
             className={`ir-season-badge ir-season-${effectiveSeason}`}
             data-testid="hud-season-badge"
           >
-            {SEASON_LABELS[effectiveSeason]}
+            {t(`common:season.hud.${effectiveSeason}`)}
           </span>
 
           <select
             className="ir-select"
-            aria-label="季候观览"
-            title="四时天光观览"
+            aria-label={t("map:hud.seasonPreviewAria")}
+            title={t("map:hud.seasonPreviewTitle")}
             style={{ padding: "4px 6px", fontSize: 12 }}
             value={seasonPreview ?? ""}
             onChange={(e) => {
@@ -299,17 +308,17 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             }}
             data-testid="season-preview-select"
           >
-            <option value="">天时流转</option>
-            <option value="spring">赏春光</option>
-            <option value="summer">观夏霖</option>
-            <option value="autumn">望秋风</option>
-            <option value="winter">踏冬雪</option>
+            <option value="">{t("map:hud.seasonAuto")}</option>
+            <option value="spring">{t("map:hud.seasonSpring")}</option>
+            <option value="summer">{t("map:hud.seasonSummer")}</option>
+            <option value="autumn">{t("map:hud.seasonAutumn")}</option>
+            <option value="winter">{t("map:hud.seasonWinter")}</option>
           </select>
 
           <div style={{ display: "flex", gap: 4 }}>
             {(
               [
-                ["paused", "暂停"],
+                ["paused", t("map:hud.speedPaused")],
                 ["1x", "1x"],
                 ["2x", "2x"],
                 ["4x", "4x"],
@@ -336,9 +345,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 onStepDay();
               }}
               data-testid="step-day-btn"
-              title="推演一日"
+              title={t("map:hud.stepDayTitle")}
             >
-              +1日
+              {t("map:hud.stepDayBtn")}
             </button>
           </div>
 
@@ -348,7 +357,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onClick={toggleMute}
             data-testid="audio-mute-btn"
           >
-            {muted ? "静音" : "雅乐"}
+            {muted ? t("common:audio.muted") : t("common:audio.music")}
           </button>
 
           <button
@@ -359,10 +368,28 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               setShowHelpPopover((v) => !v);
             }}
             data-testid="shortcut-help-btn"
-            title="操作与快捷键速览"
+            title={t("map:hud.helpTitle")}
           >
-            ? 键位
+            {t("map:hud.helpBtn")}
           </button>
+
+          <select
+            className="ir-select"
+            aria-label={t("common:lang.switchAria")}
+            style={{ padding: "4px 6px", fontSize: 12 }}
+            value={getAppLanguage()}
+            onChange={(e) => {
+              playCue("wood_clack");
+              setAppLanguage(e.target.value as AppLocale);
+            }}
+            data-testid="locale-selector"
+          >
+            {SUPPORTED_LOCALES.map((loc) => (
+              <option key={loc} value={loc}>
+                {LOCALE_AUTONYMS[loc]}
+              </option>
+            ))}
+          </select>
 
           <button
             type="button"
@@ -373,13 +400,13 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             }}
             data-testid="return-title-btn"
           >
-            题首
+            {t("common:actions.titleHome")}
           </button>
         </div>
       </header>
 
       {/* Floating Bottom-Center Obsidian Command Dock */}
-      <nav className="ir-hud-dock" aria-label="九州令箭栏">
+      <nav className="ir-hud-dock" aria-label={t("map:dock.ariaLabel")}>
         <div style={{ display: "flex", gap: 4 }}>
           <button
             type="button"
@@ -389,9 +416,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               onSetTravelMode("regular");
             }}
             data-testid="mode-regular-btn"
-            title="官道正途（需经关津，冬可踏冰）"
+            title={t("map:dock.regularTitle")}
           >
-            官道
+            {t("map:dock.regular")}
           </button>
           <button
             type="button"
@@ -401,15 +428,15 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               onSetTravelMode("martial");
             }}
             data-testid="mode-martial-btn"
-            title="山野密径（江湖轻功绕越关隘）"
+            title={t("map:dock.martialTitle")}
           >
-            密径
+            {t("map:dock.martial")}
           </button>
         </div>
 
         {currentLoc && (
           <SealStampButton
-            label={currentLoc.type === "sect" ? "入山门" : "进城"}
+            label={currentLoc.type === "sect" ? t("map:dock.enterSect") : t("map:dock.enterCity")}
             onClick={() => onEnterLocation(currentLoc.id)}
             testId="enter-current-location-btn"
           />
@@ -423,9 +450,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenCouncil();
           }}
           data-testid="open-council-btn"
-          title="评定与内政 (C)"
+          title={t("map:dock.councilTitle")}
         >
-          评定/内政
+          {t("map:dock.council")}
         </button>
 
         <button
@@ -436,9 +463,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenMarket();
           }}
           data-testid="open-market-btn"
-          title="商市行商与套利 (T)"
+          title={t("map:dock.marketTitle")}
         >
-          商市行商
+          {t("map:dock.market")}
         </button>
 
         <button
@@ -449,9 +476,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenGazette();
           }}
           data-testid="open-gazette-btn"
-          title="九州邸报 (G)"
+          title={t("map:dock.gazetteTitle")}
         >
-          九州邸报
+          {t("map:dock.gazette")}
         </button>
 
         <button
@@ -462,9 +489,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onSetShowRosterModal(true);
           }}
           data-testid="open-roster-btn"
-          title="九州人物名录 (R)"
+          title={t("map:dock.rosterTitle")}
         >
-          人物名录
+          {t("map:dock.roster")}
         </button>
 
         <button
@@ -475,14 +502,14 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenMemoryGraph();
           }}
           data-testid="open-memory-graph-btn"
-          title="恩怨图谱 (M)"
+          title={t("map:dock.memoryTitle")}
         >
-          恩怨图谱
+          {t("map:dock.memory")}
         </button>
 
         {(state.endgameResult || endgameEval.achieved) && (
           <SealStampButton
-            label={state.endgameResult ? "生平列传" : "终局定鼎"}
+            label={state.endgameResult ? t("map:dock.biography") : t("map:dock.endgame")}
             onClick={onOpenEndgameScroll}
             testId="open-endgame-btn"
           />
@@ -496,9 +523,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenSaveLoad();
           }}
           data-testid="open-saveload-btn"
-          title="档卷存读 (S)"
+          title={t("map:dock.saveLoadTitle")}
         >
-          档卷存读
+          {t("map:dock.saveLoad")}
         </button>
       </nav>
 
@@ -507,9 +534,14 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         <div className="ir-travel-pill" data-testid="travel-status-strip">
           <span>
             {isTraveling && playerSquad
-              ? `行军赴途：前往「${
-                  state.locations[playerSquad.destinationId]?.name ?? playerSquad.destinationId
-                }」（${playerSquad.mode === "martial" ? "山野密径" : "官道正途"}）`
+              ? t("map:travel.statusMarching", {
+                  dest:
+                    state.locations[playerSquad.destinationId]?.name ?? playerSquad.destinationId,
+                  mode:
+                    playerSquad.mode === "martial"
+                      ? t("map:travel.modeTrail")
+                      : t("map:travel.modeRoad"),
+                })
               : travelNotice}
           </span>
           {travelNotice && isTraveling && (
@@ -526,24 +558,36 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         >
           <div style={{ flex: 1, minWidth: 220 }}>
             <div style={{ fontWeight: 700, fontSize: 15, color: "#B8312A" }}>
-              【途遇拦截】{INTERCEPTION_TITLES[interception.kind] ?? interception.kind}
+              {t("map:interception.bannerTitle", {
+                kind: t(`map:interception.titles.${interception.kind}`, {
+                  defaultValue: interception.kind,
+                }),
+              })}
             </div>
             <div style={{ fontSize: 13, marginTop: 3 }}>
-              前方遇「{interceptChar?.name ?? interception.targetCharId}」一行
+              {t("map:interception.encounter", {
+                name: interceptChar?.name ?? interception.targetCharId,
+              })}
               {interception.stealthSuccess !== undefined &&
-                `（${interception.stealthSuccess ? "潜伏得手，先发制人" : "行迹微露，敌有防备"}）`}
+                (interception.stealthSuccess
+                  ? t("map:interception.stealthSuccess")
+                  : t("map:interception.stealthFailed"))}
             </div>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             {interception.kind === "reinforce_ally" && (
               <SealStampButton
-                label="驰援解围"
+                label={t("map:interception.assistBtn")}
                 onClick={() => onResolveInterception("assist")}
                 testId="interception-assist-btn"
               />
             )}
             <SealStampButton
-              label={interception.kind === "raid_caravan" ? "截杀夺镖" : "迎战交锋"}
+              label={
+                interception.kind === "raid_caravan"
+                  ? t("map:interception.raidBtn")
+                  : t("map:interception.engageBtn")
+              }
               onClick={() => onResolveInterception("engage")}
               testId="interception-engage-btn"
             />
@@ -556,7 +600,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               }}
               data-testid="interception-avoid-btn"
             >
-              避其锋芒
+              {t("map:interception.avoidBtn")}
             </button>
           </div>
         </div>
@@ -603,7 +647,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               <div style={{ fontSize: 12, color: "#f2cf84", marginTop: 1 }}>
                 {selectedLoc.ownerOrgId
                   ? state.organizations[selectedLoc.ownerOrgId]?.name ?? selectedLoc.ownerOrgId
-                  : "无主之城"}
+                  : t("map:inspector.unownedCity")}
               </div>
             </div>
           </div>
@@ -625,21 +669,37 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 gap: "4px 10px",
               }}
             >
-              <span>人口：<strong style={{ color: "#f2cf84" }}>{selectedLoc.population.toLocaleString()}</strong></span>
-              <span>守军：<strong style={{ color: "#f2cf84" }}>{selectedLoc.totalGarrison}</strong></span>
-              <span>繁荣：<strong style={{ color: "#9fd6b0" }}>{selectedLoc.prosperity}</strong></span>
-              <span>治安：<strong style={{ color: "#9fd6b0" }}>{selectedLoc.order}</strong></span>
+              <span>
+                {t("map:inspector.population")}
+                <strong style={{ color: "#f2cf84" }}>{selectedLoc.population.toLocaleString()}</strong>
+              </span>
+              <span>
+                {t("map:inspector.garrison")}
+                <strong style={{ color: "#f2cf84" }}>{selectedLoc.totalGarrison}</strong>
+              </span>
+              <span>
+                {t("map:inspector.prosperity")}
+                <strong style={{ color: "#9fd6b0" }}>{selectedLoc.prosperity}</strong>
+              </span>
+              <span>
+                {t("map:inspector.order")}
+                <strong style={{ color: "#9fd6b0" }}>{selectedLoc.order}</strong>
+              </span>
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
               {player?.locationId === selectedLoc.id ? (
                 <SealStampButton
-                  label={selectedLoc.type === "sect" ? "入山门" : "进城巡访"}
+                  label={
+                    selectedLoc.type === "sect"
+                      ? t("map:inspector.enterSect")
+                      : t("map:inspector.enterCity")
+                  }
                   onClick={() => onEnterLocation(selectedLoc.id)}
                   testId="inspector-enter-btn"
                 />
               ) : (
                 <SealStampButton
-                  label="动身前往"
+                  label={t("map:inspector.travelBtn")}
                   onClick={() => onTravelTo(selectedLoc.id)}
                   testId="inspector-travel-btn"
                 />
@@ -662,8 +722,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                     {selectedLoc.type === "city" ||
                     selectedLoc.type === "pass" ||
                     selectedLoc.type === "stronghold"
-                      ? "出兵攻城 (14×10)"
-                      : "出兵野战 (14×10)"}
+                      ? t("map:inspector.siegeBtn")
+                      : t("map:inspector.fieldBattleBtn")}
                   </button>
                 )}
             </div>
@@ -684,7 +744,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             }}
             data-testid="expand-compass-btn"
           >
-            天命指引
+            {t("map:compass.expandBtn")}
           </button>
         ) : (
           <aside className="ir-glass-panel ir-compass-card" data-testid="goal-compass-card">
@@ -692,7 +752,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ color: "#e65242", fontWeight: 800 }}>◆</span>
                 <strong style={{ fontSize: 13.5, color: "#f2cf84", letterSpacing: "0.08em" }}>
-                  天命指引 · {playerTrack?.name ?? "乱世行"}
+                  {t("map:compass.header", {
+                    track: playerTrack?.name ?? t("map:compass.defaultTrack"),
+                  })}
                 </strong>
               </div>
               <button
@@ -700,9 +762,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 className="ir-ink-btn"
                 style={{ padding: "1px 6px", fontSize: 11 }}
                 onClick={() => setCompassCollapsed(true)}
-                title="收起指引"
+                title={t("map:compass.collapseTitle")}
               >
-                收起
+                {t("common:actions.collapse")}
               </button>
             </div>
 
@@ -715,10 +777,10 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 >
                   <span>
                     {currentLoc.type === "sect"
-                      ? `入「${currentLoc.name}」拜见师门与切磋`
-                      : `进「${currentLoc.name}」巡访酒楼与招贤`}
+                      ? t("map:compass.visitSect", { name: currentLoc.name })
+                      : t("map:compass.visitCity", { name: currentLoc.name })}
                   </span>
-                  <span style={{ color: "#f2cf84", fontWeight: 700 }}>前往 →</span>
+                  <span style={{ color: "#f2cf84", fontWeight: 700 }}>{t("map:compass.goAction")}</span>
                 </button>
               )}
 
@@ -729,8 +791,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                   onClick={onQuickSpar}
                   data-testid="compass-quick-spar-btn"
                 >
-                  <span>演武试剑 · 立即体验 7×5 水墨单挑</span>
-                  <span style={{ color: "#ff9a88", fontWeight: 700 }}>开战 →</span>
+                  <span>{t("map:compass.quickSpar")}</span>
+                  <span style={{ color: "#ff9a88", fontWeight: 700 }}>{t("map:compass.fightAction")}</span>
                 </button>
               )}
 
@@ -757,8 +819,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                       onFocusLocation(rivalLoc.id, 1.25);
                     }}
                   >
-                    <span>遥察近邻「{rivalLoc.name}」图谋行商或出师</span>
-                    <span style={{ color: "#9ed6b4", fontWeight: 700 }}>聚焦 →</span>
+                    <span>{t("map:compass.scoutRival", { name: rivalLoc.name })}</span>
+                    <span style={{ color: "#9ed6b4", fontWeight: 700 }}>{t("map:compass.focusAction")}</span>
                   </button>
                 );
               })()}
@@ -772,8 +834,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                     onSetSpeed("1x");
                   }}
                 >
-                  <span>开启半即时推演 (1x · 空格随时暂停)</span>
-                  <span style={{ color: "#9ed0ff", fontWeight: 700 }}>推演 ▶</span>
+                  <span>{t("map:compass.resumeSim")}</span>
+                  <span style={{ color: "#9ed0ff", fontWeight: 700 }}>{t("map:compass.playAction")}</span>
                 </button>
               )}
             </div>
@@ -798,7 +860,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                   cursor: "pointer",
                 }}
               >
-                <span style={{ color: "#f2cf84", fontWeight: 700 }}>【邸报快讯】</span>
+                <span style={{ color: "#f2cf84", fontWeight: 700 }}>{t("map:compass.gazettePrefix")}</span>
                 {state.gazette[0]!.text}
               </button>
             )}
@@ -808,7 +870,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
       {/* Map Camera Zoom Cluster */}
       {onZoomMap && (
-        <div className="ir-map-zoom-cluster" aria-label="舆图缩放">
+        <div className="ir-map-zoom-cluster" aria-label={t("map:zoom.ariaLabel")}>
           {currentLoc && onFocusLocation && (
             <button
               type="button"
@@ -818,9 +880,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 playCue("wood_clack");
                 onFocusLocation(currentLoc.id, 1.25);
               }}
-              title="定位至己身所在 (H)"
+              title={t("map:zoom.focusSelfTitle")}
             >
-              身
+              {t("map:zoom.focusSelfGlyph")}
             </button>
           )}
           <button
@@ -828,7 +890,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             className="ir-ink-btn"
             style={{ width: 32, height: 30, padding: 0, background: "rgba(18,15,12,0.88)", color: "#f5ebd6", borderColor: "rgba(216,186,124,0.45)" }}
             onClick={() => onZoomMap("in")}
-            title="放大舆图 (+)"
+            title={t("map:zoom.zoomInTitle")}
           >
             ＋
           </button>
@@ -837,7 +899,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             className="ir-ink-btn"
             style={{ width: 32, height: 30, padding: 0, background: "rgba(18,15,12,0.88)", color: "#f5ebd6", borderColor: "rgba(216,186,124,0.45)" }}
             onClick={() => onZoomMap("out")}
-            title="缩小舆图 (-)"
+            title={t("map:zoom.zoomOutTitle")}
           >
             －
           </button>
@@ -846,9 +908,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             className="ir-ink-btn"
             style={{ width: 32, height: 30, padding: 0, fontSize: 11, background: "rgba(18,15,12,0.88)", color: "#f2cf84", borderColor: "rgba(216,186,124,0.45)" }}
             onClick={() => onZoomMap("reset")}
-            title="全图复位 (0)"
+            title={t("map:zoom.resetTitle")}
           >
-            全
+            {t("map:zoom.resetGlyph")}
           </button>
         </div>
       )}
@@ -901,7 +963,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         <aside className="ir-glass-panel ir-shortcut-popover" data-testid="shortcut-help-popover">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <strong style={{ fontSize: 14, color: "#f2cf84", letterSpacing: "0.06em" }}>
-              九州行旅 · 键位与操作速览
+              {t("map:help.title")}
             </strong>
             <button
               type="button"
@@ -913,14 +975,14 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             </button>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "5px 10px", alignItems: "center" }}>
-            <span className="ir-kbd">Space</span><span>暂停 / 1x 半即时推演</span>
-            <span className="ir-kbd">1 / 2 / 3</span><span>切换 1x / 2x / 4x 流速</span>
-            <span className="ir-kbd">右键城池</span><span>直接启程前往或入城巡访</span>
-            <span className="ir-kbd">E / Esc</span><span>进城巡访 / 关闭窗口或出城</span>
-            <span className="ir-kbd">C / T</span><span>评定内政 / 商市套利</span>
-            <span className="ir-kbd">G / R / M</span><span>邸报 / 人物名录 / 恩怨图谱</span>
-            <span className="ir-kbd">H / + / - / 0</span><span>定位己身 / 缩放 / 全图复位</span>
-            <span className="ir-kbd">Q W E / 1-6</span><span>7×5 单挑快选三势与手牌出招</span>
+            <span className="ir-kbd">Space</span><span>{t("map:help.spaceDesc")}</span>
+            <span className="ir-kbd">1 / 2 / 3</span><span>{t("map:help.speedDesc")}</span>
+            <span className="ir-kbd">{t("map:help.rightClickKey")}</span><span>{t("map:help.rightClickDesc")}</span>
+            <span className="ir-kbd">E / Esc</span><span>{t("map:help.enterEscDesc")}</span>
+            <span className="ir-kbd">C / T</span><span>{t("map:help.councilMarketDesc")}</span>
+            <span className="ir-kbd">G / R / M</span><span>{t("map:help.recordsDesc")}</span>
+            <span className="ir-kbd">H / + / - / 0</span><span>{t("map:help.cameraDesc")}</span>
+            <span className="ir-kbd">Q W E / 1-6</span><span>{t("map:help.duelDesc")}</span>
           </div>
           <div
             style={{
@@ -933,7 +995,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               lineHeight: 1.5,
             }}
           >
-            贴士：商市中可一键选定「最佳套利商路」；14×10 战场上直接点击射程内敌军即可出击。
+            {t("map:help.tip")}
           </div>
           {onOpenChangelog && (
             <button
@@ -947,7 +1009,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               }}
               data-testid="hud-open-changelog-btn"
             >
-              <span>查看版本更新日志</span>
+              <span>{t("map:help.viewChangelog")}</span>
               <span style={{ color: "#f2cf84", fontWeight: 700 }}>v{APP_VERSION} →</span>
             </button>
           )}
@@ -957,13 +1019,13 @@ export const MapHUD: React.FC<MapHUDProps> = ({
       {/* Map Legend */}
       <div className="ir-glass-panel ir-map-legend" aria-hidden="true">
         <div>
-          <span style={{ color: "#f2e6cc", fontWeight: 700 }}>━━</span> 官道驿路
+          <span style={{ color: "#f2e6cc", fontWeight: 700 }}>━━</span> {t("map:legend.imperialRoad")}
         </div>
         <div>
-          <span style={{ color: "#e8bc6c", fontWeight: 700 }}>┄┄</span> 山野密径
+          <span style={{ color: "#e8bc6c", fontWeight: 700 }}>┄┄</span> {t("map:legend.secretTrail")}
         </div>
         <div>
-          <span style={{ color: "#8ae0ff", fontWeight: 700 }}>[冰]</span> 冬令河冰古渡
+          <span style={{ color: "#8ae0ff", fontWeight: 700 }}>{t("map:legend.iceTag")}</span> {t("map:legend.winterFord")}
         </div>
       </div>
 
@@ -972,7 +1034,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         <div className="ir-modal-backdrop" role="dialog" aria-modal="true" data-testid="roster-modal">
           <div className="ir-woodblock-panel ir-modal-card">
             <div className="ir-modal-header">
-              <h2 className="ir-modal-title">九州人物名录 ({rosterList.length}人)</h2>
+              <h2 className="ir-modal-title">
+                {t("map:rosterModal.title", { count: rosterList.length })}
+              </h2>
               <button
                 type="button"
                 className="ir-ink-btn"
@@ -981,13 +1045,13 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                   onSetShowRosterModal(false);
                 }}
               >
-                关闭
+                {t("common:actions.close")}
               </button>
             </div>
             <div className="ir-modal-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <input
                 className="ir-input"
-                placeholder="搜寻人物姓名或称号…"
+                placeholder={t("map:rosterModal.searchPlaceholder")}
                 value={rosterSearch}
                 onChange={(e) => setRosterSearch(e.target.value)}
               />
@@ -1001,10 +1065,14 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                         {state.locations[c.locationId]?.name ?? c.locationId}
                       </div>
                       <div>
-                        武{c.stats.martial} 统{c.stats.command} 智{c.stats.intellect}
+                        {t("map:rosterModal.stats", {
+                          martial: c.stats.martial,
+                          command: c.stats.command,
+                          intellect: c.stats.intellect,
+                        })}
                       </div>
                       <div style={{ color: c.affinityToPlayer >= 0 ? "#4B6D5B" : "#B8312A" }}>
-                        交情 {c.affinityToPlayer}
+                        {t("map:rosterModal.affinity", { value: c.affinityToPlayer })}
                       </div>
                       <button
                         type="button"
@@ -1017,7 +1085,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                         }}
                         data-testid={`roster-memory-${c.id}`}
                       >
-                        恩怨图谱
+                        {t("map:dock.memory")}
                       </button>
                     </div>
                   </div>
