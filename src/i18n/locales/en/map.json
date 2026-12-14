@@ -90,7 +90,11 @@
     "siegeBtn": "Launch Siege (14×10)",
     "fieldBattleBtn": "Field Battle (14×10)",
     "campaignStagingHint": "Muster {{troops}} from {{staging}}",
-    "winterUpkeepWarn": "Winter Upkeep 2×"
+    "winterUpkeepWarn": "Winter Upkeep 2×",
+    "residentsLabel": "Residents: ",
+    "switchTrailDepartBtn": "Use Trail & Depart",
+    "squadTroops": "Troops: {{count}}",
+    "squadCargo": "Cargo: {{count}} units"
   },
   "compass": {
     "expandBtn": "Compass",
@@ -138,7 +142,8 @@
       "army": "Army",
       "assassin": "Shadow Assassin",
       "martial": "Martial Band"
-    }
+    },
+    "hereNow": "Currently here"
   },
   "help": {
     "title": "Kyushu Atlas · Controls & Shortcuts",
@@ -172,7 +177,8 @@
     "chronicleEmpty": "Your legend has only begun—step into Kyushu to write your chronicle.",
     "companionsLabel": "Companions:",
     "swornLabel": "Sworn Siblings:",
-    "steedSpeedLabel": "Steed Speed: {{mult}}x"
+    "steedSpeedLabel": "Steed Speed: {{mult}}x",
+    "showAllBtn": "Show All {{count}} Characters"
   },
   "canvas": {
     "commanderGlyph": "C",
@@ -323,5 +329,10 @@
       "autumn": "Autumn · Harvest & Campaigns",
       "winter": "Winter · Frozen Rivers"
     }
+  },
+  "missionChip": {
+    "prefix": "Mission:",
+    "ready": "Ready",
+    "daysLeft": "{{days}}d left"
   }
 }

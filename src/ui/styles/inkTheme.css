@@ -3804,3 +3804,36 @@ html[lang="en"] .ir-outcome-chop {
     width: calc(100vw - 16px);
   }
 }
+
+
+/* ================= WAVE 2: PERSISTENT MISSION CHIP & MOBILE CITY SCROLL ================= */
+.ir-mission-chip {
+  position: fixed;
+  top: calc(74px + env(safe-area-inset-top));
+  left: 14px;
+  z-index: 19;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  max-width: min(420px, calc(100vw - 140px));
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  background: rgba(20, 16, 12, 0.88);
+  border: 1px solid rgba(194, 53, 44, 0.58);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+@media (max-width: 768px) {
+  .ir-mission-chip {
+    top: calc(108px + env(safe-area-inset-top));
+    left: 8px;
+    max-width: calc(100vw - 120px);
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  .ir-city-canvas {
+    touch-action: pan-y;
+  }
+}

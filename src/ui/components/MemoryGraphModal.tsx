@@ -15,6 +15,7 @@ import { PortraitCanvas } from "./PortraitCanvas";
 export interface MemoryGraphModalProps {
   state: WorldState;
   initialCharId?: string;
+  onLocateOnMap?: (locationId: string) => void;
   onClose: () => void;
 }
 
@@ -36,6 +37,7 @@ const FALLBACK_NOTE_KEYS: Record<string, string> = {
 export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
   state,
   initialCharId,
+  onLocateOnMap,
   onClose,
 }) => {
   const { t } = useTranslation("city");
@@ -275,14 +277,38 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                         lineHeight: 1.5,
                       }}
                     >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <strong>{relationDesc}</strong>
-                        <span className="ir-badge" style={{ color: "#4B6D5B", borderColor: "#4B6D5B" }}>
-                          {t("memoryGraph.gratitudeBadge", {
-                            type: t(`memoryGraph.edgeTypes.${edge.type}`),
-                            weight: edge.weight,
-                          })}
-                        </span>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <strong
+                          style={{ cursor: other ? "pointer" : "default", textDecoration: other ? "underline" : "none" }}
+                          onClick={() => {
+                            if (!other) return;
+                            playCue("wood_clack");
+                            setSelectedCharId(otherId);
+                          }}
+                        >
+                          {relationDesc}
+                        </strong>
+                        <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                          {other && onLocateOnMap && state.locations[other.locationId] && (
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "0px 6px", fontSize: 10.5 }}
+                              onClick={() => {
+                                playCue("wood_clack");
+                                onLocateOnMap(other.locationId);
+                              }}
+                            >
+                              ⌖ {state.locations[other.locationId]?.name}
+                            </button>
+                          )}
+                          <span className="ir-badge" style={{ color: "#4B6D5B", borderColor: "#4B6D5B" }}>
+                            {t("memoryGraph.gratitudeBadge", {
+                              type: t(`memoryGraph.edgeTypes.${edge.type}`),
+                              weight: edge.weight,
+                            })}
+                          </span>
+                        </div>
                       </div>
                       <div style={{ color: "#4E463D", marginTop: 3 }}>{formatMemoryNote(edge)}</div>
                       <div style={{ fontSize: 11, color: "#7A6F62", marginTop: 2 }}>
@@ -346,14 +372,38 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
                         lineHeight: 1.5,
                       }}
                     >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <strong>{relationDesc}</strong>
-                        <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
-                          {t("memoryGraph.grudgeBadge", {
-                            type: t(`memoryGraph.edgeTypes.${edge.type}`),
-                            weight: edge.weight,
-                          })}
-                        </span>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <strong
+                          style={{ cursor: other ? "pointer" : "default", textDecoration: other ? "underline" : "none" }}
+                          onClick={() => {
+                            if (!other) return;
+                            playCue("wood_clack");
+                            setSelectedCharId(otherId);
+                          }}
+                        >
+                          {relationDesc}
+                        </strong>
+                        <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                          {other && onLocateOnMap && state.locations[other.locationId] && (
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "0px 6px", fontSize: 10.5 }}
+                              onClick={() => {
+                                playCue("wood_clack");
+                                onLocateOnMap(other.locationId);
+                              }}
+                            >
+                              ⌖ {state.locations[other.locationId]?.name}
+                            </button>
+                          )}
+                          <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
+                            {t("memoryGraph.grudgeBadge", {
+                              type: t(`memoryGraph.edgeTypes.${edge.type}`),
+                              weight: edge.weight,
+                            })}
+                          </span>
+                        </div>
                       </div>
                       <div style={{ color: "#4E463D", marginTop: 3 }}>{formatMemoryNote(edge)}</div>
                       <div style={{ fontSize: 11, color: "#7A6F62", marginTop: 2 }}>

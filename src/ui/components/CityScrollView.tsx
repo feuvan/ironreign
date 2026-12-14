@@ -455,22 +455,39 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
 
       {/* 6 Building Hotspot Wooden Plaques */}
       <div className="ir-city-hotspot-strip">
-        {hotspots.map((spot) => (
-          <button
-            key={spot.id}
-            type="button"
-            className={`ir-plaque-btn ${selectedHotspot === spot.id && !selectedNpc ? "active" : ""}`}
-            onClick={() => {
-              playCue("wood_clack");
-              setSelectedHotspot(spot.id);
-              setSelectedNpcId(null);
-              setFeedbackMsg(null);
-            }}
-            data-testid={`hotspot-btn-${spot.id}`}
-          >
-            <span>{getHotspotLabel(spot.id)}</span>
-          </button>
-        ))}
+        {hotspots.map((spot) => {
+          const isActive = selectedHotspot === spot.id && !selectedNpc;
+          const isUnderlying = selectedHotspot === spot.id && Boolean(selectedNpc);
+          return (
+            <button
+              key={spot.id}
+              type="button"
+              className={`ir-plaque-btn ${isActive ? "active" : ""}`}
+              style={
+                isUnderlying
+                  ? { borderColor: "#f2cf84", boxShadow: "inset 0 -2px 0 #f2cf84" }
+                  : undefined
+              }
+              onClick={() => {
+                playCue("wood_clack");
+                setSelectedHotspot(spot.id);
+                setSelectedNpcId(null);
+                setFeedbackMsg(null);
+                // Smoothly center the selected building on the upper panorama scroll
+                const canvas = canvasRef.current;
+                if (canvas) {
+                  const rect = canvas.getBoundingClientRect();
+                  const scale = rect.height / SCROLL_VIRTUAL_HEIGHT;
+                  const targetCenterX = (spot.x + spot.width * 0.5) * scale;
+                  setScrollX(clampScroll(targetCenterX - rect.width * 0.5));
+                }
+              }}
+              data-testid={`hotspot-btn-${spot.id}`}
+            >
+              <span>{getHotspotLabel(spot.id)}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Lower Split: Resident Wooden Plaques (Left) & Interaction Panel (Right) */}
@@ -508,7 +525,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   onClick={() => {
                     playCue("wood_clack");
                     setFeedbackMsg(null);
-                    setSelectedNpcId(npc.id);
+                    setSelectedNpcId((prev) => (prev === npc.id ? null : npc.id));
                   }}
                   data-testid={`resident-plaque-${npc.id}`}
                 >
@@ -674,7 +691,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       className="ir-ink-btn"
                       onClick={() => setSelectedNpcId(null)}
                     >
-                      {t("cityScroll.npc.backToBuilding")}
+                      ← {t("cityScroll.npc.backToSpecificBuilding", { building: getHotspotLabel(selectedHotspot) })}
                     </button>
                   </div>
                   <div style={{ color: "#8F221D", fontWeight: 600 }}>

@@ -90,7 +90,11 @@
     "siegeBtn": "攻城戦・出陣 (14×10)",
     "fieldBattleBtn": "野戦・出陣 (14×10)",
     "campaignStagingHint": "{{staging}}より{{troops}}名を動員",
-    "winterUpkeepWarn": "厳冬維持費 2×"
+    "winterUpkeepWarn": "厳冬維持費 2×",
+    "residentsLabel": "在城人物：",
+    "switchTrailDepartBtn": "間道へ切替えて出発",
+    "squadTroops": "随行兵力：{{count}} 名",
+    "squadCargo": "積荷：{{count}} 点"
   },
   "compass": {
     "expandBtn": "天命指針",
@@ -138,7 +142,8 @@
       "army": "行軍部隊",
       "assassin": "暗影刺客",
       "martial": "江湖の旅団"
-    }
+    },
+    "hereNow": "現在滞在中"
   },
   "help": {
     "title": "九州輿図・操作＆ショートカット",
@@ -172,7 +177,8 @@
     "chronicleEmpty": "まだ列伝は記されていない。乱世へ踏み出し己の伝説を刻め。",
     "companionsLabel": "同行仲間：",
     "swornLabel": "義兄弟：",
-    "steedSpeedLabel": "騎乗速度：{{mult}}x"
+    "steedSpeedLabel": "騎乗速度：{{mult}}x",
+    "showAllBtn": "全 {{count}} 名を表示"
   },
   "canvas": {
     "commanderGlyph": "帥",
@@ -323,5 +329,10 @@
       "autumn": "深秋・鉄馬金風",
       "winter": "隆冬・大河結氷"
     }
+  },
+  "missionChip": {
+    "prefix": "主命：",
+    "ready": "報告可",
+    "daysLeft": "残{{days}}日"
   }
 }

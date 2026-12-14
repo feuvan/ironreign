@@ -90,7 +90,11 @@
     "siegeBtn": "出兵攻城 (14×10)",
     "fieldBattleBtn": "出兵野戰 (14×10)",
     "campaignStagingHint": "自{{staging}}調兵 {{troops}} 人出征",
-    "winterUpkeepWarn": "隆冬軍費 2×"
+    "winterUpkeepWarn": "隆冬軍費 2×",
+    "residentsLabel": "在城人物：",
+    "switchTrailDepartBtn": "改走密徑並啟程",
+    "squadTroops": "隨行兵力：{{count}} 人",
+    "squadCargo": "商隊載貨：{{count}} 件"
   },
   "compass": {
     "expandBtn": "天命指引",
@@ -138,7 +142,8 @@
       "army": "行軍兵馬",
       "assassin": "暗影刺客",
       "martial": "江湖俠旅"
-    }
+    },
+    "hereNow": "當前身處此地"
   },
   "help": {
     "title": "九州行旅 · 鍵位與操作速覽",
@@ -172,7 +177,8 @@
     "chronicleEmpty": "尚未留下江湖行紀，且仗劍踏入亂世書寫傳奇。",
     "companionsLabel": "同行伴當：",
     "swornLabel": "義結金蘭：",
-    "steedSpeedLabel": "坐騎行速：{{mult}}x"
+    "steedSpeedLabel": "坐騎行速：{{mult}}x",
+    "showAllBtn": "展開全部 {{count}} 位豪俠"
   },
   "canvas": {
     "commanderGlyph": "帥",
@@ -323,5 +329,10 @@
       "autumn": "深秋 · 鐵馬金風",
       "winter": "隆冬 · 冰封大河"
     }
+  },
+  "missionChip": {
+    "prefix": "主命：",
+    "ready": "可覆命",
+    "daysLeft": "餘{{days}}日"
   }
 }

@@ -124,7 +124,8 @@
       "leverageBadge": "弱点：{{label}}",
       "duelBtn": "一騎討ち・立会",
       "assassinateBtn": "夜襲暗殺",
-      "memoryBtn": "恩怨図譜を見る"
+      "memoryBtn": "恩怨図譜を見る",
+      "backToSpecificBuilding": "{{building}}へ戻る"
     },
     "gov": {
       "heading": "{{label}} · 軍政総覧",
@@ -360,7 +361,9 @@
       "costStamina": "体力 {{stamina}}",
       "costNone": "銀消費なし",
       "howToLabel": "達成条件：",
-      "unreachableWarn": "残り期限（{{days}}日）では到達困難です。無罰で返上できます"
+      "unreachableWarn": "残り期限（{{days}}日）では到達困難です。無罰で返上できます",
+      "locateTargetBtn": "{{location}}を表示",
+      "departNowBtn": "直ちに出発 (約{{days}}日)"
     },
     "missionHowTo": {
       "domestic": "対象拠点の政庁で内政（開墾・商業・築城・巡察）を1回実行する。",

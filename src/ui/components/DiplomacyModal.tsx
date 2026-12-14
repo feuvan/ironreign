@@ -16,6 +16,7 @@ import { PortraitCanvas } from "./PortraitCanvas";
 export interface DiplomacyModalProps {
   state: WorldState;
   onMutateState: (updater: (draft: WorldState) => string | null) => void;
+  onLocateOnMap?: (locationId: string) => void;
   onClose: () => void;
 }
 
@@ -24,6 +25,7 @@ type DiplomacyFilter = "all" | "ally" | "war" | "neutral";
 export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
   state,
   onMutateState,
+  onLocateOnMap,
   onClose,
 }) => {
   const { t } = useTranslation("city");
@@ -213,8 +215,25 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                                 : t("diplomacy.statusNeutral")}
                             </span>
                           </div>
-                          <div style={{ fontSize: 11.5, color: "#5B5146", marginTop: 2 }}>
-                            {t(`shared.tracks.${org.track}`)} · {leader?.name ?? "—"} · {hqName}
+                          <div style={{ fontSize: 11.5, color: "#5B5146", marginTop: 2, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <span>
+                              {t(`shared.tracks.${org.track}`)} · {leader?.name ?? "—"}
+                            </span>
+                            {onLocateOnMap && state.locations[org.hqLocationId] ? (
+                              <button
+                                type="button"
+                                className="ir-ink-btn"
+                                style={{ padding: "0px 6px", fontSize: 11 }}
+                                onClick={() => {
+                                  playCue("wood_clack");
+                                  onLocateOnMap(org.hqLocationId);
+                                }}
+                              >
+                                ⌖ {hqName}
+                              </button>
+                            ) : (
+                              <span>· {hqName}</span>
+                            )}
                           </div>
                           <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
                             <div

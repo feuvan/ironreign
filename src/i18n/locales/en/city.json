@@ -124,7 +124,8 @@
       "leverageBadge": "Leverage: {{label}}",
       "duelBtn": "Martial Duel",
       "assassinateBtn": "Night Assassination",
-      "memoryBtn": "View Bond & Feud Ledger"
+      "memoryBtn": "View Bond & Feud Ledger",
+      "backToSpecificBuilding": "Back to {{building}}"
     },
     "gov": {
       "heading": "{{label}} · Local Administration & Garrison",
@@ -360,7 +361,9 @@
       "costStamina": "{{stamina}} stamina",
       "costNone": "No fixed silver cost",
       "howToLabel": "Objective: ",
-      "unreachableWarn": "Travel exceeds remaining time ({{days}}d left) — cancel penalty-free"
+      "unreachableWarn": "Travel exceeds remaining time ({{days}}d left) — cancel penalty-free",
+      "locateTargetBtn": "Locate {{location}}",
+      "departNowBtn": "Depart Now (~{{days}}d)"
     },
     "missionHowTo": {
       "domestic": "Perform any domestic project at the target stronghold.",

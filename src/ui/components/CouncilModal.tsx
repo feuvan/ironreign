@@ -31,6 +31,7 @@ import { SealStampButton } from "./SealStampButton";
 export interface CouncilModalProps {
   state: WorldState;
   onMutateState: (updater: (draft: WorldState) => string | null) => void;
+  onLocateOnMap?: (locationId: string, autoTravel?: boolean) => void;
   onClose: () => void;
 }
 
@@ -56,6 +57,7 @@ const TRACK_IDS: TrackId[] = ["court", "sect", "merchant", "outlaw"];
 export const CouncilModal: React.FC<CouncilModalProps> = ({
   state,
   onMutateState,
+  onLocateOnMap,
   onClose,
 }) => {
   const { t } = useTranslation("city");
@@ -425,7 +427,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                               defaultValue: activeMission.description,
                             })}
                           </div>
-                          <div style={{ fontSize: 12, color: "#5B5146", marginTop: 3, display: "flex", flexWrap: "wrap", gap: 10 }}>
+                          <div style={{ fontSize: 12, color: "#5B5146", marginTop: 3, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                             <span>
                               {t("council.activeMissionReward", {
                                 merit: activeMission.rewardMerit,
@@ -435,6 +437,36 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             <span style={{ color: isImpossible ? "#B8312A" : "#2D4C3E", fontWeight: 600 }}>
                               {travelText}
                             </span>
+                            {onLocateOnMap && activeMission.targetLocationId && est.targetLocationName && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="ir-ink-btn"
+                                  style={{ padding: "1px 7px", fontSize: 11 }}
+                                  onClick={() => {
+                                    playCue("wood_clack");
+                                    onLocateOnMap(activeMission.targetLocationId!, false);
+                                  }}
+                                  data-testid="council-locate-active-btn"
+                                >
+                                  ⌖ {t("council.brief.locateTargetBtn", { location: est.targetLocationName })}
+                                </button>
+                                {est.bestTravelDays !== null && est.bestTravelDays > 0 && (
+                                  <button
+                                    type="button"
+                                    className="ir-plaque-btn"
+                                    style={{ padding: "2px 8px", fontSize: 11 }}
+                                    onClick={() => {
+                                      playCue("seal_stamp");
+                                      onLocateOnMap(activeMission.targetLocationId!, true);
+                                    }}
+                                    data-testid="council-depart-active-btn"
+                                  >
+                                    {t("council.brief.departNowBtn", { days: est.bestTravelDays })}
+                                  </button>
+                                )}
+                              </>
+                            )}
                           </div>
                           <div
                             style={{
@@ -636,6 +668,21 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                                   defaultValue: m.description,
                                 })}
                               </div>
+                              {onLocateOnMap && m.targetLocationId && est.targetLocationName && (
+                                <div style={{ marginTop: 3 }}>
+                                  <button
+                                    type="button"
+                                    className="ir-ink-btn"
+                                    style={{ padding: "1px 7px", fontSize: 11 }}
+                                    onClick={() => {
+                                      playCue("wood_clack");
+                                      onLocateOnMap(m.targetLocationId!, false);
+                                    }}
+                                  >
+                                    ⌖ {t("council.brief.locateTargetBtn", { location: est.targetLocationName })}
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           </div>
                           <div

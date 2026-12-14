@@ -11,7 +11,11 @@ import {
 import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
 import type { MapHitResult } from "../../ink/worldMapCanvas";
 import { canLaunchCampaign } from "../../sim/battle";
-import { evaluateCareerEndgame } from "../../sim/career";
+import {
+  checkCouncilMissionStatus,
+  evaluateCareerEndgame,
+  getActiveCouncilMission,
+} from "../../sim/career";
 import {
   getActiveCompanions,
   getCharacterBonusDelta,
@@ -32,6 +36,7 @@ import { SealStampButton } from "./SealStampButton";
 export interface MapHUDProps {
   state: WorldState;
   selectedLocationId: string | null;
+  selectedSquadId?: string | null;
   hoveredMapInfo?: { hit: MapHitResult; x: number; y: number } | null;
   travelMode: MovementMode;
   seasonPreview: Season | null;
@@ -40,7 +45,7 @@ export interface MapHUDProps {
   onStepDay: () => void;
   onSetTravelMode: (mode: MovementMode) => void;
   onSetSeasonPreview: (season: Season | null) => void;
-  onTravelTo: (locationId: string) => void;
+  onTravelTo: (locationId: string, overrideMode?: MovementMode) => void;
   onEnterLocation: (locationId: string) => void;
   onLaunchBattle: (locationId: string, isSiege: boolean) => void;
   onResolveInterception: (action: "engage" | "avoid" | "assist") => void;
@@ -55,6 +60,7 @@ export interface MapHUDProps {
   showRosterModal: boolean;
   onSetShowRosterModal: (open: boolean) => void;
   onCloseLocationInspector: () => void;
+  onCloseSquadInspector?: () => void;
   onFocusLocation?: (locationId: string, zoomLevel?: number) => void;
   onZoomMap?: (action: "in" | "out" | "reset") => void;
   onQuickSpar?: () => void;
@@ -66,6 +72,7 @@ export interface MapHUDProps {
 export const MapHUD: React.FC<MapHUDProps> = ({
   state,
   selectedLocationId,
+  selectedSquadId,
   hoveredMapInfo,
   travelMode,
   seasonPreview,
@@ -89,6 +96,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   showRosterModal,
   onSetShowRosterModal,
   onCloseLocationInspector,
+  onCloseSquadInspector,
   onFocusLocation,
   onZoomMap,
   onQuickSpar,
@@ -100,6 +108,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
   const [rosterSearch, setRosterSearch] = useState("");
   const [rosterTab, setRosterTab] = useState<"roster" | "chronicle">("roster");
+  const [rosterShowAll, setRosterShowAll] = useState(false);
   const [compassCollapsed, setCompassCollapsed] = useState(true);
   const [showHelpPopover, setShowHelpPopover] = useState(false);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
@@ -122,6 +131,64 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const selectedLoc: Location | undefined = selectedLocationId
     ? state.locations[selectedLocationId]
     : undefined;
+  const selectedSquad = selectedSquadId ? state.squads[selectedSquadId] : undefined;
+  const activeMission = useMemo(
+    () => getActiveCouncilMission(state, state.playerCharId),
+    [state]
+  );
+  const activeMissionStatus = useMemo(
+    () => (activeMission ? checkCouncilMissionStatus(state, state.playerCharId) : null),
+    [state, activeMission]
+  );
+
+  // Compute inline ETA, route type & resident count for Location Inspector (touch + desktop parity)
+  const selectedLocRouteInfo = useMemo(() => {
+    if (!selectedLoc || !player) return null;
+    const residentsCount = Object.values(state.characters).filter(
+      (c) => c.alive && c.locationId === selectedLoc.id
+    ).length;
+    if (player.locationId === selectedLoc.id) {
+      return { residentsCount, etaText: t("map:tooltip.hereNow"), tone: "gold" as const, canUseTrailFallback: false };
+    }
+    const passOrgs = getCharacterPassAccessOrgIds(state, player.id);
+    const dailySpeed = Math.max(
+      1,
+      45 * getMovementSpeedMultiplier(state) * getTravelSpeedMultiplier(state, player)
+    );
+    const res = pathfind(state, player.locationId, selectedLoc.id, travelMode, state.season, player.orgId, passOrgs);
+    if (res) {
+      const days = Math.max(1, Math.ceil(res.totalDistance / dailySpeed));
+      const via = res.usedWinterIce
+        ? t("map:tooltip.viaIce")
+        : res.usedTrail
+        ? t("map:tooltip.viaTrail")
+        : t("map:tooltip.viaRoad");
+      return {
+        residentsCount,
+        etaText: t("map:tooltip.etaDays", { via, days }),
+        tone: "emerald" as const,
+        canUseTrailFallback: false,
+      };
+    }
+    if (travelMode === "regular") {
+      const marRes = pathfind(state, player.locationId, selectedLoc.id, "martial", state.season, player.orgId, passOrgs);
+      if (marRes) {
+        const days = Math.max(1, Math.ceil(marRes.totalDistance / dailySpeed));
+        return {
+          residentsCount,
+          etaText: t("map:tooltip.etaBlockedUseTrail", { days }),
+          tone: "crimson" as const,
+          canUseTrailFallback: true,
+        };
+      }
+    }
+    return {
+      residentsCount,
+      etaText: t("map:tooltip.etaUnreachable"),
+      tone: "crimson" as const,
+      canUseTrailFallback: false,
+    };
+  }, [selectedLoc, player, state, travelMode, t]);
 
   const interception = state.pendingInterception;
   const interceptChar = interception ? state.characters[interception.targetCharId] : undefined;
@@ -767,6 +834,42 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </div>
       )}
 
+      {/* Persistent Compact Active Mission Chip (1-click jump to target on map) */}
+      {activeMission && activeMission.status === "accepted" && !interception && (
+        <div className="ir-mission-chip" data-testid="hud-active-mission-chip">
+          <span style={{ color: "#f2cf84", fontWeight: 800 }}>
+            {t("map:missionChip.prefix")}
+          </span>
+          <span style={{ color: "#fbf3e3", fontWeight: 600 }}>{activeMission.title}</span>
+          {activeMissionStatus && (
+            <span
+              style={{
+                color: activeMissionStatus.ready ? "#8ad8aa" : "#e8bc6c",
+                fontWeight: 700,
+              }}
+            >
+              {activeMissionStatus.ready
+                ? t("map:missionChip.ready")
+                : t("map:missionChip.daysLeft", { days: activeMissionStatus.daysRemaining })}
+            </span>
+          )}
+          {activeMission.targetLocationId && onFocusLocation && (
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={{ padding: "1px 7px", fontSize: 11 }}
+              onClick={() => {
+                playCue("wood_clack");
+                onFocusLocation(activeMission.targetLocationId!, 1.3);
+              }}
+              data-testid="hud-mission-focus-btn"
+            >
+              ⌖ {state.locations[activeMission.targetLocationId]?.name ?? ""}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Selected Location Inspector Card (painted panorama header + dark lacquer) */}
       {selectedLoc && (
         <aside
@@ -846,6 +949,27 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 {t("map:inspector.order")}
                 <strong style={{ color: "#9fd6b0" }}>{selectedLoc.order}</strong>
               </span>
+              {selectedLocRouteInfo && (
+                <>
+                  <span>
+                    {t("map:inspector.residentsLabel")}
+                    <strong style={{ color: "#f2cf84" }}>{selectedLocRouteInfo.residentsCount}</strong>
+                  </span>
+                  <span
+                    style={{
+                      color:
+                        selectedLocRouteInfo.tone === "emerald"
+                          ? "#8ad8aa"
+                          : selectedLocRouteInfo.tone === "crimson"
+                          ? "#ff9a88"
+                          : "#f2cf84",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {selectedLocRouteInfo.etaText}
+                  </span>
+                </>
+              )}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
               {player?.locationId === selectedLoc.id ? (
@@ -859,11 +983,27 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                   testId="inspector-enter-btn"
                 />
               ) : (
-                <SealStampButton
-                  label={t("map:inspector.travelBtn")}
-                  onClick={() => onTravelTo(selectedLoc.id)}
-                  testId="inspector-travel-btn"
-                />
+                <>
+                  <SealStampButton
+                    label={t("map:inspector.travelBtn")}
+                    onClick={() => onTravelTo(selectedLoc.id)}
+                    testId="inspector-travel-btn"
+                  />
+                  {selectedLocRouteInfo?.canUseTrailFallback && (
+                    <button
+                      type="button"
+                      className="ir-plaque-btn"
+                      style={{ borderColor: "#e8bc6c", color: "#f6dfaa" }}
+                      onClick={() => {
+                        onSetTravelMode("martial");
+                        onTravelTo(selectedLoc.id, "martial");
+                      }}
+                      data-testid="inspector-travel-trail-btn"
+                    >
+                      {t("map:inspector.switchTrailDepartBtn")}
+                    </button>
+                  )}
+                </>
               )}
               {!(player?.orgId && selectedLoc.ownerOrgId === player.orgId) &&
                 selectedLoc.rulerCharId !== player?.id && (() => {
@@ -914,6 +1054,83 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           </div>
         </aside>
       )}
+
+      {/* Selected Squad Inspector Card (touch + desktop parity for marching armies/caravans) */}
+      {!selectedLoc && selectedSquad && (() => {
+        const sqLeader = state.characters[selectedSquad.ownerCharId];
+        const sqOrg = selectedSquad.orgId ? state.organizations[selectedSquad.orgId] : undefined;
+        const destLoc = state.locations[selectedSquad.destinationId];
+        const totalTroops = (selectedSquad.troops ?? []).reduce((s, st) => s + st.count, 0);
+        const totalGoods = selectedSquad.cargo
+          ? Object.values(selectedSquad.cargo.goods).reduce((s, v) => s + v, 0)
+          : 0;
+        const progressPct =
+          selectedSquad.path.length > 1
+            ? Math.min(
+                100,
+                Math.round(
+                  ((selectedSquad.edgeIndex + selectedSquad.edgeProgress) /
+                    (selectedSquad.path.length - 1)) *
+                    100
+                )
+              )
+            : 0;
+        return (
+          <aside className="ir-glass-panel ir-map-inspector" data-testid="squad-inspector">
+            <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  {sqLeader && <PortraitCanvas character={sqLeader} width={44} height={52} />}
+                  <div>
+                    <strong style={{ fontSize: 15, color: "#fbf3e3" }}>
+                      {selectedSquad.name ?? sqLeader?.name ?? selectedSquad.id}
+                    </strong>
+                    <div style={{ fontSize: 12, color: "#f2cf84", marginTop: 2 }}>
+                      {t(`map:tooltip.squadKind.${selectedSquad.kind}`)} ·{" "}
+                      {sqOrg?.name ?? t("map:tooltip.freelancer")}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ir-ink-btn"
+                  style={{ padding: "2px 8px", fontSize: 12 }}
+                  onClick={() => onCloseSquadInspector?.()}
+                >
+                  ×
+                </button>
+              </div>
+              <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.88)", display: "flex", flexDirection: "column", gap: 4 }}>
+                <div>
+                  {t("map:tooltip.squadHeading", { dest: destLoc?.name ?? selectedSquad.destinationId })} ({progressPct}%)
+                </div>
+                {totalTroops > 0 && (
+                  <div>{t("map:inspector.squadTroops", { count: totalTroops })}</div>
+                )}
+                {totalGoods > 0 && (
+                  <div>{t("map:inspector.squadCargo", { count: totalGoods })}</div>
+                )}
+              </div>
+              {destLoc && onFocusLocation && (
+                <div>
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    style={{ fontSize: 11.5 }}
+                    onClick={() => {
+                      playCue("wood_clack");
+                      onCloseSquadInspector?.();
+                      onFocusLocation(destLoc.id, 1.25);
+                    }}
+                  >
+                    ⌖ {destLoc.name}
+                  </button>
+                </div>
+              )}
+            </div>
+          </aside>
+        );
+      })()}
 
       {/* Floating Goal Compass & Live World Headline (non-blocking top-right guide) */}
       {!interception && (
@@ -1044,7 +1261,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 }}
               >
                 <span style={{ color: "#f2cf84", fontWeight: 700 }}>{t("map:compass.gazettePrefix")}</span>
-                {state.gazette[0]!.text}
+                {state.gazette[state.gazette.length - 1]!.text}
               </button>
             )}
           </aside>
@@ -1216,6 +1433,83 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </aside>
       )}
 
+      {/* Selected Squad Inspector Card (touch + desktop parity for marching armies/caravans) */}
+      {!selectedLoc && selectedSquad && (() => {
+        const sqLeader = state.characters[selectedSquad.ownerCharId];
+        const sqOrg = selectedSquad.orgId ? state.organizations[selectedSquad.orgId] : undefined;
+        const destLoc = state.locations[selectedSquad.destinationId];
+        const totalTroops = (selectedSquad.troops ?? []).reduce((s, st) => s + st.count, 0);
+        const totalGoods = selectedSquad.cargo
+          ? Object.values(selectedSquad.cargo.goods).reduce((s, v) => s + v, 0)
+          : 0;
+        const progressPct =
+          selectedSquad.path.length > 1
+            ? Math.min(
+                100,
+                Math.round(
+                  ((selectedSquad.edgeIndex + selectedSquad.edgeProgress) /
+                    (selectedSquad.path.length - 1)) *
+                    100
+                )
+              )
+            : 0;
+        return (
+          <aside className="ir-glass-panel ir-map-inspector" data-testid="squad-inspector">
+            <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  {sqLeader && <PortraitCanvas character={sqLeader} width={44} height={52} />}
+                  <div>
+                    <strong style={{ fontSize: 15, color: "#fbf3e3" }}>
+                      {selectedSquad.name ?? sqLeader?.name ?? selectedSquad.id}
+                    </strong>
+                    <div style={{ fontSize: 12, color: "#f2cf84", marginTop: 2 }}>
+                      {t(`map:tooltip.squadKind.${selectedSquad.kind}`)} ·{" "}
+                      {sqOrg?.name ?? t("map:tooltip.freelancer")}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ir-ink-btn"
+                  style={{ padding: "2px 8px", fontSize: 12 }}
+                  onClick={() => onCloseSquadInspector?.()}
+                >
+                  ×
+                </button>
+              </div>
+              <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.88)", display: "flex", flexDirection: "column", gap: 4 }}>
+                <div>
+                  {t("map:tooltip.squadHeading", { dest: destLoc?.name ?? selectedSquad.destinationId })} ({progressPct}%)
+                </div>
+                {totalTroops > 0 && (
+                  <div>{t("map:inspector.squadTroops", { count: totalTroops })}</div>
+                )}
+                {totalGoods > 0 && (
+                  <div>{t("map:inspector.squadCargo", { count: totalGoods })}</div>
+                )}
+              </div>
+              {destLoc && onFocusLocation && (
+                <div>
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    style={{ fontSize: 11.5 }}
+                    onClick={() => {
+                      playCue("wood_clack");
+                      onCloseSquadInspector?.();
+                      onFocusLocation(destLoc.id, 1.25);
+                    }}
+                  >
+                    ⌖ {destLoc.name}
+                  </button>
+                </div>
+              )}
+            </div>
+          </aside>
+        );
+      })()}
+
       {/* Map Legend */}
       <div className="ir-glass-panel ir-map-legend" aria-hidden="true">
         <div>
@@ -1363,15 +1657,31 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                     onChange={(e) => setRosterSearch(e.target.value)}
                   />
                   <div className="ir-char-grid" style={{ maxHeight: "58vh" }}>
-                    {rosterList.slice(0, 60).map((c) => {
+                    {(rosterShowAll ? rosterList : rosterList.slice(0, 60)).map((c) => {
                       const eff = getEffectiveStats(state, c);
+                      const locName = state.locations[c.locationId]?.name ?? c.locationId;
                       return (
                         <div key={c.id} className="ir-char-card" style={{ cursor: "default" }}>
                           <PortraitCanvas character={c} width={50} height={60} />
                           <div style={{ fontSize: 12, lineHeight: 1.45 }}>
                             <div style={{ fontWeight: 700 }}>{c.name}</div>
-                            <div style={{ color: "#d6b268" }}>
-                              {state.locations[c.locationId]?.name ?? c.locationId}
+                            <div>
+                              {onFocusLocation && state.locations[c.locationId] ? (
+                                <button
+                                  type="button"
+                                  className="ir-ink-btn"
+                                  style={{ padding: "0px 6px", fontSize: 11, color: "#f2cf84" }}
+                                  onClick={() => {
+                                    playCue("wood_clack");
+                                    onSetShowRosterModal(false);
+                                    onFocusLocation(c.locationId, 1.3);
+                                  }}
+                                >
+                                  ⌖ {locName}
+                                </button>
+                              ) : (
+                                <span style={{ color: "#d6b268" }}>{locName}</span>
+                              )}
                             </div>
                             <div>
                               {t("map:rosterModal.stats", {
@@ -1401,6 +1711,17 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                       );
                     })}
                   </div>
+                  {!rosterShowAll && rosterList.length > 60 && (
+                    <div style={{ display: "flex", justifyContent: "center" }}>
+                      <button
+                        type="button"
+                        className="ir-ink-btn"
+                        onClick={() => setRosterShowAll(true)}
+                      >
+                        {t("map:rosterModal.showAllBtn", { count: rosterList.length })}
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </div>

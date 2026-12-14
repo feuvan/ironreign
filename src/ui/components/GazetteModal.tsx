@@ -5,6 +5,7 @@ import type { GazetteEntry, WorldState } from "../../sim/types";
 
 export interface GazetteModalProps {
   state: WorldState;
+  onLocateOnMap?: (locationId: string) => void;
   onClose: () => void;
 }
 
@@ -18,7 +19,11 @@ const CATEGORY_KEYS: Array<"all" | GazetteEntry["category"]> = [
   "rumor",
 ];
 
-export const GazetteModal: React.FC<GazetteModalProps> = ({ state, onClose }) => {
+export const GazetteModal: React.FC<GazetteModalProps> = ({
+  state,
+  onLocateOnMap,
+  onClose,
+}) => {
   const { t } = useTranslation("city");
   const [filter, setFilter] = useState<"all" | GazetteEntry["category"]>("all");
 
@@ -103,9 +108,23 @@ export const GazetteModal: React.FC<GazetteModalProps> = ({ state, onClose }) =>
                         <span className="ir-badge" style={{ marginRight: 6 }}>
                           {t(`gazette.categories.${entry.category}`)}
                         </span>
-                        {locName
-                          ? t("gazette.locationPrefix", { location: locName })
-                          : t("gazette.realmWide")}
+                        {locName && entry.locationId && onLocateOnMap ? (
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            style={{ padding: "1px 7px", fontSize: 11.5 }}
+                            onClick={() => {
+                              playCue("wood_clack");
+                              onLocateOnMap(entry.locationId!);
+                            }}
+                          >
+                            ⌖ {locName}
+                          </button>
+                        ) : locName ? (
+                          t("gazette.locationPrefix", { location: locName })
+                        ) : (
+                          t("gazette.realmWide")
+                        )}
                       </span>
                       <span>
                         {t("shared.dateYMD", {

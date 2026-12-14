@@ -24,6 +24,11 @@ export interface WorldMapRenderOptions {
   viewport: MapViewport;
   hoveredLocationId?: string | null;
   selectedLocationId?: string | null;
+  missionTargetLocationId?: string | null;
+  previewPath?: {
+    nodes: string[];
+    tone: "road" | "trail" | "ice" | "blocked";
+  } | null;
   seasonOverride?: Season;
   timeSec: number;
   dtSec: number;
@@ -714,6 +719,36 @@ export function renderWorldMap(
     ctx.restore();
   }
 
+  // 4b. Pre-Travel Route Preview Arc (hover or selected destination)
+  if (options.previewPath && options.previewPath.nodes.length >= 2) {
+    const pNodes = options.previewPath.nodes;
+    const toneColor =
+      options.previewPath.tone === "ice"
+        ? "#8ae0ff"
+        : options.previewPath.tone === "trail"
+        ? "#f0c674"
+        : options.previewPath.tone === "blocked"
+        ? "#e05a4f"
+        : "#78d4a4";
+    ctx.save();
+    ctx.strokeStyle = hexWithAlpha(toneColor, 0.88);
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -options.timeSec * 28;
+    for (let i = 0; i < pNodes.length - 1; i++) {
+      const a = state.locations[pNodes[i]!];
+      const b = state.locations[pNodes[i + 1]!];
+      if (!a || !b) continue;
+      const cp = curvedControlPoint(a.x, a.y, b.x, b.y, hashId(`${a.id}_${b.id}`), 0.08);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(cp.cx, cp.cy, b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // 5. Locations & Faction Banners
   const player = state.characters[state.playerCharId];
   const sortedLocs = locs.slice().sort((a, b) => a.y - b.y);
@@ -730,6 +765,36 @@ export function renderWorldMap(
       options.selectedLocationId === loc.id,
       options.timeSec
     );
+    if (options.missionTargetLocationId && options.missionTargetLocationId === loc.id) {
+      const pulse = 0.5 + 0.5 * Math.sin(options.timeSec * 3.8);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(loc.x, loc.y, 24 + pulse * 8, 0, Math.PI * 2);
+      ctx.strokeStyle = hexWithAlpha("#e64b3b", 0.52 + pulse * 0.38);
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(loc.x, loc.y, 17 + pulse * 4, 0, Math.PI * 2);
+      ctx.strokeStyle = hexWithAlpha("#f2cf84", 0.72);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Floating vermilion mission seal diamond above the location
+      const sealY = loc.y - 34 - pulse * 4;
+      ctx.fillStyle = "#b8312a";
+      ctx.strokeStyle = "#f2cf84";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(loc.x, sealY - 9);
+      ctx.lineTo(loc.x + 9, sealY);
+      ctx.lineTo(loc.x, sealY + 9);
+      ctx.lineTo(loc.x - 9, sealY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // 6. Active Squads
@@ -788,7 +853,6 @@ export function hitTestWorldMap(
   const world = screenToWorld(screenX, screenY, vp);
 
   for (const sq of Object.values(state.squads)) {
-    if (sq.id === state.playerSquadId) continue;
     if (sq.path.length < 2) continue;
     const d = Math.hypot(world.x - sq.pos.x, world.y - sq.pos.y);
     if (d <= 18 / Math.max(0.5, vp.zoom)) {

@@ -21,6 +21,7 @@ import {
 } from "../sim/battle";
 import {
   evaluateCareerEndgame,
+  getActiveCouncilMission,
   openCouncil,
   triggerCareerEndgame,
 } from "../sim/career";
@@ -53,7 +54,9 @@ import {
   type AutosaveSettings,
 } from "./autosave";
 import {
+  getCharacterPassAccessOrgIds,
   getDaysPerSecond,
+  pathfind,
   resolveInterception,
   startPlayerTravel,
   tickDay,
@@ -109,6 +112,7 @@ export const App: React.FC = () => {
   const [screenMode, setScreenMode] = useState<"title" | "map" | "city">("title");
   const [activeCityId, setActiveCityId] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
+  const [selectedSquadId, setSelectedSquadId] = useState<string | null>(null);
   const [hoveredLocationId, setHoveredLocationId] = useState<string | null>(null);
   const [hoveredMapInfo, setHoveredMapInfo] = useState<{
     hit: MapHitResult;
@@ -1086,10 +1090,59 @@ export const App: React.FC = () => {
     handleQuickLoad,
   ]);
 
+  const activeMissionTargetLocId = useMemo(() => {
+    if (!worldState) return null;
+    const m = getActiveCouncilMission(worldState, worldState.playerCharId);
+    return m && m.status === "accepted" ? m.targetLocationId ?? null : null;
+  }, [worldState]);
+
+  const mapPreviewPath = useMemo(() => {
+    if (!worldState) return null;
+    const destId = hoveredLocationId ?? selectedLocationId;
+    if (!destId) return null;
+    const player = worldState.characters[worldState.playerCharId];
+    if (!player || player.locationId === destId) return null;
+    const passOrgs = getCharacterPassAccessOrgIds(worldState, player.id);
+    const res = pathfind(
+      worldState,
+      player.locationId,
+      destId,
+      travelMode,
+      worldState.season,
+      player.orgId,
+      passOrgs
+    );
+    if (res && res.path.length >= 2) {
+      const tone: "road" | "trail" | "ice" = res.usedWinterIce
+        ? "ice"
+        : res.usedTrail
+        ? "trail"
+        : "road";
+      return { nodes: res.path, tone };
+    }
+    if (travelMode === "regular") {
+      const mar = pathfind(
+        worldState,
+        player.locationId,
+        destId,
+        "martial",
+        worldState.season,
+        player.orgId,
+        passOrgs
+      );
+      if (mar && mar.path.length >= 2) {
+        return { nodes: mar.path, tone: "blocked" as const };
+      }
+    }
+    return null;
+  }, [worldState, hoveredLocationId, selectedLocationId, travelMode]);
+
   const mapRenderRef = useRef({
     worldState,
     hoveredLocationId,
     selectedLocationId,
+    activeMissionTargetLocId,
+    mapPreviewPath,
     seasonPreview,
     hasBlockingMapModal,
   });
@@ -1097,6 +1150,8 @@ export const App: React.FC = () => {
     worldState,
     hoveredLocationId,
     selectedLocationId,
+    activeMissionTargetLocId,
+    mapPreviewPath,
     seasonPreview,
     hasBlockingMapModal,
   };
@@ -1152,6 +1207,8 @@ export const App: React.FC = () => {
             viewport: viewportRef.current,
             hoveredLocationId: snap.hoveredLocationId,
             selectedLocationId: snap.selectedLocationId,
+            missionTargetLocationId: snap.activeMissionTargetLocId,
+            previewPath: snap.mapPreviewPath,
             seasonOverride: snap.seasonPreview ?? undefined,
             timeSec: ts / 1000,
             dtSec,
@@ -1322,21 +1379,16 @@ export const App: React.FC = () => {
     );
     if (hit?.kind === "location") {
       playCue("wood_clack");
+      setSelectedSquadId(null);
       setSelectedLocationId(hit.locationId);
       setTravelNotice(null);
     } else if (hit?.kind === "squad") {
-      const sq = worldState.squads[hit.squadId];
-      if (sq) {
-        pushGlobalToast(
-          t("map:travel.squadSpotted", {
-            name: sq.name ?? sq.id,
-            dest: worldState.locations[sq.destinationId]?.name ?? sq.destinationId,
-          }),
-          "info"
-        );
-      }
+      playCue("wood_clack");
+      setSelectedLocationId(null);
+      setSelectedSquadId(hit.squadId);
     } else {
       setSelectedLocationId(null);
+      setSelectedSquadId(null);
     }
   };
 
@@ -1365,15 +1417,16 @@ export const App: React.FC = () => {
   };
 
   const handleTravelTo = useCallback(
-    (destId: string) => {
+    (destId: string, overrideMode?: MovementMode) => {
       const cur = worldStateRef.current;
       if (!cur) return;
+      const modeToUse = overrideMode ?? travelMode;
       const next = cloneWorld(cur);
-      const res = startPlayerTravel(next, destId, travelMode);
+      const res = startPlayerTravel(next, destId, modeToUse);
       if (!res) {
         playCue("alert");
         const errMsg =
-          travelMode === "regular"
+          modeToUse === "regular"
             ? t("map:travel.blockedRegular")
             : t("map:travel.blockedAny");
         setTravelNotice(errMsg);
@@ -1452,9 +1505,12 @@ export const App: React.FC = () => {
   const handleFocusLocation = useCallback((locationId: string, zoomLevel = 1.25) => {
     const cur = worldStateRef.current;
     const canvas = mapCanvasRef.current;
-    if (!cur || !canvas) return;
+    if (!cur) return;
     const loc = cur.locations[locationId];
     if (!loc) return;
+    setSelectedSquadId(null);
+    setSelectedLocationId(locationId);
+    if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const z = Math.max(0.55, Math.min(2.0, zoomLevel));
     targetViewportRef.current = {
@@ -1462,8 +1518,42 @@ export const App: React.FC = () => {
       panX: rect.width * 0.5 - loc.x * z,
       panY: rect.height * 0.5 - loc.y * z,
     };
-    setSelectedLocationId(locationId);
   }, []);
+
+  const handleLocateOnMap = useCallback(
+    (locationId: string, autoTravel = false) => {
+      setShowGazette(false);
+      setShowDiplomacyModal(false);
+      setShowRosterModal(false);
+      setManualCouncilOpen(false);
+      setMemoryGraphCharId(undefined);
+      if (worldStateRef.current?.pendingCouncil) {
+        const next = cloneWorld(worldStateRef.current);
+        next.pendingCouncil = false;
+        commitWorldState(next);
+      }
+      if (screenMode !== "map") {
+        triggerInkScreenSwap("map");
+      }
+      window.setTimeout(() => {
+        handleFocusLocation(locationId, 1.3);
+        if (autoTravel) {
+          const cur = worldStateRef.current;
+          const p = cur?.characters[cur.playerCharId];
+          if (cur && p && p.locationId !== locationId) {
+            const passOrgs = getCharacterPassAccessOrgIds(cur, p.id);
+            const canReg = Boolean(
+              pathfind(cur, p.locationId, locationId, "regular", cur.season, p.orgId, passOrgs)
+            );
+            const modeToUse: MovementMode = canReg ? "regular" : "martial";
+            if (!canReg) setTravelMode("martial");
+            handleTravelTo(locationId, modeToUse);
+          }
+        }
+      }, screenMode !== "map" ? 120 : 10);
+    },
+    [commitWorldState, handleFocusLocation, handleTravelTo, screenMode, triggerInkScreenSwap]
+  );
 
   const handleZoomMap = useCallback((action: "in" | "out" | "reset") => {
     const cur = worldStateRef.current;
@@ -1589,6 +1679,7 @@ export const App: React.FC = () => {
           <canvas
             ref={mapCanvasRef}
             className="ir-map-canvas"
+            style={{ cursor: hoveredMapInfo ? "pointer" : undefined }}
             onPointerDown={(e) => {
               if (e.button === 0 || e.pointerType === "touch") handleMapPointerDown(e);
             }}
@@ -1651,6 +1742,7 @@ export const App: React.FC = () => {
           <MapHUD
             state={worldState}
             selectedLocationId={selectedLocationId}
+            selectedSquadId={selectedSquadId}
             hoveredMapInfo={hoveredMapInfo}
             travelMode={travelMode}
             seasonPreview={seasonPreview}
@@ -1698,6 +1790,7 @@ export const App: React.FC = () => {
             showRosterModal={showRosterModal}
             onSetShowRosterModal={setShowRosterModal}
             onCloseLocationInspector={() => setSelectedLocationId(null)}
+            onCloseSquadInspector={() => setSelectedSquadId(null)}
             onFocusLocation={handleFocusLocation}
             onZoomMap={handleZoomMap}
             onQuickSpar={handleQuickSpar}
@@ -1776,6 +1869,7 @@ export const App: React.FC = () => {
             commitWorldState(next);
             if (msg) setTravelNotice(msg);
           }}
+          onLocateOnMap={(locId) => handleLocateOnMap(locId, false)}
           onClose={() => setShowDiplomacyModal(false)}
         />
       )}
@@ -1791,6 +1885,7 @@ export const App: React.FC = () => {
             commitWorldState(next);
             if (msg) setTravelNotice(msg);
           }}
+          onLocateOnMap={handleLocateOnMap}
           onClose={() => setManualCouncilOpen(false)}
         />
       )}
@@ -1940,6 +2035,7 @@ export const App: React.FC = () => {
         <MemoryGraphModal
           state={worldState}
           initialCharId={memoryGraphCharId ?? undefined}
+          onLocateOnMap={(locId) => handleLocateOnMap(locId, false)}
           onClose={() => setMemoryGraphCharId(undefined)}
         />
       )}
@@ -1958,7 +2054,11 @@ export const App: React.FC = () => {
       )}
 
       {worldState && showGazette && (
-        <GazetteModal state={worldState} onClose={() => setShowGazette(false)} />
+        <GazetteModal
+          state={worldState}
+          onLocateOnMap={(locId) => handleLocateOnMap(locId, false)}
+          onClose={() => setShowGazette(false)}
+        />
       )}
 
       {showSaveLoad && (

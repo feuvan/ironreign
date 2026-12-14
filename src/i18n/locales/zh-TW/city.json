@@ -124,7 +124,8 @@
       "leverageBadge": "破綻：{{label}}",
       "duelBtn": "單挑切磋",
       "assassinateBtn": "夜襲刺殺",
-      "memoryBtn": "察看恩怨圖譜"
+      "memoryBtn": "察看恩怨圖譜",
+      "backToSpecificBuilding": "返回{{building}}"
     },
     "gov": {
       "heading": "{{label}} · 地方軍政總覽",
@@ -360,7 +361,9 @@
       "costStamina": "體力 {{stamina}}",
       "costNone": "無硬性耗銀",
       "howToLabel": "達成途徑：",
-      "unreachableWarn": "路程超出剩餘時限（餘 {{days}} 日），可免罰銷令放棄"
+      "unreachableWarn": "路程超出剩餘時限（餘 {{days}} 日），可免罰銷令放棄",
+      "locateTargetBtn": "定位{{location}}",
+      "departNowBtn": "一鍵啟程 (約{{days}}日)"
     },
     "missionHowTo": {
       "domestic": "在目標城池官署執行一次內政舉措（墾荒/興商/修城/巡防）。",
