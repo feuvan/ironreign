@@ -6,6 +6,7 @@ import {
   computeFittedViewport,
   hitTestWorldMap,
   renderWorldMap,
+  type MapHitResult,
   type MapViewport,
 } from "../ink/worldMapCanvas";
 import { platformBridge, type PackSourceInfo } from "../platform/bridge";
@@ -80,6 +81,11 @@ export const App: React.FC = () => {
   const [activeCityId, setActiveCityId] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
   const [hoveredLocationId, setHoveredLocationId] = useState<string | null>(null);
+  const [hoveredMapInfo, setHoveredMapInfo] = useState<{
+    hit: MapHitResult;
+    x: number;
+    y: number;
+  } | null>(null);
   const [travelMode, setTravelMode] = useState<MovementMode>("regular");
   const [seasonPreview, setSeasonPreview] = useState<Season | null>(null);
   const [travelNotice, setTravelNotice] = useState<string | null>(null);
@@ -472,10 +478,80 @@ export const App: React.FC = () => {
     commitWorldState,
   ]);
 
-  // Keyboard shortcuts: Space (pause/resume), 1/2/3/4 (speed)
+  // Keyboard shortcuts: Escape (close top modal / exit city), Space (pause/resume), 1/2/3/4 (speed),
+  // E/C/T/G/R/M/S/H/+/−/0 (map ergonomics)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!worldState || screenMode !== "map") return;
+      if (!worldState || screenMode === "title") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      // Never intercept Escape during mandatory sim modals (duel/battle/debate/event/inheritance/pendingCouncil)
+      if (e.key === "Escape") {
+        if (showGazette) {
+          setShowGazette(false);
+          return;
+        }
+        if (showSaveLoad) {
+          setShowSaveLoad(false);
+          return;
+        }
+        if (showRosterModal) {
+          setShowRosterModal(false);
+          return;
+        }
+        if (marketModalTab !== null) {
+          setMarketModalTab(null);
+          return;
+        }
+        if (manualCouncilOpen && !worldState.pendingCouncil) {
+          setManualCouncilOpen(false);
+          return;
+        }
+        if (memoryGraphCharId !== undefined) {
+          setMemoryGraphCharId(undefined);
+          return;
+        }
+        if (showEndgameModal) {
+          setShowEndgameModal(false);
+          return;
+        }
+        if (debateSummary) {
+          setDebateSummary(null);
+          return;
+        }
+        if (duelSummary) {
+          setDuelSummary(null);
+          return;
+        }
+        if (battleSummary) {
+          setBattleSummary(null);
+          return;
+        }
+        if (
+          worldState.pendingCouncil ||
+          worldState.pendingDebate ||
+          worldState.pendingDuel ||
+          worldState.pendingBattle ||
+          worldState.pendingInheritance ||
+          worldState.pendingEvent ||
+          worldState.pendingInterception
+        ) {
+          return;
+        }
+        if (screenMode === "city") {
+          playCue("wood_clack");
+          setScreenMode("map");
+          return;
+        }
+        if (selectedLocationId) {
+          setSelectedLocationId(null);
+          return;
+        }
+        return;
+      }
+
+      if (screenMode !== "map") return;
       if (
         showGazette ||
         showSaveLoad ||
@@ -497,8 +573,6 @@ export const App: React.FC = () => {
       ) {
         return;
       }
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -522,6 +596,92 @@ export const App: React.FC = () => {
         if (!cur) return;
         playCue("wood_clack");
         commitWorldState({ ...cur, speed: "4x", autoPauseReason: null });
+      } else if (e.key === "e" || e.key === "E") {
+        const pLoc = worldStateRef.current?.characters[worldStateRef.current.playerCharId]?.locationId;
+        if (pLoc) {
+          playCue("seal_stamp");
+          const cur = worldStateRef.current;
+          if (cur) commitWorldState({ ...cur, speed: "paused", autoPauseReason: "entered_location" });
+          setActiveCityId(pLoc);
+          setScreenMode("city");
+        }
+      } else if (e.key === "c" || e.key === "C") {
+        const cur = worldStateRef.current;
+        if (cur) {
+          const next = cloneWorld(cur);
+          const res = openCouncil(next, next.playerCharId, undefined, defaultNarrativeProvider);
+          if (res.ok) {
+            playCue("seal_stamp");
+            commitWorldState(next);
+          }
+        }
+        setManualCouncilOpen(true);
+      } else if (e.key === "t" || e.key === "T") {
+        playCue("wood_clack");
+        setMarketModalTab("trade");
+      } else if (e.key === "g" || e.key === "G") {
+        playCue("wood_clack");
+        setShowGazette(true);
+      } else if (e.key === "r" || e.key === "R") {
+        playCue("wood_clack");
+        setShowRosterModal(true);
+      } else if (e.key === "m" || e.key === "M") {
+        playCue("wood_clack");
+        setMemoryGraphCharId(null);
+      } else if (e.key === "s" || e.key === "S") {
+        playCue("wood_clack");
+        setShowSaveLoad(true);
+      } else if (e.key === "h" || e.key === "H") {
+        const cur = worldStateRef.current;
+        const pLoc = cur?.characters[cur.playerCharId]?.locationId;
+        const canvas = mapCanvasRef.current;
+        if (cur && pLoc && canvas) {
+          const loc = cur.locations[pLoc];
+          if (loc) {
+            playCue("wood_clack");
+            const rect = canvas.getBoundingClientRect();
+            const z = 1.25;
+            targetViewportRef.current = {
+              zoom: z,
+              panX: rect.width * 0.5 - loc.x * z,
+              panY: rect.height * 0.5 - loc.y * z,
+            };
+            setSelectedLocationId(pLoc);
+          }
+        }
+      } else if (e.key === "=" || e.key === "+") {
+        const cur = worldStateRef.current;
+        const canvas = mapCanvasRef.current;
+        const vp = viewportRef.current;
+        if (cur && canvas && vp) {
+          const rect = canvas.getBoundingClientRect();
+          const nextZoom = Math.max(0.45, Math.min(2.2, vp.zoom * 1.24));
+          const cx = rect.width * 0.5;
+          const cy = rect.height * 0.5;
+          const wx = (cx - vp.panX) / vp.zoom;
+          const wy = (cy - vp.panY) / vp.zoom;
+          targetViewportRef.current = { zoom: nextZoom, panX: cx - wx * nextZoom, panY: cy - wy * nextZoom };
+        }
+      } else if (e.key === "-") {
+        const cur = worldStateRef.current;
+        const canvas = mapCanvasRef.current;
+        const vp = viewportRef.current;
+        if (cur && canvas && vp) {
+          const rect = canvas.getBoundingClientRect();
+          const nextZoom = Math.max(0.45, Math.min(2.2, vp.zoom * 0.8));
+          const cx = rect.width * 0.5;
+          const cy = rect.height * 0.5;
+          const wx = (cx - vp.panX) / vp.zoom;
+          const wy = (cy - vp.panY) / vp.zoom;
+          targetViewportRef.current = { zoom: nextZoom, panX: cx - wx * nextZoom, panY: cy - wy * nextZoom };
+        }
+      } else if (e.key === "0") {
+        const cur = worldStateRef.current;
+        const canvas = mapCanvasRef.current;
+        if (cur && canvas) {
+          const rect = canvas.getBoundingClientRect();
+          targetViewportRef.current = computeFittedViewport(cur.mapWidth, cur.mapHeight, rect.width, rect.height);
+        }
       }
     };
 
@@ -530,6 +690,7 @@ export const App: React.FC = () => {
   }, [
     worldState,
     screenMode,
+    selectedLocationId,
     showGazette,
     showSaveLoad,
     showRosterModal,
@@ -539,7 +700,6 @@ export const App: React.FC = () => {
     duelSummary,
     battleSummary,
     showEndgameModal,
-    showRosterModal,
     memoryGraphCharId,
     commitWorldState,
   ]);
@@ -632,6 +792,7 @@ export const App: React.FC = () => {
       const dy = e.clientY - mapDragRef.current.startY;
       if (Math.hypot(dx, dy) > 5) {
         mapDragRef.current.moved = true;
+        setHoveredMapInfo(null);
       }
       viewportRef.current = {
         ...vp,
@@ -642,14 +803,17 @@ export const App: React.FC = () => {
     }
 
     const rect = canvas.getBoundingClientRect();
-    const hit = hitTestWorldMap(worldState, vp, e.clientX - rect.left, e.clientY - rect.top);
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const hit = hitTestWorldMap(worldState, vp, sx, sy);
     setHoveredLocationId(hit?.kind === "location" ? hit.locationId : null);
+    setHoveredMapInfo(hit ? { hit, x: sx, y: sy } : null);
   };
 
   const handleMapPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const wasMoved = mapDragRef.current.moved;
     mapDragRef.current.dragging = false;
-    if (wasMoved || !worldState || !viewportRef.current || !mapCanvasRef.current) return;
+    if (e.button !== 0 || wasMoved || !worldState || !viewportRef.current || !mapCanvasRef.current) return;
 
     const rect = mapCanvasRef.current.getBoundingClientRect();
     const hit = hitTestWorldMap(
@@ -922,9 +1086,36 @@ export const App: React.FC = () => {
           <canvas
             ref={mapCanvasRef}
             className="ir-map-canvas"
-            onPointerDown={handleMapPointerDown}
+            onPointerDown={(e) => {
+              if (e.button === 0) handleMapPointerDown(e);
+            }}
             onPointerMove={handleMapPointerMove}
             onPointerUp={handleMapPointerUp}
+            onPointerLeave={() => {
+              mapDragRef.current.dragging = false;
+              setHoveredLocationId(null);
+              setHoveredMapInfo(null);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              if (!worldState || !viewportRef.current || !mapCanvasRef.current) return;
+              const rect = mapCanvasRef.current.getBoundingClientRect();
+              const hit = hitTestWorldMap(
+                worldState,
+                viewportRef.current,
+                e.clientX - rect.left,
+                e.clientY - rect.top
+              );
+              if (hit?.kind === "location") {
+                setSelectedLocationId(hit.locationId);
+                const pLoc = worldState.characters[worldState.playerCharId]?.locationId;
+                if (pLoc === hit.locationId) {
+                  handleEnterLocation(hit.locationId);
+                } else {
+                  handleTravelTo(hit.locationId);
+                }
+              }
+            }}
             onDoubleClick={() => {
               if (!selectedLocationId || !worldState) return;
               const pLoc = worldState.characters[worldState.playerCharId]?.locationId;
@@ -941,6 +1132,7 @@ export const App: React.FC = () => {
           <MapHUD
             state={worldState}
             selectedLocationId={selectedLocationId}
+            hoveredMapInfo={hoveredMapInfo}
             travelMode={travelMode}
             seasonPreview={seasonPreview}
             travelNotice={travelNotice}

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
@@ -47,6 +47,31 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
   onDismissSummary,
 }) => {
   const debate = state.pendingDebate;
+  const playCardRef = useRef<(card: DebateCardType) => void>(() => {});
+
+  useEffect(() => {
+    if (!debate) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const map: Record<string, DebateCardType> = {
+        "1": "favor",
+        "2": "bribe",
+        "3": "intimidate",
+        "4": "righteous",
+      };
+      const picked = map[e.key];
+      if (!picked) return;
+      const countInHand = debate.hand.filter((c) => c === picked).length;
+      if (countInHand > 0 || debate.hand.length === 0) {
+        e.preventDefault();
+        playCardRef.current(picked);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [debate]);
+
   if (!debate && !outcomeSummary) return null;
 
   const targetId = debate?.targetCharId ?? outcomeSummary?.targetCharId ?? "";
@@ -99,6 +124,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
       return { notice: null, outcome: null };
     });
   };
+  playCardRef.current = handlePlayCard;
 
   const personalityTags = target
     ? [
@@ -137,8 +163,8 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               <span
                 className="ir-badge"
                 style={{
-                  color: outcomeSummary?.won ? "#4B6D5B" : "#B8312A",
-                  borderColor: outcomeSummary?.won ? "#4B6D5B" : "#B8312A",
+                  color: outcomeSummary?.won ? "#8de0b2" : "#ff9a88",
+                  borderColor: outcomeSummary?.won ? "#6cc494" : "#e67363",
                 }}
               >
                 {outcomeSummary?.won ? "舌战告捷" : "舌战惜败"}
@@ -268,7 +294,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                   gap: 10,
                 }}
               >
-                {CARD_META.map((cm) => {
+                {CARD_META.map((cm, idx) => {
                   const countInHand = debate.hand.filter((c) => c === cm.type).length;
                   const isMatch =
                     target !== undefined &&
@@ -292,9 +318,19 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                       data-testid={`debate-card-${cm.type}`}
                     >
                       <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
-                        <strong style={{ fontSize: 16 }}>{cm.label}</strong>
-                        <span style={{ fontSize: 11, opacity: 0.9 }}>
-                          {isMatch ? "2.0×破防" : `余${countInHand}`}
+                        <strong style={{ fontSize: 16 }}>
+                          <span style={{ fontSize: 11, opacity: 0.8, marginRight: 4 }}>[{idx + 1}]</span>
+                          {cm.label}
+                        </strong>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            color: isMatch ? "#ffdf8c" : "inherit",
+                            opacity: isMatch ? 1 : 0.85,
+                          }}
+                        >
+                          {isMatch ? "★ 2.0×破防" : `余${countInHand}`}
                         </span>
                       </div>
                       <span style={{ fontSize: 12, opacity: 0.9 }}>{cm.subtitle}</span>

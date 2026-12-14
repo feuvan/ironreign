@@ -342,6 +342,125 @@ export const DuelView: React.FC<DuelViewProps> = ({
     return inspectDuelCell(duel, c.x, c.y);
   }, [duel, hoveredCell, selectedCell]);
 
+  // Live tactical damage & kill forecast when targeting an enemy with a selected martial card
+  const duelForecast = useMemo(() => {
+    if (!duel || !activeUnit || duel.outcome !== "ongoing" || needsStanceCommit) return null;
+    if (interactionMode !== "card" || !selectedCardDef || selectedCardDef.damage <= 0) return null;
+    if (!hoveredCell) return null;
+    const dist = manhattan(activeUnit.x, activeUnit.y, hoveredCell.x, hoveredCell.y);
+    if (dist === 0 || dist > selectedCardDef.range) return null;
+    const target = duel.units.find(
+      (u) => u.alive && u.team === "enemy" && u.x === hoveredCell.x && u.y === hoveredCell.y
+    );
+    if (!target) return null;
+
+    let estDmg =
+      selectedCardDef.damage +
+      Math.round((activeUnit.martial - 60) * 0.25) +
+      activeUnit.combatArt * 2;
+    const notes: string[] = [];
+
+    if (duel.roundStanceWinner === "player") {
+      const mult = activeUnit.passives.includes("stance_master") ? 1.5 : 1.35;
+      estDmg = Math.round(estDmg * mult);
+      notes.push(`架势克制 ×${mult}`);
+    }
+    if (
+      (activeUnit.passives.includes("berserk_low_hp") ||
+        activeUnit.passives.includes("crippled_surge")) &&
+      activeUnit.hp < activeUnit.maxHp * 0.55
+    ) {
+      estDmg = Math.round(estDmg * 1.25);
+      notes.push("残血狂攻 ×1.25");
+    }
+
+    const hpAfterGuard = Math.max(0, estDmg - target.guard);
+    if (target.guard > 0) {
+      notes.push(`敌盾抵消 ${Math.min(target.guard, estDmg)}`);
+    }
+
+    let cliffInstantKo = false;
+    if ((selectedCardDef.knockback ?? 0) > 0 && !target.passives.includes("bati")) {
+      const dx = Math.sign(target.x - activeUnit.x);
+      const dy = Math.sign(target.y - activeUnit.y);
+      const steps = selectedCardDef.knockback ?? 0;
+      for (let s = 1; s <= steps; s++) {
+        const nx = target.x + dx * s;
+        const ny = target.y + dy * s;
+        const hazard = duel.props.find(
+          (p) => p.x === nx && p.y === ny && (p.kind === "cliff" || p.kind === "parapet")
+        );
+        if (hazard) {
+          cliffInstantKo = true;
+          break;
+        }
+      }
+    }
+
+    const isLethal = cliffInstantKo || hpAfterGuard >= target.hp;
+    return {
+      targetName: target.name,
+      cardName: selectedCardDef.name,
+      estDmg,
+      hpAfterGuard,
+      targetHp: target.hp,
+      cliffInstantKo,
+      isLethal,
+      notes,
+    };
+  }, [duel, activeUnit, needsStanceCommit, interactionMode, selectedCardDef, hoveredCell]);
+
+  // Ref-backed keyboard handler for crisp Duel hotkeys (Q/W/E stances, 1-8 cards, Esc, Space end turn)
+  const duelKeyHandlersRef = useRef<{
+    commitStance: (s: DuelStance) => void;
+    playCardByIndex: (idx: number) => void;
+    endTurn: () => void;
+  }>({
+    commitStance: () => {},
+    playCardByIndex: () => {},
+    endTurn: () => {},
+  });
+
+  useEffect(() => {
+    if (!duel || duel.outcome !== "ongoing") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (needsStanceCommit) {
+        if (e.key === "q" || e.key === "Q") {
+          e.preventDefault();
+          duelKeyHandlersRef.current.commitStance("pojun");
+        } else if (e.key === "w" || e.key === "W") {
+          e.preventDefault();
+          duelKeyHandlersRef.current.commitStance("lingshe");
+        } else if (e.key === "e" || e.key === "E") {
+          e.preventDefault();
+          duelKeyHandlersRef.current.commitStance("xuanwu");
+        }
+        return;
+      }
+
+      if (e.key === "Escape") {
+        setInteractionMode("move");
+        setSelectedCardIdx(null);
+        return;
+      }
+      if (e.code === "Space") {
+        e.preventDefault();
+        duelKeyHandlersRef.current.endTurn();
+        return;
+      }
+      if (e.key >= "1" && e.key <= "8") {
+        const idx = Number(e.key) - 1;
+        e.preventDefault();
+        duelKeyHandlersRef.current.playCardByIndex(idx);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [duel, needsStanceCommit]);
+
   if (!duel && !outcomeSummary) return null;
 
   const playerUnit = duel?.units.find((u) => u.isPlayer) ?? null;
@@ -635,6 +754,74 @@ export const DuelView: React.FC<DuelViewProps> = ({
         outcome: draft.pendingEvent || draft.pendingInheritance ? null : res,
       };
     });
+  };
+
+  // Sync latest callbacks for keyboard shortcut handler
+  duelKeyHandlersRef.current = {
+    commitStance: handleCommitStance,
+    endTurn: handleEndTurn,
+    playCardByIndex: (idx: number) => {
+      if (!duel || !activeUnit || needsStanceCommit || duel.outcome !== "ongoing") return;
+      const cardId = activeUnit.hand[idx];
+      if (!cardId) return;
+      const def = state.martialCards[cardId];
+      if (!def) return;
+      if (activeUnit.ap < def.apCost || activeUnit.qi < def.qiCost || activeUnit.stunnedTurns > 0) {
+        playCue("alert");
+        setActionHint(`行动点或真气不足，无法施展【${def.name}】。`);
+        return;
+      }
+      if (def.range === 0) {
+        handleSelfPlayCard(idx, cardId);
+        return;
+      }
+      const alreadySel = interactionMode === "card" && selectedCardIdx === idx;
+      if (alreadySel) {
+        const inRangeEnemy = enemies
+          .filter((e) => e.alive && manhattan(activeUnit.x, activeUnit.y, e.x, e.y) <= def.range)
+          .sort(
+            (a, b) =>
+              manhattan(activeUnit.x, activeUnit.y, a.x, a.y) -
+              manhattan(activeUnit.x, activeUnit.y, b.x, b.y)
+          )[0];
+        if (inRangeEnemy) {
+          const stanceAccent =
+            def.stance === "pojun" ? "#b8312a" : def.stance === "lingshe" ? "#2e5b88" : "#4b7a62";
+          onMutateState((draft) => {
+            const res = playDuelCard(draft, activeUnit.id, cardId, inRangeEnemy.x, inRangeEnemy.y);
+            if (res.ok) {
+              playCue("blade_clash");
+              spawnInkSplash(splashesRef.current, inRangeEnemy.x, inRangeEnemy.y, "slash");
+              const dmg = res.damageDealt ?? 0;
+              triggerCombatStrike(juiceRef.current, {
+                attackerId: activeUnit.id,
+                targetId: inRangeEnemy.id,
+                fromX: activeUnit.x,
+                fromY: activeUnit.y,
+                toX: inRangeEnemy.x,
+                toY: inRangeEnemy.y,
+                beamColor: stanceAccent,
+                shakePx: res.triggeredInstantKo ? 12 : dmg >= 22 ? 8 : 5,
+                floatingText: res.triggeredInstantKo ? "绝杀坠落！" : dmg > 0 ? `-${dmg}` : def.name,
+                floatingColor: res.triggeredInstantKo ? "#ffdf78" : "#ff8470",
+                floatingScale: res.triggeredInstantKo ? 1.35 : 1.15,
+              });
+              setInteractionMode("move");
+              setSelectedCardIdx(null);
+            } else {
+              playCue("alert");
+            }
+            setActionHint(res.message);
+            return {};
+          });
+          return;
+        }
+      }
+      playCue("wood_clack");
+      setInteractionMode("card");
+      setSelectedCardIdx(idx);
+      setActionHint(`已择【${def.name}】（射程 ${def.range} 格），点棋盘目标或再按 [${idx + 1}] 直击最近敌手。`);
+    },
   };
 
   const alertPct =
@@ -979,7 +1166,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
                         data-testid={`duel-stance-${opt.stance}`}
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-                          <strong style={{ color: opt.color, fontSize: 14 }}>{opt.name}势</strong>
+                          <strong style={{ color: opt.color, fontSize: 14 }}>
+                            [{opt.stance === "pojun" ? "Q" : opt.stance === "lingshe" ? "W" : "E"}] {opt.name}势
+                          </strong>
                           <span style={{ fontSize: 10, color: "#5B5146" }}>{opt.counters}</span>
                         </div>
                         <span style={{ fontSize: 11, color: "#4E463D", marginTop: 2 }}>{opt.desc}</span>
@@ -1050,6 +1239,42 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     aria-hidden="true"
                   >
                     {clashBanner.text}
+                  </div>
+                )}
+
+                {duelForecast && (
+                  <div className="ir-tactical-forecast" data-testid="duel-damage-forecast">
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <strong style={{ color: "#f2cf84" }}>【{duelForecast.cardName}】</strong>
+                      <span>→ {duelForecast.targetName}</span>
+                    </div>
+                    <div style={{ marginTop: 2 }}>
+                      预计伤害：
+                      <strong style={{ color: "#ff8c78", fontSize: 13.5 }}>
+                        {duelForecast.estDmg}
+                      </strong>
+                      {duelForecast.hpAfterGuard !== duelForecast.estDmg && (
+                        <span>（破盾实伤 {duelForecast.hpAfterGuard}）</span>
+                      )}
+                      {duelForecast.cliffInstantKo ? (
+                        <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>
+                          ★ 绝壁坠落必杀！
+                        </span>
+                      ) : duelForecast.isLethal ? (
+                        <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>
+                          ★ 可一击制胜！
+                        </span>
+                      ) : (
+                        <span style={{ marginLeft: 6, color: "rgba(235,222,198,0.8)" }}>
+                          余血 {Math.max(0, duelForecast.targetHp - duelForecast.hpAfterGuard)}
+                        </span>
+                      )}
+                    </div>
+                    {duelForecast.notes.length > 0 && (
+                      <div style={{ fontSize: 11, color: "#9fd6b0", marginTop: 2 }}>
+                        {duelForecast.notes.join(" · ")}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1267,7 +1492,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       >
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <strong style={{ fontSize: 12.5, color: "#1d1813" }}>{def.name}</strong>
+                            <strong style={{ fontSize: 12.5, color: "#1d1813" }}>
+                              <span style={{ color: "#8F221D", marginRight: 3 }}>[{idx + 1}]</span>
+                              {def.name}
+                            </strong>
                             {def.stance && (
                               <span
                                 style={{

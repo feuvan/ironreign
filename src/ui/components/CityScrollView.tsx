@@ -9,8 +9,10 @@ import {
   type CityHotspotId,
 } from "../../ink/cityScroll";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
+import { getActiveCouncilMission } from "../../sim/career";
 import { executeDomesticAction, type DomesticActionKind } from "../../sim/economy";
 import { startDuel } from "../../sim/duel";
+import { getRelationshipScore } from "../../sim/memoryGraph";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import { scoutDebateTarget, startDebate } from "../../sim/rhetoric";
 import {
@@ -221,6 +223,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
 
   const ownerOrg = location.ownerOrgId ? state.organizations[location.ownerOrgId] : undefined;
   const ruler = location.rulerCharId ? state.characters[location.rulerCharId] : undefined;
+  const activeMission = useMemo(
+    () => (player ? getActiveCouncilMission(state, player.id) : null),
+    [state, player]
+  );
   const localGazette = useMemo(
     () => getLocationGazette(state, location.id),
     [state, location.id]
@@ -436,6 +442,19 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 npc.title ??
                 state.tracks[npc.track]?.ranks.find((r) => r.rank === npc.rank)?.title ??
                 "";
+              const relScore =
+                !isSelf && player ? getRelationshipScore(state, npc.id, player.id) : 0;
+              const isSworn = Boolean(player?.swornSiblings?.includes(npc.id));
+              const isSameOrg = Boolean(!isSelf && player?.orgId && npc.orgId === player.orgId);
+              const bondTag = isSworn
+                ? { text: "结义", color: "#8F221D", bg: "#f9e3d8" }
+                : relScore <= -15
+                ? { text: "深仇", color: "#9e1c16", bg: "#f9dad7" }
+                : relScore >= 15
+                ? { text: "恩义", color: "#2d5f43", bg: "#dfeee5" }
+                : isSameOrg
+                ? { text: "同门", color: "#2e5b88", bg: "#ddeaf6" }
+                : null;
               return (
                 <button
                   key={npc.id}
@@ -449,10 +468,25 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 >
                   <PortraitCanvas character={npc} width={42} height={50} />
                   <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                         {npc.name}
                         {isSelf ? " (己身)" : ""}
+                        {bondTag && (
+                          <span
+                            style={{
+                              fontSize: 10,
+                              padding: "0 4px",
+                              borderRadius: 3,
+                              fontWeight: 700,
+                              color: isSel ? "#fff2d0" : bondTag.color,
+                              backgroundColor: isSel ? "rgba(0,0,0,0.28)" : bondTag.bg,
+                              border: `1px solid ${isSel ? "rgba(255,230,170,0.45)" : bondTag.color}`,
+                            }}
+                          >
+                            {bondTag.text}
+                          </span>
+                        )}
                       </span>
                       {!isSelf && (
                         <span style={{ fontSize: 11, opacity: 0.85 }}>
@@ -471,6 +505,43 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
         </section>
 
         <section className="ir-woodblock-panel ir-city-pane" data-testid="city-action-pane">
+          {activeMission && activeMission.status === "accepted" && (
+            <div
+              className="ir-aged-card"
+              style={{
+                padding: "8px 12px",
+                marginBottom: 10,
+                borderColor: "#b8312a",
+                backgroundColor: "#f7ece0",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap",
+              }}
+              data-testid="city-active-mission-banner"
+            >
+              <div style={{ fontSize: 12.5 }}>
+                <strong style={{ color: "#8F221D" }}>【在身评定主命】</strong>
+                <span>{activeMission.title}</span>
+                <span style={{ marginLeft: 8, color: "#4E463D" }}>
+                  （功勋 +{activeMission.rewardMerit} · 赏银 +{activeMission.rewardSilver}两）
+                </span>
+              </div>
+              <button
+                type="button"
+                className="ir-plaque-btn"
+                style={{ padding: "3px 9px", fontSize: 11.5 }}
+                onClick={() => {
+                  playCue("wood_clack");
+                  onOpenCouncil();
+                }}
+              >
+                前往评定复命
+              </button>
+            </div>
+          )}
+
           {selectedNpc ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-testid="npc-drawer">
               <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>

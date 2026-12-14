@@ -336,6 +336,104 @@ export const BattleView: React.FC<BattleViewProps> = ({
     return inspectBattleCell(state, battle, c.x, c.y);
   }, [state, battle, hoveredCell, selectedCell]);
 
+  // Live tactical attack forecast when hovering an enemy in range (works in both "move" smart-attack and "attack" modes)
+  const battleForecast = useMemo(() => {
+    if (!battle || !activeUnit || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return null;
+    if (battle.activeTeam !== battle.playerTeam || activeUnit.acted) return null;
+    if (actionMode !== "move" && actionMode !== "attack") return null;
+    if (!hoveredCell) return null;
+
+    const target = enemyUnits.find(
+      (e) => !e.hidden && e.x === hoveredCell.x && e.y === hoveredCell.y
+    );
+    if (!target) return null;
+
+    const atkDef = state.troopTypes[activeUnit.troopType];
+    const defDef = state.troopTypes[target.troopType];
+    const range = atkDef?.range ?? 1;
+    if (manhattan(activeUnit.x, activeUnit.y, target.x, target.y) > range) return null;
+
+    const atkTile = battle.grid[activeUnit.y]?.[activeUnit.x] ?? null;
+    const defTile = battle.grid[target.y]?.[target.x] ?? null;
+    const atkMorale =
+      activeUnit.team === "attacker" ? battle.attackerMorale : battle.defenderMorale;
+    const baseAtk = atkDef?.attack ?? 25;
+    const baseDef = defDef?.defense ?? 20;
+    let dmg =
+      Math.sqrt(Math.max(50, activeUnit.troops)) *
+      6.5 *
+      (baseAtk / Math.max(10, baseDef * 0.72 + 12)) *
+      (0.75 + atkMorale / 250) *
+      1.18;
+
+    const tags: Array<{ text: string; tone: "good" | "bad" | "neutral" }> = [];
+    if (atkDef?.strongAgainst.includes(target.troopType)) {
+      dmg *= 1.3;
+      tags.push({ text: `${atkDef.name}克制${defDef?.name ?? "敌部"} (+30%)`, tone: "good" });
+    } else if (atkDef?.weakAgainst.includes(target.troopType)) {
+      dmg *= 0.75;
+      tags.push({ text: `兵种受制 (-25%)`, tone: "bad" });
+    }
+
+    if (
+      activeUnit.troopType === "crossbow" &&
+      (atkTile?.terrain === "high_ground" || atkTile?.terrain === "wall")
+    ) {
+      dmg *= 1.25;
+      tags.push({ text: "高地齐射 (+25%)", tone: "good" });
+    }
+    if (activeUnit.troopType === "heavy_cavalry" && atkTile?.terrain === "plain") {
+      dmg *= 1.2;
+      tags.push({ text: "平原铁骑冲锋 (+20%)", tone: "good" });
+    } else if (
+      activeUnit.troopType === "heavy_cavalry" &&
+      (atkTile?.terrain === "forest" || atkTile?.terrain === "river" || atkTile?.terrain === "ford")
+    ) {
+      dmg *= 0.7;
+      tags.push({ text: "地形阻马 (-30%)", tone: "bad" });
+    }
+    if (defTile?.terrain === "river" || defTile?.terrain === "ford") {
+      dmg *= 1.35;
+      tags.push({ text: "半渡而击 (+35%)", tone: "good" });
+    }
+    if (target.confusedTurns > 0) {
+      dmg *= 1.45;
+      tags.push({ text: "敌阵混乱 (+45%)", tone: "good" });
+    }
+
+    const estLoss = Math.max(30, Math.round(dmg));
+    const willWipe = estLoss >= target.troops;
+    return {
+      attackerName: activeUnit.name,
+      targetName: target.name,
+      targetTroops: target.troops,
+      estLoss,
+      willWipe,
+      tags,
+    };
+  }, [state, battle, activeUnit, actionMode, hoveredCell, enemyUnits]);
+
+  const battleEndTurnRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!battle || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "1") {
+        setActionMode("move");
+      } else if (e.key === "2") {
+        setActionMode("attack");
+      } else if (e.key === "3") {
+        setActionMode("fire");
+      } else if (e.code === "Space") {
+        e.preventDefault();
+        battleEndTurnRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [battle]);
+
   if (!battle && !outcomeSummary) return null;
 
   const locName =
@@ -598,6 +696,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       return {};
     });
   };
+  battleEndTurnRef.current = handleEndTurn;
 
   const handleCompleteBattle = () => {
     onMutateState((draft) => {
@@ -1133,6 +1232,49 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     aria-hidden="true"
                   >
                     {clashBanner.text}
+                  </div>
+                )}
+
+                {battleForecast && (
+                  <div className="ir-tactical-forecast" data-testid="battle-damage-forecast">
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <strong style={{ color: "#f2cf84" }}>{battleForecast.attackerName}</strong>
+                      <span>→ {battleForecast.targetName}</span>
+                    </div>
+                    <div style={{ marginTop: 2 }}>
+                      预计杀伤：
+                      <strong style={{ color: "#ff8c78", fontSize: 13.5 }}>
+                        约 {battleForecast.estLoss} 兵
+                      </strong>
+                      {battleForecast.willWipe ? (
+                        <span style={{ marginLeft: 6, color: "#ffdf78", fontWeight: 800 }}>
+                          ★ 可一举全歼！
+                        </span>
+                      ) : (
+                        <span style={{ marginLeft: 6, color: "rgba(235,222,198,0.8)" }}>
+                          （敌余约 {Math.max(0, battleForecast.targetTroops - battleForecast.estLoss)}）
+                        </span>
+                      )}
+                    </div>
+                    {battleForecast.tags.length > 0 && (
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 3 }}>
+                        {battleForecast.tags.map((t, idx) => (
+                          <span
+                            key={idx}
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              color: t.tone === "good" ? "#96e0b4" : "#ff9a88",
+                            }}
+                          >
+                            {t.text}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div style={{ fontSize: 10.5, color: "rgba(235,222,198,0.7)", marginTop: 2 }}>
+                      点击此格直接挥兵出击
+                    </div>
                   </div>
                 )}
 

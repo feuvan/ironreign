@@ -1,7 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { pentatonicSynth, playCue } from "../../audio/pentatonicSynth";
 import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
+import type { MapHitResult } from "../../ink/worldMapCanvas";
 import { evaluateCareerEndgame } from "../../sim/career";
+import {
+  getCharacterPassAccessOrgIds,
+  getMovementSpeedMultiplier,
+  pathfind,
+} from "../../sim/timeEngine";
 import type { GameSpeed, Location, MovementMode, Season, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
@@ -9,6 +15,7 @@ import { SealStampButton } from "./SealStampButton";
 export interface MapHUDProps {
   state: WorldState;
   selectedLocationId: string | null;
+  hoveredMapInfo?: { hit: MapHitResult; x: number; y: number } | null;
   travelMode: MovementMode;
   seasonPreview: Season | null;
   travelNotice: string | null;
@@ -52,6 +59,7 @@ const INTERCEPTION_TITLES: Record<string, string> = {
 export const MapHUD: React.FC<MapHUDProps> = ({
   state,
   selectedLocationId,
+  hoveredMapInfo,
   travelMode,
   seasonPreview,
   travelNotice,
@@ -80,6 +88,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
   const [rosterSearch, setRosterSearch] = useState("");
   const [compassCollapsed, setCompassCollapsed] = useState(false);
+  const [showHelpPopover, setShowHelpPopover] = useState(false);
 
   const player = state.characters[state.playerCharId];
   const currentLoc = player ? state.locations[player.locationId] : undefined;
@@ -101,6 +110,114 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const interceptChar = interception ? state.characters[interception.targetCharId] : undefined;
 
   const endgameEval = useMemo(() => evaluateCareerEndgame(state), [state]);
+
+  // Compute live floating hover tooltip content (location ETA via real pathfind or squad info)
+  const hoverTooltipData = useMemo(() => {
+    if (!hoveredMapInfo?.hit || !player) return null;
+    const hit = hoveredMapInfo.hit;
+    if (hit.kind === "location") {
+      const loc = state.locations[hit.locationId];
+      if (!loc) return null;
+      const residentsCount = Object.values(state.characters).filter(
+        (c) => c.alive && c.locationId === loc.id
+      ).length;
+      const ownerName = loc.ownerOrgId
+        ? state.organizations[loc.ownerOrgId]?.name ?? loc.ownerOrgId
+        : "无主之地";
+      const regionName = state.regions[loc.regionId]?.name ?? loc.regionId;
+      const isHere = player.locationId === loc.id;
+
+      let etaText = "当前所在（右键或双击进城）";
+      let etaTone: "gold" | "emerald" | "crimson" = "gold";
+      if (!isHere) {
+        const passOrgs = getCharacterPassAccessOrgIds(state, player.id);
+        const dailySpeed =
+          (playerSquad?.kind === "martial" || playerSquad?.kind === "assassin"
+            ? 45
+            : playerSquad?.kind === "caravan"
+            ? 34
+            : 28) *
+          getMovementSpeedMultiplier(state) *
+          (playerSquad?.speedMultiplier ?? 1);
+        const res = pathfind(
+          state,
+          player.locationId,
+          loc.id,
+          travelMode,
+          state.season,
+          player.orgId,
+          passOrgs
+        );
+        if (res) {
+          const days = Math.max(1, Math.ceil(res.totalDistance / Math.max(1, dailySpeed)));
+          const via = res.usedWinterIce ? "冬冰渡河" : res.usedTrail ? "山野密径" : "官道正途";
+          etaText = `${via}约 ${days} 日抵达（右键即刻启程）`;
+          etaTone = "emerald";
+        } else if (travelMode === "regular") {
+          const martialRes = pathfind(
+            state,
+            player.locationId,
+            loc.id,
+            "martial",
+            state.season,
+            player.orgId,
+            passOrgs
+          );
+          if (martialRes) {
+            const days = Math.max(
+              1,
+              Math.ceil(martialRes.totalDistance / Math.max(1, 45 * getMovementSpeedMultiplier(state)))
+            );
+            etaText = `官道受阻 · 切「密径」约 ${days} 日可达`;
+            etaTone = "crimson";
+          } else {
+            etaText = "关津阻绝 · 暂不可达";
+            etaTone = "crimson";
+          }
+        } else {
+          etaText = "暂无可达路径";
+          etaTone = "crimson";
+        }
+      }
+      return {
+        kind: "location" as const,
+        title: loc.name,
+        subtitle: `${regionName} · ${ownerName}`,
+        meta: `守军 ${loc.totalGarrison} · 驻城人物 ${residentsCount} 人 · 繁荣 ${loc.prosperity}`,
+        etaText,
+        etaTone,
+        x: hoveredMapInfo.x,
+        y: hoveredMapInfo.y,
+      };
+    }
+
+    if (hit.kind === "squad") {
+      const sq = state.squads[hit.squadId];
+      if (!sq) return null;
+      const leader = state.characters[sq.ownerCharId];
+      const orgName = sq.orgId ? state.organizations[sq.orgId]?.name : "江湖散客";
+      const destName = state.locations[sq.destinationId]?.name ?? sq.destinationId;
+      const kindLabel =
+        sq.kind === "caravan"
+          ? "商队"
+          : sq.kind === "army"
+          ? "行军兵马"
+          : sq.kind === "assassin"
+          ? "暗影刺客"
+          : "江湖侠旅";
+      return {
+        kind: "squad" as const,
+        title: sq.name ?? leader?.name ?? sq.id,
+        subtitle: `${kindLabel} · ${orgName ?? "散人"}`,
+        meta: `领队：${leader?.name ?? "无名"}`,
+        etaText: `正前往「${destName}」`,
+        etaTone: "gold" as const,
+        x: hoveredMapInfo.x,
+        y: hoveredMapInfo.y,
+      };
+    }
+    return null;
+  }, [hoveredMapInfo, state, player, playerSquad, travelMode]);
 
   const rosterList = useMemo(() => {
     const q = rosterSearch.trim().toLowerCase();
@@ -231,6 +348,19 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
           <button
             type="button"
+            className={`ir-ink-btn ${showHelpPopover ? "active" : ""}`}
+            onClick={() => {
+              playCue("wood_clack");
+              setShowHelpPopover((v) => !v);
+            }}
+            data-testid="shortcut-help-btn"
+            title="操作与快捷键速览"
+          >
+            ? 键位
+          </button>
+
+          <button
+            type="button"
             className="ir-ink-btn"
             onClick={() => {
               playCue("wood_clack");
@@ -288,6 +418,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenCouncil();
           }}
           data-testid="open-council-btn"
+          title="评定与内政 (C)"
         >
           评定/内政
         </button>
@@ -300,6 +431,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenMarket();
           }}
           data-testid="open-market-btn"
+          title="商市行商与套利 (T)"
         >
           商市行商
         </button>
@@ -312,6 +444,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenGazette();
           }}
           data-testid="open-gazette-btn"
+          title="九州邸报 (G)"
         >
           九州邸报
         </button>
@@ -324,6 +457,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onSetShowRosterModal(true);
           }}
           data-testid="open-roster-btn"
+          title="九州人物名录 (R)"
         >
           人物名录
         </button>
@@ -336,6 +470,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenMemoryGraph();
           }}
           data-testid="open-memory-graph-btn"
+          title="恩怨图谱 (M)"
         >
           恩怨图谱
         </button>
@@ -356,6 +491,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             onOpenSaveLoad();
           }}
           data-testid="open-saveload-btn"
+          title="档卷存读 (S)"
         >
           档卷存读
         </button>
@@ -668,12 +804,26 @@ export const MapHUD: React.FC<MapHUDProps> = ({
       {/* Map Camera Zoom Cluster */}
       {onZoomMap && (
         <div className="ir-map-zoom-cluster" aria-label="舆图缩放">
+          {currentLoc && onFocusLocation && (
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={{ width: 32, height: 30, padding: 0, fontSize: 12, background: "rgba(18,15,12,0.88)", color: "#ff9a88", borderColor: "rgba(216,186,124,0.45)" }}
+              onClick={() => {
+                playCue("wood_clack");
+                onFocusLocation(currentLoc.id, 1.25);
+              }}
+              title="定位至己身所在 (H)"
+            >
+              身
+            </button>
+          )}
           <button
             type="button"
             className="ir-ink-btn"
             style={{ width: 32, height: 30, padding: 0, background: "rgba(18,15,12,0.88)", color: "#f5ebd6", borderColor: "rgba(216,186,124,0.45)" }}
             onClick={() => onZoomMap("in")}
-            title="放大舆图"
+            title="放大舆图 (+)"
           >
             ＋
           </button>
@@ -682,7 +832,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             className="ir-ink-btn"
             style={{ width: 32, height: 30, padding: 0, background: "rgba(18,15,12,0.88)", color: "#f5ebd6", borderColor: "rgba(216,186,124,0.45)" }}
             onClick={() => onZoomMap("out")}
-            title="缩小舆图"
+            title="缩小舆图 (-)"
           >
             －
           </button>
@@ -691,11 +841,96 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             className="ir-ink-btn"
             style={{ width: 32, height: 30, padding: 0, fontSize: 11, background: "rgba(18,15,12,0.88)", color: "#f2cf84", borderColor: "rgba(216,186,124,0.45)" }}
             onClick={() => onZoomMap("reset")}
-            title="全图复位"
+            title="全图复位 (0)"
           >
             全
           </button>
         </div>
+      )}
+
+      {/* Live Map Hover Tooltip */}
+      {hoverTooltipData && (
+        <div
+          className="ir-map-hover-tooltip"
+          style={{
+            left: Math.min(
+              typeof window !== "undefined" ? window.innerWidth - 296 : 900,
+              Math.max(16, hoverTooltipData.x + 18)
+            ),
+            top: Math.min(
+              typeof window !== "undefined" ? window.innerHeight - 150 : 620,
+              Math.max(78, hoverTooltipData.y - 12)
+            ),
+          }}
+          data-testid="map-hover-tooltip"
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+            <strong style={{ fontSize: 14, color: "#fbf3e3" }}>{hoverTooltipData.title}</strong>
+            <span style={{ fontSize: 11, color: "#f2cf84" }}>{hoverTooltipData.subtitle}</span>
+          </div>
+          <div style={{ fontSize: 11.5, color: "rgba(235, 222, 198, 0.82)", marginTop: 2 }}>
+            {hoverTooltipData.meta}
+          </div>
+          <div
+            style={{
+              marginTop: 5,
+              paddingTop: 4,
+              borderTop: "1px dashed rgba(216, 186, 124, 0.3)",
+              fontSize: 11.5,
+              fontWeight: 700,
+              color:
+                hoverTooltipData.etaTone === "emerald"
+                  ? "#96e0b4"
+                  : hoverTooltipData.etaTone === "crimson"
+                  ? "#ff9a88"
+                  : "#f2cf84",
+            }}
+          >
+            {hoverTooltipData.etaText}
+          </div>
+        </div>
+      )}
+
+      {/* Shortcut & Core-Loop Help Popover */}
+      {showHelpPopover && (
+        <aside className="ir-glass-panel ir-shortcut-popover" data-testid="shortcut-help-popover">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <strong style={{ fontSize: 14, color: "#f2cf84", letterSpacing: "0.06em" }}>
+              九州行旅 · 键位与操作速览
+            </strong>
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={{ padding: "1px 7px", fontSize: 11 }}
+              onClick={() => setShowHelpPopover(false)}
+            >
+              ×
+            </button>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "5px 10px", alignItems: "center" }}>
+            <span className="ir-kbd">Space</span><span>暂停 / 1x 半即时推演</span>
+            <span className="ir-kbd">1 / 2 / 3</span><span>切换 1x / 2x / 4x 流速</span>
+            <span className="ir-kbd">右键城池</span><span>直接启程前往或入城巡访</span>
+            <span className="ir-kbd">E / Esc</span><span>进城巡访 / 关闭窗口或出城</span>
+            <span className="ir-kbd">C / T</span><span>评定内政 / 商市套利</span>
+            <span className="ir-kbd">G / R / M</span><span>邸报 / 人物名录 / 恩怨图谱</span>
+            <span className="ir-kbd">H / + / - / 0</span><span>定位己身 / 缩放 / 全图复位</span>
+            <span className="ir-kbd">Q W E / 1-6</span><span>7×5 单挑快选三势与手牌出招</span>
+          </div>
+          <div
+            style={{
+              padding: "6px 8px",
+              borderRadius: 4,
+              background: "rgba(255, 240, 210, 0.06)",
+              border: "1px solid rgba(216, 186, 124, 0.22)",
+              fontSize: 11.5,
+              color: "rgba(235, 222, 198, 0.85)",
+              lineHeight: 1.5,
+            }}
+          >
+            贴士：商市中可一键选定「最佳套利商路」；14×10 战场上直接点击射程内敌军即可出击。
+          </div>
+        </aside>
       )}
 
       {/* Map Legend */}

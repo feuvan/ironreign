@@ -90,6 +90,50 @@ export const MarketModal: React.FC<MarketModalProps> = ({
 
   const [domesticLocId, setDomesticLocId] = useState<string>(originLocId);
 
+  // Compute Top 3 most profitable reachable arbitrage trade routes from originLoc
+  const topArbitrageRoutes = useMemo(() => {
+    if (!player || !originLoc) return [];
+    const routes: Array<{
+      destId: string;
+      destName: string;
+      regionName: string;
+      itemId: string;
+      itemName: string;
+      buyPrice: number;
+      sellPrice: number;
+      unitProfit: number;
+      stock: number;
+      distance: number;
+    }> = [];
+
+    const itemIds = Object.keys(originLoc.marketPrices).filter(
+      (id) => (originLoc.marketStock[id] ?? 0) > 0
+    );
+    for (const loc of otherLocations) {
+      for (const itemId of itemIds) {
+        const est = calculateTradeProfit(state, originLoc.id, loc.id, itemId, 1, player.id);
+        if (est.routeExists && est.netProfit > 0) {
+          routes.push({
+            destId: loc.id,
+            destName: loc.name,
+            regionName: state.regions[loc.regionId]?.name ?? loc.regionId,
+            itemId,
+            itemName: state.items[itemId]?.name ?? itemId,
+            buyPrice: originLoc.marketPrices[itemId] ?? state.items[itemId]?.basePrice ?? 50,
+            sellPrice: est.sellUnitPrice,
+            unitProfit: est.netProfit,
+            stock: originLoc.marketStock[itemId] ?? 0,
+            distance: est.distance,
+          });
+        }
+      }
+    }
+
+    return routes
+      .sort((a, b) => b.unitProfit - a.unitProfit || a.distance - b.distance)
+      .slice(0, 3);
+  }, [state, originLoc, otherLocations, player]);
+
   const caravanSummary = useMemo(() => {
     let totalCost = 0;
     let totalProfit = 0;
@@ -167,7 +211,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
             </h2>
             <span className="ir-badge">私财 {player.wealth} 两</span>
             {hasPermit && (
-              <span className="ir-badge" style={{ color: "#8F221D", borderColor: "#B8312A" }}>
+              <span className="ir-badge" style={{ color: "#f2cf84", borderColor: "#e6b85c" }}>
                 持商牒通关 (+8% 售利)
               </span>
             )}
@@ -237,6 +281,82 @@ export const MarketModal: React.FC<MarketModalProps> = ({
 
           {activeTab === "trade" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {/* Top 3 Profitable Arbitrage Trade Routes Finder */}
+              {topArbitrageRoutes.length > 0 && (
+                <div
+                  className="ir-aged-card"
+                  style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}
+                  data-testid="market-arbitrage-panel"
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 13, color: "#8F221D" }}>
+                      ★ 牙行急报 · 本埠最佳套利商路（官道直达）
+                    </strong>
+                    <span style={{ fontSize: 11.5, color: "#5B5146" }}>
+                      点选即自动锁定目的埠并按财力装车
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                      gap: 8,
+                    }}
+                  >
+                    {topArbitrageRoutes.map((r, idx) => {
+                      const affordableQty = Math.max(
+                        1,
+                        Math.min(
+                          r.stock,
+                          10,
+                          Math.floor((player.wealth * 0.7) / Math.max(1, r.buyPrice))
+                        )
+                      );
+                      return (
+                        <button
+                          key={`${r.destId}_${r.itemId}`}
+                          type="button"
+                          className="ir-ink-btn"
+                          style={{
+                            flexDirection: "column",
+                            alignItems: "flex-start",
+                            padding: "8px 10px",
+                            textAlign: "left",
+                            gap: 3,
+                            background: destLocId === r.destId && (caravanQtys[r.itemId] ?? 0) > 0
+                              ? "#efe1c6"
+                              : "#f7f0e2",
+                            borderColor: idx === 0 ? "#b8312a" : "rgba(110,88,58,0.45)",
+                          }}
+                          onClick={() => {
+                            playCue("abacus");
+                            setDestLocId(r.destId);
+                            setCaravanQtys({ [r.itemId]: affordableQty });
+                            setFeedbackError(false);
+                            setFeedback(
+                              `已选定「${r.itemName} → ${r.destName}」并预装 ${affordableQty} 件（单件净利 +${r.unitProfit} 两），点下方「发遣商队启程」即可发车！`
+                            );
+                          }}
+                          data-testid={`arbitrage-route-${idx}`}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
+                            <strong style={{ fontSize: 13, color: "#1d1813" }}>
+                              {r.itemName} → {r.destName}
+                            </strong>
+                            <span style={{ fontSize: 12.5, fontWeight: 800, color: "#2d6b47" }}>
+                              +{r.unitProfit}两/件
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 11, color: "#5B5146" }}>
+                            {r.regionName} · 买{r.buyPrice} → 售{r.sellPrice} · 存{r.stock} · 程{r.distance}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Destination Selector */}
               <div
                 className="ir-aged-card"
