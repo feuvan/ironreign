@@ -8,7 +8,15 @@ export type CueName =
   | "wine_cup"
   | "blade_clash"
   | "war_drum"
-  | "alert";
+  | "alert"
+  | "paper_unfurl"
+  | "brush_stroke"
+  | "gong_victory"
+  | "xiao_defeat"
+  | "fire_ignite";
+
+export type AudioScene = "title" | "map" | "city" | "combat";
+export type AudioSeason = "spring" | "summer" | "autumn" | "winter";
 
 export type PentatonicNoteName = "gong" | "shang" | "jue" | "zhi" | "yu";
 
@@ -124,29 +132,147 @@ const CUE_SPECS: Record<CueName, CueVoiceSpec> = {
     waveform: "triangle",
     gain: 0.24,
   },
+  paper_unfurl: {
+    notes: ["shang", "jue"],
+    frequencies: [PENTATONIC_BASE_HZ.shang * 1.5, PENTATONIC_BASE_HZ.jue * 1.5],
+    offsetsSec: [0, 0.05],
+    durationsSec: [0.16, 0.22],
+    waveform: "sine",
+    noiseBurst: true,
+    gain: 0.16,
+  },
+  brush_stroke: {
+    notes: ["jue"],
+    frequencies: [PENTATONIC_BASE_HZ.jue],
+    offsetsSec: [0],
+    durationsSec: [0.14],
+    waveform: "sine",
+    noiseBurst: true,
+    gain: 0.15,
+  },
+  gong_victory: {
+    notes: ["gong", "zhi", "gong"],
+    frequencies: [130.81, PENTATONIC_BASE_HZ.zhi, PENTATONIC_BASE_HZ.gong * 2],
+    offsetsSec: [0, 0.05, 0.12],
+    durationsSec: [0.75, 0.65, 0.85],
+    waveform: "triangle",
+    gain: 0.34,
+  },
+  xiao_defeat: {
+    notes: ["yu", "zhi", "jue"],
+    frequencies: [PENTATONIC_BASE_HZ.yu, PENTATONIC_BASE_HZ.zhi, PENTATONIC_BASE_HZ.jue],
+    offsetsSec: [0, 0.2, 0.42],
+    durationsSec: [0.35, 0.38, 0.55],
+    waveform: "sine",
+    gain: 0.22,
+  },
+  fire_ignite: {
+    notes: ["shang", "zhi"],
+    frequencies: [146.83, PENTATONIC_BASE_HZ.zhi * 0.5],
+    offsetsSec: [0, 0.03],
+    durationsSec: [0.3, 0.35],
+    waveform: "sawtooth",
+    noiseBurst: true,
+    gain: 0.24,
+  },
 };
 
-const AMBIENT_PHRASE_NOTES: Array<{ note: PentatonicNoteName; oct: number; len: number }> = [
-  { note: "gong", oct: 1, len: 0.9 },
-  { note: "shang", oct: 1, len: 0.7 },
-  { note: "jue", oct: 1, len: 1.1 },
-  { note: "zhi", oct: 1, len: 0.8 },
-  { note: "yu", oct: 1, len: 1.0 },
-  { note: "zhi", oct: 1, len: 0.75 },
-  { note: "jue", oct: 1, len: 0.8 },
-  { note: "shang", oct: 1, len: 0.85 },
-  { note: "gong", oct: 2, len: 1.2 },
-  { note: "yu", oct: 1, len: 0.9 },
-  { note: "zhi", oct: 1, len: 1.3 },
-];
+const SCENE_PHRASES: Record<AudioScene, Array<{ note: PentatonicNoteName | "rest"; oct: number; len: number; gapMs: number }>> = {
+  title: [
+    { note: "yu", oct: 0.5, len: 1.8, gapMs: 2100 },
+    { note: "gong", oct: 1, len: 1.4, gapMs: 1700 },
+    { note: "rest", oct: 1, len: 0.5, gapMs: 1200 },
+    { note: "zhi", oct: 1, len: 1.6, gapMs: 1950 },
+    { note: "jue", oct: 1, len: 1.3, gapMs: 1650 },
+    { note: "shang", oct: 1, len: 1.5, gapMs: 2200 },
+    { note: "rest", oct: 1, len: 0.5, gapMs: 1400 },
+  ],
+  map: [
+    { note: "gong", oct: 1, len: 1.1, gapMs: 1400 },
+    { note: "shang", oct: 1, len: 0.85, gapMs: 1050 },
+    { note: "jue", oct: 1, len: 1.25, gapMs: 1650 },
+    { note: "rest", oct: 1, len: 0.4, gapMs: 950 },
+    { note: "zhi", oct: 1, len: 1.0, gapMs: 1350 },
+    { note: "yu", oct: 1, len: 1.15, gapMs: 1550 },
+    { note: "zhi", oct: 1, len: 0.85, gapMs: 1100 },
+    { note: "gong", oct: 2, len: 1.45, gapMs: 2000 },
+    { note: "rest", oct: 1, len: 0.5, gapMs: 1200 },
+  ],
+  city: [
+    { note: "jue", oct: 1, len: 0.85, gapMs: 1000 },
+    { note: "zhi", oct: 1, len: 0.75, gapMs: 900 },
+    { note: "yu", oct: 1, len: 0.95, gapMs: 1250 },
+    { note: "gong", oct: 2, len: 1.1, gapMs: 1450 },
+    { note: "rest", oct: 1, len: 0.4, gapMs: 900 },
+    { note: "zhi", oct: 1, len: 0.8, gapMs: 950 },
+    { note: "shang", oct: 1, len: 0.9, gapMs: 1200 },
+    { note: "gong", oct: 1, len: 1.2, gapMs: 1600 },
+  ],
+  combat: [
+    { note: "yu", oct: 0.5, len: 0.55, gapMs: 650 },
+    { note: "gong", oct: 1, len: 0.45, gapMs: 550 },
+    { note: "yu", oct: 1, len: 0.65, gapMs: 750 },
+    { note: "zhi", oct: 1, len: 0.5, gapMs: 600 },
+    { note: "yu", oct: 0.5, len: 0.55, gapMs: 650 },
+    { note: "jue", oct: 1, len: 0.6, gapMs: 750 },
+    { note: "shang", oct: 1, len: 0.5, gapMs: 600 },
+    { note: "rest", oct: 1, len: 0.3, gapMs: 500 },
+  ],
+};
+
+const SEASON_TRANSPOSE: Record<AudioSeason, number> = {
+  spring: 1.0,
+  summer: 1.0595, // +1 semitone brighter
+  autumn: 0.9439, // -1 semitone wistful
+  winter: 0.8909, // -2 semitones solemn
+};
+
+const VOLUME_STORAGE_KEY = "ironreign_audio_volumes_v1";
 
 class PentatonicSynthEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private reverbInput: GainNode | null = null;
   private muted = false;
-  private ambientTimer: ReturnType<typeof setInterval> | null = null;
+  private musicVolume = 0.68;
+  private sfxVolume = 0.85;
+  private scene: AudioScene = "map";
+  private season: AudioSeason = "spring";
+  private ambientTimer: ReturnType<typeof setTimeout> | null = null;
+  private ambientRunning = false;
   private ambientStep = 0;
+  private jitterCounter = 0;
   private telemetry: CueTelemetryEvent[] = [];
+
+  constructor() {
+    if (typeof window !== "undefined" && window.localStorage) {
+      try {
+        const raw = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { music?: number; sfx?: number };
+          if (typeof parsed.music === "number") this.musicVolume = Math.max(0, Math.min(1, parsed.music));
+          if (typeof parsed.sfx === "number") this.sfxVolume = Math.max(0, Math.min(1, parsed.sfx));
+        }
+      } catch {
+        // ignore storage failures
+      }
+    }
+  }
+
+  private persistVolumes(): void {
+    if (typeof window !== "undefined" && window.localStorage) {
+      try {
+        window.localStorage.setItem(
+          VOLUME_STORAGE_KEY,
+          JSON.stringify({ music: this.musicVolume, sfx: this.sfxVolume })
+        );
+      } catch {
+        // ignore storage failures
+      }
+    }
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -158,8 +284,36 @@ class PentatonicSynthEngine {
       try {
         this.ctx = new AudioCtx();
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = this.muted ? 0 : 0.75;
+        this.masterGain.gain.value = this.muted ? 0 : 0.82;
         this.masterGain.connect(this.ctx.destination);
+
+        this.musicGain = this.ctx.createGain();
+        this.musicGain.gain.value = this.musicVolume;
+        this.musicGain.connect(this.masterGain);
+
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = this.sfxVolume;
+        this.sfxGain.connect(this.masterGain);
+
+        // Warm silk-hall feedback delay reverb bus for acoustic resonance
+        const delay = this.ctx.createDelay(1.0);
+        delay.delayTime.value = 0.27;
+        const damp = this.ctx.createBiquadFilter();
+        damp.type = "lowpass";
+        damp.frequency.value = 1450;
+        const feedback = this.ctx.createGain();
+        feedback.gain.value = 0.26;
+        const wet = this.ctx.createGain();
+        wet.gain.value = 0.32;
+
+        this.reverbInput = this.ctx.createGain();
+        this.reverbInput.gain.value = 1;
+        this.reverbInput.connect(delay);
+        delay.connect(damp);
+        damp.connect(feedback);
+        feedback.connect(delay);
+        damp.connect(wet);
+        wet.connect(this.musicGain);
       } catch {
         return null;
       }
@@ -173,7 +327,7 @@ class PentatonicSynthEngine {
   public setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setValueAtTime(muted ? 0 : 0.75, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(muted ? 0 : 0.82, this.ctx.currentTime);
     }
   }
 
@@ -181,15 +335,53 @@ class PentatonicSynthEngine {
     return this.muted;
   }
 
+  public getMusicVolume(): number {
+    return this.musicVolume;
+  }
+
+  public getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  public setMusicVolume(v: number): void {
+    this.musicVolume = Math.max(0, Math.min(1, v));
+    this.persistVolumes();
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setValueAtTime(this.musicVolume, this.ctx.currentTime);
+    }
+  }
+
+  public setSfxVolume(v: number): void {
+    this.sfxVolume = Math.max(0, Math.min(1, v));
+    this.persistVolumes();
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setValueAtTime(this.sfxVolume, this.ctx.currentTime);
+    }
+  }
+
+  public setScene(scene: AudioScene, season?: AudioSeason): void {
+    const changed = this.scene !== scene || (season !== undefined && this.season !== season);
+    this.scene = scene;
+    if (season) this.season = season;
+    if (changed && this.ambientRunning) {
+      this.ambientStep = 0;
+    }
+  }
+
+  public getScene(): AudioScene {
+    return this.scene;
+  }
+
   private scheduleCueOnGraph(
     audioCtx: BaseAudioContext,
     destination: AudioNode,
     cueName: CueName,
-    startTime: number
+    startTime: number,
+    pitchMult = 1
   ): void {
     const spec = CUE_SPECS[cueName];
     for (let i = 0; i < spec.frequencies.length; i++) {
-      const freq = spec.frequencies[i]!;
+      const freq = spec.frequencies[i]! * pitchMult;
       const offset = spec.offsetsSec[i] ?? 0;
       const dur = spec.durationsSec[i] ?? 0.2;
       const t0 = startTime + offset;
@@ -224,10 +416,13 @@ class PentatonicSynthEngine {
 
       const filter = audioCtx.createBiquadFilter();
       filter.type = cueName === "war_drum" ? "lowpass" : "bandpass";
-      filter.frequency.setValueAtTime(cueName === "blade_clash" ? 2600 : 480, startTime);
+      filter.frequency.setValueAtTime(
+        cueName === "blade_clash" ? 2600 * pitchMult : cueName === "paper_unfurl" ? 1300 : 480,
+        startTime
+      );
 
       const nGain = audioCtx.createGain();
-      nGain.gain.setValueAtTime(0.16, startTime);
+      nGain.gain.setValueAtTime(cueName === "paper_unfurl" ? 0.11 : 0.16, startTime);
       nGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.06);
 
       src.connect(filter);
@@ -251,73 +446,128 @@ class PentatonicSynthEngine {
       this.telemetry.shift();
     }
 
-    if (!this.muted) {
+    if (!this.muted && this.sfxVolume > 0.001) {
       const ctx = this.ensureContext();
-      if (ctx && this.masterGain) {
-        this.scheduleCueOnGraph(ctx, this.masterGain, cueName, ctx.currentTime);
+      const dest = this.sfxGain ?? this.masterGain;
+      if (ctx && dest) {
+        // Subtle deterministic ±4% micro-pitch variation on repeated tactile SFX
+        const shouldJitter =
+          cueName === "blade_clash" || cueName === "wood_clack" || cueName === "abacus";
+        this.jitterCounter = (this.jitterCounter + 1) % 7;
+        const offsets = [1.0, 1.032, 0.972, 1.018, 0.964, 1.04, 0.986];
+        const pitchMult = shouldJitter ? offsets[this.jitterCounter]! : 1.0;
+        this.scheduleCueOnGraph(ctx, dest, cueName, ctx.currentTime, pitchMult);
       }
     }
     return event;
   }
 
-  /**
-   * Plays a soft plucked guqin/pipa or breathy xiao pentatonic note for ambient Song-dynasty soundscape.
-   */
-  private playAmbientNote(): void {
-    if (this.muted) return;
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
-
-    const item = AMBIENT_PHRASE_NOTES[this.ambientStep % AMBIENT_PHRASE_NOTES.length]!;
+  private playAmbientNote(): number {
+    const phrase = SCENE_PHRASES[this.scene] ?? SCENE_PHRASES.map;
+    const item = phrase[this.ambientStep % phrase.length]!;
     const stepIndex = this.ambientStep;
     this.ambientStep += 1;
-    const freq = PENTATONIC_BASE_HZ[item.note] * item.oct;
+
+    if (this.muted || this.musicVolume <= 0.001 || item.note === "rest") {
+      return item.gapMs;
+    }
+    const ctx = this.ensureContext();
+    const dest = this.musicGain ?? this.masterGain;
+    if (!ctx || !dest) return item.gapMs;
+
+    const transpose = this.scene === "map" ? SEASON_TRANSPOSE[this.season] : 1.0;
+    const freq = PENTATONIC_BASE_HZ[item.note] * item.oct * transpose;
     const t0 = ctx.currentTime + 0.02;
 
-    const isXiaoPhrase = stepIndex % 4 === 3;
+    const isXiaoPhrase = this.scene !== "combat" && stepIndex % 4 === 3;
     const osc = ctx.createOscillator();
     const overtone = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
 
-    osc.type = isXiaoPhrase ? "sine" : "triangle";
+    osc.type = isXiaoPhrase ? "sine" : this.scene === "combat" ? "sawtooth" : "triangle";
     osc.frequency.setValueAtTime(freq, t0);
     overtone.type = "sine";
     overtone.frequency.setValueAtTime(isXiaoPhrase ? freq * 3 : freq * 2, t0);
 
     const overtoneGain = ctx.createGain();
-    overtoneGain.gain.setValueAtTime(isXiaoPhrase ? 0.16 : 0.32, t0);
+    overtoneGain.gain.setValueAtTime(isXiaoPhrase ? 0.14 : 0.26, t0);
 
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(isXiaoPhrase ? 1100 : 1650, t0);
-    filter.frequency.exponentialRampToValueAtTime(380, t0 + item.len);
+    filter.frequency.setValueAtTime(
+      this.scene === "combat" ? 950 : isXiaoPhrase ? 1050 : 1650,
+      t0
+    );
+    filter.frequency.exponentialRampToValueAtTime(340, t0 + item.len);
 
+    const peak = this.scene === "combat" ? 0.055 : isXiaoPhrase ? 0.045 : 0.062;
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.linearRampToValueAtTime(isXiaoPhrase ? 0.05 : 0.07, t0 + (isXiaoPhrase ? 0.12 : 0.025));
+    gain.gain.linearRampToValueAtTime(peak, t0 + (isXiaoPhrase ? 0.14 : 0.02));
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + item.len);
 
     osc.connect(filter);
     overtone.connect(overtoneGain);
     overtoneGain.connect(filter);
     filter.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(dest);
+    if (this.reverbInput) {
+      gain.connect(this.reverbInput);
+    }
 
     osc.start(t0);
     overtone.start(t0);
     osc.stop(t0 + item.len + 0.05);
     overtone.stop(t0 + item.len + 0.05);
+
+    // Subtle combat war-drum heartbeat on even steps OR soft low guqin drone on phrase starts
+    if (this.scene === "combat" && stepIndex % 2 === 0) {
+      const drum = ctx.createOscillator();
+      const dGain = ctx.createGain();
+      drum.type = "sine";
+      drum.frequency.setValueAtTime(92, t0);
+      drum.frequency.exponentialRampToValueAtTime(46, t0 + 0.24);
+      dGain.gain.setValueAtTime(0.0001, t0);
+      dGain.gain.linearRampToValueAtTime(0.11, t0 + 0.01);
+      dGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.26);
+      drum.connect(dGain);
+      dGain.connect(dest);
+      drum.start(t0);
+      drum.stop(t0 + 0.28);
+    } else if (stepIndex % phrase.length === 0) {
+      const drone = ctx.createOscillator();
+      const drGain = ctx.createGain();
+      drone.type = "sine";
+      drone.frequency.setValueAtTime(PENTATONIC_BASE_HZ.gong * 0.5 * transpose, t0);
+      drGain.gain.setValueAtTime(0.0001, t0);
+      drGain.gain.linearRampToValueAtTime(0.032, t0 + 0.35);
+      drGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.4);
+      drone.connect(drGain);
+      drGain.connect(dest);
+      drone.start(t0);
+      drone.stop(t0 + 2.5);
+    }
+
+    return item.gapMs;
+  }
+
+  private scheduleNextAmbient(): void {
+    if (!this.ambientRunning) return;
+    const delayMs = this.playAmbientNote();
+    this.ambientTimer = setTimeout(() => {
+      this.scheduleNextAmbient();
+    }, delayMs);
   }
 
   public startAmbient(): void {
-    if (this.ambientTimer) return;
-    this.ambientTimer = setInterval(() => {
-      this.playAmbientNote();
-    }, 1500);
+    if (this.ambientRunning) return;
+    this.ambientRunning = true;
+    this.scheduleNextAmbient();
   }
 
   public stopAmbient(): void {
+    this.ambientRunning = false;
     if (this.ambientTimer) {
-      clearInterval(this.ambientTimer);
+      clearTimeout(this.ambientTimer);
       this.ambientTimer = null;
     }
   }

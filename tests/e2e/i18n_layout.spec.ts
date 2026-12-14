@@ -123,7 +123,9 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_03_map_${locale}.png`) });
 
       if (locale === "ja") {
-        // Verify custom obsidian InkSelect dropdown renders cleanly on Map HUD (zero native popup)
+        // Verify unified Settings Drawer + custom obsidian InkSelect dropdown renders cleanly
+        await page.locator('[data-testid="settings-drawer-btn"]').click();
+        await expect(page.locator('[data-testid="settings-drawer"]')).toBeVisible();
         await page.locator('[data-testid="locale-selector"]').click();
         await expect(page.locator('[data-testid="locale-selector-menu"]')).toBeVisible();
         await page.screenshot({
@@ -131,6 +133,7 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
         });
         await page.keyboard.press("Escape");
         await expect(page.locator('[data-testid="locale-selector-menu"]')).toHaveCount(0);
+        await page.locator('[data-testid="settings-drawer-btn"]').click();
       }
 
       // Enter city & verify layout
@@ -139,9 +142,10 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
       await assertNoViewportOverflow(page, `${locale} city`);
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_04_city_${locale}.png`) });
 
-      // Exit city, trigger quick spar to inspect Duel layout in this locale
+      // Exit city, expand Goal Compass, trigger quick spar to inspect Duel layout in this locale
       await page.locator('[data-testid="exit-city-btn"]').click();
       await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+      await page.locator('[data-testid="expand-compass-btn"]').click();
       await page.locator('[data-testid="compass-quick-spar-btn"]').click();
       await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
       await assertNoViewportOverflow(page, `${locale} duel`);

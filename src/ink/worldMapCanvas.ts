@@ -372,6 +372,20 @@ function drawLocationMarker(
 
   ctx.restore();
 
+  // Subtle rising war-torn smoke wisps when city order is critically low
+  if (loc.order < 45) {
+    for (let i = 0; i < 2; i += 1) {
+      const cyc = (timeSec * 0.35 + i * 0.5) % 1;
+      const sx = Math.sin(timeSec * 1.4 + i * 2) * 4;
+      const sy = -10 - cyc * 24;
+      const alpha = Math.sin(cyc * Math.PI) * 0.36;
+      ctx.fillStyle = `rgba(92, 82, 74, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3 + cyc * 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   // Crisp dark-lacquer nameplate with antique gold hairline
   ctx.font = `${isSelected || isHovered ? "700" : "600"} 11.5px "Songti SC", "Noto Serif SC", serif`;
   const textW = ctx.measureText(loc.name).width;
@@ -415,14 +429,30 @@ function drawSquadMarker(
   const leader = state.characters[sq.ownerCharId];
   const orgColor = sq.orgId ? state.organizations[sq.orgId]?.color : undefined;
 
-  // Marching brush path for active moving squad
+  // Marching brush path for active moving squad — curved along road arcs!
   if (sq.path.length >= 2 && sq.edgeIndex < sq.path.length - 1) {
-    const pts: Array<{ x: number; y: number }> = [{ x: sq.pos.x, y: sq.pos.y }];
+    const rawPts: Array<{ x: number; y: number }> = [{ x: sq.pos.x, y: sq.pos.y }];
     for (let i = sq.edgeIndex + 1; i < sq.path.length; i++) {
       const nextLocId = sq.path[i];
       const loc = nextLocId ? state.locations[nextLocId] : undefined;
-      if (loc) pts.push({ x: loc.x, y: loc.y });
+      if (loc) rawPts.push({ x: loc.x, y: loc.y });
     }
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < rawPts.length - 1; i++) {
+      const p0 = rawPts[i]!;
+      const p1 = rawPts[i + 1]!;
+      const cp = curvedControlPoint(p0.x, p0.y, p1.x, p1.y, (i % 2 === 0 ? 1 : -1) * 14);
+      const steps = 6;
+      for (let s = 0; s < steps; s++) {
+        const u = s / steps;
+        const inv = 1 - u;
+        pts.push({
+          x: inv * inv * p0.x + 2 * inv * u * cp.cx + u * u * p1.x,
+          y: inv * inv * p0.y + 2 * inv * u * cp.cy + u * u * p1.y,
+        });
+      }
+    }
+    if (rawPts.length > 0) pts.push(rawPts[rawPts.length - 1]!);
     if (pts.length >= 2) {
       drawFeiBaiStroke(
         ctx,

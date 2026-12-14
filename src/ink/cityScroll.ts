@@ -281,6 +281,84 @@ export function renderCityScroll(
     ctx.fillRect(0, 0, SCROLL_VIRTUAL_WIDTH, SCROLL_VIRTUAL_HEIGHT);
   }
 
+  // 2.5 Diegetic Living City Atmosphere: chimney smoke, warm dusk lantern pools, harbor ripples & ink swallows
+  const timeSec = options.timeSec;
+  // Rising chimney/incense smoke wisps over tavern & forge
+  for (let i = 0; i < 6; i += 1) {
+    const baseX = i < 3 ? 460 + (i % 3) * 14 : 1140 + (i % 3) * 14;
+    const baseY = 235;
+    const cycle = ((timeSec * 0.24 + i * 0.37) % 1);
+    const sx = baseX + Math.sin(timeSec * 1.1 + i * 2.1) * (10 + cycle * 14);
+    const sy = baseY - cycle * 115;
+    const sr = 10 + cycle * 24;
+    const alpha = Math.sin(cycle * Math.PI) * (options.isDusk ? 0.16 : 0.11);
+    const sg = ctx.createRadialGradient(sx, sy, 1, sx, sy, sr);
+    sg.addColorStop(0, `rgba(242, 232, 214, ${alpha})`);
+    sg.addColorStop(1, "rgba(242, 232, 214, 0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Warm flickering architectural lantern pools at dusk
+  if (options.isDusk) {
+    const lanternSpots = [
+      { x: 210, y: 290 },
+      { x: 470, y: 275 },
+      { x: 745, y: 315 },
+      { x: 1015, y: 270 },
+      { x: 1210, y: 300 },
+      { x: 1410, y: 280 },
+    ];
+    for (let i = 0; i < lanternSpots.length; i += 1) {
+      const p = lanternSpots[i]!;
+      const flicker = 0.85 + Math.sin(timeSec * 4.5 + i * 1.9) * 0.15;
+      const rad = 64 * flicker;
+      const lg = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, rad);
+      lg.addColorStop(0, `rgba(255, 198, 92, ${0.38 * flicker})`);
+      lg.addColorStop(0.5, `rgba(232, 132, 48, ${0.14 * flicker})`);
+      lg.addColorStop(1, "rgba(232, 132, 48, 0)");
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Harbor water shimmer for ports
+  if (artKey === "city_port") {
+    ctx.save();
+    ctx.strokeStyle = options.isDusk ? "rgba(248, 206, 126, 0.22)" : "rgba(240, 246, 250, 0.24)";
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 8; i += 1) {
+      const rx = ((i * 210 + timeSec * 18) % (SCROLL_VIRTUAL_WIDTH + 80)) - 40;
+      const ry = 385 + (i % 3) * 18;
+      const w = 36 + Math.sin(timeSec * 2 + i) * 10;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx + w, ry);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Distant ink swallows gliding across the upper sky
+  ctx.save();
+  ctx.strokeStyle = options.isDusk ? "rgba(220, 210, 196, 0.32)" : "rgba(38, 32, 28, 0.45)";
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 4; i += 1) {
+    const bx = ((i * 390 + timeSec * (26 + i * 4)) % (SCROLL_VIRTUAL_WIDTH + 160)) - 80;
+    const by = 62 + (i % 3) * 26 + Math.sin(timeSec * 1.8 + i) * 7;
+    const wing = Math.sin(timeSec * 6.5 + i * 1.7) * 4;
+    ctx.beginPath();
+    ctx.moveTo(bx - 8, by + wing);
+    ctx.quadraticCurveTo(bx - 3, by - 4, bx, by);
+    ctx.quadraticCurveTo(bx + 3, by - 4, bx + 8, by + wing);
+    ctx.stroke();
+  }
+  ctx.restore();
+
   // 3. Floating carved architectural hotspot plaques
   const hotspots = getCityHotspots(location.type);
   for (const spot of hotspots) {

@@ -213,6 +213,7 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
 
     await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
     await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("林逍遥");
+    await page.locator('[data-testid="settings-drawer-btn"]').click();
     await page.locator('[data-testid="return-title-btn"]').click();
     await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
 
@@ -241,6 +242,7 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="start-campaign-btn"]')).toBeEnabled();
     await page.locator('[data-testid="start-campaign-btn"]').click();
     await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("长孙北溟");
+    await page.locator('[data-testid="settings-drawer-btn"]').click();
     await page.locator('[data-testid="return-title-btn"]').click();
     await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
 
@@ -284,7 +286,9 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="speed-btn-paused"]').click();
     await dismissAnyBlockingModal(page);
 
-    // Cycle & capture all 4 seasons on Kyushu Map
+    // Cycle & capture all 4 seasons on Kyushu Map via Settings Drawer
+    await page.locator('[data-testid="settings-drawer-btn"]').click();
+    await expect(page.locator('[data-testid="settings-drawer"]')).toBeVisible();
     const seasonShots: Array<{ season: string; badge: string; file: string }> = [
       { season: "spring", badge: "春", file: "02_map_spring.png" },
       { season: "summer", badge: "夏", file: "03_map_summer.png" },
@@ -300,6 +304,7 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, s.file) });
     }
     await selectInkOption(page, "season-preview-select", "");
+    await page.locator('[data-testid="settings-drawer-btn"]').click();
 
     // Also capture 07_portraits_age_identity_scar.png via Roster Directory Modal
     await page.locator('[data-testid="open-roster-btn"]').click();

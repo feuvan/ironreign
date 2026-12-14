@@ -97,10 +97,11 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
   const [rosterSearch, setRosterSearch] = useState("");
   const [rosterTab, setRosterTab] = useState<"roster" | "chronicle">("roster");
-  const [compassCollapsed, setCompassCollapsed] = useState(
-    () => typeof window !== "undefined" && window.innerWidth <= 768
-  );
+  const [compassCollapsed, setCompassCollapsed] = useState(true);
   const [showHelpPopover, setShowHelpPopover] = useState(false);
+  const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
+  const [musicVol, setMusicVol] = useState(() => pentatonicSynth.getMusicVolume());
+  const [sfxVol, setSfxVol] = useState(() => pentatonicSynth.getSfxVolume());
 
   const player = state.characters[state.playerCharId];
   const currentLoc = player ? state.locations[player.locationId] : undefined;
@@ -309,24 +310,6 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             {t(`common:season.hud.${effectiveSeason}`)}
           </span>
 
-          <InkSelect
-            variant="obsidian"
-            compact
-            direction="down"
-            ariaLabel={t("map:hud.seasonPreviewAria")}
-            title={t("map:hud.seasonPreviewTitle")}
-            value={seasonPreview ?? ""}
-            options={[
-              { value: "", label: t("map:hud.seasonAuto") },
-              { value: "spring", label: t("map:hud.seasonSpring") },
-              { value: "summer", label: t("map:hud.seasonSummer") },
-              { value: "autumn", label: t("map:hud.seasonAutumn") },
-              { value: "winter", label: t("map:hud.seasonWinter") },
-            ]}
-            onChange={(v) => onSetSeasonPreview(v ? (v as Season) : null)}
-            testId="season-preview-select"
-          />
-
           <div style={{ display: "flex", gap: 4 }}>
             {(
               [
@@ -365,46 +348,183 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
           <button
             type="button"
-            className="ir-ink-btn"
-            onClick={toggleMute}
-            data-testid="audio-mute-btn"
-          >
-            {muted ? t("common:audio.muted") : t("common:audio.music")}
-          </button>
-
-          <button
-            type="button"
-            className={`ir-ink-btn ir-desktop-only ${showHelpPopover ? "active" : ""}`}
+            className={`ir-ink-btn ${showSettingsDrawer ? "active" : ""}`}
             onClick={() => {
-              playCue("wood_clack");
-              setShowHelpPopover((v) => !v);
+              playCue("paper_unfurl");
+              setShowSettingsDrawer((v) => !v);
             }}
-            data-testid="shortcut-help-btn"
-            title={t("map:hud.helpTitle")}
+            data-testid="settings-drawer-btn"
           >
-            {t("map:hud.helpBtn")}
+            {t("map:settings.settingsBtn")}
           </button>
+        </div>
+      </header>
 
-          <InkSelect
-            variant="obsidian"
-            compact
-            direction="down"
-            align="right"
-            ariaLabel={t("common:lang.switchAria")}
-            value={getAppLanguage()}
-            options={SUPPORTED_LOCALES.map((loc) => ({
-              value: loc,
-              label: LOCALE_AUTONYMS[loc],
-            }))}
-            onChange={(loc) => setAppLanguage(loc as AppLocale)}
-            testId="locale-selector"
-          />
+      {/* Unified System & Atmosphere Drawer (replaces debug/admin chrome on top HUD) */}
+      {showSettingsDrawer && (
+        <div
+          className="ir-woodblock-panel"
+          style={{
+            position: "fixed",
+            top: 66,
+            right: 14,
+            zIndex: 48,
+            width: "min(300px, calc(100vw - 28px))",
+            padding: "12px 14px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+            boxShadow: "0 14px 36px rgba(0, 0, 0, 0.55)",
+          }}
+          data-testid="settings-drawer"
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid rgba(214,178,104,0.28)", paddingBottom: 6 }}>
+            <strong style={{ fontSize: 13.5, color: "#f6dfaa" }}>
+              {t("map:settings.settingsTitle")}
+            </strong>
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={{ padding: "2px 7px", fontSize: 11 }}
+              onClick={() => setShowSettingsDrawer(false)}
+            >
+              {t("common:actions.close")}
+            </button>
+          </div>
+
+          {/* Audio Mixing & Mute */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ color: "#e6d8c0" }}>{t("map:settings.musicVolLabel")}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(musicVol * 100)}
+                onChange={(e) => {
+                  const v = Number(e.target.value) / 100;
+                  setMusicVol(v);
+                  pentatonicSynth.setMusicVolume(v);
+                }}
+                style={{ width: 130, accentColor: "#d6b268" }}
+                data-testid="settings-music-slider"
+              />
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ color: "#e6d8c0" }}>{t("map:settings.sfxVolLabel")}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(sfxVol * 100)}
+                onChange={(e) => {
+                  const v = Number(e.target.value) / 100;
+                  setSfxVol(v);
+                  pentatonicSynth.setSfxVolume(v);
+                }}
+                style={{ width: 130, accentColor: "#c2352c" }}
+                data-testid="settings-sfx-slider"
+              />
+            </div>
+            <button
+              type="button"
+              className="ir-ink-btn"
+              onClick={toggleMute}
+              data-testid="audio-mute-btn"
+            >
+              {muted ? t("common:audio.muted") : t("common:audio.music")}
+            </button>
+          </div>
+
+          {/* Season Preview (View Mode) */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12 }}>
+            <span style={{ color: "#e6d8c0" }}>{t("map:settings.seasonPreviewLabel")}</span>
+            <InkSelect
+              variant="obsidian"
+              compact
+              direction="down"
+              align="right"
+              ariaLabel={t("map:hud.seasonPreviewAria")}
+              title={t("map:hud.seasonPreviewTitle")}
+              value={seasonPreview ?? ""}
+              options={[
+                { value: "", label: t("map:hud.seasonAuto") },
+                { value: "spring", label: t("map:hud.seasonSpring") },
+                { value: "summer", label: t("map:hud.seasonSummer") },
+                { value: "autumn", label: t("map:hud.seasonAutumn") },
+                { value: "winter", label: t("map:hud.seasonWinter") },
+              ]}
+              onChange={(v) => onSetSeasonPreview(v ? (v as Season) : null)}
+              testId="season-preview-select"
+            />
+          </div>
+
+          {/* Language Switcher */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12 }}>
+            <span style={{ color: "#e6d8c0" }}>{t("map:settings.languageLabel")}</span>
+            <InkSelect
+              variant="obsidian"
+              compact
+              direction="down"
+              align="right"
+              ariaLabel={t("common:lang.switchAria")}
+              value={getAppLanguage()}
+              options={SUPPORTED_LOCALES.map((loc) => ({
+                value: loc,
+                label: LOCALE_AUTONYMS[loc],
+              }))}
+              onChange={(loc) => setAppLanguage(loc as AppLocale)}
+              testId="locale-selector"
+            />
+          </div>
+
+          {/* Utility Links */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingTop: 6, borderTop: "1px solid rgba(214,178,104,0.22)" }}>
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={{ flex: 1 }}
+              onClick={() => {
+                playCue("wood_clack");
+                setShowSettingsDrawer(false);
+                setShowHelpPopover(true);
+              }}
+              data-testid="shortcut-help-btn"
+            >
+              {t("map:hud.helpBtn")}
+            </button>
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={{ flex: 1 }}
+              onClick={() => {
+                playCue("wood_clack");
+                setShowSettingsDrawer(false);
+                onOpenChangelog?.();
+              }}
+            >
+              v{APP_VERSION}
+            </button>
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={{ flex: 1 }}
+              onClick={() => {
+                playCue("wood_clack");
+                setShowSettingsDrawer(false);
+                onOpenCredits?.();
+              }}
+            >
+              {t("map:help.viewCredits")}
+            </button>
+          </div>
 
           <button
             type="button"
             className="ir-ink-btn"
             onClick={() => {
               playCue("wood_clack");
+              setShowSettingsDrawer(false);
               onReturnTitle();
             }}
             data-testid="return-title-btn"
@@ -412,7 +532,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             {t("common:actions.titleHome")}
           </button>
         </div>
-      </header>
+      )}
 
       {/* Floating Bottom-Center Obsidian Command Dock */}
       <nav className="ir-hud-dock" aria-label={t("map:dock.ariaLabel")}>

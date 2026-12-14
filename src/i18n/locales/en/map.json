@@ -305,5 +305,19 @@
       },
       "windCompass": "Wind: {{wind}}"
     }
+  },
+  "settings": {
+    "settingsBtn": "System",
+    "settingsTitle": "System · Audio & Atmosphere",
+    "musicVolLabel": "Music",
+    "sfxVolLabel": "SFX",
+    "seasonPreviewLabel": "Season Preview:",
+    "languageLabel": "Language:",
+    "seasonBanner": {
+      "spring": "Spring · New Sprouts",
+      "summer": "Summer · Monsoon Rains",
+      "autumn": "Autumn · Harvest & Campaigns",
+      "winter": "Winter · Frozen Rivers"
+    }
   }
 }

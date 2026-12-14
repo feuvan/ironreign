@@ -305,5 +305,19 @@
       },
       "windCompass": "風向：{{wind}}"
     }
+  },
+  "settings": {
+    "settingsBtn": "設定",
+    "settingsTitle": "環境設定・雅楽と四季観賞",
+    "musicVolLabel": "雅楽音量",
+    "sfxVolLabel": "効果音量",
+    "seasonPreviewLabel": "四季観賞：",
+    "languageLabel": "表示言語：",
+    "seasonBanner": {
+      "spring": "立春・万象改まる",
+      "summer": "盛夏・梅雨の風雲",
+      "autumn": "深秋・鉄馬金風",
+      "winter": "隆冬・大河結氷"
+    }
   }
 }

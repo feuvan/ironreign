@@ -305,5 +305,19 @@
       },
       "windCompass": "風向：{{wind}}"
     }
+  },
+  "settings": {
+    "settingsBtn": "系統",
+    "settingsTitle": "系統設定 · 聲景與觀景",
+    "musicVolLabel": "古樂音量",
+    "sfxVolLabel": "音效音量",
+    "seasonPreviewLabel": "四時觀景：",
+    "languageLabel": "介面語種：",
+    "seasonBanner": {
+      "spring": "立春 · 萬象更新",
+      "summer": "盛夏 · 煙雨行舟",
+      "autumn": "深秋 · 鐵馬金風",
+      "winter": "隆冬 · 冰封大河"
+    }
   }
 }

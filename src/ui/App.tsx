@@ -146,6 +146,9 @@ export const App: React.FC = () => {
     text: string;
     kind: "auto" | "quick" | "error";
   } | null>(null);
+  const [inkTransitionActive, setInkTransitionActive] = useState(false);
+  const [seasonBanner, setSeasonBanner] = useState<{ id: number; season: Season } | null>(null);
+  const prevSeasonRef = useRef<Season | null>(null);
   const saveToastTimerRef = useRef<number | null>(null);
   const autosaveInFlightRef = useRef<boolean>(false);
   const pendingAutosaveRef = useRef<{
@@ -169,6 +172,53 @@ export const App: React.FC = () => {
         kind === "error" ? 3200 : 2100
       );
     }
+  }, []);
+
+  // Adaptive Pentatonic Audio Scene & Season Sync + Season-Change Calligraphic Banner
+  useEffect(() => {
+    const inCombat = Boolean(worldState?.pendingDuel || worldState?.pendingBattle);
+    const audioScene =
+      screenMode === "title"
+        ? "title"
+        : inCombat
+        ? "combat"
+        : screenMode === "city"
+        ? "city"
+        : "map";
+    const curSeason = seasonPreview ?? worldState?.season ?? "spring";
+    pentatonicSynth.setScene(audioScene, curSeason);
+  }, [
+    screenMode,
+    seasonPreview,
+    worldState?.season,
+    Boolean(worldState?.pendingDuel),
+    Boolean(worldState?.pendingBattle),
+  ]);
+
+  useEffect(() => {
+    if (!worldState || screenMode === "title") {
+      prevSeasonRef.current = worldState?.season ?? null;
+      return;
+    }
+    if (prevSeasonRef.current && prevSeasonRef.current !== worldState.season) {
+      playCue("paper_unfurl");
+      const nextBanner = { id: Date.now(), season: worldState.season };
+      setSeasonBanner(nextBanner);
+      const tid = window.setTimeout(() => {
+        setSeasonBanner((cur) => (cur?.id === nextBanner.id ? null : cur));
+      }, 2400);
+      prevSeasonRef.current = worldState.season;
+      return () => window.clearTimeout(tid);
+    }
+    prevSeasonRef.current = worldState.season;
+    return undefined;
+  }, [worldState?.season, screenMode]);
+
+  const triggerInkScreenSwap = useCallback((nextMode: "map" | "city") => {
+    playCue("paper_unfurl");
+    setInkTransitionActive(true);
+    setScreenMode(nextMode);
+    window.setTimeout(() => setInkTransitionActive(false), 260);
   }, []);
 
   const handleUpdateAutosaveSettings = useCallback((next: AutosaveSettings) => {
@@ -1475,8 +1525,7 @@ export const App: React.FC = () => {
           onOpenSaveLoad={() => setShowSaveLoad(true)}
           onOpenFullGazette={() => setShowGazette(true)}
           onExitCity={() => {
-            playCue("wood_clack");
-            setScreenMode("map");
+            triggerInkScreenSwap("map");
           }}
         />
       ) : (
@@ -1595,6 +1644,39 @@ export const App: React.FC = () => {
               setScreenMode("title");
             }}
           />
+
+          {seasonBanner && (
+            <div
+              key={seasonBanner.id}
+              className="ir-opening-curtain"
+              style={{
+                pointerEvents: "none",
+                top: 86,
+                bottom: "auto",
+                padding: "10px 26px",
+              }}
+              aria-hidden="true"
+              data-testid="season-change-banner"
+            >
+              <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: "0.22em", color: "#f6dfaa" }}>
+                {t(`map:settings.seasonBanner.${seasonBanner.season}`)}
+              </div>
+            </div>
+          )}
+
+          {inkTransitionActive && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "fixed",
+                inset: 0,
+                zIndex: 90,
+                pointerEvents: "none",
+                background: "radial-gradient(circle, rgba(22,17,13,0.18) 0%, rgba(16,12,9,0.72) 100%)",
+                transition: "opacity 240ms ease",
+              }}
+            />
+          )}
 
           {openingCurtain && (
             <div
