@@ -95,6 +95,9 @@
     "artsHeading": "Six Arts (1–5)",
     "traitsLabel": "Marks & Traits:",
     "saveBtn": "Save Custom Hero",
+    "headerTitle": "Forge Hero · Ink Workshop",
+    "headerSubtitle": "{{packName}} · Scenario “{{scenario}}” · Forge your champion and embark directly",
+    "saveAndStartBtn": "Embark as This Hero",
     "outfits": {
       "sect_robe": "Sect Taoist Robe",
       "wandering_swordsman": "Wandering Swordsman Garb",

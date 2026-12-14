@@ -512,6 +512,26 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     playCue("seal_stamp");
   };
 
+  const handleSaveAndStartCustom = async () => {
+    if (!bundle || !activeScenarioId) return;
+    if (!customGivenName.trim()) {
+      setWorkshopMsg(t("title:workshop.nameRequired"));
+      playCue("alert");
+      return;
+    }
+    const nextList = [workshopPreviewInput, ...customCharacters];
+    await onSaveCustomCharacters(selectedPackId, nextList);
+    const createdId = workshopPreviewInput.id ?? "";
+    setSelectedCharId(createdId);
+    playCue("seal_stamp");
+    onStartCampaign({
+      scenarioId: activeScenarioId,
+      seed: effectiveSeed,
+      playerCharId: createdId,
+      customCharacters: nextList,
+    });
+  };
+
   const handleImportBrowserModFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -812,12 +832,17 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               </div>
               <div>
                 <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.14em", color: "#fbf3e3" }}>
-                  {t("title:setup.title")}
+                  {setupMode === "workshop" ? t("title:workshop.headerTitle") : t("title:setup.title")}
                 </div>
                 <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.76)", marginTop: 1 }}>
-                  {t("title:setup.subtitle", {
-                    packName: bundle?.manifest.name ?? activePackMeta?.name ?? t("title:landing.fallbackPackName"),
-                  })}
+                  {setupMode === "workshop"
+                    ? t("title:workshop.headerSubtitle", {
+                        packName: bundle?.manifest.name ?? activePackMeta?.name ?? t("title:landing.fallbackPackName"),
+                        scenario: activeScenario?.name ?? "",
+                      })
+                    : t("title:setup.subtitle", {
+                        packName: bundle?.manifest.name ?? activePackMeta?.name ?? t("title:landing.fallbackPackName"),
+                      })}
                 </div>
               </div>
             </div>
@@ -841,9 +866,23 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 {t("title:setup.modsBtn")}
               </button>
               <SealStampButton
-                label={t("title:setup.startCampaignBtn")}
-                onClick={launchCampaign}
-                disabled={!bundle || loadingPack || !activeCharId}
+                label={
+                  setupMode === "workshop"
+                    ? t("title:workshop.saveAndStartBtn")
+                    : t("title:setup.startCampaignBtn")
+                }
+                onClick={() => {
+                  if (setupMode === "workshop") {
+                    void handleSaveAndStartCustom();
+                  } else {
+                    launchCampaign();
+                  }
+                }}
+                disabled={
+                  !bundle ||
+                  loadingPack ||
+                  (setupMode === "workshop" ? !customGivenName.trim() : !activeCharId)
+                }
                 testId="start-campaign-btn"
               />
             </div>
@@ -865,8 +904,9 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
             </div>
           )}
 
-          <div className="ir-title-grid">
-            {/* Left Column: Hero Spotlight + Era Scenario Cards */}
+          <div className={`ir-title-grid ${setupMode === "workshop" ? "ir-title-grid--workshop" : ""}`}>
+            {/* Left Column: Hero Spotlight + Era Scenario Cards (hidden in workshop mode so only 1 character is on screen) */}
+            {setupMode !== "workshop" && (
             <div className="ir-glass-panel" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
               {selectedChar && (
                 <div
@@ -984,6 +1024,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 })}
               </div>
             </div>
+            )}
 
             {/* Right Column: Curated Four-Track Legends / Full Roster / Custom Hero Workshop */}
             <div className="ir-glass-panel" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, minHeight: 0 }}>

@@ -95,6 +95,9 @@
     "artsHeading": "六芸段位 (1–5)",
     "traitsLabel": "特徴・印：",
     "saveBtn": "作成武将を保存",
+    "headerTitle": "武将作成・丹青工房",
+    "headerSubtitle": "{{packName}}・選択中シナリオ「{{scenario}}」・作成後そのまま出陣可能",
+    "saveAndStartBtn": "この武将で出陣",
     "outfits": {
       "sect_robe": "宗門道袍",
       "wandering_swordsman": "遊侠装束",

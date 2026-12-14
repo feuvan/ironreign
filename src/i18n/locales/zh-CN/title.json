@@ -95,6 +95,9 @@
     "artsHeading": "六艺阶位 (1–5)",
     "traitsLabel": "特征印记：",
     "saveBtn": "保存自建豪杰",
+    "headerTitle": "捏将立传 · 丹青工坊",
+    "headerSubtitle": "{{packName}} · 当前剧本「{{scenario}}」 · 塑像立传后可直接启程",
+    "saveAndStartBtn": "以此将入局 · 启程",
     "outfits": {
       "sect_robe": "宗门道袍",
       "wandering_swordsman": "游侠劲装",

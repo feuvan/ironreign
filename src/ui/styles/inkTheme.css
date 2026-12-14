@@ -429,6 +429,10 @@ body,
   flex: 1 1 auto;
 }
 
+.ir-title-grid.ir-title-grid--workshop {
+  grid-template-columns: 1fr;
+}
+
 @media (max-width: 1020px) {
   .ir-title-grid {
     grid-template-columns: 1fr;
