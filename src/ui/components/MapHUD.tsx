@@ -12,6 +12,12 @@ import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
 import type { MapHitResult } from "../../ink/worldMapCanvas";
 import { evaluateCareerEndgame } from "../../sim/career";
 import {
+  getActiveCompanions,
+  getCharacterBonusDelta,
+  getEffectiveStats,
+  getTravelSpeedMultiplier,
+} from "../../sim/characterStats";
+import {
   getCharacterPassAccessOrgIds,
   getMovementSpeedMultiplier,
   pathfind,
@@ -90,6 +96,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const { t } = useTranslation(["map", "common"]);
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
   const [rosterSearch, setRosterSearch] = useState("");
+  const [rosterTab, setRosterTab] = useState<"roster" | "chronicle">("roster");
   const [compassCollapsed, setCompassCollapsed] = useState(
     () => typeof window !== "undefined" && window.innerWidth <= 768
   );
@@ -1081,48 +1088,160 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               </button>
             </div>
             <div className="ir-modal-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <input
-                className="ir-input"
-                placeholder={t("map:rosterModal.searchPlaceholder")}
-                value={rosterSearch}
-                onChange={(e) => setRosterSearch(e.target.value)}
-              />
-              <div className="ir-char-grid" style={{ maxHeight: "58vh" }}>
-                {rosterList.slice(0, 60).map((c) => (
-                  <div key={c.id} className="ir-char-card" style={{ cursor: "default" }}>
-                    <PortraitCanvas character={c} width={50} height={60} />
-                    <div style={{ fontSize: 12, lineHeight: 1.45 }}>
-                      <div style={{ fontWeight: 700 }}>{c.name}</div>
-                      <div style={{ color: "#d6b268" }}>
-                        {state.locations[c.locationId]?.name ?? c.locationId}
-                      </div>
-                      <div>
-                        {t("map:rosterModal.stats", {
-                          martial: c.stats.martial,
-                          command: c.stats.command,
-                          intellect: c.stats.intellect,
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    type="button"
+                    className={`ir-ink-btn ${rosterTab === "roster" ? "active" : ""}`}
+                    onClick={() => {
+                      playCue("wood_clack");
+                      setRosterTab("roster");
+                    }}
+                    data-testid="roster-tab-list"
+                  >
+                    {t("map:rosterModal.rosterTab")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`ir-ink-btn ${rosterTab === "chronicle" ? "active" : ""}`}
+                    onClick={() => {
+                      playCue("wood_clack");
+                      setRosterTab("chronicle");
+                    }}
+                    data-testid="roster-tab-chronicle"
+                  >
+                    {t("map:rosterModal.chronicleTab", { count: state.chronicleLog.length })}
+                  </button>
+                </div>
+                {player && (
+                  <div style={{ fontSize: 12, color: "#d6b268", display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    {getTravelSpeedMultiplier(state, player) > 1 && (
+                      <span>
+                        {t("map:rosterModal.steedSpeedLabel", {
+                          mult: getTravelSpeedMultiplier(state, player).toFixed(2),
                         })}
-                      </div>
-                      <div style={{ color: c.affinityToPlayer >= 0 ? "#8ad8aa" : "#ff8e7e" }}>
-                        {t("map:rosterModal.affinity", { value: c.affinityToPlayer })}
-                      </div>
-                      <button
-                        type="button"
-                        className="ir-ink-btn"
-                        style={{ marginTop: 4, padding: "2px 6px", fontSize: 11 }}
-                        onClick={() => {
-                          playCue("wood_clack");
-                          onSetShowRosterModal(false);
-                          onOpenMemoryGraph(c.id);
-                        }}
-                        data-testid={`roster-memory-${c.id}`}
-                      >
-                        {t("map:dock.memory")}
-                      </button>
-                    </div>
+                      </span>
+                    )}
+                    {getActiveCompanions(state).length > 0 && (
+                      <span>
+                        {t("map:rosterModal.companionsLabel")}
+                        {getActiveCompanions(state)
+                          .map((c) => c.name)
+                          .join(" · ")}
+                      </span>
+                    )}
                   </div>
-                ))}
+                )}
               </div>
+
+              {rosterTab === "chronicle" ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: "58vh", overflowY: "auto" }} data-testid="player-chronicle-list">
+                  {player && (
+                    <div
+                      className="ir-char-card"
+                      style={{ cursor: "default", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <PortraitCanvas character={player} width={54} height={64} />
+                        <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+                          <strong style={{ fontSize: 14, color: "#f6dfaa" }}>{player.name}</strong>
+                          <div>
+                            {(() => {
+                              const eff = getEffectiveStats(state, player);
+                              const d = getCharacterBonusDelta(state, player).stats;
+                              const fmt = (base: number, delta: number) =>
+                                delta === 0 ? String(base) : `${base}(${delta > 0 ? `+${delta}` : delta})`;
+                              return `${t("common:stats.martial")}${fmt(eff.martial, d.martial)} · ${t("common:stats.command")}${fmt(eff.command, d.command)} · ${t("common:stats.intellect")}${fmt(eff.intellect, d.intellect)} · ${t("common:stats.politics")}${fmt(eff.politics, d.politics)} · ${t("common:stats.charm")}${fmt(eff.charm, d.charm)}`;
+                            })()}
+                          </div>
+                          {(player.swornSiblings ?? []).length > 0 && (
+                            <div style={{ color: "#8ad8aa" }}>
+                              {t("map:rosterModal.swornLabel")}
+                              {(player.swornSiblings ?? [])
+                                .map((id) => state.characters[id]?.name ?? id)
+                                .join(" · ")}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {state.chronicleLog.length === 0 ? (
+                    <div style={{ fontSize: 13, color: "#c9bda8", padding: 12 }}>
+                      {t("map:rosterModal.chronicleEmpty")}
+                    </div>
+                  ) : (
+                    state.chronicleLog
+                      .slice()
+                      .reverse()
+                      .map((entry, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            padding: "8px 10px",
+                            borderLeft: "2.5px solid #c49a3e",
+                            background: "rgba(255,255,255,0.04)",
+                            fontSize: 12.5,
+                            lineHeight: 1.55,
+                          }}
+                        >
+                          <span style={{ color: "#d6b268", marginRight: 8, fontWeight: 700 }}>
+                            {entry.year}.{entry.month}.{entry.day}
+                          </span>
+                          <span>{entry.text}</span>
+                        </div>
+                      ))
+                  )}
+                </div>
+              ) : (
+                <>
+                  <input
+                    className="ir-input"
+                    placeholder={t("map:rosterModal.searchPlaceholder")}
+                    value={rosterSearch}
+                    onChange={(e) => setRosterSearch(e.target.value)}
+                  />
+                  <div className="ir-char-grid" style={{ maxHeight: "58vh" }}>
+                    {rosterList.slice(0, 60).map((c) => {
+                      const eff = getEffectiveStats(state, c);
+                      return (
+                        <div key={c.id} className="ir-char-card" style={{ cursor: "default" }}>
+                          <PortraitCanvas character={c} width={50} height={60} />
+                          <div style={{ fontSize: 12, lineHeight: 1.45 }}>
+                            <div style={{ fontWeight: 700 }}>{c.name}</div>
+                            <div style={{ color: "#d6b268" }}>
+                              {state.locations[c.locationId]?.name ?? c.locationId}
+                            </div>
+                            <div>
+                              {t("map:rosterModal.stats", {
+                                martial: eff.martial,
+                                command: eff.command,
+                                intellect: eff.intellect,
+                              })}
+                            </div>
+                            <div style={{ color: c.affinityToPlayer >= 0 ? "#8ad8aa" : "#ff8e7e" }}>
+                              {t("map:rosterModal.affinity", { value: c.affinityToPlayer })}
+                            </div>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ marginTop: 4, padding: "2px 6px", fontSize: 11 }}
+                              onClick={() => {
+                                playCue("wood_clack");
+                                onSetShowRosterModal(false);
+                                onOpenMemoryGraph(c.id);
+                              }}
+                              data-testid={`roster-memory-${c.id}`}
+                            >
+                              {t("map:dock.memory")}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

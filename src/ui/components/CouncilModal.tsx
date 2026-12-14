@@ -5,6 +5,7 @@ import {
   acceptCouncilMission,
   canPromote,
   changeTrack,
+  checkCouncilMissionStatus,
   closeCouncil,
   completeCouncilMission,
   getActiveCouncilMission,
@@ -343,31 +344,54 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   }}
                   data-testid="council-active-mission"
                 >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, color: "#8F221D", fontSize: 14 }}>
-                      {t("council.activeMissionTag", { title: activeMission.title })}
-                    </div>
-                    <div style={{ fontSize: 13, marginTop: 3 }}>{activeMission.description}</div>
-                    <div style={{ fontSize: 12, color: "#5B5146", marginTop: 3 }}>
-                      {t("council.activeMissionReward", {
-                        merit: activeMission.rewardMerit,
-                        silver: activeMission.rewardSilver,
-                      })}
-                    </div>
-                  </div>
-                  <SealStampButton
-                    label={t("council.completeMissionBtn")}
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        const res = completeCouncilMission(draft, draft.playerCharId);
-                        setFeedbackError(!res.ok);
-                        setFeedback(res.message);
-                        if (!res.ok) playCue("alert");
-                        return res.ok ? res.message : null;
-                      });
-                    }}
-                    testId="council-complete-mission-btn"
-                  />
+                  {(() => {
+                    const mStatus = checkCouncilMissionStatus(state, state.playerCharId);
+                    return (
+                      <>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, color: "#8F221D", fontSize: 14 }}>
+                            {t("council.activeMissionTag", { title: activeMission.title })}
+                          </div>
+                          <div style={{ fontSize: 13, marginTop: 3 }}>{activeMission.description}</div>
+                          <div style={{ fontSize: 12, color: "#5B5146", marginTop: 3 }}>
+                            {t("council.activeMissionReward", {
+                              merit: activeMission.rewardMerit,
+                              silver: activeMission.rewardSilver,
+                            })}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              marginTop: 4,
+                              fontWeight: 700,
+                              color: mStatus.ready ? "#2D6A4F" : "#8A5A1A",
+                            }}
+                            data-testid="council-mission-status"
+                          >
+                            {mStatus.ready
+                              ? t("cityScroll.phase1.councilStatusReady")
+                              : t("cityScroll.phase1.councilStatusPending", {
+                                  days: mStatus.daysRemaining,
+                                })}
+                          </div>
+                        </div>
+                        <SealStampButton
+                          label={t("council.completeMissionBtn")}
+                          disabled={!mStatus.ready && !mStatus.expired}
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = completeCouncilMission(draft, draft.playerCharId);
+                              setFeedbackError(!res.ok);
+                              setFeedback(res.message);
+                              if (!res.ok) playCue("alert");
+                              return res.ok ? res.message : null;
+                            });
+                          }}
+                          testId="council-complete-mission-btn"
+                        />
+                      </>
+                    );
+                  })()}
                 </div>
               )}
 

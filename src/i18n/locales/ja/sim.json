@@ -32,7 +32,44 @@
     "marketInsufficientFunds": "路銀が不足している。",
     "marketBought": "{{item}} ×{{qty}} を購入（銀 {{cost}} 両を消費）。",
     "marketInsufficientInventory": "所持品の在庫が不足している。",
-    "marketSold": "{{item}} ×{{qty}} を売却（銀 {{revenue}} 両を獲得）。"
+    "marketSold": "{{item}} ×{{qty}} を売却（銀 {{revenue}} 両を獲得）。",
+    "trainAlreadyToday": "本日の稽古は既に済ませた。無理は禁物、明日また挑め。",
+    "trainLowStamina": "体力不足（現在 {{health}}/{{maxHealth}}、必要 {{minHealth}}）。宿や酒楼で休め。",
+    "trainRankUpChronicle": "{{name}}は研鑽の末、武芸が {{rank}} 段へ達した！",
+    "tavernAlreadyDrunk": "本日は既に一献傾けた。深酒は控えよ。",
+    "tavernInsufficientSilver": "懐の銀が足りぬ（酒代 {{cost}} 両）。",
+    "tavernRumorTrade": "酔客の噂：「{{dest}}では【{{item}}】が品薄で、約 {{profit}} 両の利が出るらしいぞ！」",
+    "tavernRumorHero": "江湖の風聞：「{{hero}}（武力 {{martial}}）が近頃{{loc}}に滞在しているという。」",
+    "tavernDrinkWithRumor": "銀 {{cost}} 両で一献（体力 +{{stamina}}）。噂話：{{rumor}}",
+    "tavernDrinkOk": "銀 {{cost}} 両で美酒を味わい英気を養った（体力 +{{stamina}}）。",
+    "manualInvalid": "無効な秘伝書である。",
+    "manualLocked": "閲覧資格が足りぬ（所持品として持つか、同門二階以上・師範の高好感が必要）。",
+    "manualAlreadyMastered": "【{{item}}】の奥義は既に会得済みである。",
+    "manualStudied": "{{player}}は【{{item}}】を読み解き、「{{learned}}」を会得した！",
+    "bondInvalidTarget": "対象と縁を結べない。",
+    "bondAlreadySworn": "{{target}}とは既に義兄弟の契りを結んでいる。",
+    "bondSwornLimit": "義兄弟は最大 {{max}} 名までである。",
+    "bondNeedAffinity": "{{target}}との親交がまだ浅い（好感 {{required}} 以上が必要）。",
+    "bondBlockedByFeud": "{{target}}とは血の因縁があり、義兄弟にはなれぬ。",
+    "bondSwornSuccess": "{{player}}と{{target}}は盃を交わし、義兄弟の契りを結んだ！",
+    "bondAlreadyMaster": "既に{{target}}を師と仰いでいる。",
+    "bondMasterNotStronger": "{{target}}の武略は己を上回っておらず、師事できぬ。",
+    "bondMasterSuccessWithCard": "{{player}}は{{target}}に師事し、秘技「{{card}}」を伝授された！",
+    "bondMasterSuccess": "{{player}}は{{target}}を師と仰ぎ、門下に入った。",
+    "companionAlreadyJoined": "{{target}}は既に同行している。",
+    "companionLimit": "同行できる伴侶・仲間は最大 {{max}} 名までである。",
+    "companionJoined": "{{target}}は快く応じ、{{player}}と共に九州を巡ることとなった！",
+    "companionDismissed": "{{target}}は一礼して別れ、地元へ戻った。",
+    "conscriptInvalid": "無効な徴兵拠点である。",
+    "conscriptNoAuthority": "{{loc}}の管轄権がなく、勝手に徴兵できぬ。",
+    "conscriptInsufficientFunds": "軍資金が不足している（必要 {{cost}} 両）。",
+    "conscriptSpringWarn": "{{loc}}で銀 {{cost}} 両を投じ {{count}} 名を徴兵（春の農繁期につき秋の収穫減に注意！）。",
+    "conscriptSuccessCost": "{{loc}}で銀 {{cost}} 両を投じ {{count}} 名を徴兵した。",
+    "notImprisoned": "現在投獄されてはいない。",
+    "imprisonRansomPoor": "保釈の銀が足りぬ（必要 {{cost}} 両）。",
+    "imprisonRansomOk": "{{player}}は銀 {{cost}} 両で獄吏に手を回し、釈放された。",
+    "imprisonJailbreakOk": "{{player}}は闇夜に乗じて鮮やかに脱獄し、江湖に名を轟かせた（名声 +25）！",
+    "imprisonJailbreakFail": "脱獄に失敗し負傷した（体力 -15）。次の好機を待て。"
   },
   "career": {
     "invalidOrDead": "人物が無効、あるいはすでに故人である。",
@@ -150,7 +187,9 @@
     "endgameProgressOutlaw": "水寨・暗影拠点 {{nodes}}/6",
     "endgameProgressOutlawToppled": "水寨・暗影拠点 {{nodes}}/6（旧朝打倒済）",
     "endgameChronicle": "{{name}}は大業を成し遂げ、終局「{{title}}」を達成。史館の石碑にその名を刻んだ。",
-    "endgameGazetteFallback": "【九州邸報・{{year}}年{{month}}月】天下の大勢ここに定まる！{{name}}が「{{title}}」を成し遂げ、九州あまねく太平を祝した。"
+    "endgameGazetteFallback": "【九州邸報・{{year}}年{{month}}月】天下の大勢ここに定まる！{{name}}が「{{title}}」を成し遂げ、九州あまねく太平を祝した。",
+    "missionExpired": "主命「{{title}}」は期限切れにより失敗となった。",
+    "missionNotReady": "主命「{{title}}」の目標はまだ未達成である（残り {{days}} 日）。現地で任務を遂行せよ！"
   },
   "economy": {
     "caravanInvalidRoute": "商隊の出発地または目的地が無効である。",
@@ -170,7 +209,8 @@
     "domesticPromoteCommerce": "{{actor}}は{{loc}}にて商市を興し、繁栄度が {{prosperity}} へ上昇、商税 +{{tax}}。",
     "domesticFortifyWall": "{{actor}}は{{loc}}にて城壁守備を修築し、治安が {{order}} へ上昇した。",
     "domesticFortifyWallWithGarrison": "{{actor}}は{{loc}}にて城壁守備を修築し、治安が {{order}} へ上昇、守備兵 +{{garrison}}。",
-    "domesticPatrolOrder": "{{actor}}は兵を率いて{{loc}}の城下四方を巡察し、治安を {{order}} まで大いに高めた。"
+    "domesticPatrolOrder": "{{actor}}は兵を率いて{{loc}}の城下四方を巡察し、治安を {{order}} まで大いに高めた。",
+    "domesticNoAuthority": "他勢力の拠点「{{loc}}」の内政には干渉できぬ。"
   },
   "rhetoric": {
     "card": {

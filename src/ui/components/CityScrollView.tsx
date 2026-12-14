@@ -11,21 +11,35 @@ import {
 } from "../../ink/cityScroll";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import { getActiveCouncilMission } from "../../sim/career";
+import {
+  getCharacterBonusDelta,
+  getEffectiveStats,
+  getEquipmentPreviewDelta,
+} from "../../sim/characterStats";
 import { executeDomesticAction, type DomesticActionKind } from "../../sim/economy";
 import { isFriendlySparringMatch, startDuel } from "../../sim/duel";
 import { getRelationshipScore } from "../../sim/memoryGraph";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import { scoutDebateTarget, startDebate } from "../../sim/rhetoric";
 import {
+  apprenticeToMaster,
   buyMarketItem,
-  conscriptTroops,
+  dismissCompanion,
   getLocationGazette,
   getResidentsAtLocation,
   giftResident,
+  hasDrunkInTavernToday,
   hasTalkedWithToday,
+  hasTrainedToday,
+  playerConscriptTroops,
+  recruitCompanion,
+  resolveImprisonment,
   restAtHome,
   sellMarketItem,
+  studyManual,
+  swearBrotherhood,
   talkToResident,
+  tavernDrink,
   trainCombat,
   visitBlacksmith,
 } from "../../sim/timeEngine";
@@ -85,6 +99,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   const [selectedNpcId, setSelectedNpcId] = useState<string | null>(null);
   const [isDusk, setIsDusk] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [npcSpeech, setNpcSpeech] = useState<{ charId: string; text: string; tone?: "good" | "warn" } | null>(null);
+  const [tavernRumor, setTavernRumor] = useState<string | null>(null);
   const [giftSilverAmount, setGiftSilverAmount] = useState<number>(100);
   const [debateStakes, setDebateStakes] = useState<DebateStakesKey>("discourse");
   const [tavernIntelNotes, setTavernIntelNotes] = useState<string[]>([]);
@@ -586,6 +602,54 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             </div>
           )}
 
+          {player && state.vars[`imprisoned_${player.id}`] === 1 && (
+            <div
+              className="ir-aged-card"
+              style={{
+                padding: "9px 12px",
+                borderColor: "#B8312A",
+                background: "linear-gradient(180deg, #fdf1ea 0%, #f6dfd3 100%)",
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+              }}
+              data-testid="imprisonment-banner"
+            >
+              <strong style={{ fontSize: 13, color: "#8F221D" }}>
+                {t("cityScroll.phase1.imprisonBanner")}
+              </strong>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  className="ir-ink-btn"
+                  onClick={() => {
+                    onMutateState((draft) => {
+                      const res = resolveImprisonment(draft, "ransom");
+                      playCue(res.escaped ? "abacus" : "alert");
+                      setFeedbackMsg(res.message);
+                      return res.escaped ? res.message : null;
+                    });
+                  }}
+                >
+                  {t("cityScroll.phase1.imprisonRansomBtn")}
+                </button>
+                <SealStampButton
+                  label={t("cityScroll.phase1.imprisonJailbreakBtn")}
+                  onClick={() => {
+                    onMutateState((draft) => {
+                      const res = resolveImprisonment(draft, "jailbreak");
+                      playCue(res.escaped ? "blade_clash" : "alert");
+                      setFeedbackMsg(res.message);
+                      return res.escaped ? res.message : null;
+                    });
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           {selectedNpc ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-testid="npc-drawer">
               <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
@@ -616,17 +680,38 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     })}
                   </div>
                   <div style={{ marginTop: 4 }}>
-                    {t("cityScroll.npc.statsLine", {
-                      martial: selectedNpc.stats.martial,
-                      command: selectedNpc.stats.command,
-                      intellect: selectedNpc.stats.intellect,
-                      politics: selectedNpc.stats.politics,
-                      charm: selectedNpc.stats.charm,
-                    })}
+                    {(() => {
+                      const eff = getEffectiveStats(state, selectedNpc);
+                      return t("cityScroll.npc.statsLine", {
+                        martial: eff.martial,
+                        command: eff.command,
+                        intellect: eff.intellect,
+                        politics: eff.politics,
+                        charm: eff.charm,
+                      });
+                    })()}
                   </div>
                   <div style={{ color: "#4E463D", marginTop: 4 }}>{selectedNpc.bio}</div>
                 </div>
               </div>
+
+              {/* Inline Ink-Bordered NPC Speech Bubble right beside their portrait */}
+              {npcSpeech && npcSpeech.charId === selectedNpc.id && (
+                <div
+                  className="ir-aged-card"
+                  style={{
+                    padding: "9px 12px",
+                    borderLeft: `3.5px solid ${npcSpeech.tone === "warn" ? "#B8312A" : "#2D4C3E"}`,
+                    background: "linear-gradient(180deg, #fcf7ec 0%, #f1e5ce 100%)",
+                    fontSize: 13,
+                    lineHeight: 1.55,
+                    color: "#2B231B",
+                  }}
+                  data-testid="npc-speech-bubble"
+                >
+                  {npcSpeech.text}
+                </div>
+              )}
 
               {selectedNpc.id !== state.playerCharId && (
                 <div
@@ -650,14 +735,18 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           onMutateState((draft) => {
                             const res = talkToResident(draft, selectedNpc.id);
                             playCue(res.ok ? "wood_clack" : "alert");
-                            setFeedbackMsg(
-                              res.ok
-                                ? t("cityScroll.npc.talkFeedback", {
-                                    text: res.text,
-                                    cost: res.staminaCost,
-                                  })
-                                : res.text
-                            );
+                            const line = res.ok
+                              ? t("cityScroll.npc.talkFeedback", {
+                                  text: res.text,
+                                  cost: res.staminaCost,
+                                })
+                              : res.text;
+                            setNpcSpeech({
+                              charId: selectedNpc.id,
+                              text: line,
+                              tone: res.ok ? "good" : "warn",
+                            });
+                            setFeedbackMsg(line);
                             return res.ok ? res.text : null;
                           });
                         }}
@@ -686,6 +775,11 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                             silver: giftSilverAmount,
                           });
                           playCue(res.ok ? "abacus" : "alert");
+                          setNpcSpeech({
+                            charId: selectedNpc.id,
+                            text: res.message,
+                            tone: res.ok ? "good" : "warn",
+                          });
                           setFeedbackMsg(res.message);
                           return null;
                         });
@@ -695,6 +789,90 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       {t("cityScroll.npc.giftSilverBtn")}
                     </button>
                   </div>
+
+                  {/* Phase 1 Social Milestones: Swear Brotherhood / Become Disciple / Invite Companion */}
+                  {(() => {
+                    const isSworn = Boolean((player?.swornSiblings ?? []).includes(selectedNpc.id));
+                    const isMaster = player?.masterId === selectedNpc.id;
+                    const isComp = Boolean((state.playerCompanions ?? []).includes(selectedNpc.id));
+                    return (
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", width: "100%", paddingTop: 4, borderTop: "1px dashed rgba(43,37,31,0.18)" }}>
+                        {!isSworn && selectedNpc.affinityToPlayer >= 40 && (
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = swearBrotherhood(draft, selectedNpc.id);
+                                playCue(res.ok ? "seal_stamp" : "alert");
+                                setNpcSpeech({ charId: selectedNpc.id, text: res.message, tone: res.ok ? "good" : "warn" });
+                                setFeedbackMsg(res.message);
+                                return res.ok ? res.message : null;
+                              });
+                            }}
+                            data-testid="npc-swear-btn"
+                          >
+                            {t("cityScroll.phase1.npcSwearBtn")}
+                          </button>
+                        )}
+                        {!isMaster && selectedNpc.affinityToPlayer >= 40 && (
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = apprenticeToMaster(draft, selectedNpc.id);
+                                playCue(res.ok ? "seal_stamp" : "alert");
+                                setNpcSpeech({ charId: selectedNpc.id, text: res.message, tone: res.ok ? "good" : "warn" });
+                                setFeedbackMsg(res.message);
+                                return res.ok ? res.message : null;
+                              });
+                            }}
+                            data-testid="npc-master-btn"
+                          >
+                            {t("cityScroll.phase1.npcMasterBtn")}
+                          </button>
+                        )}
+                        {isComp ? (
+                          <button
+                            type="button"
+                            className="ir-ink-btn active"
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = dismissCompanion(draft, selectedNpc.id);
+                                playCue("wood_clack");
+                                setNpcSpeech({ charId: selectedNpc.id, text: res.message, tone: "good" });
+                                setFeedbackMsg(res.message);
+                                return null;
+                              });
+                            }}
+                            data-testid="npc-companion-dismiss-btn"
+                          >
+                            {t("cityScroll.phase1.npcCompanionLeave")}
+                          </button>
+                        ) : (
+                          (isSworn || selectedNpc.affinityToPlayer >= 40) && (
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              onClick={() => {
+                                onMutateState((draft) => {
+                                  const res = recruitCompanion(draft, selectedNpc.id);
+                                  playCue(res.ok ? "seal_stamp" : "alert");
+                                  setNpcSpeech({ charId: selectedNpc.id, text: res.message, tone: res.ok ? "good" : "warn" });
+                                  setFeedbackMsg(res.message);
+                                  return res.ok ? res.message : null;
+                                });
+                              }}
+                              data-testid="npc-companion-join-btn"
+                            >
+                              {t("cityScroll.phase1.npcCompanionJoin")}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {giftableItems.map((gi) => (
                     <button
@@ -933,20 +1111,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   label={t("cityScroll.gov.conscriptBtn")}
                   onClick={() => {
                     onMutateState((draft) => {
-                      const n = conscriptTroops(draft, location.id, 200);
-                      if (n > 0) {
-                        playCue("war_drum");
-                        setFeedbackMsg(
-                          t("cityScroll.gov.conscriptSuccess", {
-                            location: location.name,
-                            count: n,
-                          })
-                        );
-                      } else {
-                        playCue("alert");
-                        setFeedbackMsg(t("cityScroll.gov.conscriptFail"));
-                      }
-                      return null;
+                      const res = playerConscriptTroops(draft, location.id, 200);
+                      playCue(res.ok ? "war_drum" : "alert");
+                      setFeedbackMsg(res.message);
+                      return res.ok && res.springWarning ? res.message : null;
                     });
                   }}
                   testId="gov-conscript-btn"
@@ -1034,12 +1202,21 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   <button
                     type="button"
                     className="ir-ink-btn"
+                    disabled={hasDrunkInTavernToday(state)}
                     onClick={() => {
-                      playCue("wine_cup");
-                      setFeedbackMsg(t("cityScroll.tavern.drinkFeedback"));
+                      onMutateState((draft) => {
+                        const res = tavernDrink(draft);
+                        playCue(res.ok ? "wine_cup" : "alert");
+                        setTavernRumor(res.rumor);
+                        setFeedbackMsg(res.message);
+                        return res.ok ? res.message : null;
+                      });
                     }}
+                    data-testid="tavern-drink-btn"
                   >
-                    {t("cityScroll.tavern.drinkBtn")}
+                    {hasDrunkInTavernToday(state)
+                      ? t("cityScroll.phase1.tavernDrunkToday")
+                      : t("cityScroll.phase1.tavernDrinkCostBtn")}
                   </button>
                   <button
                     type="button"
@@ -1050,6 +1227,23 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Tavern Overheard Rumor Card */}
+              {tavernRumor && (
+                <div
+                  className="ir-aged-card"
+                  style={{
+                    padding: "8px 10px",
+                    fontSize: 12.5,
+                    borderLeft: "3px solid #C49A3E",
+                    background: "#faf3e3",
+                    color: "#33291f",
+                  }}
+                  data-testid="tavern-rumor-card"
+                >
+                  {tavernRumor}
+                </div>
+              )}
 
               {/* Tavern Pre-debate Intel Gathering */}
               {scoutCandidates.length > 0 && (
@@ -1196,7 +1390,23 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               <div className="ir-aged-card" style={{ padding: 10, fontSize: 13 }}>
                 <div>
                   {t("cityScroll.dojo.martialLabel")}
-                  <strong>{player?.stats.martial ?? 0}</strong>
+                  <strong>{player ? getEffectiveStats(state, player).martial : 0}</strong>
+                  {player && getCharacterBonusDelta(state, player).stats.martial !== 0 && (
+                    <span
+                      style={{
+                        marginLeft: 4,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        color:
+                          getCharacterBonusDelta(state, player).stats.martial > 0
+                            ? "#2D6A4F"
+                            : "#B8312A",
+                      }}
+                    >
+                      ({getCharacterBonusDelta(state, player).stats.martial > 0 ? "+" : ""}
+                      {getCharacterBonusDelta(state, player).stats.martial})
+                    </span>
+                  )}
                   {t("cityScroll.dojo.combatRankLabel")}
                   <strong>
                     {t("cityScroll.dojo.combatRankValue", { rank: player?.arts.combat ?? 1 })}
@@ -1229,18 +1439,62 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   </div>
                 )}
               </div>
+              {/* Studyable Manuals (Owned + Sect Vault Manuals) */}
+              {(() => {
+                const candidateIds = Array.from(
+                  new Set([
+                    ...(player?.treasures ?? []).filter((id) => state.items[id]?.kind === "manual"),
+                    ...(location.sectManuals ?? []),
+                  ])
+                );
+                if (candidateIds.length === 0) return null;
+                return (
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {candidateIds.map((mid) => {
+                      const def = state.items[mid];
+                      if (!def) return null;
+                      return (
+                        <button
+                          key={mid}
+                          type="button"
+                          className="ir-ink-btn"
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = studyManual(draft, mid);
+                              playCue(res.ok ? "seal_stamp" : "alert");
+                              setFeedbackMsg(res.message);
+                              return res.ok ? res.message : null;
+                            });
+                          }}
+                          data-testid={`dojo-study-${mid}`}
+                        >
+                          {t("cityScroll.phase1.studyManualBtn", { name: def.name })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                 <SealStampButton
-                  label={t("cityScroll.dojo.trainBtn")}
+                  label={
+                    hasTrainedToday(state)
+                      ? t("cityScroll.phase1.trainDoneToday")
+                      : t("cityScroll.dojo.trainBtn")
+                  }
+                  disabled={hasTrainedToday(state) || (player?.health ?? 0) < 20}
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = trainCombat(draft);
-                      playCue("blade_clash");
+                      playCue(res.ok ? "blade_clash" : "alert");
                       setFeedbackMsg(
-                        t("cityScroll.dojo.trainFeedback", {
-                          rank: res.combatRank,
-                          martial: res.martialStat,
-                        })
+                        res.ok
+                          ? t("cityScroll.dojo.trainFeedback", {
+                              rank: res.combatRank,
+                              martial: res.martialStat,
+                            })
+                          : res.message ?? ""
                       );
                       return null;
                     });
@@ -1310,10 +1564,27 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       player?.equippedWeaponId === it.id ||
                       player?.equippedArmorId === it.id ||
                       player?.equippedSteedId === it.id;
+                    const delta = player ? getEquipmentPreviewDelta(state, player, it.id) : { stats: {}, arts: {} };
+                    const deltaParts: string[] = [];
+                    for (const [k, v] of Object.entries(delta.stats)) {
+                      if (typeof v === "number" && v !== 0) {
+                        deltaParts.push(`${t(`common:stats.${k}`)}${v > 0 ? `+${v}` : v}`);
+                      }
+                    }
+                    for (const [k, v] of Object.entries(delta.arts)) {
+                      if (typeof v === "number" && v !== 0) {
+                        deltaParts.push(`${t(`common:arts.${k}`)}${v > 0 ? `+${v}` : v}`);
+                      }
+                    }
                     return (
                       <tr key={it.id}>
                         <td>
                           <strong>{it.name}</strong>
+                          {deltaParts.length > 0 && !equipped && (
+                            <span style={{ marginLeft: 6, fontSize: 11, color: "#2D6A4F", fontWeight: 700 }}>
+                              ({deltaParts.join(" · ")})
+                            </span>
+                          )}
                           <div style={{ fontSize: 11, color: "#5B5146" }}>{it.description}</div>
                         </td>
                         <td>{t("cityScroll.blacksmith.tierValue", { tier: it.tier })}</td>

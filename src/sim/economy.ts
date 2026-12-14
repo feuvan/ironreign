@@ -4,7 +4,13 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
-import { addCharacterMerit, getTotalStipend, hasTradePermit } from "./career";
+import {
+  addCharacterMerit,
+  getTotalStipend,
+  hasTradePermit,
+  recordCouncilMissionProgress,
+} from "./career";
+import { getEffectiveArts, getEffectiveStats } from "./characterStats";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -558,6 +564,38 @@ export function executeDomesticAction(
     };
   }
 
+  // Enforce city control/membership: cannot govern a hostile foreign faction's city
+  const isHostileForeignCity =
+    Boolean(loc.ownerOrgId) &&
+    loc.ownerOrgId !== actor.orgId &&
+    loc.rulerCharId !== actor.id;
+  if (isHostileForeignCity) {
+    return {
+      ok: false,
+      action,
+      locationId: loc.id,
+      cost: 0,
+      triggeredEventId: null,
+      message: t("sim:economy.domesticNoAuthority", { loc: loc.name }),
+    };
+  }
+
+  const DOMESTIC_STAMINA_COST = 12;
+  if (actor.id === state.playerCharId && actor.health < 16) {
+    return {
+      ok: false,
+      action,
+      locationId: loc.id,
+      cost: 0,
+      triggeredEventId: null,
+      message: t("sim:time.trainLowStamina", {
+        health: actor.health,
+        maxHealth: actor.maxHealth,
+        minHealth: 16,
+      }),
+    };
+  }
+
   const costByAction: Record<DomesticActionKind, number> = {
     reclaim_land: 200,
     promote_commerce: 240,
@@ -582,7 +620,13 @@ export function executeDomesticAction(
     };
   }
 
-  const govBonus = 1 + (actor.arts.governance - 1) * 0.15 + actor.stats.politics * 0.004;
+  if (actor.id === state.playerCharId) {
+    actor.health = clamp(actor.health - DOMESTIC_STAMINA_COST, 1, actor.maxHealth);
+  }
+
+  const effStats = getEffectiveStats(state, actor);
+  const effArts = getEffectiveArts(state, actor);
+  const govBonus = 1 + (effArts.governance - 1) * 0.15 + effStats.politics * 0.004;
   let detailText = "";
 
   switch (action) {
@@ -605,8 +649,8 @@ export function executeDomesticAction(
       break;
     }
     case "promote_commerce": {
-      const taxBoost = Math.round(320 * govBonus);
-      loc.prosperity = clamp(loc.prosperity + 4, 0, 100);
+      const taxBoost = Math.round(90 * govBonus);
+      loc.prosperity = clamp(loc.prosperity + 5, 0, 100);
       loc.treasury = clamp(loc.treasury + taxBoost, 0, MAX_TREASURY_CAP);
       detailText = t("sim:economy.domesticPromoteCommerce", {
         actor: actor.name,
@@ -666,6 +710,9 @@ export function executeDomesticAction(
     actor.arts.governance = clamp(actor.arts.governance + 1, 1, 5);
   }
   actor.artXp.governance = nextGovXp;
+  if (actor.id === state.playerCharId) {
+    recordCouncilMissionProgress(state, actor.id, "domestic", loc.id);
+  }
 
   state.chronicleLog.push({
     year: state.year,

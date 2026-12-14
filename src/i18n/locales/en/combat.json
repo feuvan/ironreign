@@ -132,7 +132,9 @@
       "enemyDown": "{{actor}} strikes decisively and defeats {{target}}!",
       "playerDown": "{{actor}} overwhelms {{target}} in the clash!",
       "nextChallenger": "{{defeated}} falls! {{next}} leaps into the duel!",
-      "boutSummary": "Bout {{bout}}: [{{playerPolicy}}] vs [{{enemyPolicy}}] (Dealt {{playerDmg}} / Took {{enemyDmg}})"
+      "boutSummary": "Bout {{bout}}: [{{playerPolicy}}] vs [{{enemyPolicy}}] (Dealt {{playerDmg}} / Took {{enemyDmg}})",
+      "companionAssistSkill": "{{companion}} Assist",
+      "companionAssistHit": "Companion {{companion}} leaps into the fray, striking {{target}} for {{damage}} damage!"
     }
   },
   "battleSim": {

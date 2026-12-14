@@ -82,6 +82,9 @@ export interface CouncilMission {
   rewardMerit: number;
   rewardSilver: number;
   deadlineDays: number;
+  acceptedDay?: number;
+  progressDone?: boolean;
+  progressNote?: string;
   status: "available" | "accepted" | "completed" | "failed";
   issuedYear: number;
   issuedMonth: number;
@@ -1110,6 +1113,8 @@ export function acceptCouncilMission(
   }
 
   mission.status = "accepted";
+  mission.acceptedDay = state.totalDays;
+  mission.progressDone = false;
   session.activeMission = mission;
   state.vars[key] = JSON.stringify(session);
   state.vars[activeMissionVarKey(charId)] = JSON.stringify(mission);
@@ -1128,10 +1133,108 @@ export function acceptCouncilMission(
   };
 }
 
+export function recordCouncilMissionProgress(
+  state: WorldState,
+  charId: string,
+  eventKind: "domestic" | "duel" | "battle" | "debate" | "trade" | "travel" | "talk",
+  refId?: string
+): boolean {
+  const active = getActiveCouncilMission(state, charId);
+  if (!active || active.status !== "accepted" || active.progressDone) return false;
+
+  let matched = false;
+  switch (active.category) {
+    case "domestic":
+      matched = eventKind === "domestic" && (!active.targetLocationId || refId === active.targetLocationId);
+      break;
+    case "bandit_hunt":
+    case "sect_trial":
+      matched =
+        eventKind === "duel" ||
+        eventKind === "battle" ||
+        (eventKind === "travel" && Boolean(active.targetLocationId) && refId === active.targetLocationId);
+      break;
+    case "expedition":
+      matched =
+        eventKind === "battle" ||
+        (eventKind === "travel" && Boolean(active.targetLocationId) && refId === active.targetLocationId);
+      break;
+    case "trade":
+      matched =
+        eventKind === "trade" ||
+        (eventKind === "travel" && Boolean(active.targetLocationId) && refId === active.targetLocationId);
+      break;
+    case "persuade":
+    case "espionage":
+      matched =
+        eventKind === "debate" ||
+        (eventKind === "talk" && (!active.targetCharId || refId === active.targetCharId)) ||
+        (eventKind === "travel" && Boolean(active.targetLocationId) && refId === active.targetLocationId);
+      break;
+  }
+
+  if (!matched) return false;
+  active.progressDone = true;
+  state.vars[activeMissionVarKey(charId)] = JSON.stringify(active);
+  const ch = state.characters[charId];
+  if (ch?.orgId) {
+    const key = councilVarKey(ch.orgId);
+    const raw = state.vars[key];
+    if (typeof raw === "string") {
+      try {
+        const session = JSON.parse(raw) as CouncilSession;
+        const m = session.missions.find((item) => item.id === active.id);
+        if (m) m.progressDone = true;
+        if (session.activeMission?.id === active.id) session.activeMission.progressDone = true;
+        state.vars[key] = JSON.stringify(session);
+      } catch {
+        // ignore parse failure
+      }
+    }
+  }
+  return true;
+}
+
+export function checkCouncilMissionStatus(
+  state: WorldState,
+  charId: string = state.playerCharId
+): {
+  mission: CouncilMission | null;
+  ready: boolean;
+  expired: boolean;
+  daysRemaining: number;
+  hintKey: string;
+} {
+  const active = getActiveCouncilMission(state, charId);
+  if (!active) {
+    return { mission: null, ready: false, expired: false, daysRemaining: 0, hintKey: "none" };
+  }
+  const acceptedDay = active.acceptedDay ?? state.totalDays;
+  const elapsed = Math.max(0, state.totalDays - acceptedDay);
+  const daysRemaining = Math.max(0, active.deadlineDays - elapsed);
+  const expired = elapsed > active.deadlineDays && !active.progressDone;
+  const ch = state.characters[charId];
+  const atTarget = Boolean(active.targetLocationId && ch?.locationId === active.targetLocationId);
+
+  // Ready if progress explicitly recorded, OR for travel-based categories once player arrived at target
+  const ready =
+    Boolean(active.progressDone) ||
+    (atTarget && (active.category === "trade" || active.category === "espionage"));
+
+  return {
+    mission: active,
+    ready: ready && !expired,
+    expired,
+    daysRemaining,
+    hintKey: expired ? "expired" : ready ? "ready" : active.category,
+  };
+}
+
 export function completeCouncilMission(
   state: WorldState,
   charId: string = state.playerCharId,
-  missionId?: string
+  missionId?: string,
+  options: { force?: boolean } = {}
 ): {
   ok: boolean;
   meritGained: number;
@@ -1158,6 +1261,31 @@ export function completeCouncilMission(
       silverGained: 0,
       promoted: false,
       message: t("sim:career.missionNoActive"),
+    };
+  }
+
+  const statusCheck = checkCouncilMissionStatus(state, charId);
+  if (statusCheck.expired && !options.force) {
+    active.status = "failed";
+    delete state.vars[activeMissionVarKey(charId)];
+    return {
+      ok: false,
+      meritGained: 0,
+      silverGained: 0,
+      promoted: false,
+      message: t("sim:career.missionExpired", { title: active.title }),
+    };
+  }
+  if (!statusCheck.ready && !options.force) {
+    return {
+      ok: false,
+      meritGained: 0,
+      silverGained: 0,
+      promoted: false,
+      message: t("sim:career.missionNotReady", {
+        title: active.title,
+        days: statusCheck.daysRemaining,
+      }),
     };
   }
 
@@ -1191,9 +1319,17 @@ export function completeCouncilMission(
       case "expedition":
         ch.stats.command = clamp(ch.stats.command + 1, 1, 100);
         break;
-      case "espionage":
-        ch.arts.stealth = clamp(ch.arts.stealth + (ch.arts.stealth < 5 ? 0 : 0), 1, 5);
+      case "espionage": {
+        ch.artXp = ch.artXp ?? {};
+        const nextStealthXp = (ch.artXp.stealth ?? 0) + 55;
+        if (nextStealthXp >= 100 && ch.arts.stealth < 5) {
+          ch.arts.stealth = clamp(ch.arts.stealth + 1, 1, 5);
+          ch.artXp.stealth = nextStealthXp - 100;
+        } else {
+          ch.artXp.stealth = nextStealthXp;
+        }
         break;
+      }
       case "persuade":
         if (active.targetCharId && state.characters[active.targetCharId]) {
           const targetChar = state.characters[active.targetCharId]!;

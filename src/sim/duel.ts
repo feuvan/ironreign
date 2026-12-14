@@ -5,6 +5,12 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { recordCouncilMissionProgress } from "./career";
+import {
+  getActiveCompanions,
+  getEffectiveArts,
+  getEffectiveStats,
+} from "./characterStats";
 import { resumeContinuation } from "./interpreter/vm";
 import {
   recordMemoryEdge,
@@ -351,8 +357,10 @@ function buildDuelUnitFromChar(
   }
 
   const maxQi = clamp(DUEL_BASE_MAX_QI + maxQiBonus, 4, 16);
-  const martial = char?.stats.martial ?? (opts.isVip ? 45 : 65);
-  const combatArt = char?.arts.combat ?? (opts.isVip ? 1 : 2);
+  const effStats = char ? getEffectiveStats(state, char) : null;
+  const effArts = char ? getEffectiveArts(state, char) : null;
+  const martial = effStats?.martial ?? (opts.isVip ? 45 : 65);
+  const combatArt = effArts?.combat ?? (opts.isVip ? 1 : 2);
   const hpBase = opts.isVip
     ? 75
     : 85 + Math.round(martial * 0.55) + combatArt * 8;
@@ -387,9 +395,9 @@ function buildDuelUnitFromChar(
         ? 8
         : 0,
     martial,
-    intellect: char?.stats.intellect ?? 55,
+    intellect: effStats?.intellect ?? 55,
     combatArt,
-    stealthArt: char?.arts.stealth ?? 2,
+    stealthArt: effArts?.stealth ?? 2,
     innerArts,
     passives,
     drawPile,
@@ -2993,6 +3001,38 @@ export function resolveDuelBout(
     });
   }
 
+  // Exchange 4: Traveling Companion Assist Strike (non-sparring real fights, once per duel)
+  if (!duel.isSparring && player.hp > 0 && enemy.hp > 0 && san9.bout >= 2) {
+    const companions = getActiveCompanions(state);
+    const assistAlreadyUsed = san9.boutHistory.some((b) =>
+      b.exchanges.some((e) => e.skillName?.startsWith("assist:"))
+    );
+    if (companions.length > 0 && !assistAlreadyUsed && activeRng.next() < 0.48) {
+      const comp = companions[0]!;
+      const compStats = getEffectiveStats(state, comp);
+      const assistDmg = clamp(Math.round(compStats.martial * 0.28 + 8), 14, 38);
+      enemy.hp = Math.max(0, enemy.hp - assistDmg);
+      totalPlayerDmg += assistDmg;
+      san9.momentum = clamp(san9.momentum + 15, -100, 100);
+      exchanges.push({
+        step: stepIdx++,
+        actor: "player",
+        kind: "finisher",
+        skillName: t("combat:duelSim.san9.companionAssistSkill", { companion: comp.name }),
+        damage: assistDmg,
+        playerHpAfter: player.hp,
+        enemyHpAfter: enemy.hp,
+        playerSpiritAfter: san9.playerSpirit,
+        enemySpiritAfter: san9.enemySpirit,
+        callout: t("combat:duelSim.san9.companionAssistHit", {
+          companion: comp.name,
+          target: enemy.name,
+          damage: assistDmg,
+        }),
+      });
+    }
+  }
+
   // Apply end-of-bout spirit gain and sync unit.qi for HUD/save parity
   san9.playerSpirit = clamp(san9.playerSpirit + playerSpiritGain, 0, 100);
   san9.enemySpirit = clamp(san9.enemySpirit + enemySpiritGain, 0, 100);
@@ -3035,6 +3075,7 @@ export function resolveDuelBout(
       );
     } else {
       duel.outcome = "win";
+      recordCouncilMissionProgress(state, state.playerCharId, "duel", duel.locationId);
     }
   } else if (player.hp <= 0) {
     player.alive = false;

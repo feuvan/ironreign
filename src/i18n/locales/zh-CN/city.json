@@ -207,6 +207,23 @@
       "restBtn": "休养生息 (+25 体力 · 推进1日)",
       "restFeedback": "歇息一夜，体力恢复 {{healed}} 点（当前 {{health}}）。",
       "saveLoadBtn": "档卷存读 / 导出列传"
+    },
+    "phase1": {
+      "npcSwearBtn": "义结金兰",
+      "npcMasterBtn": "拜师请益",
+      "npcCompanionJoin": "邀约同行",
+      "npcCompanionLeave": "辞别同行",
+      "npcCompanionBadge": "同行",
+      "npcMasterBadge": "恩师",
+      "studyManualBtn": "研习「{{name}}」",
+      "trainDoneToday": "今日已练武",
+      "tavernDrinkCostBtn": "沽酒听风 (15两 · +12体)",
+      "tavernDrunkToday": "今日已小酌",
+      "imprisonBanner": "身陷囹圄：你因先前败战仍被收押于此地牢狱！",
+      "imprisonRansomBtn": "散银赎身 (250两)",
+      "imprisonJailbreakBtn": "趁夜越狱",
+      "councilStatusReady": "已达成 · 可复命领赏",
+      "councilStatusPending": "进行中 · 余 {{days}} 日（赴目标地/完成交锋或内政后复命）"
     }
   },
   "council": {

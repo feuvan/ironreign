@@ -32,7 +32,44 @@
     "marketInsufficientFunds": "盘缠不足。",
     "marketBought": "购入 {{item}} ×{{qty}}，耗银 {{cost}} 两。",
     "marketInsufficientInventory": "行囊存货不足。",
-    "marketSold": "售出 {{item}} ×{{qty}}，得银 {{revenue}} 两。"
+    "marketSold": "售出 {{item}} ×{{qty}}，得银 {{revenue}} 两。",
+    "trainAlreadyToday": "今日已演武苦练，过劳恐伤筋骨，请待明日或回静室歇息。",
+    "trainLowStamina": "体力不足（当前 {{health}}/{{maxHealth}}，至少需 {{minHealth}}），请先在客栈或酒楼歇息。",
+    "trainRankUpChronicle": "{{name}}勤修苦练，武艺突破至 {{rank}} 阶！",
+    "tavernAlreadyDrunk": "今日已在酒楼小酌，贪杯误事，请待明日再来。",
+    "tavernInsufficientSilver": "囊中银两不足（沽酒需 {{cost}} 两）。",
+    "tavernRumorTrade": "酒客闲谈道：「{{dest}}近日紧缺【{{item}}】，运去可赚约 {{profit}} 两差价！」",
+    "tavernRumorHero": "江湖风闻：「名士{{hero}}（武力 {{martial}}）近来现身于{{loc}}一带。」",
+    "tavernDrinkWithRumor": "花银 {{cost}} 两小酌（体力 +{{stamina}}）。听得风闻：{{rumor}}",
+    "tavernDrinkOk": "花银 {{cost}} 两沽酒小酌，舒筋活血（体力 +{{stamina}}）。",
+    "manualInvalid": "无效的武学秘籍。",
+    "manualLocked": "尚未习得资格（需随身持有秘籍，或位列同门二阶以上 / 获掌门高好感许可）。",
+    "manualAlreadyMastered": "你早已参透【{{item}}】所载绝学。",
+    "manualStudied": "{{player}}潜心研读【{{item}}】，融会贯通领悟「{{learned}}」！",
+    "bondInvalidTarget": "目标人物不可结交。",
+    "bondAlreadySworn": "你与{{target}}早已义结金兰。",
+    "bondSwornLimit": "义结金兰至多 {{max}} 人，贵精不贵多。",
+    "bondNeedAffinity": "与{{target}}情谊尚浅（需好感 ≥ {{required}}）。",
+    "bondBlockedByFeud": "你与{{target}}身负血仇，岂可轻言结义？",
+    "bondSwornSuccess": "{{player}}与{{target}}焚香撮土，义结金兰，誓同生死！",
+    "bondAlreadyMaster": "你早已拜入{{target}}门下。",
+    "bondMasterNotStronger": "{{target}}的武艺与智谋未胜于你，难以授业为师。",
+    "bondMasterSuccessWithCard": "{{player}}行大礼拜{{target}}为师，获授压箱绝学「{{card}}」！",
+    "bondMasterSuccess": "{{player}}执弟子礼拜{{target}}为师，师徒名分既定。",
+    "companionAlreadyJoined": "{{target}}已在你的同行队伍之中。",
+    "companionLimit": "同行伴当至多 {{max}} 人，请先辞别一位再邀新人。",
+    "companionJoined": "{{target}}欣然应允，愿随{{player}}仗剑同行九州！",
+    "companionDismissed": "{{target}}抱拳作别，暂回本境休整。",
+    "conscriptInvalid": "无效的征兵据点。",
+    "conscriptNoAuthority": "你并无{{loc}}的军政管辖权，无法私自征募守军。",
+    "conscriptInsufficientFunds": "府库与私财俱不足以支付军饷（需 {{cost}} 两）。",
+    "conscriptSpringWarn": "于{{loc}}耗银 {{cost}} 两新募 {{count}} 卒（春耕农忙时节强征，恐损今秋粮收！）。",
+    "conscriptSuccessCost": "于{{loc}}耗银 {{cost}} 两新募乡勇 {{count}} 人，城防更固。",
+    "notImprisoned": "当前并未身陷囹圄。",
+    "imprisonRansomPoor": "私财不足以打点狱吏赎身（需 {{cost}} 两）。",
+    "imprisonRansomOk": "{{player}}散银 {{cost}} 两打点上下，得以脱出牢笼重获自由。",
+    "imprisonJailbreakOk": "{{player}}趁夜施展身法破狱脱逃，江湖传为奇谈（名望 +25）！",
+    "imprisonJailbreakFail": "越狱失利遭狱卒围殴负伤（体力 -15），只得另寻良机。"
   },
   "career": {
     "invalidOrDead": "角色无效或已故。",
@@ -150,7 +187,9 @@
     "endgameProgressOutlaw": "水寨暗桩据点 {{nodes}}/6",
     "endgameProgressOutlawToppled": "水寨暗桩据点 {{nodes}}/6（已倾旧鼎）",
     "endgameChronicle": "{{name}}功业既成，达成终局「{{title}}」，史馆勒石立传。",
-    "endgameGazetteFallback": "【九州邸报 · {{year}}年{{month}}月】天下大势已定！{{name}}成就「{{title}}」，九州传檄共庆升平。"
+    "endgameGazetteFallback": "【九州邸报 · {{year}}年{{month}}月】天下大势已定！{{name}}成就「{{title}}」，九州传檄共庆升平。",
+    "missionExpired": "主命「{{title}}」已逾期未成，功败垂成。",
+    "missionNotReady": "主命「{{title}}」尚未达成目标（余 {{days}} 日），请先赴实地执行后再来复命！"
   },
   "economy": {
     "caravanInvalidRoute": "商队出发地或目的地无效。",
@@ -170,7 +209,8 @@
     "domesticPromoteCommerce": "{{actor}}于{{loc}}兴办商市，繁荣度升至 {{prosperity}}，商税 +{{tax}}。",
     "domesticFortifyWall": "{{actor}}于{{loc}}修筑城垣守备，治安升至 {{order}}。",
     "domesticFortifyWallWithGarrison": "{{actor}}于{{loc}}修筑城垣守备，治安升至 {{order}}，增编守卒 {{garrison}}。",
-    "domesticPatrolOrder": "{{actor}}率队巡查{{loc}}坊市四境，地方治安大振至 {{order}}。"
+    "domesticPatrolOrder": "{{actor}}率队巡查{{loc}}坊市四境，地方治安大振至 {{order}}。",
+    "domesticNoAuthority": "你无权干涉他方势力据点「{{loc}}」之内政。"
   },
   "rhetoric": {
     "card": {

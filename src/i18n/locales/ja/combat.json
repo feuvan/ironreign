@@ -132,7 +132,9 @@
       "enemyDown": "{{actor}}の会心の一撃！{{target}}を打ち倒した！",
       "playerDown": "{{actor}}の猛攻に押され、{{target}}は力尽きた！",
       "nextChallenger": "{{defeated}}を撃破！すかさず{{next}}が立ちはだかる！",
-      "boutSummary": "第 {{bout}} 合：自【{{playerPolicy}}】 vs 敵【{{enemyPolicy}}】（与 {{playerDmg}} / 被 {{enemyDmg}}）"
+      "boutSummary": "第 {{bout}} 合：自【{{playerPolicy}}】 vs 敵【{{enemyPolicy}}】（与 {{playerDmg}} / 被 {{enemyDmg}}）",
+      "companionAssistSkill": "{{companion}}の援護連撃",
+      "companionAssistHit": "同行の{{companion}}が割って入り、{{target}}に {{damage}} の援護打撃！"
     }
   },
   "battleSim": {

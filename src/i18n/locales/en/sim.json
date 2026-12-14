@@ -32,7 +32,44 @@
     "marketInsufficientFunds": "Insufficient travel funds.",
     "marketBought": "Bought {{item}} ×{{qty}} for {{cost}} taels of silver.",
     "marketInsufficientInventory": "Insufficient stock in your pack.",
-    "marketSold": "Sold {{item}} ×{{qty}} for {{revenue}} taels of silver."
+    "marketSold": "Sold {{item}} ×{{qty}} for {{revenue}} taels of silver.",
+    "trainAlreadyToday": "You have already trained today. Rest or return tomorrow to avoid injury.",
+    "trainLowStamina": "Too fatigued ({{health}}/{{maxHealth}}, need {{minHealth}}). Rest at the inn or tavern first.",
+    "trainRankUpChronicle": "{{name}} honed their blade to Combat Art Rank {{rank}}!",
+    "tavernAlreadyDrunk": "You have already taken a drink at the tavern today.",
+    "tavernInsufficientSilver": "Insufficient silver (requires {{cost}} taels).",
+    "tavernRumorTrade": "A trader whispers: \"{{dest}} is paying ~{{profit}} taels profit for [{{item}}] right now!\"",
+    "tavernRumorHero": "Travelers murmur: \"{{hero}} (MAR {{martial}}) was recently spotted near {{loc}}.\"",
+    "tavernDrinkWithRumor": "Spent {{cost}} silver for wine (+{{stamina}} Stamina). Overheard: {{rumor}}",
+    "tavernDrinkOk": "Spent {{cost}} silver for fine wine, restoring +{{stamina}} Stamina.",
+    "manualInvalid": "Invalid martial manual.",
+    "manualLocked": "Cannot study yet (must carry the manual, or reach Rank 2+ in the sect / Affinity 60+ with its master).",
+    "manualAlreadyMastered": "You have already mastered all techniques in [{{item}}].",
+    "manualStudied": "{{player}} studied [{{item}}] and mastered \"{{learned}}\"!",
+    "bondInvalidTarget": "Cannot form a bond with this character.",
+    "bondAlreadySworn": "You and {{target}} are already sworn siblings.",
+    "bondSwornLimit": "You may swear brotherhood with at most {{max}} companions.",
+    "bondNeedAffinity": "Your bond with {{target}} is not yet deep enough (requires Affinity ≥ {{required}}).",
+    "bondBlockedByFeud": "A blood feud separates you and {{target}}.",
+    "bondSwornSuccess": "{{player}} and {{target}} swear an oath of brotherhood to stand together through life and death!",
+    "bondAlreadyMaster": "{{target}} is already your master.",
+    "bondMasterNotStronger": "{{target}} does not surpass your Martial or Intellect to instruct you.",
+    "bondMasterSuccessWithCard": "{{player}} becomes {{target}}'s disciple and learns \"{{card}}\"!",
+    "bondMasterSuccess": "{{player}} formally becomes {{target}}'s disciple.",
+    "companionAlreadyJoined": "{{target}} is already traveling with you.",
+    "companionLimit": "At most {{max}} traveling companions may accompany you.",
+    "companionJoined": "{{target}} eagerly agrees to ride across Kyushu alongside {{player}}!",
+    "companionDismissed": "{{target}} bids farewell and returns to their duties.",
+    "conscriptInvalid": "Invalid conscription stronghold.",
+    "conscriptNoAuthority": "You hold no authority over {{loc}} to conscript its garrison.",
+    "conscriptInsufficientFunds": "Insufficient treasury or personal silver (requires {{cost}} taels).",
+    "conscriptSpringWarn": "Conscripted {{count}} troops in {{loc}} for {{cost}} silver (Spring planting levy may reduce autumn harvest!).",
+    "conscriptSuccessCost": "Conscripted {{count}} troops in {{loc}} for {{cost}} silver.",
+    "notImprisoned": "You are not currently imprisoned.",
+    "imprisonRansomPoor": "Insufficient silver to bribe the gaoler (requires {{cost}} taels).",
+    "imprisonRansomOk": "{{player}} paid {{cost}} silver in ransom and walked free.",
+    "imprisonJailbreakOk": "{{player}} slipped out of prison under cover of darkness (+25 Fame)!",
+    "imprisonJailbreakFail": "The jailbreak failed and the guards battered you (-15 Stamina)."
   },
   "career": {
     "invalidOrDead": "Character is invalid or deceased.",
@@ -150,7 +187,9 @@
     "endgameProgressOutlaw": "Strongholds & Shadow Hubs {{nodes}}/6",
     "endgameProgressOutlawToppled": "Strongholds & Shadow Hubs {{nodes}}/6 (Throne Toppled)",
     "endgameChronicle": "{{name}} fulfilled their grand ambition, achieving \"{{title}}\", inscribed forever in the imperial chronicles.",
-    "endgameGazetteFallback": "[Realm Gazette · Year {{year}}, Month {{month}}] The fate of the realm is sealed! {{name}} has achieved \"{{title}}\", hailed across the Nine Provinces."
+    "endgameGazetteFallback": "[Realm Gazette · Year {{year}}, Month {{month}}] The fate of the realm is sealed! {{name}} has achieved \"{{title}}\", hailed across the Nine Provinces.",
+    "missionExpired": "Mission \"{{title}}\" has expired unfulfilled.",
+    "missionNotReady": "Mission \"{{title}}\" objective is not yet fulfilled ({{days}} days left). Complete it in the field first!"
   },
   "economy": {
     "caravanInvalidRoute": "Invalid caravan origin or destination.",
@@ -170,7 +209,8 @@
     "domesticPromoteCommerce": "{{actor}} promoted commerce at {{loc}}: prosperity rose to {{prosperity}}, trade tax +{{tax}}.",
     "domesticFortifyWall": "{{actor}} reinforced fortifications at {{loc}}: order rose to {{order}}.",
     "domesticFortifyWallWithGarrison": "{{actor}} reinforced fortifications at {{loc}}: order rose to {{order}}, garrison +{{garrison}}.",
-    "domesticPatrolOrder": "{{actor}} led patrols through {{loc}}, boosting civic order to {{order}}."
+    "domesticPatrolOrder": "{{actor}} led patrols through {{loc}}, boosting civic order to {{order}}.",
+    "domesticNoAuthority": "You lack authority to govern foreign stronghold {{loc}}."
   },
   "rhetoric": {
     "card": {

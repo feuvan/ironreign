@@ -867,6 +867,7 @@ export interface WorldState {
   autoPauseReason: string | null;
   playerCharId: string;
   playerSquadId: string;
+  playerCompanions?: string[];
   regions: Record<string, Region>;
   locations: Record<string, Location>;
   roads: RoadEdge[];

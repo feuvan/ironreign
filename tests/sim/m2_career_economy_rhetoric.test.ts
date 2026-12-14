@@ -18,6 +18,7 @@ import {
   openCouncil,
   promoteCharacter,
   acceptCouncilMission,
+  recordCouncilMissionProgress,
 } from "../../src/sim/career";
 import {
   applyMonthlyEconomyAndUpkeep,
@@ -281,6 +282,14 @@ describe("M2 Career Tracks, Concurrent Titles, Track Transitions, Council & Dele
 
     const wealthBefore = player.wealth;
     const meritBefore = getCharacterMerit(state, player.id);
+    // Unfulfilled mission cannot be instantly cheesed
+    expect(completeCouncilMission(state, player.id, mission.id).ok).toBe(false);
+    // Fulfill mission objective realistically
+    recordCouncilMissionProgress(state, player.id, "domestic", mission.targetLocationId);
+    recordCouncilMissionProgress(state, player.id, "duel", mission.targetLocationId);
+    recordCouncilMissionProgress(state, player.id, "trade", mission.targetLocationId);
+    recordCouncilMissionProgress(state, player.id, "debate", mission.targetCharId);
+    recordCouncilMissionProgress(state, player.id, "travel", mission.targetLocationId);
     const completed = completeCouncilMission(state, player.id, mission.id);
     expect(completed.ok).toBe(true);
     expect(completed.meritGained).toBe(mission.rewardMerit);
@@ -531,6 +540,7 @@ describe("M2 Inter-Province Economy, Upkeep Sinks & Governance Dilemmas", () => 
 
     let triggeredId: string | null = null;
     for (let attempt = 1; attempt <= 12; attempt++) {
+      player.health = player.maxHealth;
       const res = executeDomesticAction(
         state,
         "reclaim_land",

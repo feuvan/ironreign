@@ -3,7 +3,8 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
-import { addCharacterMerit } from "./career";
+import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
+import { getEffectiveArts, getEffectiveStats } from "./characterStats";
 import { resumeContinuation } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -561,12 +562,24 @@ export function playDebateCard(
     debate.discoveredLeverage,
     target
   );
-  const multiplier = matched ? 2.0 : 0.5;
+  let multiplier = matched ? 2.0 : 0.5;
+  if (cardType === "intimidate") {
+    const scarIntim = Number(state.vars[`intimidation_bonus_${player.id}`] ?? 0);
+    const feared = state.vars[`feared_${target.id}_${player.id}`] === 1;
+    if (scarIntim > 0 || feared) {
+      multiplier = Number((multiplier * (feared ? 1.35 : 1.2)).toFixed(2));
+    }
+  }
+
+  const pEffStats = getEffectiveStats(state, player);
+  const pEffArts = getEffectiveArts(state, player);
+  const tEffStats = getEffectiveStats(state, target);
+  const tEffArts = getEffectiveArts(state, target);
 
   const baseDamage =
     18 +
-    Math.round(player.stats.intellect * 0.12 + player.stats.charm * 0.1) +
-    player.arts.rhetoric * 5;
+    Math.round(pEffStats.intellect * 0.12 + pEffStats.charm * 0.1) +
+    pEffArts.rhetoric * 5;
   const composureDamage = Math.max(4, Math.round(baseDamage * multiplier));
 
   const opponentCard = chooseOpponentCounterCard(
@@ -576,8 +589,8 @@ export function playDebateCard(
   );
   const oppBase =
     10 +
-    Math.round(target.stats.intellect * 0.08 + target.stats.charm * 0.07) +
-    target.arts.rhetoric * 3;
+    Math.round(tEffStats.intellect * 0.08 + tEffStats.charm * 0.07) +
+    tEffArts.rhetoric * 3;
   // Mismatched player card exposes a slightly sharper opponent counter-rebuttal
   const opponentCounterDamage = matched
     ? Math.max(4, Math.round(oppBase * 0.7))
@@ -644,6 +657,9 @@ export function playDebateCard(
 
   if (shouldFinish) {
     const outcome = resolveDebateOutcome(state, hooks, narrative, activeRng);
+    if (outcome.won) {
+      recordCouncilMissionProgress(state, state.playerCharId, "debate", target.id);
+    }
     return {
       ok: true,
       round: currentRound,

@@ -132,7 +132,9 @@
       "enemyDown": "{{actor}}一擊定鼎，將{{target}}挑落馬下！",
       "playerDown": "{{actor}}乘勢猛攻，{{target}}力竭退陣！",
       "nextChallenger": "{{defeated}}敗退！{{next}}縱身躍入戰團接戰！",
-      "boutSummary": "第 {{bout}} 合：己方【{{playerPolicy}}】對敵【{{enemyPolicy}}】（造成 {{playerDmg}} 傷 / 承受 {{enemyDmg}} 傷）"
+      "boutSummary": "第 {{bout}} 合：己方【{{playerPolicy}}】對敵【{{enemyPolicy}}】（造成 {{playerDmg}} 傷 / 承受 {{enemyDmg}} 傷）",
+      "companionAssistSkill": "{{companion}}援護合擊",
+      "companionAssistHit": "同行伴當{{companion}}挺身助陣，斜刺裡突襲{{target}}造成 {{damage}} 點傷害！"
     }
   },
   "battleSim": {

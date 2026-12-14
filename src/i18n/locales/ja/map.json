@@ -162,7 +162,13 @@
     "title": "九州人物名鑑 ({{count}}名)",
     "searchPlaceholder": "氏名または異名で検索…",
     "stats": "武{{martial}} 統{{command}} 知{{intellect}}",
-    "affinity": "親愛 {{value}}"
+    "affinity": "親愛 {{value}}",
+    "rosterTab": "九州名鑑",
+    "chronicleTab": "個人列伝 ({{count}})",
+    "chronicleEmpty": "まだ列伝は記されていない。乱世へ踏み出し己の伝説を刻め。",
+    "companionsLabel": "同行仲間：",
+    "swornLabel": "義兄弟：",
+    "steedSpeedLabel": "騎乗速度：{{mult}}x"
   },
   "canvas": {
     "commanderGlyph": "帥",

@@ -207,6 +207,23 @@
       "restBtn": "休養生息 (+25 體力 · 推進1日)",
       "restFeedback": "歇息一夜，體力恢復 {{healed}} 點（當前 {{health}}）。",
       "saveLoadBtn": "檔卷存讀 / 匯出列傳"
+    },
+    "phase1": {
+      "npcSwearBtn": "義結金蘭",
+      "npcMasterBtn": "拜師請益",
+      "npcCompanionJoin": "邀約同行",
+      "npcCompanionLeave": "辭別同行",
+      "npcCompanionBadge": "同行",
+      "npcMasterBadge": "恩師",
+      "studyManualBtn": "研習「{{name}}」",
+      "trainDoneToday": "今日已練武",
+      "tavernDrinkCostBtn": "沽酒聽風 (15兩 · +12體)",
+      "tavernDrunkToday": "今日已小酌",
+      "imprisonBanner": "身陷囹圄：你因先前敗戰仍被收押於此地牢獄！",
+      "imprisonRansomBtn": "散銀贖身 (250兩)",
+      "imprisonJailbreakBtn": "趁夜越獄",
+      "councilStatusReady": "已達成 · 可復命領賞",
+      "councilStatusPending": "進行中 · 餘 {{days}} 日（赴目標地/完成交鋒或內政後復命）"
     }
   },
   "council": {

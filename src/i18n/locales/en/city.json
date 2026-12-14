@@ -207,6 +207,23 @@
       "restBtn": "Rest & Recover (+25 Stamina · Advance 1 Day)",
       "restFeedback": "Rested overnight, restoring {{healed}} stamina (now {{health}}).",
       "saveLoadBtn": "Save / Load & Export Chronicle"
+    },
+    "phase1": {
+      "npcSwearBtn": "Swear Brotherhood",
+      "npcMasterBtn": "Become Disciple",
+      "npcCompanionJoin": "Invite Companion",
+      "npcCompanionLeave": "Dismiss Companion",
+      "npcCompanionBadge": "Companion",
+      "npcMasterBadge": "Master",
+      "studyManualBtn": "Study \"{{name}}\"",
+      "trainDoneToday": "Trained Today",
+      "tavernDrinkCostBtn": "Drink & Listen (15s · +12 Stam)",
+      "tavernDrunkToday": "Drank Today",
+      "imprisonBanner": "Imprisoned: You are held captive following a recent defeat!",
+      "imprisonRansomBtn": "Pay Ransom (250s)",
+      "imprisonJailbreakBtn": "Attempt Jailbreak",
+      "councilStatusReady": "Ready · Report for Reward",
+      "councilStatusPending": "In Progress · {{days}}d left (act at target first)"
     }
   },
   "council": {

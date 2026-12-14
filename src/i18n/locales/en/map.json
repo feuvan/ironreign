@@ -162,7 +162,13 @@
     "title": "Kyushu Character Roster ({{count}})",
     "searchPlaceholder": "Search name or title…",
     "stats": "MAR {{martial}} CMD {{command}} INT {{intellect}}",
-    "affinity": "Affinity {{value}}"
+    "affinity": "Affinity {{value}}",
+    "rosterTab": "Roster",
+    "chronicleTab": "Chronicle ({{count}})",
+    "chronicleEmpty": "Your legend has only begun—step into Kyushu to write your chronicle.",
+    "companionsLabel": "Companions:",
+    "swornLabel": "Sworn Siblings:",
+    "steedSpeedLabel": "Steed Speed: {{mult}}x"
   },
   "canvas": {
     "commanderGlyph": "C",

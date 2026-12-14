@@ -162,7 +162,13 @@
     "title": "九州人物名錄 ({{count}}人)",
     "searchPlaceholder": "搜尋人物姓名或稱號…",
     "stats": "武{{martial}} 統{{command}} 智{{intellect}}",
-    "affinity": "交情 {{value}}"
+    "affinity": "交情 {{value}}",
+    "rosterTab": "九州名錄",
+    "chronicleTab": "個人列傳 ({{count}})",
+    "chronicleEmpty": "尚未留下江湖行紀，且仗劍踏入亂世書寫傳奇。",
+    "companionsLabel": "同行伴當：",
+    "swornLabel": "義結金蘭：",
+    "steedSpeedLabel": "坐騎行速：{{mult}}x"
   },
   "canvas": {
     "commanderGlyph": "帥",

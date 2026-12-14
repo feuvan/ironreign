@@ -207,6 +207,23 @@
       "restBtn": "休養 (+25 体力 · 1日経過)",
       "restFeedback": "一晩休養し、体力が {{healed}} 回復した（現在 {{health}}）。",
       "saveLoadBtn": "セーブ・ロード / 列伝出力"
+    },
+    "phase1": {
+      "npcSwearBtn": "義兄弟の契り",
+      "npcMasterBtn": "師事する",
+      "npcCompanionJoin": "同行を誘う",
+      "npcCompanionLeave": "同行解除",
+      "npcCompanionBadge": "同行",
+      "npcMasterBadge": "師匠",
+      "studyManualBtn": "「{{name}}」を修得",
+      "trainDoneToday": "本日稽古済",
+      "tavernDrinkCostBtn": "一献傾ける (15両・+12体)",
+      "tavernDrunkToday": "本日飲酒済",
+      "imprisonBanner": "投獄中：先の敗戦により牢に繋がれている！",
+      "imprisonRansomBtn": "保釈金を払う (250両)",
+      "imprisonJailbreakBtn": "闇夜に脱獄",
+      "councilStatusReady": "達成済・報告可能",
+      "councilStatusPending": "遂行中・残 {{days}} 日（現地到達・交鋒・内政で達成）"
     }
   },
   "council": {

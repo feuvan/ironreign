@@ -3,6 +3,14 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../i18n/core";
+import { recordCouncilMissionProgress } from "./career";
+import {
+  appendChronicle,
+  getActiveCompanions,
+  getEffectiveArts,
+  getEffectiveStats,
+  getTravelSpeedMultiplier,
+} from "./characterStats";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { resolveSeasonForMonth } from "./packLoader";
@@ -385,13 +393,15 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
     const sq = state.squads[id]!;
     if (sq.path.length < 2 || sq.edgeIndex >= sq.path.length - 1) continue;
 
+    const ownerForSpeed = state.characters[sq.ownerCharId];
+    const steedMult = getTravelSpeedMultiplier(state, ownerForSpeed);
     const baseSpeed =
       sq.kind === "martial" || sq.kind === "assassin"
         ? 45
         : sq.kind === "caravan"
         ? 34
         : 28;
-    let remainingMove = baseSpeed * seasonMult * (sq.speedMultiplier ?? 1);
+    let remainingMove = baseSpeed * seasonMult * steedMult * (sq.speedMultiplier ?? 1);
 
     while (remainingMove > 0 && sq.edgeIndex < sq.path.length - 1) {
       const aId = sq.path[sq.edgeIndex]!;
@@ -409,7 +419,15 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
         sq.edgeProgress = 0;
         sq.pos = { x: lb.x, y: lb.y };
         const owner = state.characters[sq.ownerCharId];
-        if (owner) owner.locationId = lb.id;
+        if (owner) {
+          owner.locationId = lb.id;
+          if (owner.id === state.playerCharId) {
+            recordCouncilMissionProgress(state, owner.id, "travel", lb.id);
+            for (const comp of getActiveCompanions(state)) {
+              comp.locationId = lb.id;
+            }
+          }
+        }
       } else {
         sq.edgeProgress += remainingMove / edgeDist;
         remainingMove = 0;
@@ -970,11 +988,35 @@ export function talkToResident(
   player.health = clamp(player.health - TALK_STAMINA_COST, 1, player.maxHealth);
   state.vars[talkedKey] = state.totalDays;
   target.affinityToPlayer = clamp(target.affinityToPlayer + 2, -100, 100);
+
+  const hasGrudge = state.memoryGraph.some(
+    (e) =>
+      e.fromCharId === target.id &&
+      e.toCharId === player.id &&
+      (e.type === "slain_kin_or_master" ||
+        e.type === "crippled" ||
+        e.type === "betrayal" ||
+        e.type === "conquered_home")
+  );
+  const isCloseBond =
+    (player.swornSiblings ?? []).includes(target.id) ||
+    player.masterId === target.id ||
+    (player.discipleIds ?? []).includes(target.id) ||
+    (state.playerCompanions ?? []).includes(target.id);
+
+  const greetingKey =
+    hasGrudge || target.affinityToPlayer <= -20
+      ? "talk.greeting.hostile"
+      : isCloseBond || target.affinityToPlayer >= 35
+      ? "talk.greeting.friendly"
+      : "talk.greeting.neutral";
+
   const text = narrative.renderDialogue(
-    "city.talk_greeting",
+    greetingKey,
     { listener: player.name, topic: t("sim:time.talkDefaultTopic") },
     { state, speaker: target, listener: player, location: loc }
   );
+  recordCouncilMissionProgress(state, player.id, "talk", target.id);
   return {
     ok: true,
     text,
@@ -1048,14 +1090,51 @@ export function giftResident(
   };
 }
 
+export const TRAIN_STAMINA_COST = 15;
+export const TRAIN_MIN_HEALTH = 20;
+
+export function hasTrainedToday(state: WorldState): boolean {
+  return state.vars["trained_day"] === state.totalDays;
+}
+
 export function trainCombat(state: WorldState): {
   ok: boolean;
   xpGained: number;
   combatRank: number;
   martialStat: number;
+  staminaCost?: number;
+  message?: string;
 } {
   const player = state.characters[state.playerCharId];
   if (!player) return { ok: false, xpGained: 0, combatRank: 1, martialStat: 1 };
+
+  if (hasTrainedToday(state)) {
+    return {
+      ok: false,
+      xpGained: 0,
+      combatRank: player.arts.combat,
+      martialStat: player.stats.martial,
+      staminaCost: 0,
+      message: t("sim:time.trainAlreadyToday"),
+    };
+  }
+  if (player.health < TRAIN_MIN_HEALTH) {
+    return {
+      ok: false,
+      xpGained: 0,
+      combatRank: player.arts.combat,
+      martialStat: player.stats.martial,
+      staminaCost: 0,
+      message: t("sim:time.trainLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth: TRAIN_MIN_HEALTH,
+      }),
+    };
+  }
+
+  player.health = clamp(player.health - TRAIN_STAMINA_COST, 1, player.maxHealth);
+  state.vars["trained_day"] = state.totalDays;
 
   player.artXp = player.artXp ?? {};
   const prevXp = player.artXp.combat ?? 0;
@@ -1065,6 +1144,10 @@ export function trainCombat(state: WorldState): {
   if (nextXp >= 100 && player.arts.combat < 5) {
     nextXp -= 100;
     player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
+    appendChronicle(
+      state,
+      t("sim:time.trainRankUpChronicle", { name: player.name, rank: player.arts.combat })
+    );
   }
   player.artXp.combat = nextXp;
   player.stats.martial = clamp(player.stats.martial + 1, 1, 100);
@@ -1074,7 +1157,494 @@ export function trainCombat(state: WorldState): {
     xpGained: gained,
     combatRank: player.arts.combat,
     martialStat: player.stats.martial,
+    staminaCost: TRAIN_STAMINA_COST,
   };
+}
+
+export const TAVERN_DRINK_COST = 15;
+export const TAVERN_DRINK_STAMINA_GAIN = 12;
+
+export function hasDrunkInTavernToday(state: WorldState): boolean {
+  return state.vars["tavern_drink_day"] === state.totalDays;
+}
+
+/**
+ * Real Tavern loop: spend 15 silver (once per day) to restore +12 stamina
+ * and overhear a localized market/rival rumor.
+ */
+export function tavernDrink(
+  state: WorldState,
+  rng?: DeterministicRNG
+): {
+  ok: boolean;
+  silverSpent: number;
+  staminaRestored: number;
+  rumor: string | null;
+  message: string;
+} {
+  const player = state.characters[state.playerCharId];
+  if (!player) {
+    return {
+      ok: false,
+      silverSpent: 0,
+      staminaRestored: 0,
+      rumor: null,
+      message: t("sim:time.talkInvalidTarget"),
+    };
+  }
+  if (hasDrunkInTavernToday(state)) {
+    return {
+      ok: false,
+      silverSpent: 0,
+      staminaRestored: 0,
+      rumor: null,
+      message: t("sim:time.tavernAlreadyDrunk"),
+    };
+  }
+  if (player.wealth < TAVERN_DRINK_COST) {
+    return {
+      ok: false,
+      silverSpent: 0,
+      staminaRestored: 0,
+      rumor: null,
+      message: t("sim:time.tavernInsufficientSilver", { cost: TAVERN_DRINK_COST }),
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  player.wealth -= TAVERN_DRINK_COST;
+  const before = player.health;
+  player.health = clamp(player.health + TAVERN_DRINK_STAMINA_GAIN, 1, player.maxHealth);
+  const restored = player.health - before;
+  state.vars["tavern_drink_day"] = state.totalDays;
+
+  // Surface a helpful local rumor: either a profitable specialty price or a nearby notable figure
+  let rumor: string | null = null;
+  const loc = state.locations[player.locationId];
+  const allLocs = Object.values(state.locations);
+  if (loc && allLocs.length > 1) {
+    let bestSpread = 0;
+    let bestItemName = "";
+    let bestDestName = "";
+    for (const itemId of loc.specialtyGoods ?? []) {
+      const buyPrice = loc.marketPrices[itemId] ?? state.items[itemId]?.basePrice ?? 50;
+      for (const other of allLocs) {
+        if (other.id === loc.id) continue;
+        const sellPrice = other.marketPrices[itemId] ?? 0;
+        if (sellPrice - buyPrice > bestSpread) {
+          bestSpread = sellPrice - buyPrice;
+          bestItemName = state.items[itemId]?.name ?? itemId;
+          bestDestName = other.name;
+        }
+      }
+    }
+    if (bestSpread >= 25 && activeRng.next() < 0.65) {
+      rumor = t("sim:time.tavernRumorTrade", {
+        item: bestItemName,
+        dest: bestDestName,
+        profit: bestSpread,
+      });
+    } else {
+      const nearby = Object.values(state.characters)
+        .filter((c) => c.alive && c.isCore && c.id !== player.id)
+        .sort((a, b) => a.id.localeCompare(b.id));
+      if (nearby.length > 0) {
+        const picked = nearby[Math.floor(activeRng.next() * nearby.length)]!;
+        const pLoc = state.locations[picked.locationId];
+        rumor = t("sim:time.tavernRumorHero", {
+          hero: picked.name,
+          loc: pLoc?.name ?? "",
+          martial: getEffectiveStats(state, picked).martial,
+        });
+      }
+    }
+  }
+
+  state.rngState = activeRng.getState();
+  return {
+    ok: true,
+    silverSpent: TAVERN_DRINK_COST,
+    staminaRestored: restored,
+    rumor,
+    message: rumor
+      ? t("sim:time.tavernDrinkWithRumor", {
+          cost: TAVERN_DRINK_COST,
+          stamina: restored,
+          rumor,
+        })
+      : t("sim:time.tavernDrinkOk", { cost: TAVERN_DRINK_COST, stamina: restored }),
+  };
+}
+
+/**
+ * Study an owned martial manual or an accessible Sect Secret Manual
+ * to permanently learn its granted martial card / inner art.
+ */
+export function studyManual(
+  state: WorldState,
+  itemId: string
+): {
+  ok: boolean;
+  learnedCardId?: string;
+  learnedInnerArtId?: string;
+  message: string;
+} {
+  const player = state.characters[state.playerCharId];
+  const item = state.items[itemId];
+  if (!player || !item || item.kind !== "manual") {
+    return { ok: false, message: t("sim:time.manualInvalid") };
+  }
+
+  const loc = state.locations[player.locationId];
+  const ownsManual = player.treasures.includes(itemId);
+  const isSectVaultManual = Boolean(loc?.sectManuals?.includes(itemId));
+  const sameSectEligible =
+    isSectVaultManual &&
+    loc?.ownerOrgId &&
+    player.orgId === loc.ownerOrgId &&
+    player.rank >= 2;
+  const masterEligible =
+    isSectVaultManual &&
+    Boolean(
+      loc?.rulerCharId &&
+        state.characters[loc.rulerCharId] &&
+        state.characters[loc.rulerCharId]!.affinityToPlayer >= 60
+    );
+
+  if (!ownsManual && !sameSectEligible && !masterEligible) {
+    return { ok: false, message: t("sim:time.manualLocked") };
+  }
+
+  if (player.health < TRAIN_MIN_HEALTH) {
+    return {
+      ok: false,
+      message: t("sim:time.trainLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth: TRAIN_MIN_HEALTH,
+      }),
+    };
+  }
+
+  const cardId = item.grantsCardId;
+  const innerArtId = item.grantsInnerArtId;
+  const alreadyHasCard = !cardId || player.martialCards.includes(cardId);
+  const alreadyHasInner = !innerArtId || player.innerArts.includes(innerArtId);
+  if (alreadyHasCard && alreadyHasInner) {
+    return { ok: false, message: t("sim:time.manualAlreadyMastered", { item: item.name }) };
+  }
+
+  player.health = clamp(player.health - TRAIN_STAMINA_COST, 1, player.maxHealth);
+  let learnedCardId: string | undefined;
+  let learnedInnerArtId: string | undefined;
+  const unlockedNames: string[] = [];
+
+  if (cardId && !player.martialCards.includes(cardId)) {
+    player.martialCards.push(cardId);
+    learnedCardId = cardId;
+    unlockedNames.push(state.martialCards[cardId]?.name ?? cardId);
+  }
+  if (innerArtId && !player.innerArts.includes(innerArtId)) {
+    player.innerArts.push(innerArtId);
+    learnedInnerArtId = innerArtId;
+    unlockedNames.push(state.innerArts[innerArtId]?.name ?? innerArtId);
+  }
+
+  const msg = t("sim:time.manualStudied", {
+    player: player.name,
+    item: item.name,
+    learned: unlockedNames.join("、"),
+  });
+  appendChronicle(state, msg);
+  return { ok: true, learnedCardId, learnedInnerArtId, message: msg };
+}
+
+export const MAX_SWORN_SIBLINGS = 4;
+export const MAX_COMPANIONS = 2;
+
+export function swearBrotherhood(
+  state: WorldState,
+  targetCharId: string
+): { ok: boolean; message: string } {
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[targetCharId];
+  if (!player || !target || !target.alive || target.id === player.id) {
+    return { ok: false, message: t("sim:time.bondInvalidTarget") };
+  }
+  player.swornSiblings = player.swornSiblings ?? [];
+  target.swornSiblings = target.swornSiblings ?? [];
+  if (player.swornSiblings.includes(target.id)) {
+    return { ok: false, message: t("sim:time.bondAlreadySworn", { target: target.name }) };
+  }
+  if (player.swornSiblings.length >= MAX_SWORN_SIBLINGS) {
+    return { ok: false, message: t("sim:time.bondSwornLimit", { max: MAX_SWORN_SIBLINGS }) };
+  }
+  if (target.affinityToPlayer < 75) {
+    return {
+      ok: false,
+      message: t("sim:time.bondNeedAffinity", { target: target.name, required: 75 }),
+    };
+  }
+  const hasBloodFeud = state.memoryGraph.some(
+    (e) =>
+      ((e.fromCharId === target.id && e.toCharId === player.id) ||
+        (e.fromCharId === player.id && e.toCharId === target.id)) &&
+      (e.type === "slain_kin_or_master" || e.type === "betrayal")
+  );
+  if (hasBloodFeud) {
+    return { ok: false, message: t("sim:time.bondBlockedByFeud", { target: target.name }) };
+  }
+
+  player.swornSiblings.push(target.id);
+  if (!target.swornSiblings.includes(player.id)) {
+    target.swornSiblings.push(player.id);
+  }
+  target.affinityToPlayer = clamp(target.affinityToPlayer + 10, -100, 100);
+  state.memoryGraph.push({
+    id: `mem_sworn_${state.totalDays}_${state.memoryGraph.length + 1}`,
+    fromCharId: target.id,
+    toCharId: player.id,
+    type: "saved_life",
+    weight: 45,
+    noteKey: "mem.tavern_toast",
+    params: { detail: state.locations[player.locationId]?.name ?? "" },
+    createdYear: state.year,
+    createdMonth: state.month,
+    createdDay: state.day,
+  });
+  state.statsCounters.memoryEdgesCreated += 1;
+
+  const msg = t("sim:time.bondSwornSuccess", { player: player.name, target: target.name });
+  appendChronicle(state, msg);
+  return { ok: true, message: msg };
+}
+
+export function apprenticeToMaster(
+  state: WorldState,
+  masterCharId: string
+): { ok: boolean; learnedCardId?: string; message: string } {
+  const player = state.characters[state.playerCharId];
+  const master = state.characters[masterCharId];
+  if (!player || !master || !master.alive || master.id === player.id) {
+    return { ok: false, message: t("sim:time.bondInvalidTarget") };
+  }
+  if (player.masterId === master.id) {
+    return { ok: false, message: t("sim:time.bondAlreadyMaster", { target: master.name }) };
+  }
+  if (master.affinityToPlayer < 60) {
+    return {
+      ok: false,
+      message: t("sim:time.bondNeedAffinity", { target: master.name, required: 60 }),
+    };
+  }
+  const pEff = getEffectiveStats(state, player);
+  const mEff = getEffectiveStats(state, master);
+  if (mEff.martial <= pEff.martial && mEff.intellect <= pEff.intellect) {
+    return { ok: false, message: t("sim:time.bondMasterNotStronger", { target: master.name }) };
+  }
+
+  player.masterId = master.id;
+  master.discipleIds = master.discipleIds ?? [];
+  if (!master.discipleIds.includes(player.id)) {
+    master.discipleIds.push(player.id);
+  }
+  master.affinityToPlayer = clamp(master.affinityToPlayer + 8, -100, 100);
+
+  let learnedCardId: string | undefined;
+  const teachable = master.martialCards.find((cid) => !player.martialCards.includes(cid));
+  if (teachable) {
+    player.martialCards.push(teachable);
+    learnedCardId = teachable;
+  }
+
+  state.memoryGraph.push({
+    id: `mem_mentor_${state.totalDays}_${state.memoryGraph.length + 1}`,
+    fromCharId: master.id,
+    toCharId: player.id,
+    type: "mentored",
+    weight: 35,
+    noteKey: "mem.mentored_by_master",
+    params: { detail: state.locations[player.locationId]?.name ?? "" },
+    createdYear: state.year,
+    createdMonth: state.month,
+    createdDay: state.day,
+  });
+  state.statsCounters.memoryEdgesCreated += 1;
+
+  const msg = learnedCardId
+    ? t("sim:time.bondMasterSuccessWithCard", {
+        player: player.name,
+        target: master.name,
+        card: state.martialCards[learnedCardId]?.name ?? learnedCardId,
+      })
+    : t("sim:time.bondMasterSuccess", { player: player.name, target: master.name });
+  appendChronicle(state, msg);
+  return { ok: true, learnedCardId, message: msg };
+}
+
+export function recruitCompanion(
+  state: WorldState,
+  targetCharId: string
+): { ok: boolean; message: string } {
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[targetCharId];
+  if (!player || !target || !target.alive || target.id === player.id) {
+    return { ok: false, message: t("sim:time.bondInvalidTarget") };
+  }
+  const current = state.playerCompanions ?? [];
+  if (current.includes(target.id)) {
+    return { ok: false, message: t("sim:time.companionAlreadyJoined", { target: target.name }) };
+  }
+  if (current.length >= MAX_COMPANIONS) {
+    return { ok: false, message: t("sim:time.companionLimit", { max: MAX_COMPANIONS }) };
+  }
+  const isSwornOrDisciple =
+    (player.swornSiblings ?? []).includes(target.id) ||
+    (player.discipleIds ?? []).includes(target.id);
+  if (!isSwornOrDisciple && target.affinityToPlayer < 65) {
+    return {
+      ok: false,
+      message: t("sim:time.bondNeedAffinity", { target: target.name, required: 65 }),
+    };
+  }
+
+  state.playerCompanions = [...current, target.id];
+  target.locationId = player.locationId;
+  const msg = t("sim:time.companionJoined", { player: player.name, target: target.name });
+  appendChronicle(state, msg);
+  return { ok: true, message: msg };
+}
+
+export function dismissCompanion(
+  state: WorldState,
+  targetCharId: string
+): { ok: boolean; message: string } {
+  const target = state.characters[targetCharId];
+  const current = state.playerCompanions ?? [];
+  if (!current.includes(targetCharId)) {
+    return { ok: false, message: t("sim:time.bondInvalidTarget") };
+  }
+  state.playerCompanions = current.filter((id) => id !== targetCharId);
+  return {
+    ok: true,
+    message: t("sim:time.companionDismissed", { target: target?.name ?? targetCharId }),
+  };
+}
+
+/**
+ * Player-facing conscription with real ownership, treasury, stamina, and spring warning checks.
+ */
+export function playerConscriptTroops(
+  state: WorldState,
+  locationId: string,
+  amount: number
+): { ok: boolean; recruited: number; springWarning: boolean; message: string } {
+  const player = state.characters[state.playerCharId];
+  const loc = state.locations[locationId];
+  if (!player || !loc) {
+    return { ok: false, recruited: 0, springWarning: false, message: t("sim:time.conscriptInvalid") };
+  }
+  const controlsCity =
+    loc.rulerCharId === player.id || (Boolean(player.orgId) && loc.ownerOrgId === player.orgId);
+  if (!controlsCity) {
+    return {
+      ok: false,
+      recruited: 0,
+      springWarning: false,
+      message: t("sim:time.conscriptNoAuthority", { loc: loc.name }),
+    };
+  }
+  if (player.health < 16) {
+    return {
+      ok: false,
+      recruited: 0,
+      springWarning: false,
+      message: t("sim:time.trainLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth: 16,
+      }),
+    };
+  }
+  const silverCost = Math.max(80, Math.round(amount * 0.5));
+  if (loc.treasury < silverCost && player.wealth < silverCost) {
+    return {
+      ok: false,
+      recruited: 0,
+      springWarning: false,
+      message: t("sim:time.conscriptInsufficientFunds", { cost: silverCost }),
+    };
+  }
+  const recruited = conscriptTroops(state, locationId, amount);
+  if (recruited <= 0) {
+    return {
+      ok: false,
+      recruited: 0,
+      springWarning: false,
+      message: t("city:cityScroll.gov.conscriptFail"),
+    };
+  }
+  if (loc.treasury >= silverCost) {
+    loc.treasury -= silverCost;
+  } else {
+    player.wealth -= silverCost;
+  }
+  player.health = clamp(player.health - 12, 1, player.maxHealth);
+  const springWarning = state.season === "spring";
+  return {
+    ok: true,
+    recruited,
+    springWarning,
+    message: springWarning
+      ? t("sim:time.conscriptSpringWarn", { loc: loc.name, count: recruited, cost: silverCost })
+      : t("sim:time.conscriptSuccessCost", { loc: loc.name, count: recruited, cost: silverCost }),
+  };
+}
+
+/**
+ * Resolves an active defeat-adventure imprisonment via ransom or stealth/martial jailbreak.
+ */
+export function resolveImprisonment(
+  state: WorldState,
+  choice: "ransom" | "jailbreak",
+  rng?: DeterministicRNG
+): { ok: boolean; escaped: boolean; message: string } {
+  const player = state.characters[state.playerCharId];
+  if (!player) return { ok: false, escaped: false, message: t("sim:time.bondInvalidTarget") };
+  const flagKey = `imprisoned_${player.id}`;
+  if (state.vars[flagKey] !== 1) {
+    return { ok: false, escaped: true, message: t("sim:time.notImprisoned") };
+  }
+
+  if (choice === "ransom") {
+    const ransomCost = 250;
+    if (player.wealth < ransomCost) {
+      return { ok: false, escaped: false, message: t("sim:time.imprisonRansomPoor", { cost: ransomCost }) };
+    }
+    player.wealth -= ransomCost;
+    delete state.vars[flagKey];
+    const msg = t("sim:time.imprisonRansomOk", { player: player.name, cost: ransomCost });
+    appendChronicle(state, msg);
+    return { ok: true, escaped: true, message: msg };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  const effArts = getEffectiveArts(state, player);
+  const effStats = getEffectiveStats(state, player);
+  const jbBonus = Number(state.vars[`jailbreak_bonus_${player.id}`] ?? 0);
+  const chance = clamp(0.45 + effArts.stealth * 0.08 + effStats.martial * 0.003 + jbBonus * 0.1, 0.35, 0.92);
+  const escaped = activeRng.next() < chance;
+  state.rngState = activeRng.getState();
+
+  if (escaped) {
+    delete state.vars[flagKey];
+    player.fame = clamp(player.fame + 25, 0, 10_000);
+    const msg = t("sim:time.imprisonJailbreakOk", { player: player.name });
+    appendChronicle(state, msg);
+    return { ok: true, escaped: true, message: msg };
+  }
+  player.health = clamp(player.health - 15, 5, player.maxHealth);
+  return { ok: true, escaped: false, message: t("sim:time.imprisonJailbreakFail") };
 }
 
 export function visitBlacksmith(
@@ -1135,6 +1705,7 @@ export function buyMarketItem(
   for (let i = 0; i < quantity; i++) {
     player.treasures.push(itemId);
   }
+  recordCouncilMissionProgress(state, player.id, "trade", loc.id);
   const name = state.items[itemId]?.name ?? itemId;
   return {
     ok: true,
