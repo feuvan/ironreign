@@ -8,7 +8,7 @@
 
 import { t } from "../i18n/core";
 import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
-import { getEffectiveArts, getEffectiveStats } from "./characterStats";
+import { getEffectiveArts, getEffectiveStats, hasRankAuthority } from "./characterStats";
 import {
   completeDuel,
   getActiveDuel,
@@ -2613,5 +2613,260 @@ export function completeBattle(
     summary,
     silverSpoils,
     meritReward,
+  };
+}
+
+// ============================================================================
+// Phase 4: Real Strategic Campaign Validation & Garrison Dispatch
+// ============================================================================
+
+export interface CampaignLaunchCheck {
+  ok: boolean;
+  reason?: string;
+  stagingLocationId?: string;
+  stagingLocationName?: string;
+  availableTroops: number;
+  committedTroops: number;
+  isWinter: boolean;
+}
+
+export interface CampaignLaunchResult {
+  ok: boolean;
+  message: string;
+  battle?: BattleState;
+  stagingLocationId?: string;
+  committedTroops?: number;
+}
+
+export function getAdjacentLocationIds(state: WorldState, locationId: string): string[] {
+  const neighbors = new Set<string>();
+  for (const edge of [...state.roads, ...state.trails]) {
+    if (edge.from === locationId) neighbors.add(edge.to);
+    else if (edge.to === locationId) neighbors.add(edge.from);
+  }
+  return Array.from(neighbors);
+}
+
+export function canLaunchCampaign(
+  state: WorldState,
+  attackerCharId: string,
+  targetLocationId: string
+): CampaignLaunchCheck {
+  const isWinter = state.season === "winter";
+  const attacker = state.characters[attackerCharId];
+  const target = state.locations[targetLocationId];
+  if (!attacker || !target) {
+    return {
+      ok: false,
+      reason: t("combat:battleSim.campaignNoTarget"),
+      availableTroops: 0,
+      committedTroops: 0,
+      isWinter,
+    };
+  }
+
+  if (
+    (attacker.orgId && target.ownerOrgId === attacker.orgId) ||
+    target.rulerCharId === attacker.id
+  ) {
+    return {
+      ok: false,
+      reason: t("combat:battleSim.campaignOwnCity"),
+      availableTroops: 0,
+      committedTroops: 0,
+      isWinter,
+    };
+  }
+
+  const org = attacker.orgId ? state.organizations[attacker.orgId] : undefined;
+  const isLeader = Boolean(org && org.leaderId === attacker.id);
+  const hasCommandAuthority =
+    isLeader ||
+    attacker.track === "outlaw" ||
+    attacker.rank >= 1 ||
+    hasRankAuthority(state, attacker, "lead_squad") ||
+    hasRankAuthority(state, attacker, "command_army") ||
+    hasRankAuthority(state, attacker, "declare_war");
+
+  if (!attacker.orgId || !hasCommandAuthority) {
+    return {
+      ok: false,
+      reason: t("combat:battleSim.campaignNoAuthority"),
+      availableTroops: 0,
+      committedTroops: 0,
+      isWinter,
+    };
+  }
+
+  const adjacentIds = getAdjacentLocationIds(state, targetLocationId);
+  const ownedAdjacent = adjacentIds
+    .map((id) => state.locations[id])
+    .filter((loc): loc is NonNullable<typeof loc> => Boolean(loc))
+    .filter((loc) => loc.ownerOrgId === attacker.orgId && loc.totalGarrison >= 100)
+    .sort((a, b) => {
+      // Prioritize player's current location if adjacent & owned, otherwise highest garrison
+      if (a.id === attacker.locationId) return -1;
+      if (b.id === attacker.locationId) return 1;
+      return b.totalGarrison - a.totalGarrison;
+    });
+
+  const stagingLoc = ownedAdjacent[0];
+  if (stagingLoc) {
+    const committedTroops = Math.min(
+      1800,
+      Math.max(150, Math.min(stagingLoc.totalGarrison, Math.round(stagingLoc.totalGarrison * 0.55)))
+    );
+    return {
+      ok: true,
+      stagingLocationId: stagingLoc.id,
+      stagingLocationName: stagingLoc.name,
+      availableTroops: stagingLoc.totalGarrison,
+      committedTroops,
+      isWinter,
+    };
+  }
+
+  // Outlaw raid or player physically marched an army squad to the target
+  const playerArmySquad = Object.values(state.squads).find(
+    (s) =>
+      s.ownerCharId === attacker.id &&
+      s.kind === "army" &&
+      (s.troops?.reduce((sum, st) => sum + st.count, 0) ?? 0) >= 100
+  );
+  if (playerArmySquad && attacker.locationId === targetLocationId) {
+    const squadTotal = playerArmySquad.troops!.reduce((sum, st) => sum + st.count, 0);
+    return {
+      ok: true,
+      stagingLocationId: targetLocationId,
+      stagingLocationName: target.name,
+      availableTroops: squadTotal,
+      committedTroops: squadTotal,
+      isWinter,
+    };
+  }
+
+  if (attacker.track === "outlaw" && attacker.locationId === targetLocationId) {
+    return {
+      ok: true,
+      stagingLocationId: targetLocationId,
+      stagingLocationName: target.name,
+      availableTroops: 360,
+      committedTroops: 360,
+      isWinter,
+    };
+  }
+
+  // Check if player owns an adjacent city whose garrison is simply too low (< 100)
+  const lowGarrisonAdj = adjacentIds
+    .map((id) => state.locations[id])
+    .find((loc) => loc && loc.ownerOrgId === attacker.orgId);
+
+  return {
+    ok: false,
+    reason: lowGarrisonAdj
+      ? t("combat:battleSim.campaignLowGarrison", {
+          location: lowGarrisonAdj.name,
+          garrison: lowGarrisonAdj.totalGarrison,
+        })
+      : t("combat:battleSim.campaignNotAdjacent"),
+    availableTroops: lowGarrisonAdj?.totalGarrison ?? 0,
+    committedTroops: 0,
+    isWinter,
+  };
+}
+
+export function launchPlayerCampaign(
+  state: WorldState,
+  targetLocationId: string,
+  isSiege: boolean,
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): CampaignLaunchResult {
+  const check = canLaunchCampaign(state, state.playerCharId, targetLocationId);
+  if (!check.ok) {
+    return {
+      ok: false,
+      message: check.reason ?? t("combat:battleSim.campaignNotAdjacent"),
+    };
+  }
+
+  const player = state.characters[state.playerCharId]!;
+  const target = state.locations[targetLocationId]!;
+  const allOrgIds = Object.keys(state.organizations);
+  const attackerOrgId = player.orgId ?? allOrgIds[0] ?? "";
+  const defenderOrgId =
+    target.ownerOrgId ??
+    allOrgIds.find((id) => id !== attackerOrgId) ??
+    attackerOrgId;
+
+  const attackerStacks: TroopStack[] = [];
+  const stagingLoc = check.stagingLocationId
+    ? state.locations[check.stagingLocationId]
+    : undefined;
+
+  if (stagingLoc && stagingLoc.id !== target.id && stagingLoc.ownerOrgId === attackerOrgId) {
+    // Deduct real committed garrison proportionally from staging location
+    const targetDraw = Math.min(stagingLoc.totalGarrison, check.committedTroops);
+    const entries = Object.entries(stagingLoc.garrisonTroops).filter(
+      ([, cnt]) => typeof cnt === "number" && cnt > 0
+    ) as Array<[TroopType, number]>;
+    const existingSum = entries.reduce((s, [, c]) => s + c, 0);
+
+    if (existingSum > 0) {
+      let remaining = targetDraw;
+      for (let i = 0; i < entries.length; i++) {
+        const [tType, cnt] = entries[i]!;
+        const share =
+          i === entries.length - 1
+            ? Math.min(cnt, remaining)
+            : Math.min(cnt, Math.max(1, Math.round((cnt / existingSum) * targetDraw)));
+        if (share > 0) {
+          stagingLoc.garrisonTroops[tType] = Math.max(0, cnt - share);
+          attackerStacks.push({ type: tType, count: share, morale: 85 });
+          remaining = Math.max(0, remaining - share);
+        }
+      }
+      stagingLoc.totalGarrison = Math.max(0, stagingLoc.totalGarrison - (targetDraw - remaining));
+    } else if (targetDraw > 0) {
+      stagingLoc.totalGarrison = Math.max(0, stagingLoc.totalGarrison - targetDraw);
+      attackerStacks.push({ type: "sword_shield", count: targetDraw, morale: 85 });
+    }
+  } else {
+    attackerStacks.push({
+      type: player.track === "outlaw" ? "dead_squad" : "sword_shield",
+      count: Math.max(150, check.committedTroops),
+      morale: 85,
+    });
+  }
+
+  const battle = startBattle(
+    state,
+    {
+      attackerOrgId,
+      defenderOrgId,
+      locationId: targetLocationId,
+      isSiege,
+      attackerCharId: player.id,
+      defenderCharId: target.rulerCharId ?? undefined,
+    },
+    null,
+    undefined,
+    narrative,
+    { attackerStacks }
+  );
+
+  // Silence unused hooks parameter cleanly if provided for forward-compatibility
+  void hooks;
+
+  return {
+    ok: true,
+    battle,
+    stagingLocationId: stagingLoc?.id,
+    committedTroops: attackerStacks.reduce((s, st) => s + st.count, 0),
+    message: t("combat:battleSim.campaignLaunched", {
+      staging: stagingLoc?.name ?? target.name,
+      troops: attackerStacks.reduce((s, st) => s + st.count, 0),
+      target: target.name,
+    }),
   };
 }

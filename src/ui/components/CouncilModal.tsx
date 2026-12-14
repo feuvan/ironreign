@@ -201,6 +201,50 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
           className="ir-modal-body"
           style={{ display: "flex", flexDirection: "column", gap: 12 }}
         >
+          {/* Presiding Leader / Advisor Opening Decree Header */}
+          {(() => {
+            const presidingChar =
+              (playerOrg?.leaderId && playerOrg.leaderId !== player.id
+                ? state.characters[playerOrg.leaderId]
+                : Object.values(state.characters)
+                    .filter((c) => c.alive && c.orgId === player.orgId && c.id !== player.id)
+                    .sort((a, b) => b.rank - a.rank || b.stats.intellect - a.stats.intellect)[0]) ??
+              player;
+            const presidingRole =
+              presidingChar.id === playerOrg?.leaderId
+                ? t("council.presidingLeader")
+                : presidingChar.id === player.id
+                ? t("council.presidingSelf")
+                : t("council.presidingAdvisor");
+            return (
+              <div
+                style={{
+                  background: "linear-gradient(120deg, rgba(28,22,17,0.92), rgba(45,35,26,0.88))",
+                  border: "1px solid rgba(196,154,62,0.45)",
+                  borderRadius: 6,
+                  padding: "10px 14px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                  color: "#f2e6cf",
+                }}
+              >
+                <PortraitCanvas character={presidingChar} width={52} height={64} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 12, color: "#e5cb94", fontWeight: 700, marginBottom: 3 }}>
+                    {presidingChar.name} · {presidingRole}
+                  </div>
+                  <div style={{ fontSize: 13, lineHeight: 1.55, color: "#efe4cf" }}>
+                    「{t(`council.decree.${player.track}`, {
+                      org: playerOrg?.name ?? t("council.wandererFallback"),
+                      player: player.name,
+                    })}」
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Player Career Status & Promotion Banner */}
           <div
             className="ir-aged-card"
@@ -425,11 +469,13 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                           key={m.id}
                           className="ir-aged-card"
                           style={{
-                            padding: 10,
+                            padding: "10px 12px 10px 14px",
                             display: "flex",
                             flexDirection: "column",
                             justifyContent: "space-between",
                             gap: 8,
+                            borderLeft: `4px solid ${isAccepted ? "#B8312A" : isCompleted ? "#4B6D5B" : "#8A6D44"}`,
+                            background: isAccepted ? "#fbf2e3" : undefined,
                           }}
                           data-testid={`council-mission-${m.id}`}
                         >
@@ -672,6 +718,52 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                     </button>
                   ))}
                 </div>
+
+                {/* 5-Rank Career Ladder & Authority Preview for Selected Track */}
+                {(() => {
+                  const trackDef = state.tracks[targetTrack];
+                  if (!trackDef) return null;
+                  return (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+                        gap: 6,
+                        marginBottom: 10,
+                      }}
+                    >
+                      {trackDef.ranks.map((rDef) => {
+                        const isCurrent = player.track === targetTrack && player.rank === rDef.rank;
+                        return (
+                          <div
+                            key={rDef.rank}
+                            style={{
+                              padding: "6px 8px",
+                              borderRadius: 4,
+                              border: `1px solid ${isCurrent ? "#B8312A" : "rgba(110,88,58,0.3)"}`,
+                              background: isCurrent ? "rgba(184,49,42,0.08)" : "rgba(255,250,240,0.6)",
+                              fontSize: 11.5,
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, color: isCurrent ? "#8F221D" : "#2b231b" }}>
+                              <span>{rDef.title}</span>
+                              <span>R{rDef.rank}</span>
+                            </div>
+                            <div style={{ fontSize: 10.5, color: "#6E5A3E" }}>
+                              {t("council.ladderStipend", { stipend: rDef.stipend })}
+                            </div>
+                            <div style={{ fontSize: 10.5, color: "#4E463D", marginTop: 2 }}>
+                              {rDef.authority
+                                .map((a) => t(`council.authorities.${a}`, { defaultValue: a }))
+                                .join(" · ")}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
 
                 <div style={{ fontSize: 13, color: "#4E463D", marginBottom: 10 }}>
                   {t("council.transitionModeLabel")}

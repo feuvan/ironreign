@@ -394,124 +394,224 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 </div>
               </div>
 
-              {/* Regional Price Comparison & Buy/Sell + Caravan Load Table */}
-              <div className="ir-table-scroll">
-                <table className="ir-table" data-testid="market-price-table">
-                  <thead>
-                    <tr>
-                      <th>{t("market.colItem")}</th>
-                      <th>{t("market.colLocalPrice")}</th>
-                      <th>{t("market.colStock")}</th>
-                      <th>{t("market.colOwned")}</th>
-                      <th>{t("market.colDestPrice")}</th>
-                      <th>{t("market.colUnitProfit")}</th>
-                      <th>{t("market.colLocalTrade")}</th>
-                      <th>{t("market.colCaravanLoad")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {marketRows.map((row) => {
-                      const unitProfit = row.estimate?.netProfit ?? 0;
-                      const sellPrice = row.estimate?.sellUnitPrice ?? 0;
-                      const loadQty = caravanQtys[row.itemId] ?? 0;
-                      return (
-                        <tr key={row.itemId}>
-                          <td>
-                            <strong>{row.name}</strong>
-                            {originLoc.specialtyGoods.includes(row.itemId) && (
-                              <span className="ir-badge" style={{ marginLeft: 6, color: "#4B6D5B" }}>
-                                {t("market.localSpecialtyBadge")}
-                              </span>
-                            )}
-                          </td>
-                          <td>{row.buyPrice}</td>
-                          <td>{row.stock}</td>
-                          <td>{row.owned}</td>
-                          <td>{sellPrice}</td>
-                          <td
+              {/* Regional Price Comparison & Tactile Abacus Cargo Tally Cards */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+                  gap: 10,
+                }}
+                data-testid="market-price-table"
+              >
+                {marketRows.map((row) => {
+                  const unitProfit = row.estimate?.netProfit ?? 0;
+                  const sellPrice = row.estimate?.sellUnitPrice ?? 0;
+                  const loadQty = caravanQtys[row.itemId] ?? 0;
+                  const maxAffordable = Math.min(
+                    row.stock,
+                    Math.max(0, Math.floor(player.wealth / Math.max(1, row.buyPrice)))
+                  );
+                  const setQty = (nextQty: number) => {
+                    const clamped = Math.max(0, Math.min(row.stock, nextQty));
+                    playCue("abacus");
+                    setCaravanQtys((prev) => ({ ...prev, [row.itemId]: clamped }));
+                  };
+                  const loadPct = row.stock > 0 ? Math.min(100, Math.round((loadQty / row.stock) * 100)) : 0;
+
+                  return (
+                    <div
+                      key={row.itemId}
+                      className="ir-aged-card"
+                      style={{
+                        padding: "10px 12px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                        borderColor: loadQty > 0 ? "#B8312A" : "rgba(110,88,58,0.38)",
+                        background: loadQty > 0 ? "#fbf2e2" : undefined,
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          <strong style={{ fontSize: 14, color: "#1d1813" }}>{row.name}</strong>
+                          {originLoc.specialtyGoods.includes(row.itemId) && (
+                            <span className="ir-badge" style={{ color: "#2D6A4F", borderColor: "#4B6D5B" }}>
+                              {t("market.localSpecialtyBadge")}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: 800,
+                            padding: "1px 7px",
+                            borderRadius: 3,
+                            background:
+                              unitProfit > 0
+                                ? "rgba(45,106,79,0.12)"
+                                : unitProfit < 0
+                                ? "rgba(184,49,42,0.12)"
+                                : "rgba(78,70,61,0.1)",
+                            color: unitProfit > 0 ? "#2D6A4F" : unitProfit < 0 ? "#B8312A" : "#4E463D",
+                          }}
+                        >
+                          {unitProfit >= 0 ? `+${unitProfit}` : unitProfit}
+                        </span>
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: 12,
+                          color: "#5B5146",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <span>
+                          {t("market.colLocalPrice")}: <strong>{row.buyPrice}</strong> →{" "}
+                          {t("market.colDestPrice")}: <strong>{sellPrice}</strong>
+                        </span>
+                        <span>
+                          {t("market.colStock")} <strong>{row.stock}</strong> ·{" "}
+                          {t("market.colOwned")} <strong>{row.owned}</strong>
+                        </span>
+                      </div>
+
+                      {/* Abacus Caravan Stepper & Load Bar */}
+                      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                          <span style={{ fontSize: 11.5, color: "#5B5146", fontWeight: 600 }}>
+                            {t("market.colCaravanLoad")}
+                          </span>
+                          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              disabled={loadQty <= 0}
+                              onClick={() => setQty(loadQty - 5)}
+                            >
+                              -5
+                            </button>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              disabled={loadQty <= 0}
+                              onClick={() => setQty(loadQty - 1)}
+                            >
+                              -1
+                            </button>
+                            <span
+                              style={{
+                                minWidth: 28,
+                                textAlign: "center",
+                                fontWeight: 800,
+                                fontSize: 13,
+                                color: loadQty > 0 ? "#8F221D" : "#4E463D",
+                              }}
+                              data-testid={`caravan-qty-${row.itemId}`}
+                            >
+                              {loadQty}
+                            </span>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              disabled={loadQty >= row.stock}
+                              onClick={() => setQty(loadQty + 1)}
+                            >
+                              +1
+                            </button>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              disabled={loadQty >= row.stock}
+                              onClick={() => setQty(loadQty + 5)}
+                            >
+                              +5
+                            </button>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              disabled={maxAffordable <= 0 || loadQty >= maxAffordable}
+                              onClick={() => setQty(maxAffordable)}
+                            >
+                              {t("market.maxLoadBtn")}
+                            </button>
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            height: 4,
+                            background: "rgba(91,81,70,0.16)",
+                            borderRadius: 2,
+                            overflow: "hidden",
+                          }}
+                        >
+                          <div
                             style={{
-                              fontWeight: 700,
-                              color: unitProfit > 0 ? "#4B6D5B" : unitProfit < 0 ? "#B8312A" : "#4E463D",
+                              width: `${loadPct}%`,
+                              height: "100%",
+                              background: loadQty > 0 ? "#B8312A" : "transparent",
+                              transition: "width 140ms ease",
                             }}
-                          >
-                            {unitProfit >= 0 ? `+${unitProfit}` : unitProfit}
-                          </td>
-                          <td>
-                            <div style={{ display: "flex", gap: 4 }}>
-                              <button
-                                type="button"
-                                className="ir-ink-btn"
-                                style={{ padding: "2px 7px", fontSize: 12 }}
-                                disabled={row.stock < 1}
-                                onClick={() => {
-                                  onMutateState((draft) => {
-                                    const res = buyMarketItem(draft, row.itemId, 1);
-                                    playCue(res.ok ? "abacus" : "alert");
-                                    setFeedbackError(!res.ok);
-                                    setFeedback(res.message);
-                                    return null;
-                                  });
-                                }}
-                              >
-                                {t("market.buy1Btn")}
-                              </button>
-                              <button
-                                type="button"
-                                className="ir-ink-btn"
-                                style={{ padding: "2px 7px", fontSize: 12 }}
-                                disabled={row.owned < 1}
-                                onClick={() => {
-                                  onMutateState((draft) => {
-                                    const res = sellMarketItem(draft, row.itemId, 1);
-                                    playCue(res.ok ? "abacus" : "alert");
-                                    setFeedbackError(!res.ok);
-                                    setFeedback(res.message);
-                                    return null;
-                                  });
-                                }}
-                              >
-                                {t("market.sell1Btn")}
-                              </button>
-                            </div>
-                          </td>
-                          <td>
-                            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                              <input
-                                type="number"
-                                min={0}
-                                max={row.stock}
-                                value={loadQty}
-                                onChange={(e) => {
-                                  const v = Math.max(
-                                    0,
-                                    Math.min(row.stock, Math.floor(Number(e.target.value) || 0))
-                                  );
-                                  setCaravanQtys((prev) => ({ ...prev, [row.itemId]: v }));
-                                }}
-                                className="ir-input"
-                                style={{ width: 62, padding: "3px 6px" }}
-                                data-testid={`caravan-qty-${row.itemId}`}
-                              />
-                              <button
-                                type="button"
-                                className="ir-ink-btn"
-                                style={{ padding: "2px 6px", fontSize: 11 }}
-                                onClick={() =>
-                                  setCaravanQtys((prev) => ({
-                                    ...prev,
-                                    [row.itemId]: Math.min(row.stock, (prev[row.itemId] ?? 0) + 5),
-                                  }))
-                                }
-                              >
-                                +5
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          />
+                        </div>
+                      </div>
+
+                      {/* Local Spot Buy / Sell */}
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "flex-end",
+                          gap: 6,
+                          paddingTop: 5,
+                          borderTop: "1px dashed rgba(43,37,31,0.16)",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="ir-ink-btn"
+                          style={{ padding: "2px 8px", fontSize: 11.5 }}
+                          disabled={row.stock < 1}
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = buyMarketItem(draft, row.itemId, 1);
+                              playCue(res.ok ? "abacus" : "alert");
+                              setFeedbackError(!res.ok);
+                              setFeedback(res.message);
+                              return null;
+                            });
+                          }}
+                        >
+                          {t("market.buy1Btn")}
+                        </button>
+                        <button
+                          type="button"
+                          className="ir-ink-btn"
+                          style={{ padding: "2px 8px", fontSize: 11.5 }}
+                          disabled={row.owned < 1}
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = sellMarketItem(draft, row.itemId, 1);
+                              playCue(res.ok ? "abacus" : "alert");
+                              setFeedbackError(!res.ok);
+                              setFeedback(res.message);
+                              return null;
+                            });
+                          }}
+                        >
+                          {t("market.sell1Btn")}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Dispatch Caravan Footer */}

@@ -145,7 +145,9 @@
       "domesticQuickBtn": "{{label}} ({{cost}}两)",
       "campaignHeading": "出兵征伐 (14×10 战阵)：",
       "battleTargetOption": "{{name}}（{{org}} · 守军{{garrison}}）",
-      "launchBattleBtn": "点将出师"
+      "launchBattleBtn": "点将出师",
+      "campaignStagingReady": "发兵据点：{{staging}} · 实调兵力 {{troops}} 人（将自该城守军扣减）",
+      "campaignWinterWarn": "隆冬出师粮饷消耗翻倍 (2×)"
     },
     "tavern": {
       "heading": "酒楼 · 本境风闻与九州邸报",
@@ -193,7 +195,8 @@
       "priceValue": "{{price}}两",
       "equippedBadge": "已佩挂",
       "equipBtn": "佩挂",
-      "buyBtn": "购置"
+      "buyBtn": "购置",
+      "rackSubtitle": "兵甲陈列架 · 实时对比装佩增减"
     },
     "home": {
       "heading": "{{label}} · 休养整备",
@@ -293,7 +296,53 @@
     "transitionModeLabel": "方式判定：",
     "transitionOrgLabel": "投效组织：",
     "transitionOrgOption": "{{name}}（{{hq}}）",
-    "transitionBtn": "行「{{label}}」转轨"
+    "transitionBtn": "行「{{label}}」转轨",
+    "presidingLeader": "主政坐堂",
+    "presidingAdvisor": "幕僚军师",
+    "presidingSelf": "亲自主政",
+    "decree": {
+      "court": "{{org}}朔日升帐！{{player}}，今九州板荡、边塞多事，当择令领命、勤修军政，以安社稷。",
+      "sect": "{{org}}月朔聚义！{{player}}，江湖风波暗涌，门下弟子当勤练武学、广结善缘，扬我宗门声威。",
+      "merchant": "{{org}}月朔核账！{{player}}，九州商道日新月异，当察时价、通有无，以货殖之力纵横天下。",
+      "outlaw": "{{org}}聚义厅点卯！{{player}}，官军势大而民怨沸腾，正是我辈仗义行险、劫富济贫之时。"
+    },
+    "ladderStipend": "月俸 {{stipend}} 两",
+    "authorities": {
+      "patrol": "巡境",
+      "report": "禀报",
+      "council": "参议",
+      "lead_squad": "领军",
+      "domestic": "内政",
+      "govern_city": "治城",
+      "delegate_policy": "委任",
+      "command_army": "统帅大军",
+      "diplomacy": "外交",
+      "declare_war": "宣战",
+      "appoint_rank": "封官",
+      "train": "习武",
+      "escort": "护镖",
+      "spar": "切磋",
+      "sect_mission": "宗门令",
+      "study_manual": "研习秘籍",
+      "recruit_disciple": "收徒",
+      "challenge_sect": "踢馆约战",
+      "call_alliance": "号令武林",
+      "grant_manual": "传授绝学",
+      "trade_local": "本埠买卖",
+      "caravan": "派商队",
+      "monopoly_bid": "竞标专营",
+      "fund_faction": "资助诸侯",
+      "embargo": "商道禁运",
+      "control_routes": "控扼商路",
+      "raid": "劫掠",
+      "scout": "斥候",
+      "ambush": "设伏",
+      "assassinate": "暗杀",
+      "bounty_contract": "悬赏暗桩",
+      "uprising": "聚义起事",
+      "infiltrate": "渗透",
+      "topple_court": "问鼎颠覆"
+    }
   },
   "market": {
     "title": "九州行商与内政治理 · {{location}}",
@@ -333,7 +382,8 @@
     "domesticLocOption": "{{name}}（{{region}}）",
     "domesticStats": "人口 {{population}} · 繁荣 {{prosperity}} · 治安 {{order}} · 府库 {{treasury}}两 · 仓粮 {{granary}} · 守军 {{garrison}}",
     "domesticCostBadge": "耗银 {{cost}} 两",
-    "domesticExecuteBtn": "施行「{{title}}」"
+    "domesticExecuteBtn": "施行「{{title}}」",
+    "maxLoadBtn": "满载"
   },
   "rhetoric": {
     "leverageBadge": "破绽 · {{label}}",

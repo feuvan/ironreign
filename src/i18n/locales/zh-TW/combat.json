@@ -238,7 +238,13 @@
     "fallbackArmies": "諸軍",
     "gazetteText": "【九州邸報 · {{year}}年{{month}}月】{{summary}}",
     "battleRewardLog": "此戰獲賞：功勳 +{{merit}}、名望 +{{fame}}、軍學經驗 +{{tacticsXp}}、繳獲軍資 {{silver}} 兩！",
-    "battleDefeatXpLog": "雖敗猶悟兵機：功勳 +{{merit}}、軍學經驗 +{{tacticsXp}}。"
+    "battleDefeatXpLog": "雖敗猶悟兵機：功勳 +{{merit}}、軍學經驗 +{{tacticsXp}}。",
+    "campaignNoTarget": "未指定有效的出征目標。",
+    "campaignOwnCity": "此地已屬己方勢力，不可揮師攻伐。",
+    "campaignNoAuthority": "官階名分尚淺（需至少一階或綠林身份），暫無法調兵出征。",
+    "campaignLowGarrison": "毗鄰據點{{location}}守軍不足（當前 {{garrison}} 人，至少需 100 人方能出師）。",
+    "campaignNotAdjacent": "鞭長莫及！須從毗鄰的己方據點發兵，或先親率部曲行軍抵達目標。",
+    "campaignLaunched": "自{{staging}}調撥精兵 {{troops}} 人，揮師直指{{target}}！"
   },
   "duelView": {
     "modes": {

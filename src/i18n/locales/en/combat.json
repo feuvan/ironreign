@@ -238,7 +238,13 @@
     "fallbackArmies": "The Armies",
     "gazetteText": "[Imperial Gazette · Year {{year}}, Month {{month}}] {{summary}}",
     "battleRewardLog": "War Spoils: +{{merit}} Merit, +{{fame}} Fame, +{{tacticsXp}} Tactics XP, +{{silver}} silver!",
-    "battleDefeatXpLog": "Lessons from defeat: +{{merit}} Merit, +{{tacticsXp}} Tactics XP."
+    "battleDefeatXpLog": "Lessons from defeat: +{{merit}} Merit, +{{tacticsXp}} Tactics XP.",
+    "campaignNoTarget": "No valid campaign target specified.",
+    "campaignOwnCity": "This stronghold already belongs to your faction.",
+    "campaignNoAuthority": "Your rank is too low to muster an army (requires Rank 1+ or Outlaw status).",
+    "campaignLowGarrison": "Adjacent base {{location}} lacks troops ({{garrison}} available; need at least 100).",
+    "campaignNotAdjacent": "Out of reach! Launch from an adjacent owned stronghold with garrison or march there first.",
+    "campaignLaunched": "Mustered {{troops}} troops from {{staging}} to march on {{target}}!"
   },
   "duelView": {
     "modes": {

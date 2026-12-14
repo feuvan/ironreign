@@ -86,7 +86,9 @@
     "enterCity": "入城・巡察",
     "travelBtn": "ここへ移動",
     "siegeBtn": "攻城戦・出陣 (14×10)",
-    "fieldBattleBtn": "野戦・出陣 (14×10)"
+    "fieldBattleBtn": "野戦・出陣 (14×10)",
+    "campaignStagingHint": "{{staging}}より{{troops}}名を動員",
+    "winterUpkeepWarn": "厳冬維持費 2×"
   },
   "compass": {
     "expandBtn": "天命指針",

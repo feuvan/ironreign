@@ -86,7 +86,9 @@
     "enterCity": "Enter & Inspect",
     "travelBtn": "Travel Here",
     "siegeBtn": "Launch Siege (14×10)",
-    "fieldBattleBtn": "Field Battle (14×10)"
+    "fieldBattleBtn": "Field Battle (14×10)",
+    "campaignStagingHint": "Muster {{troops}} from {{staging}}",
+    "winterUpkeepWarn": "Winter Upkeep 2×"
   },
   "compass": {
     "expandBtn": "Compass",

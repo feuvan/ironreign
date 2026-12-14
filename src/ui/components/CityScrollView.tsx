@@ -10,6 +10,7 @@ import {
   type CityHotspotId,
 } from "../../ink/cityScroll";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
+import { canLaunchCampaign, getAdjacentLocationIds } from "../../sim/battle";
 import { getActiveCouncilMission } from "../../sim/career";
 import {
   getCharacterBonusDelta,
@@ -323,15 +324,19 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
 
   const hostileLocationTargets = useMemo(() => {
     const pOrg = player?.orgId;
+    const adjSet = new Set(getAdjacentLocationIds(state, location.id));
     return Object.values(state.locations)
       .filter((l) => !(pOrg && l.ownerOrgId === pOrg) && l.rulerCharId !== state.playerCharId)
       .sort((a, b) => {
+        const aAdj = adjSet.has(a.id) ? 0 : 1;
+        const bAdj = adjSet.has(b.id) ? 0 : 1;
+        if (aAdj !== bAdj) return aAdj - bAdj;
         const da = Math.hypot(a.x - location.x, a.y - location.y);
         const db = Math.hypot(b.x - location.x, b.y - location.y);
         return da - db;
       })
       .slice(0, 12);
-  }, [state.locations, player?.orgId, state.playerCharId, location.x, location.y]);
+  }, [state, player?.orgId, state.playerCharId, location.id, location.x, location.y]);
 
   const effectiveBattleTargetLocId = useMemo(() => {
     if (
@@ -755,17 +760,23 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     );
                   })()}
 
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <InkSelect
-                      variant="paper"
-                      value={String(giftSilverAmount)}
-                      onChange={(val) => setGiftSilverAmount(Number(val))}
-                      options={[
-                        { value: "50", label: t("cityScroll.npc.giftSilverOption", { amount: 50 }) },
-                        { value: "100", label: t("cityScroll.npc.giftSilverOption", { amount: 100 }) },
-                        { value: "200", label: t("cityScroll.npc.giftSilverOption", { amount: 200 }) },
-                      ]}
-                    />
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: 4 }}>
+                      {[50, 100, 200].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          className={`ir-ink-btn ${giftSilverAmount === amt ? "active" : ""}`}
+                          style={{ padding: "3px 8px", fontSize: 12 }}
+                          onClick={() => {
+                            playCue("wood_clack");
+                            setGiftSilverAmount(amt);
+                          }}
+                        >
+                          {t("cityScroll.npc.giftSilverOption", { amount: amt })}
+                        </button>
+                      ))}
+                    </div>
                     <button
                       type="button"
                       className="ir-plaque-btn"
@@ -920,17 +931,25 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     {t("cityScroll.npc.scoutBtn")}
                   </button>
 
-                  <InkSelect
-                    variant="paper"
-                    value={debateStakes}
-                    onChange={(val) => setDebateStakes(val as DebateStakesKey)}
-                    testId="npc-debate-stakes-select"
-                    options={[
-                      { value: "discourse", label: t("cityScroll.npc.stakesOption.discourse") },
-                      { value: "recruit", label: t("cityScroll.npc.stakesOption.recruit") },
-                      { value: "alliance", label: t("cityScroll.npc.stakesOption.alliance") },
-                    ]}
-                  />
+                  <div
+                    style={{ display: "flex", gap: 4, flexWrap: "wrap" }}
+                    data-testid="npc-debate-stakes-select"
+                  >
+                    {(["discourse", "recruit", "alliance"] as DebateStakesKey[]).map((stKey) => (
+                      <button
+                        key={stKey}
+                        type="button"
+                        className={`ir-ink-btn ${debateStakes === stKey ? "active" : ""}`}
+                        style={{ padding: "3px 8px", fontSize: 12 }}
+                        onClick={() => {
+                          playCue("wood_clack");
+                          setDebateStakes(stKey);
+                        }}
+                      >
+                        {t(`cityScroll.npc.stakesOption.${stKey}`)}
+                      </button>
+                    ))}
+                  </div>
 
                   <SealStampButton
                     label={t("cityScroll.npc.debateBtn")}
@@ -1149,50 +1168,77 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 ))}
               </div>
 
-              {onLaunchBattle && hostileLocationTargets.length > 0 && (
-                <div
-                  className="ir-aged-card"
-                  style={{
-                    padding: "8px 10px",
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 8,
-                    alignItems: "center",
-                  }}
-                >
-                  <strong style={{ fontSize: 13 }}>{t("cityScroll.gov.campaignHeading")}</strong>
-                  <InkSelect
-                    variant="paper"
-                    value={effectiveBattleTargetLocId}
-                    onChange={(val) => setBattleTargetLocId(val)}
-                    testId="gov-battle-target-select"
-                    options={hostileLocationTargets.map((targetLoc) => ({
-                      value: targetLoc.id,
-                      label: t("cityScroll.gov.battleTargetOption", {
-                        name: targetLoc.name,
-                        org: targetLoc.ownerOrgId
-                          ? state.organizations[targetLoc.ownerOrgId]?.name ?? t("shared.neutral")
-                          : t("shared.neutral"),
-                        garrison: targetLoc.totalGarrison,
-                      }),
-                    }))}
-                  />
-                  <SealStampButton
-                    label={t("cityScroll.gov.launchBattleBtn")}
-                    disabled={!effectiveBattleTargetLocId}
-                    onClick={() => {
-                      const target = state.locations[effectiveBattleTargetLocId];
-                      if (!target) return;
-                      const isSiege =
-                        target.type === "city" ||
-                        target.type === "pass" ||
-                        target.type === "stronghold";
-                      onLaunchBattle(target.id, isSiege);
+              {onLaunchBattle && hostileLocationTargets.length > 0 && (() => {
+                const campaignCheck = effectiveBattleTargetLocId
+                  ? canLaunchCampaign(state, state.playerCharId, effectiveBattleTargetLocId)
+                  : null;
+                return (
+                  <div
+                    className="ir-aged-card"
+                    style={{
+                      padding: "8px 10px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 6,
                     }}
-                    testId="gov-launch-battle-btn"
-                  />
-                </div>
-              )}
+                  >
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                      <strong style={{ fontSize: 13 }}>{t("cityScroll.gov.campaignHeading")}</strong>
+                      <InkSelect
+                        variant="paper"
+                        value={effectiveBattleTargetLocId}
+                        onChange={(val) => setBattleTargetLocId(val)}
+                        testId="gov-battle-target-select"
+                        options={hostileLocationTargets.map((targetLoc) => ({
+                          value: targetLoc.id,
+                          label: t("cityScroll.gov.battleTargetOption", {
+                            name: targetLoc.name,
+                            org: targetLoc.ownerOrgId
+                              ? state.organizations[targetLoc.ownerOrgId]?.name ?? t("shared.neutral")
+                              : t("shared.neutral"),
+                            garrison: targetLoc.totalGarrison,
+                          }),
+                        }))}
+                      />
+                      <SealStampButton
+                        label={t("cityScroll.gov.launchBattleBtn")}
+                        disabled={!effectiveBattleTargetLocId || !campaignCheck?.ok}
+                        onClick={() => {
+                          const target = state.locations[effectiveBattleTargetLocId];
+                          if (!target) return;
+                          const isSiege =
+                            target.type === "city" ||
+                            target.type === "pass" ||
+                            target.type === "stronghold";
+                          onLaunchBattle(target.id, isSiege);
+                        }}
+                        testId="gov-launch-battle-btn"
+                      />
+                    </div>
+                    {campaignCheck && (
+                      <div
+                        style={{
+                          fontSize: 11.5,
+                          color: campaignCheck.ok ? "#2D4C3E" : "#8F221D",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {campaignCheck.ok
+                          ? t("cityScroll.gov.campaignStagingReady", {
+                              staging: campaignCheck.stagingLocationName ?? "",
+                              troops: campaignCheck.committedTroops,
+                            })
+                          : campaignCheck.reason}
+                        {campaignCheck.ok && campaignCheck.isWinter && (
+                          <span style={{ marginLeft: 8, color: "#8F221D" }}>
+                            · {t("cityScroll.gov.campaignWinterWarn")}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           ) : selectedHotspot === "tavern" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="hotspot-panel-tavern">
@@ -1546,91 +1592,140 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               </div>
             </div>
           ) : selectedHotspot === "blacksmith" ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-testid="hotspot-panel-blacksmith">
-              <h3 style={{ margin: 0, fontSize: 16 }}>{t("cityScroll.blacksmith.heading")}</h3>
-              <table className="ir-table">
-                <thead>
-                  <tr>
-                    <th>{t("cityScroll.blacksmith.colItem")}</th>
-                    <th>{t("cityScroll.blacksmith.colTier")}</th>
-                    <th>{t("cityScroll.blacksmith.colPrice")}</th>
-                    <th>{t("cityScroll.blacksmith.colAction")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {smithItems.map((it) => {
-                    const owned = player?.treasures.includes(it.id) ?? false;
-                    const equipped =
-                      player?.equippedWeaponId === it.id ||
-                      player?.equippedArmorId === it.id ||
-                      player?.equippedSteedId === it.id;
-                    const delta = player ? getEquipmentPreviewDelta(state, player, it.id) : { stats: {}, arts: {} };
-                    const deltaParts: string[] = [];
-                    for (const [k, v] of Object.entries(delta.stats)) {
-                      if (typeof v === "number" && v !== 0) {
-                        deltaParts.push(`${t(`common:stats.${k}`)}${v > 0 ? `+${v}` : v}`);
-                      }
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="hotspot-panel-blacksmith">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 16 }}>{t("cityScroll.blacksmith.heading")}</h3>
+                <span className="ir-badge" style={{ color: "#5B5146" }}>
+                  {t("cityScroll.blacksmith.rackSubtitle")}
+                </span>
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(235px, 1fr))",
+                  gap: 10,
+                }}
+              >
+                {smithItems.map((it) => {
+                  const owned = player?.treasures.includes(it.id) ?? false;
+                  const equipped =
+                    player?.equippedWeaponId === it.id ||
+                    player?.equippedArmorId === it.id ||
+                    player?.equippedSteedId === it.id;
+                  const delta = player ? getEquipmentPreviewDelta(state, player, it.id) : { stats: {}, arts: {} };
+                  const deltaBadges: Array<{ label: string; positive: boolean }> = [];
+                  for (const [k, v] of Object.entries(delta.stats)) {
+                    if (typeof v === "number" && v !== 0) {
+                      deltaBadges.push({
+                        label: `${t(`common:stats.${k}`)}${v > 0 ? `+${v}` : v}`,
+                        positive: v > 0,
+                      });
                     }
-                    for (const [k, v] of Object.entries(delta.arts)) {
-                      if (typeof v === "number" && v !== 0) {
-                        deltaParts.push(`${t(`common:arts.${k}`)}${v > 0 ? `+${v}` : v}`);
-                      }
+                  }
+                  for (const [k, v] of Object.entries(delta.arts)) {
+                    if (typeof v === "number" && v !== 0) {
+                      deltaBadges.push({
+                        label: `${t(`common:arts.${k}`)}${v > 0 ? `+${v}` : v}`,
+                        positive: v > 0,
+                      });
                     }
-                    return (
-                      <tr key={it.id}>
-                        <td>
-                          <strong>{it.name}</strong>
-                          {deltaParts.length > 0 && !equipped && (
-                            <span style={{ marginLeft: 6, fontSize: 11, color: "#2D6A4F", fontWeight: 700 }}>
-                              ({deltaParts.join(" · ")})
-                            </span>
-                          )}
-                          <div style={{ fontSize: 11, color: "#5B5146" }}>{it.description}</div>
-                        </td>
-                        <td>{t("cityScroll.blacksmith.tierValue", { tier: it.tier })}</td>
-                        <td>{t("cityScroll.blacksmith.priceValue", { price: it.basePrice })}</td>
-                        <td>
-                          {equipped ? (
-                            <span className="ir-badge" style={{ color: "#B8312A" }}>
-                              {t("cityScroll.blacksmith.equippedBadge")}
-                            </span>
-                          ) : owned ? (
-                            <button
-                              type="button"
-                              className="ir-plaque-btn"
-                              onClick={() => {
-                                onMutateState((draft) => {
-                                  const res = visitBlacksmith(draft, "equip", it.id);
-                                  playCue(res.ok ? "blade_clash" : "alert");
-                                  setFeedbackMsg(res.message);
-                                  return null;
-                                });
-                              }}
-                            >
-                              {t("cityScroll.blacksmith.equipBtn")}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="ir-ink-btn"
-                              onClick={() => {
-                                onMutateState((draft) => {
-                                  const res = visitBlacksmith(draft, "buy", it.id);
-                                  playCue(res.ok ? "abacus" : "alert");
-                                  setFeedbackMsg(res.message);
-                                  return null;
-                                });
-                              }}
-                            >
-                              {t("cityScroll.blacksmith.buyBtn")}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                  }
+                  return (
+                    <div
+                      key={it.id}
+                      className="ir-aged-card"
+                      style={{
+                        padding: "10px 12px",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        borderColor: equipped ? "#B8312A" : "rgba(110,88,58,0.42)",
+                        borderLeft: `4px solid ${equipped ? "#B8312A" : owned ? "#4B6D5B" : "#8A6D44"}`,
+                      }}
+                    >
+                      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                          <strong style={{ fontSize: 14, color: "#1d1813" }}>{it.name}</strong>
+                          <span className="ir-badge">
+                            {t("cityScroll.blacksmith.tierValue", { tier: it.tier })}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 11.5, color: "#5B5146", lineHeight: 1.5 }}>
+                          {it.description}
+                        </div>
+                        {deltaBadges.length > 0 && !equipped && (
+                          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                            {deltaBadges.map((b, i) => (
+                              <span
+                                key={i}
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  padding: "1px 6px",
+                                  borderRadius: 3,
+                                  background: b.positive ? "rgba(45,106,79,0.12)" : "rgba(184,49,42,0.12)",
+                                  color: b.positive ? "#2D6A4F" : "#B8312A",
+                                }}
+                              >
+                                {b.label}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          paddingTop: 6,
+                          borderTop: "1px dashed rgba(43,37,31,0.18)",
+                        }}
+                      >
+                        <strong style={{ fontSize: 12.5, color: "#6E4E1E" }}>
+                          {t("cityScroll.blacksmith.priceValue", { price: it.basePrice })}
+                        </strong>
+                        {equipped ? (
+                          <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
+                            {t("cityScroll.blacksmith.equippedBadge")}
+                          </span>
+                        ) : owned ? (
+                          <button
+                            type="button"
+                            className="ir-plaque-btn"
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = visitBlacksmith(draft, "equip", it.id);
+                                playCue(res.ok ? "blade_clash" : "alert");
+                                setFeedbackMsg(res.message);
+                                return null;
+                              });
+                            }}
+                          >
+                            {t("cityScroll.blacksmith.equipBtn")}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = visitBlacksmith(draft, "buy", it.id);
+                                playCue(res.ok ? "abacus" : "alert");
+                                setFeedbackMsg(res.message);
+                                return null;
+                              });
+                            }}
+                          >
+                            {t("cityScroll.blacksmith.buyBtn")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             /* home */

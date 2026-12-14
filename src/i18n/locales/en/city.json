@@ -145,7 +145,9 @@
       "domesticQuickBtn": "{{label}} ({{cost}} taels)",
       "campaignHeading": "Launch Campaign (14×10 Battlefield):",
       "battleTargetOption": "{{name}} ({{org}} · Garrison {{garrison}})",
-      "launchBattleBtn": "Muster & March"
+      "launchBattleBtn": "Muster & March",
+      "campaignStagingReady": "Staging: {{staging}} · Mustering {{troops}} real garrison troops",
+      "campaignWinterWarn": "Winter Campaign Upkeep 2×"
     },
     "tavern": {
       "heading": "Tavern · Local Rumors & Provincial Gazette",
@@ -193,7 +195,8 @@
       "priceValue": "{{price}} taels",
       "equippedBadge": "Equipped",
       "equipBtn": "Equip",
-      "buyBtn": "Purchase"
+      "buyBtn": "Purchase",
+      "rackSubtitle": "Armory Rack · Live equip stat comparison"
     },
     "home": {
       "heading": "{{label}} · Rest & Provisions",
@@ -293,7 +296,53 @@
     "transitionModeLabel": "Transition Type: ",
     "transitionOrgLabel": "Destination Faction:",
     "transitionOrgOption": "{{name}} ({{hq}})",
-    "transitionBtn": "Execute \"{{label}}\""
+    "transitionBtn": "Execute \"{{label}}\"",
+    "presidingLeader": "Presiding Lord",
+    "presidingAdvisor": "Chief Advisor",
+    "presidingSelf": "Presiding in Person",
+    "decree": {
+      "court": "{{org}} monthly court is in session! {{player}}, choose your orders wisely and steady the realm.",
+      "sect": "{{org}} gathers on the new moon! {{player}}, hone your martial arts and uphold our sect honor.",
+      "merchant": "{{org}} opens the monthly ledger! {{player}}, read the regional tides and turn silk and salt into power.",
+      "outlaw": "{{org}} convenes in the hall of brotherhood! {{player}}, fortune favors the bold in troubled times."
+    },
+    "ladderStipend": "{{stipend}} silver/mo",
+    "authorities": {
+      "patrol": "Patrol",
+      "report": "Report",
+      "council": "Council",
+      "lead_squad": "Lead Squad",
+      "domestic": "Domestic",
+      "govern_city": "Govern",
+      "delegate_policy": "Delegate",
+      "command_army": "Command Army",
+      "diplomacy": "Diplomacy",
+      "declare_war": "Declare War",
+      "appoint_rank": "Appoint",
+      "train": "Train",
+      "escort": "Escort",
+      "spar": "Spar",
+      "sect_mission": "Sect Orders",
+      "study_manual": "Study Manual",
+      "recruit_disciple": "Recruit",
+      "challenge_sect": "Challenge Sect",
+      "call_alliance": "Call Alliance",
+      "grant_manual": "Grant Manual",
+      "trade_local": "Local Trade",
+      "caravan": "Caravan",
+      "monopoly_bid": "Monopoly Bid",
+      "fund_faction": "Fund Faction",
+      "embargo": "Embargo",
+      "control_routes": "Control Routes",
+      "raid": "Raid",
+      "scout": "Scout",
+      "ambush": "Ambush",
+      "assassinate": "Assassinate",
+      "bounty_contract": "Bounty",
+      "uprising": "Uprising",
+      "infiltrate": "Infiltrate",
+      "topple_court": "Topple Court"
+    }
   },
   "market": {
     "title": "Inter-Provincial Trade & Governance · {{location}}",
@@ -333,7 +382,8 @@
     "domesticLocOption": "{{name}} ({{region}})",
     "domesticStats": "Pop {{population}} · Prosperity {{prosperity}} · Order {{order}} · Treasury {{treasury}} taels · Granary {{granary}} · Garrison {{garrison}}",
     "domesticCostBadge": "Cost: {{cost}} taels",
-    "domesticExecuteBtn": "Enact \"{{title}}\""
+    "domesticExecuteBtn": "Enact \"{{title}}\"",
+    "maxLoadBtn": "Max"
   },
   "rhetoric": {
     "leverageBadge": "Leverage · {{label}}",

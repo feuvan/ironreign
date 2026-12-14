@@ -145,7 +145,9 @@
       "domesticQuickBtn": "{{label}} ({{cost}}両)",
       "campaignHeading": "出兵征伐 (14×10 合戦)：",
       "battleTargetOption": "{{name}}（{{org}} · 守備兵{{garrison}}）",
-      "launchBattleBtn": "出陣"
+      "launchBattleBtn": "出陣",
+      "campaignStagingReady": "発進拠点：{{staging}} ・ 実動員 {{troops}} 名（守備兵より抽出）",
+      "campaignWinterWarn": "厳冬出陣は兵糧維持費 2×"
     },
     "tavern": {
       "heading": "酒楼 · 噂話と九州邸報",
@@ -193,7 +195,8 @@
       "priceValue": "{{price}}両",
       "equippedBadge": "装備中",
       "equipBtn": "装備",
-      "buyBtn": "購入"
+      "buyBtn": "購入",
+      "rackSubtitle": "武具陳列棚 ・ 装備時の能力増減を表示"
     },
     "home": {
       "heading": "{{label}} · 休養と支度",
@@ -293,7 +296,53 @@
     "transitionModeLabel": "転身区分：",
     "transitionOrgLabel": "仕官・移籍先：",
     "transitionOrgOption": "{{name}}（{{hq}}）",
-    "transitionBtn": "「{{label}}」を実行"
+    "transitionBtn": "「{{label}}」を実行",
+    "presidingLeader": "主君・評定主宰",
+    "presidingAdvisor": "軍師・補佐",
+    "presidingSelf": "自ら評定を主宰",
+    "decree": {
+      "court": "{{org}}の月次評定を開く！{{player}}よ、乱世の折、軍命を選び内政と武備を整えよ。",
+      "sect": "{{org}}の門下評定ぞ！{{player}}、江湖の風雲急を告ぐ。武を磨き宗門の威名を示せ。",
+      "merchant": "{{org}}の月次帳合なり！{{player}}、九州の相場を見極め、商路を制して富を築け。",
+      "outlaw": "{{org}}の聚義堂に集え！{{player}}、乱世に義を掲げ、機を見て一旗挙げる時ぞ。"
+    },
+    "ladderStipend": "月俸 {{stipend}} 両",
+    "authorities": {
+      "patrol": "巡察",
+      "report": "報告",
+      "council": "評定",
+      "lead_squad": "率兵",
+      "domestic": "内政",
+      "govern_city": "城代",
+      "delegate_policy": "委任",
+      "command_army": "大軍統率",
+      "diplomacy": "外交",
+      "declare_war": "宣戦",
+      "appoint_rank": "任官",
+      "train": "鍛錬",
+      "escort": "護衛",
+      "spar": "手合せ",
+      "sect_mission": "宗門命",
+      "study_manual": "秘伝修得",
+      "recruit_disciple": "門下勧誘",
+      "challenge_sect": "道場破り",
+      "call_alliance": "盟主号令",
+      "grant_manual": "奥義伝授",
+      "trade_local": "交易",
+      "caravan": "隊商派遣",
+      "monopoly_bid": "専売入札",
+      "fund_faction": "勢力援助",
+      "embargo": "禁輸",
+      "control_routes": "商路掌握",
+      "raid": "奇襲",
+      "scout": "偵察",
+      "ambush": "伏兵",
+      "assassinate": "暗殺",
+      "bounty_contract": "懸賞請負",
+      "uprising": "蜂起",
+      "infiltrate": "潜入",
+      "topple_court": "倒幕問鼎"
+    }
   },
   "market": {
     "title": "商市・交易と内政 · {{location}}",
@@ -333,7 +382,8 @@
     "domesticLocOption": "{{name}}（{{region}}）",
     "domesticStats": "人口 {{population}} · 繁栄 {{prosperity}} · 治安 {{order}} · 府庫 {{treasury}}両 · 兵糧 {{granary}} · 守備兵 {{garrison}}",
     "domesticCostBadge": "費用 {{cost}} 両",
-    "domesticExecuteBtn": "「{{title}}」を実行"
+    "domesticExecuteBtn": "「{{title}}」を実行",
+    "maxLoadBtn": "満載"
   },
   "rhetoric": {
     "leverageBadge": "弱点 · {{label}}",

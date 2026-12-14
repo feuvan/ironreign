@@ -86,7 +86,9 @@
     "enterCity": "进城巡访",
     "travelBtn": "动身前往",
     "siegeBtn": "出兵攻城 (14×10)",
-    "fieldBattleBtn": "出兵野战 (14×10)"
+    "fieldBattleBtn": "出兵野战 (14×10)",
+    "campaignStagingHint": "自{{staging}}调兵 {{troops}} 人出征",
+    "winterUpkeepWarn": "隆冬军费 2×"
   },
   "compass": {
     "expandBtn": "天命指引",

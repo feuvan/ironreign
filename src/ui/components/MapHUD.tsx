@@ -10,6 +10,7 @@ import {
 } from "../../i18n";
 import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
 import type { MapHitResult } from "../../ink/worldMapCanvas";
+import { canLaunchCampaign } from "../../sim/battle";
 import { evaluateCareerEndgame } from "../../sim/career";
 import {
   getActiveCompanions,
@@ -848,27 +849,50 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 />
               )}
               {!(player?.orgId && selectedLoc.ownerOrgId === player.orgId) &&
-                selectedLoc.rulerCharId !== player?.id && (
-                  <button
-                    type="button"
-                    className="ir-plaque-btn"
-                    style={{ borderColor: "#d95b48" }}
-                    onClick={() => {
-                      const isSiege =
-                        selectedLoc.type === "city" ||
+                selectedLoc.rulerCharId !== player?.id && (() => {
+                  const campaignCheck = canLaunchCampaign(state, state.playerCharId, selectedLoc.id);
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <button
+                        type="button"
+                        className="ir-plaque-btn"
+                        disabled={!campaignCheck.ok}
+                        title={campaignCheck.ok ? undefined : campaignCheck.reason}
+                        style={{
+                          borderColor: campaignCheck.ok ? "#d95b48" : "rgba(180,165,140,0.3)",
+                          opacity: campaignCheck.ok ? 1 : 0.6,
+                        }}
+                        onClick={() => {
+                          const isSiege =
+                            selectedLoc.type === "city" ||
+                            selectedLoc.type === "pass" ||
+                            selectedLoc.type === "stronghold";
+                          onLaunchBattle(selectedLoc.id, isSiege);
+                        }}
+                        data-testid="inspector-attack-btn"
+                      >
+                        {selectedLoc.type === "city" ||
                         selectedLoc.type === "pass" ||
-                        selectedLoc.type === "stronghold";
-                      onLaunchBattle(selectedLoc.id, isSiege);
-                    }}
-                    data-testid="inspector-attack-btn"
-                  >
-                    {selectedLoc.type === "city" ||
-                    selectedLoc.type === "pass" ||
-                    selectedLoc.type === "stronghold"
-                      ? t("map:inspector.siegeBtn")
-                      : t("map:inspector.fieldBattleBtn")}
-                  </button>
-                )}
+                        selectedLoc.type === "stronghold"
+                          ? t("map:inspector.siegeBtn")
+                          : t("map:inspector.fieldBattleBtn")}
+                      </button>
+                      {campaignCheck.ok ? (
+                        <span style={{ fontSize: 10.5, color: "#e5cb94" }}>
+                          {t("map:inspector.campaignStagingHint", {
+                            staging: campaignCheck.stagingLocationName ?? "",
+                            troops: campaignCheck.committedTroops,
+                          })}
+                          {campaignCheck.isWinter ? ` · ${t("map:inspector.winterUpkeepWarn")}` : ""}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 10.5, color: "#c99a8e" }}>
+                          {campaignCheck.reason}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
             </div>
           </div>
         </aside>

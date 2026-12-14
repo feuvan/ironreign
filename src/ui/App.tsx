@@ -14,6 +14,7 @@ import { platformBridge, type PackSourceInfo } from "../platform/bridge";
 import { runDailyAiTick, runMonthlyAiTick } from "../sim/agentAi";
 import {
   getActiveBattle,
+  launchPlayerCampaign,
   startBattle,
   syncBattleDuelCutIn,
   type BattleOutcome,
@@ -1364,31 +1365,21 @@ export const App: React.FC = () => {
       const cur = worldStateRef.current;
       if (!cur) return;
       const next = cloneWorld(cur);
-      const player = next.characters[next.playerCharId];
-      const loc = next.locations[locationId];
-      if (!loc) return;
-      const allOrgIds = Object.keys(next.organizations);
-      const attackerOrgId = player?.orgId ?? allOrgIds[0] ?? "";
-      const defenderOrgId =
-        loc.ownerOrgId ??
-        allOrgIds.find((id) => id !== attackerOrgId) ??
-        attackerOrgId;
-      startBattle(
+      const res = launchPlayerCampaign(
         next,
-        {
-          attackerOrgId,
-          defenderOrgId,
-          locationId,
-          isSiege,
-          attackerCharId: next.playerCharId,
-          defenderCharId: loc.rulerCharId ?? undefined,
-        },
-        null,
+        locationId,
+        isSiege,
         undefined,
         defaultNarrativeProvider
       );
+      if (!res.ok) {
+        playCue("alert");
+        setTravelNotice(res.message);
+        return;
+      }
       playCue("war_drum");
       commitWorldState(next);
+      setTravelNotice(res.message);
     },
     [commitWorldState]
   );
