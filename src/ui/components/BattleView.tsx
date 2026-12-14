@@ -2,10 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import {
+  createCombatJuice,
   hitTestBattleCell,
   inspectBattleCell,
   renderBattleBoard,
+  spawnFloatingText,
   spawnInkSplash,
+  triggerBoardShake,
+  triggerCombatStrike,
+  type CombatJuiceState,
   type InkSplashEffect,
 } from "../../ink/tacticalCanvas";
 import {
@@ -131,6 +136,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(40, 880, 560, 4040));
   const splashesRef = useRef<InkSplashEffect[]>([]);
+  const juiceRef = useRef<CombatJuiceState>(createCombatJuice());
+  const bannerTimerRef = useRef<number | null>(null);
 
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<BattleActionMode>("move");
@@ -138,6 +145,25 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [selectedCell, setSelectedCell] = useState<{ x: number; y: number } | null>(null);
   const [showAdvisorPreview, setShowAdvisorPreview] = useState<boolean>(false);
   const [actionHint, setActionHint] = useState<string | null>(null);
+  const [clashBanner, setClashBanner] = useState<{ id: number; text: string; tone?: "gold" | "crimson" } | null>(null);
+
+  const showClashBanner = (text: string, tone: "gold" | "crimson" = "gold") => {
+    if (bannerTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(bannerTimerRef.current);
+    }
+    setClashBanner({ id: Date.now(), text, tone });
+    if (typeof window !== "undefined") {
+      bannerTimerRef.current = window.setTimeout(() => setClashBanner(null), 1750);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(bannerTimerRef.current);
+      }
+    };
+  }, []);
 
   const playerUnits = useMemo(
     () => (battle ? battle.units.filter((u) => u.alive && u.isPlayerTeam) : []),
@@ -285,6 +311,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             dtSec,
             particles: particlesRef.current,
             splashes: splashesRef.current,
+            juice: juiceRef.current,
           });
         }
       }
@@ -363,11 +390,49 @@ export const BattleView: React.FC<BattleViewProps> = ({
     }
 
     if (actionMode === "move") {
+      // Smart Click-to-Attack: clicking an enemy in attack range directly strikes without switching modes
+      const clickedEnemy = enemyUnits.find((u) => !u.hidden && u.x === cell.x && u.y === cell.y);
+      const atkRange = state.troopTypes[activeUnit.troopType]?.range ?? 1;
+      if (clickedEnemy && !activeUnit.acted && manhattan(activeUnit.x, activeUnit.y, cell.x, cell.y) <= atkRange) {
+        const beforeTroops = clickedEnemy.troops;
+        onMutateState((draft) => {
+          const res = attackBattleUnit(draft, activeUnit.id, cell.x, cell.y);
+          playCue(res.ok ? "blade_clash" : "alert");
+          if (res.ok) {
+            const afterUnit = getActiveBattle(draft)?.units.find((u) => u.id === clickedEnemy.id);
+            const lost = Math.max(0, beforeTroops - (afterUnit?.troops ?? 0));
+            spawnInkSplash(splashesRef.current, cell.x, cell.y, "slash");
+            triggerCombatStrike(juiceRef.current, {
+              attackerId: activeUnit.id,
+              targetId: clickedEnemy.id,
+              fromX: activeUnit.x,
+              fromY: activeUnit.y,
+              toX: cell.x,
+              toY: cell.y,
+              beamColor: activeUnit.troopType === "crossbow" ? "#f2cf84" : "#ff7e66",
+              shakePx: lost >= 250 ? 9 : 6,
+              floatingText: lost > 0 ? `-${lost} 兵` : "接战！",
+              floatingColor: "#ff8873",
+              floatingScale: lost >= 300 ? 1.2 : 1.05,
+            });
+            if (afterUnit && !afterUnit.alive) {
+              showClashBanner(`全歼敌部「${clickedEnemy.name}」！`, "gold");
+            }
+          }
+          setActionHint(res.message);
+          return {};
+        });
+        return;
+      }
+
       onMutateState((draft) => {
         const res = moveBattleUnit(draft, activeUnit.id, cell.x, cell.y);
         if (res.ambushTriggered) {
           playCue("alert");
           spawnInkSplash(splashesRef.current, cell.x, cell.y, "impact");
+          triggerBoardShake(juiceRef.current, 9);
+          spawnFloatingText(juiceRef.current, cell.x, cell.y, "林中伏兵！", "#ff8470", 1.2);
+          showClashBanner("林中伏兵奇袭 · 阵脚动摇！", "crimson");
         } else {
           playCue(res.ok ? "wood_clack" : "alert");
         }
@@ -378,11 +443,30 @@ export const BattleView: React.FC<BattleViewProps> = ({
     }
 
     if (actionMode === "attack") {
+      const targetBefore = enemyUnits.find((u) => !u.hidden && u.x === cell.x && u.y === cell.y);
+      const beforeTroops = targetBefore?.troops ?? 0;
       onMutateState((draft) => {
         const res = attackBattleUnit(draft, activeUnit.id, cell.x, cell.y);
         playCue(res.ok ? "blade_clash" : "alert");
         if (res.ok) {
+          const afterUnit = targetBefore
+            ? getActiveBattle(draft)?.units.find((u) => u.id === targetBefore.id)
+            : undefined;
+          const lost = targetBefore ? Math.max(0, beforeTroops - (afterUnit?.troops ?? 0)) : 0;
           spawnInkSplash(splashesRef.current, cell.x, cell.y, "slash");
+          triggerCombatStrike(juiceRef.current, {
+            attackerId: activeUnit.id,
+            targetId: targetBefore?.id,
+            fromX: activeUnit.x,
+            fromY: activeUnit.y,
+            toX: cell.x,
+            toY: cell.y,
+            beamColor: "#f2cf84",
+            shakePx: lost >= 250 ? 9 : 6,
+            floatingText: lost > 0 ? `-${lost} 兵` : "接战！",
+            floatingColor: "#ff8873",
+            floatingScale: 1.12,
+          });
           setActionMode("move");
         }
         setActionHint(res.message);
@@ -397,6 +481,21 @@ export const BattleView: React.FC<BattleViewProps> = ({
         playCue(res.ok ? "war_drum" : "alert");
         if (res.ok) {
           spawnInkSplash(splashesRef.current, cell.x, cell.y, res.gateOpen ? "collapse" : "impact");
+          triggerCombatStrike(juiceRef.current, {
+            attackerId: activeUnit.id,
+            fromX: activeUnit.x,
+            fromY: activeUnit.y,
+            toX: cell.x,
+            toY: cell.y,
+            beamColor: "#e6b85c",
+            shakePx: res.gateOpen ? 12 : 7,
+            floatingText: res.gateOpen ? "城门告破！" : "冲车撞门！",
+            floatingColor: "#ffd97d",
+            floatingScale: res.gateOpen ? 1.3 : 1.05,
+          });
+          if (res.gateOpen) {
+            showClashBanner("城门轰然洞开 · 三军突入！", "gold");
+          }
           setActionMode("move");
         }
         setActionHint(res.message);
@@ -411,6 +510,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         playCue(res.ok ? "wood_clack" : "alert");
         if (res.ok) {
           spawnInkSplash(splashesRef.current, cell.x, cell.y, "stance");
+          spawnFloatingText(juiceRef.current, cell.x, cell.y, "云梯就位", "#a2e8be", 1.05);
           setActionMode("move");
         }
         setActionHint(res.message);
@@ -425,6 +525,18 @@ export const BattleView: React.FC<BattleViewProps> = ({
         playCue(res.ok && (res.ignitedTiles ?? 0) > 0 ? "war_drum" : "alert");
         if (res.ok) {
           spawnInkSplash(splashesRef.current, cell.x, cell.y, "fire");
+          triggerBoardShake(juiceRef.current, 8);
+          spawnFloatingText(
+            juiceRef.current,
+            cell.x,
+            cell.y,
+            (res.ignitedTiles ?? 0) > 0 ? `烈火燃 ${res.ignitedTiles} 格！` : "火势受阻",
+            "#ff934f",
+            1.18
+          );
+          if ((res.ignitedTiles ?? 0) > 0) {
+            showClashBanner(`顺风火攻连营 · 烈焰蔓延 ${res.ignitedTiles} 格！`, "crimson");
+          }
           setActionMode("move");
         }
         setActionHint(res.message);
@@ -440,6 +552,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
       playCue(res.ok ? "war_drum" : "alert");
       if (res.ok) {
         spawnInkSplash(splashesRef.current, activeUnit.x, activeUnit.y, "collapse");
+        triggerBoardShake(juiceRef.current, 11);
+        showClashBanner("死士夜登斩关 · 城门洞开！", "gold");
       }
       setActionHint(res.message);
       return {};
@@ -1011,6 +1125,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   onPointerDown={handleCanvasClick}
                   data-testid="battle-tactical-canvas"
                 />
+
+                {clashBanner && (
+                  <div
+                    key={clashBanner.id}
+                    className={`ir-clash-banner ${clashBanner.tone === "crimson" ? "crimson" : ""}`}
+                    aria-hidden="true"
+                  >
+                    {clashBanner.text}
+                  </div>
+                )}
 
                 {/* Ongoing Victory / Defeat Completion Overlay */}
                 {battle.outcome !== "ongoing" && (

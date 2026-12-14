@@ -29,6 +29,9 @@ export interface MapHUDProps {
   showRosterModal: boolean;
   onSetShowRosterModal: (open: boolean) => void;
   onCloseLocationInspector: () => void;
+  onFocusLocation?: (locationId: string, zoomLevel?: number) => void;
+  onZoomMap?: (action: "in" | "out" | "reset") => void;
+  onQuickSpar?: () => void;
   onReturnTitle: () => void;
 }
 
@@ -69,10 +72,14 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   showRosterModal,
   onSetShowRosterModal,
   onCloseLocationInspector,
+  onFocusLocation,
+  onZoomMap,
+  onQuickSpar,
   onReturnTitle,
 }) => {
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
   const [rosterSearch, setRosterSearch] = useState("");
+  const [compassCollapsed, setCompassCollapsed] = useState(false);
 
   const player = state.characters[state.playerCharId];
   const currentLoc = player ? state.locations[player.locationId] : undefined;
@@ -521,6 +528,174 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             </div>
           </div>
         </aside>
+      )}
+
+      {/* Floating Goal Compass & Live World Headline (non-blocking top-right guide) */}
+      {!interception && (
+        compassCollapsed ? (
+          <button
+            type="button"
+            className="ir-glass-panel ir-plaque-btn"
+            style={{ position: "absolute", top: 76, right: 16, zIndex: 19 }}
+            onClick={() => {
+              playCue("wood_clack");
+              setCompassCollapsed(false);
+            }}
+            data-testid="expand-compass-btn"
+          >
+            天命指引
+          </button>
+        ) : (
+          <aside className="ir-glass-panel ir-compass-card" data-testid="goal-compass-card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ color: "#e65242", fontWeight: 800 }}>◆</span>
+                <strong style={{ fontSize: 13.5, color: "#f2cf84", letterSpacing: "0.08em" }}>
+                  天命指引 · {playerTrack?.name ?? "乱世行"}
+                </strong>
+              </div>
+              <button
+                type="button"
+                className="ir-ink-btn"
+                style={{ padding: "1px 6px", fontSize: 11 }}
+                onClick={() => setCompassCollapsed(true)}
+                title="收起指引"
+              >
+                收起
+              </button>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+              {currentLoc && (
+                <button
+                  type="button"
+                  className="ir-compass-step"
+                  onClick={() => onEnterLocation(currentLoc.id)}
+                >
+                  <span>
+                    {currentLoc.type === "sect"
+                      ? `入「${currentLoc.name}」拜见师门与切磋`
+                      : `进「${currentLoc.name}」巡访酒楼与招贤`}
+                  </span>
+                  <span style={{ color: "#f2cf84", fontWeight: 700 }}>前往 →</span>
+                </button>
+              )}
+
+              {onQuickSpar && (
+                <button
+                  type="button"
+                  className="ir-compass-step"
+                  onClick={onQuickSpar}
+                  data-testid="compass-quick-spar-btn"
+                >
+                  <span>演武试剑 · 立即体验 7×5 水墨单挑</span>
+                  <span style={{ color: "#ff9a88", fontWeight: 700 }}>开战 →</span>
+                </button>
+              )}
+
+              {(() => {
+                const rivalLoc = Object.values(state.locations)
+                  .filter(
+                    (l) =>
+                      l.id !== player?.locationId &&
+                      l.ownerOrgId !== player?.orgId &&
+                      l.rulerCharId !== player?.id
+                  )
+                  .sort((a, b) => {
+                    const px = currentLoc?.x ?? 800;
+                    const py = currentLoc?.y ?? 500;
+                    return Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py);
+                  })[0];
+                if (!rivalLoc || !onFocusLocation) return null;
+                return (
+                  <button
+                    type="button"
+                    className="ir-compass-step"
+                    onClick={() => {
+                      playCue("wood_clack");
+                      onFocusLocation(rivalLoc.id, 1.25);
+                    }}
+                  >
+                    <span>遥察近邻「{rivalLoc.name}」图谋行商或出师</span>
+                    <span style={{ color: "#9ed6b4", fontWeight: 700 }}>聚焦 →</span>
+                  </button>
+                );
+              })()}
+
+              {state.speed === "paused" && (
+                <button
+                  type="button"
+                  className="ir-compass-step"
+                  onClick={() => {
+                    playCue("wood_clack");
+                    onSetSpeed("1x");
+                  }}
+                >
+                  <span>开启半即时推演 (1x · 空格随时暂停)</span>
+                  <span style={{ color: "#9ed0ff", fontWeight: 700 }}>推演 ▶</span>
+                </button>
+              )}
+            </div>
+
+            {state.gazette.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  playCue("wood_clack");
+                  onOpenGazette();
+                }}
+                style={{
+                  textAlign: "left",
+                  padding: "6px 8px",
+                  borderRadius: 4,
+                  background: "rgba(18, 14, 11, 0.72)",
+                  border: "1px dashed rgba(214, 178, 104, 0.32)",
+                  color: "rgba(235, 222, 198, 0.82)",
+                  fontFamily: "inherit",
+                  fontSize: 11.5,
+                  lineHeight: 1.45,
+                  cursor: "pointer",
+                }}
+              >
+                <span style={{ color: "#f2cf84", fontWeight: 700 }}>【邸报快讯】</span>
+                {state.gazette[0]!.text}
+              </button>
+            )}
+          </aside>
+        )
+      )}
+
+      {/* Map Camera Zoom Cluster */}
+      {onZoomMap && (
+        <div className="ir-map-zoom-cluster" aria-label="舆图缩放">
+          <button
+            type="button"
+            className="ir-ink-btn"
+            style={{ width: 32, height: 30, padding: 0, background: "rgba(18,15,12,0.88)", color: "#f5ebd6", borderColor: "rgba(216,186,124,0.45)" }}
+            onClick={() => onZoomMap("in")}
+            title="放大舆图"
+          >
+            ＋
+          </button>
+          <button
+            type="button"
+            className="ir-ink-btn"
+            style={{ width: 32, height: 30, padding: 0, background: "rgba(18,15,12,0.88)", color: "#f5ebd6", borderColor: "rgba(216,186,124,0.45)" }}
+            onClick={() => onZoomMap("out")}
+            title="缩小舆图"
+          >
+            －
+          </button>
+          <button
+            type="button"
+            className="ir-ink-btn"
+            style={{ width: 32, height: 30, padding: 0, fontSize: 11, background: "rgba(18,15,12,0.88)", color: "#f2cf84", borderColor: "rgba(216,186,124,0.45)" }}
+            onClick={() => onZoomMap("reset")}
+            title="全图复位"
+          >
+            全
+          </button>
+        </div>
       )}
 
       {/* Map Legend */}

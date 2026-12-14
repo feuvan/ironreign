@@ -56,6 +56,307 @@ export interface InkSplashEffect {
   seed: number;
 }
 
+export interface FloatingCombatText {
+  id: number;
+  gridX: number;
+  gridY: number;
+  text: string;
+  color: string;
+  ageSec: number;
+  durationSec: number;
+  scale: number;
+}
+
+export interface UnitLungeAnim {
+  unitId: string;
+  dirX: number;
+  dirY: number;
+  ageSec: number;
+  durationSec: number;
+}
+
+export interface HitFlashAnim {
+  unitId: string;
+  ageSec: number;
+  durationSec: number;
+}
+
+export interface StrikeBeamAnim {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  color: string;
+  ageSec: number;
+  durationSec: number;
+}
+
+export interface CombatJuiceState {
+  unitVisualPos: Map<string, { x: number; y: number }>;
+  lunges: UnitLungeAnim[];
+  flashes: HitFlashAnim[];
+  floaters: FloatingCombatText[];
+  strikeBeams: StrikeBeamAnim[];
+  shakePx: number;
+}
+
+export function createCombatJuice(): CombatJuiceState {
+  return {
+    unitVisualPos: new Map(),
+    lunges: [],
+    flashes: [],
+    floaters: [],
+    strikeBeams: [],
+    shakePx: 0,
+  };
+}
+
+let nextFloaterSeq = 1;
+
+export function spawnFloatingText(
+  juice: CombatJuiceState,
+  gridX: number,
+  gridY: number,
+  text: string,
+  color = "#ffd98a",
+  scale = 1.0
+): void {
+  juice.floaters.push({
+    id: nextFloaterSeq++,
+    gridX,
+    gridY,
+    text,
+    color,
+    ageSec: 0,
+    durationSec: 1.05,
+    scale,
+  });
+  if (juice.floaters.length > 28) {
+    juice.floaters.splice(0, juice.floaters.length - 28);
+  }
+}
+
+export function triggerBoardShake(juice: CombatJuiceState, magnitudePx: number): void {
+  juice.shakePx = Math.min(14, Math.max(juice.shakePx, magnitudePx));
+}
+
+export function triggerCombatStrike(
+  juice: CombatJuiceState,
+  opts: {
+    attackerId?: string;
+    targetId?: string;
+    fromX: number;
+    fromY: number;
+    toX: number;
+    toY: number;
+    beamColor?: string;
+    shakePx?: number;
+    floatingText?: string;
+    floatingColor?: string;
+    floatingScale?: number;
+  }
+): void {
+  const dx = opts.toX - opts.fromX;
+  const dy = opts.toY - opts.fromY;
+  const dist = Math.hypot(dx, dy) || 1;
+  if (opts.attackerId && (dx !== 0 || dy !== 0)) {
+    juice.lunges.push({
+      unitId: opts.attackerId,
+      dirX: dx / dist,
+      dirY: dy / dist,
+      ageSec: 0,
+      durationSec: 0.24,
+    });
+  }
+  if (opts.targetId) {
+    juice.flashes.push({
+      unitId: opts.targetId,
+      ageSec: 0,
+      durationSec: 0.26,
+    });
+  }
+  if (dx !== 0 || dy !== 0) {
+    juice.strikeBeams.push({
+      fromX: opts.fromX,
+      fromY: opts.fromY,
+      toX: opts.toX,
+      toY: opts.toY,
+      color: opts.beamColor ?? "#f5d388",
+      ageSec: 0,
+      durationSec: 0.28,
+    });
+  }
+  if (opts.shakePx && opts.shakePx > 0) {
+    triggerBoardShake(juice, opts.shakePx);
+  }
+  if (opts.floatingText) {
+    spawnFloatingText(
+      juice,
+      opts.toX,
+      opts.toY,
+      opts.floatingText,
+      opts.floatingColor ?? "#ff8e7b",
+      opts.floatingScale ?? 1.1
+    );
+  }
+}
+
+function stepCombatJuice(juice: CombatJuiceState | undefined, dtSec: number): { shakeX: number; shakeY: number } {
+  if (!juice) return { shakeX: 0, shakeY: 0 };
+  const dt = Math.min(0.08, Math.max(0.001, dtSec));
+
+  for (let i = juice.lunges.length - 1; i >= 0; i--) {
+    juice.lunges[i]!.ageSec += dt;
+    if (juice.lunges[i]!.ageSec >= juice.lunges[i]!.durationSec) {
+      juice.lunges.splice(i, 1);
+    }
+  }
+  for (let i = juice.flashes.length - 1; i >= 0; i--) {
+    juice.flashes[i]!.ageSec += dt;
+    if (juice.flashes[i]!.ageSec >= juice.flashes[i]!.durationSec) {
+      juice.flashes.splice(i, 1);
+    }
+  }
+  for (let i = juice.strikeBeams.length - 1; i >= 0; i--) {
+    juice.strikeBeams[i]!.ageSec += dt;
+    if (juice.strikeBeams[i]!.ageSec >= juice.strikeBeams[i]!.durationSec) {
+      juice.strikeBeams.splice(i, 1);
+    }
+  }
+  for (let i = juice.floaters.length - 1; i >= 0; i--) {
+    juice.floaters[i]!.ageSec += dt;
+    if (juice.floaters[i]!.ageSec >= juice.floaters[i]!.durationSec) {
+      juice.floaters.splice(i, 1);
+    }
+  }
+
+  let shakeX = 0;
+  let shakeY = 0;
+  if (juice.shakePx > 0.15) {
+    const angle = performance.now() * 0.085;
+    shakeX = Math.cos(angle) * juice.shakePx;
+    shakeY = Math.sin(angle * 1.4) * juice.shakePx * 0.7;
+    juice.shakePx = Math.max(0, juice.shakePx - dt * 32);
+  } else {
+    juice.shakePx = 0;
+  }
+  return { shakeX, shakeY };
+}
+
+function resolveUnitVisualCenter(
+  metrics: TacticalBoardMetrics,
+  juice: CombatJuiceState | undefined,
+  unitId: string,
+  targetX: number,
+  targetY: number,
+  dtSec: number
+): { cx: number; cy: number; hitFlash: number; movingRatio: number } {
+  if (!juice) {
+    const c = cellToCanvasCenter(metrics, targetX, targetY);
+    return { cx: c.cx, cy: c.cy, hitFlash: 0, movingRatio: 0 };
+  }
+  const dt = Math.min(0.08, Math.max(0.001, dtSec));
+  let cur = juice.unitVisualPos.get(unitId);
+  if (!cur) {
+    cur = { x: targetX, y: targetY };
+    juice.unitVisualPos.set(unitId, cur);
+  }
+  const dx = targetX - cur.x;
+  const dy = targetY - cur.y;
+  const dist = Math.hypot(dx, dy);
+  const lerp = Math.min(1, dt * 16);
+  if (dist < 0.015) {
+    cur.x = targetX;
+    cur.y = targetY;
+  } else {
+    cur.x += dx * lerp;
+    cur.y += dy * lerp;
+  }
+
+  let lungeOx = 0;
+  let lungeOy = 0;
+  for (const lg of juice.lunges) {
+    if (lg.unitId !== unitId) continue;
+    const p = lg.ageSec / lg.durationSec;
+    const wave = Math.sin(p * Math.PI);
+    lungeOx += lg.dirX * wave * metrics.cellWidth * 0.42;
+    lungeOy += lg.dirY * wave * metrics.cellHeight * 0.42;
+  }
+
+  let hitFlash = 0;
+  for (const fl of juice.flashes) {
+    if (fl.unitId !== unitId) continue;
+    hitFlash = Math.max(hitFlash, 1 - fl.ageSec / fl.durationSec);
+  }
+
+  const base = cellToCanvasCenter(metrics, cur.x, cur.y);
+  const recoilX = hitFlash > 0 ? Math.sin(hitFlash * 24) * 3.5 : 0;
+  return {
+    cx: base.cx + lungeOx + recoilX,
+    cy: base.cy + lungeOy,
+    hitFlash,
+    movingRatio: Math.min(1, dist),
+  };
+}
+
+function drawCombatJuiceOverlays(
+  ctx: CanvasRenderingContext2D,
+  metrics: TacticalBoardMetrics,
+  juice: CombatJuiceState | undefined
+): void {
+  if (!juice) return;
+
+  // 1. Directional calligraphy strike beams (sword/spear/arrow trails)
+  for (const b of juice.strikeBeams) {
+    const t = b.ageSec / b.durationSec;
+    const alpha = Math.max(0, 1 - t);
+    const a = cellToCanvasCenter(metrics, b.fromX, b.fromY);
+    const z = cellToCanvasCenter(metrics, b.toX, b.toY);
+    const mx = (a.cx + z.cx) * 0.5 + (a.cy - z.cy) * 0.14;
+    const my = (a.cy + z.cy) * 0.5 + (z.cx - a.cx) * 0.14;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = hexWithAlpha(b.color, alpha * 0.92);
+    ctx.lineWidth = Math.max(1.8, 7.5 * (1 - t * 0.7));
+    ctx.beginPath();
+    ctx.moveTo(a.cx, a.cy);
+    ctx.quadraticCurveTo(mx, my, z.cx, z.cy);
+    ctx.stroke();
+
+    ctx.strokeStyle = hexWithAlpha("#ffffff", alpha * 0.85);
+    ctx.lineWidth = Math.max(1, 2.8 * (1 - t * 0.8));
+    ctx.beginPath();
+    ctx.moveTo(a.cx, a.cy);
+    ctx.quadraticCurveTo(mx, my, z.cx, z.cy);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2. Calligraphic Floating Combat Numbers
+  for (const f of juice.floaters) {
+    const t = f.ageSec / f.durationSec;
+    const alpha = t < 0.72 ? 1 : Math.max(0, 1 - (t - 0.72) / 0.28);
+    const popScale = t < 0.15 ? 0.65 + (t / 0.15) * 0.55 : 1.2 - Math.min(0.2, (t - 0.15) * 0.6);
+    const { cx, cy } = cellToCanvasCenter(metrics, f.gridX, f.gridY);
+    const riseY = cy - metrics.cellHeight * 0.35 - t * 38;
+
+    ctx.save();
+    ctx.translate(cx, riseY);
+    ctx.scale(popScale * f.scale, popScale * f.scale);
+    ctx.globalAlpha = alpha;
+    ctx.font = "800 17px 'Noto Serif SC', 'Songti SC', serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.strokeStyle = "rgba(12, 10, 8, 0.94)";
+    ctx.lineWidth = 4;
+    ctx.strokeText(f.text, 0, 0);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, 0, 0);
+    ctx.restore();
+  }
+}
+
 export interface DuelRenderOptions {
   hoveredCell?: { x: number; y: number } | null;
   selectedCell?: { x: number; y: number } | null;
@@ -67,6 +368,7 @@ export interface DuelRenderOptions {
   dtSec: number;
   particles?: WeatherParticle[];
   splashes?: InkSplashEffect[];
+  juice?: CombatJuiceState;
 }
 
 export interface DuelCellInspection {
@@ -768,6 +1070,10 @@ export function renderDuelBoard(
 ): TacticalBoardMetrics {
   const metrics = computeTacticalGridMetrics(width, height, DUEL_GRID_WIDTH, DUEL_GRID_HEIGHT);
   const season = options.seasonOverride ?? state.season;
+  const { shakeX, shakeY } = stepCombatJuice(options.juice, options.dtSec);
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
 
   drawTacticalGridBackdrop(
     ctx,
@@ -887,10 +1193,21 @@ export function renderDuelBoard(
     drawDuelPropToken(ctx, prop, cx, cy, Math.min(cellWidth, cellHeight), options.timeSec);
   }
 
-  // 7. Alive Units
+  // 7. Alive Units (smoothly interpolated with attack lunges & hit-flash)
   for (const unit of duel.units) {
     if (!unit.alive) continue;
-    const { cx, cy } = cellToCanvasCenter(metrics, unit.x, unit.y);
+    const { cx, cy, hitFlash, movingRatio } = resolveUnitVisualCenter(
+      metrics,
+      options.juice,
+      unit.id,
+      unit.x,
+      unit.y,
+      options.dtSec
+    );
+    if (movingRatio > 0.15) {
+      // Light-footwork (轻功) ink afterimage trail
+      drawInkWashBlob(ctx, cx, cy, Math.min(cellWidth, cellHeight) * 0.34, "#e8d29c", movingRatio * 0.3, 19);
+    }
     drawDuelUnitToken(
       ctx,
       unit,
@@ -901,13 +1218,23 @@ export function renderDuelBoard(
       options.timeSec,
       unit.charId ? state.characters[unit.charId] : undefined
     );
+    if (hitFlash > 0.05) {
+      ctx.save();
+      ctx.fillStyle = hexWithAlpha("#ff5b45", hitFlash * 0.45);
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(cellWidth, cellHeight) * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
-  // 8. Ink-Splash VFX
+  // 8. Ink-Splash & Combat Juice Overlays (strike beams + floating numbers)
   if (options.splashes) {
     updateAndDrawInkSplashes(ctx, metrics, options.splashes, options.dtSec);
   }
+  drawCombatJuiceOverlays(ctx, metrics, options.juice);
 
+  ctx.restore();
   return metrics;
 }
 
@@ -924,6 +1251,7 @@ export interface BattleRenderOptions {
   dtSec: number;
   particles?: WeatherParticle[];
   splashes?: InkSplashEffect[];
+  juice?: CombatJuiceState;
 }
 
 export interface BattleCellInspection {
@@ -1371,6 +1699,10 @@ export function renderBattleBoard(
     BATTLE_BOARD_PADDING
   );
   const season = options.seasonOverride ?? state.season;
+  const { shakeX, shakeY } = stepCombatJuice(options.juice, options.dtSec);
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
 
   drawTacticalGridBackdrop(
     ctx,
@@ -1450,10 +1782,17 @@ export function renderBattleBoard(
     ctx.restore();
   }
 
-  // 4. Units
+  // 4. Units (smoothly gliding banners with charge lunges & hit-flash)
   for (const unit of battle.units) {
     if (!unit.alive) continue;
-    const { cx, cy } = cellToCanvasCenter(metrics, unit.x, unit.y);
+    const { cx, cy, hitFlash } = resolveUnitVisualCenter(
+      metrics,
+      options.juice,
+      unit.id,
+      unit.x,
+      unit.y,
+      options.dtSec
+    );
     drawBattleUnitToken(
       ctx,
       unit,
@@ -1463,6 +1802,13 @@ export function renderBattleBoard(
       options.activeUnitId === unit.id,
       options.timeSec
     );
+    if (hitFlash > 0.05) {
+      ctx.save();
+      ctx.fillStyle = hexWithAlpha("#ff5b45", hitFlash * 0.48);
+      const r = Math.min(cellWidth, cellHeight) * 0.25;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+    }
   }
 
   // 5. Wind Compass Badge in bottom-right margin (clear of top column headers 一..十四)
@@ -1471,22 +1817,24 @@ export function renderBattleBoard(
   const badgeH = 20;
   const bx = originX + metrics.boardWidth - badgeW;
   const by = originY + metrics.boardHeight + 8;
-  ctx.fillStyle = hexWithAlpha(PAPER_SURFACES.base, 0.94);
-  ctx.strokeStyle = INK_TONES.nong;
+  ctx.fillStyle = "rgba(18, 15, 12, 0.90)";
+  ctx.strokeStyle = "rgba(216, 186, 124, 0.65)";
   ctx.lineWidth = 1.2;
   ctx.fillRect(bx, by, badgeW, badgeH);
   ctx.strokeRect(bx, by, badgeW, badgeH);
-  ctx.fillStyle = MINERAL_PIGMENTS.zheshi;
+  ctx.fillStyle = "#f2cf84";
   ctx.font = "700 11px 'Noto Serif SC', serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(`风向：${WIND_LABEL_CN[battle.windDir]}`, bx + badgeW * 0.5, by + badgeH * 0.5);
   ctx.restore();
 
-  // 6. Ink-Splash VFX
+  // 6. Ink-Splash & Combat Juice Overlays
   if (options.splashes) {
     updateAndDrawInkSplashes(ctx, metrics, options.splashes, options.dtSec);
   }
+  drawCombatJuiceOverlays(ctx, metrics, options.juice);
 
+  ctx.restore();
   return metrics;
 }

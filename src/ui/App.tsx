@@ -98,6 +98,7 @@ export const App: React.FC = () => {
 
   const mapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewportRef = useRef<MapViewport | null>(null);
+  const targetViewportRef = useRef<MapViewport | null>(null);
   const mapParticlesRef = useRef<WeatherParticle[]>(createWeatherParticles(70, 1400, 900, 4242));
   const mapDragRef = useRef<{
     dragging: boolean;
@@ -573,6 +574,22 @@ export const App: React.FC = () => {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const dtSec = (ts - lastTs) / 1000;
           lastTs = ts;
+          if (targetViewportRef.current && viewportRef.current) {
+            const tv = targetViewportRef.current;
+            const cv = viewportRef.current;
+            const alpha = Math.min(1, Math.max(0.05, dtSec * 8.5));
+            cv.zoom += (tv.zoom - cv.zoom) * alpha;
+            cv.panX += (tv.panX - cv.panX) * alpha;
+            cv.panY += (tv.panY - cv.panY) * alpha;
+            if (
+              Math.abs(tv.zoom - cv.zoom) < 0.002 &&
+              Math.abs(tv.panX - cv.panX) < 0.8 &&
+              Math.abs(tv.panY - cv.panY) < 0.8
+            ) {
+              viewportRef.current = { ...tv };
+              targetViewportRef.current = null;
+            }
+          }
           renderWorldMap(ctx, worldState, w, h, {
             viewport: viewportRef.current,
             hoveredLocationId,
@@ -594,6 +611,7 @@ export const App: React.FC = () => {
   const handleMapPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const vp = viewportRef.current;
     if (!vp) return;
+    targetViewportRef.current = null;
     mapDragRef.current = {
       dragging: true,
       startX: e.clientX,
@@ -656,6 +674,7 @@ export const App: React.FC = () => {
     const canvas = mapCanvasRef.current;
     const vp = viewportRef.current;
     if (!canvas || !vp) return;
+    targetViewportRef.current = null;
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
@@ -758,6 +777,68 @@ export const App: React.FC = () => {
     },
     [commitWorldState]
   );
+
+  const handleFocusLocation = useCallback((locationId: string, zoomLevel = 1.25) => {
+    const cur = worldStateRef.current;
+    const canvas = mapCanvasRef.current;
+    if (!cur || !canvas) return;
+    const loc = cur.locations[locationId];
+    if (!loc) return;
+    const rect = canvas.getBoundingClientRect();
+    const z = Math.max(0.55, Math.min(2.0, zoomLevel));
+    targetViewportRef.current = {
+      zoom: z,
+      panX: rect.width * 0.5 - loc.x * z,
+      panY: rect.height * 0.5 - loc.y * z,
+    };
+    setSelectedLocationId(locationId);
+  }, []);
+
+  const handleZoomMap = useCallback((action: "in" | "out" | "reset") => {
+    const cur = worldStateRef.current;
+    const canvas = mapCanvasRef.current;
+    const vp = viewportRef.current;
+    if (!cur || !canvas || !vp) return;
+    const rect = canvas.getBoundingClientRect();
+    if (action === "reset") {
+      targetViewportRef.current = computeFittedViewport(cur.mapWidth, cur.mapHeight, rect.width, rect.height);
+      return;
+    }
+    const factor = action === "in" ? 1.24 : 0.8;
+    const nextZoom = Math.max(0.45, Math.min(2.2, vp.zoom * factor));
+    const cx = rect.width * 0.5;
+    const cy = rect.height * 0.5;
+    const worldX = (cx - vp.panX) / vp.zoom;
+    const worldY = (cy - vp.panY) / vp.zoom;
+    targetViewportRef.current = {
+      zoom: nextZoom,
+      panX: cx - worldX * nextZoom,
+      panY: cy - worldY * nextZoom,
+    };
+  }, []);
+
+  const handleQuickSpar = useCallback(() => {
+    const cur = worldStateRef.current;
+    if (!cur) return;
+    const p = cur.characters[cur.playerCharId];
+    if (!p) return;
+    const sameLocOpponents = Object.values(cur.characters)
+      .filter((c) => c.alive && c.id !== p.id && c.locationId === p.locationId)
+      .sort((a, b) => Math.abs(a.stats.martial - p.stats.martial) - Math.abs(b.stats.martial - p.stats.martial));
+    const fallbackOpponents = Object.values(cur.characters)
+      .filter((c) => c.alive && c.id !== p.id)
+      .sort((a, b) => Math.abs(a.stats.martial - p.stats.martial) - Math.abs(b.stats.martial - p.stats.martial));
+    const opponent = sameLocOpponents[0] ?? fallbackOpponents[0];
+    if (!opponent) return;
+    const next = cloneWorld(cur);
+    startDuel(next, {
+      mode: "duel",
+      locationId: p.locationId,
+      enemyCharIds: [opponent.id],
+    });
+    playCue("blade_clash");
+    commitWorldState(next);
+  }, [commitWorldState]);
 
   const handleOpenEndgameScroll = useCallback(() => {
     const cur = worldStateRef.current;
@@ -904,6 +985,9 @@ export const App: React.FC = () => {
             showRosterModal={showRosterModal}
             onSetShowRosterModal={setShowRosterModal}
             onCloseLocationInspector={() => setSelectedLocationId(null)}
+            onFocusLocation={handleFocusLocation}
+            onZoomMap={handleZoomMap}
+            onQuickSpar={handleQuickSpar}
             onReturnTitle={() => {
               pentatonicSynth.stopAmbient();
               setShowRosterModal(false);

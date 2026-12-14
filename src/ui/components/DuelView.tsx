@@ -2,10 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import {
+  createCombatJuice,
   hitTestDuelCell,
   inspectDuelCell,
   renderDuelBoard,
+  spawnFloatingText,
   spawnInkSplash,
+  triggerBoardShake,
+  triggerCombatStrike,
+  type CombatJuiceState,
   type InkSplashEffect,
 } from "../../ink/tacticalCanvas";
 import {
@@ -130,6 +135,8 @@ export const DuelView: React.FC<DuelViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(36, 760, 480, 3030));
   const splashesRef = useRef<InkSplashEffect[]>([]);
+  const juiceRef = useRef<CombatJuiceState>(createCombatJuice());
+  const bannerTimerRef = useRef<number | null>(null);
 
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [interactionMode, setInteractionMode] = useState<InteractionMode>("move");
@@ -137,6 +144,25 @@ export const DuelView: React.FC<DuelViewProps> = ({
   const [hoveredCell, setHoveredCell] = useState<{ x: number; y: number } | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ x: number; y: number } | null>(null);
   const [actionHint, setActionHint] = useState<string | null>(null);
+  const [clashBanner, setClashBanner] = useState<{ id: number; text: string; tone?: "gold" | "crimson" } | null>(null);
+
+  const showClashBanner = (text: string, tone: "gold" | "crimson" = "gold") => {
+    if (bannerTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(bannerTimerRef.current);
+    }
+    setClashBanner({ id: Date.now(), text, tone });
+    if (typeof window !== "undefined") {
+      bannerTimerRef.current = window.setTimeout(() => setClashBanner(null), 1750);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(bannerTimerRef.current);
+      }
+    };
+  }, []);
 
   const playerAllies = useMemo(
     () => (duel ? duel.units.filter((u) => u.alive && u.team === "player") : []),
@@ -291,6 +317,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
             dtSec,
             particles: particlesRef.current,
             splashes: splashesRef.current,
+            juice: juiceRef.current,
           });
         }
       }
@@ -341,6 +368,17 @@ export const DuelView: React.FC<DuelViewProps> = ({
             "stance",
             res.winner === "player" ? "#C49A3E" : "#4E463D"
           );
+          if (res.winner === "player") {
+            triggerBoardShake(juiceRef.current, 6);
+            spawnFloatingText(juiceRef.current, playerUnit.x, playerUnit.y, "克制 +35%伤 +1气", "#f6d88e", 1.12);
+            showClashBanner(`【${STANCE_LABEL_CN[res.playerStance]}】克【${STANCE_LABEL_CN[res.aiStance]}】· 气势压制！`, "gold");
+          } else if (res.winner === "enemy") {
+            triggerBoardShake(juiceRef.current, 5);
+            spawnFloatingText(juiceRef.current, playerUnit.x, playerUnit.y, "架势受制！", "#ff8d7a", 1.05);
+            showClashBanner(`敌出【${STANCE_LABEL_CN[res.aiStance]}】占得先机！`, "crimson");
+          } else {
+            spawnFloatingText(juiceRef.current, playerUnit.x, playerUnit.y, "势均力敌", "#e8ddc6", 0.95);
+          }
         }
         setActionHint(res.summary);
       }
@@ -437,6 +475,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
     }
 
     if (interactionMode === "card" && selectedCardId && selectedCardDef) {
+      const targetEnemyBefore = duel.units.find((u) => u.alive && u.x === cell.x && u.y === cell.y);
       onMutateState((draft) => {
         const res = playDuelCard(draft, activeUnit.id, selectedCardId, cell.x, cell.y);
         if (res.ok) {
@@ -453,6 +492,44 @@ export const DuelView: React.FC<DuelViewProps> = ({
               ? "slash"
               : "heal"
           );
+          const dmg = res.damageDealt ?? 0;
+          triggerCombatStrike(juiceRef.current, {
+            attackerId: activeUnit.id,
+            targetId: targetEnemyBefore?.id,
+            fromX: activeUnit.x,
+            fromY: activeUnit.y,
+            toX: cell.x,
+            toY: cell.y,
+            beamColor:
+              selectedCardDef.stance === "pojun"
+                ? "#f05e4a"
+                : selectedCardDef.stance === "lingshe"
+                ? "#72c2e8"
+                : "#74d49e",
+            shakePx: res.triggeredInstantKo ? 12 : res.collapsedPillar ? 10 : dmg >= 22 ? 8 : dmg > 0 ? 5 : 2,
+            floatingText: res.triggeredInstantKo
+              ? "绝杀坠落！"
+              : dmg > 0
+              ? `-${dmg}`
+              : selectedCardDef.effect?.includes("guard")
+              ? "护体真气"
+              : selectedCardDef.effect?.includes("heal")
+              ? "调息回血"
+              : selectedCardDef.name,
+            floatingColor: res.triggeredInstantKo
+              ? "#ffdf78"
+              : dmg > 0
+              ? "#ff8470"
+              : "#82e8ae",
+            floatingScale: res.triggeredInstantKo ? 1.35 : dmg >= 24 ? 1.22 : 1.05,
+          });
+          if (res.triggeredInstantKo) {
+            showClashBanner(`【${selectedCardDef.name}】击落绝壁 · 一击制胜！`, "crimson");
+          } else if (res.collapsedPillar) {
+            showClashBanner(`梁柱轰塌 · 瓦砾震慑周遭！`, "crimson");
+          } else if (dmg >= 26) {
+            showClashBanner(`【${selectedCardDef.name}】破敌 ${dmg} 气血！`, "gold");
+          }
           setInteractionMode("move");
           setSelectedCardIdx(null);
         } else {
@@ -466,11 +543,18 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
   const handleSelfPlayCard = (cardIdx: number, cardId: string) => {
     if (!duel || !activeUnit || needsStanceCommit) return;
+    const def = state.martialCards[cardId];
     onMutateState((draft) => {
       const res = playDuelCard(draft, activeUnit.id, cardId, activeUnit.x, activeUnit.y);
       if (res.ok) {
         playCue("wood_clack");
         spawnInkSplash(splashesRef.current, activeUnit.x, activeUnit.y, "heal");
+        const healText = def?.effect?.includes("heal")
+          ? "调息回血"
+          : def?.effect?.includes("guard")
+          ? "护体真气"
+          : def?.name ?? "运功";
+        spawnFloatingText(juiceRef.current, activeUnit.x, activeUnit.y, healText, "#82e8ae", 1.08);
         setSelectedCardIdx(null);
         setInteractionMode("move");
       } else {
@@ -486,15 +570,39 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
   const handleEndTurn = () => {
     if (!duel || duel.outcome !== "ongoing") return;
+    const beforeHp = new Map<string, number>();
+    for (const u of duel.units) {
+      beforeHp.set(u.id, u.hp);
+    }
     onMutateState((draft) => {
       const endRes = endDuelPlayerTurn(draft);
       if (endRes.outcome === "ongoing") {
         const aiRes = stepDuelAiTurn(draft);
         playCue(aiRes.outcome === "ongoing" ? "blade_clash" : "alert");
         const activeDraftDuel = getActiveDuel(draft);
-        const pUnit = activeDraftDuel?.units.find((u) => u.isPlayer);
-        if (pUnit) {
-          spawnInkSplash(splashesRef.current, pUnit.x, pUnit.y, "impact");
+        const enemyAct = activeDraftDuel?.units.find((u) => u.alive && u.team === "enemy");
+        if (activeDraftDuel) {
+          for (const u of activeDraftDuel.units) {
+            if (u.team !== "player") continue;
+            const prev = beforeHp.get(u.id) ?? u.hp;
+            const lost = prev - u.hp;
+            if (lost > 0) {
+              spawnInkSplash(splashesRef.current, u.x, u.y, "slash", "#c2352c");
+              triggerCombatStrike(juiceRef.current, {
+                attackerId: enemyAct?.id,
+                targetId: u.id,
+                fromX: enemyAct?.x ?? u.x,
+                fromY: enemyAct?.y ?? u.y,
+                toX: u.x,
+                toY: u.y,
+                beamColor: "#e64a38",
+                shakePx: lost >= 20 ? 8 : 5,
+                floatingText: `-${lost}`,
+                floatingColor: "#ff7a68",
+                floatingScale: 1.15,
+              });
+            }
+          }
         }
         setActionHint(aiRes.message);
       } else {
@@ -935,6 +1043,16 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   data-testid="duel-tactical-canvas"
                 />
 
+                {clashBanner && (
+                  <div
+                    key={clashBanner.id}
+                    className={`ir-clash-banner ${clashBanner.tone === "crimson" ? "crimson" : ""}`}
+                    aria-hidden="true"
+                  >
+                    {clashBanner.text}
+                  </div>
+                )}
+
                 {/* Post-Duel Victory Fate Overlay */}
                 {duel.outcome === "win" && (
                   <div
@@ -1123,14 +1241,24 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       activeUnit.qi >= def.qiCost &&
                       activeUnit.stunnedTurns === 0;
                     const isSelected = interactionMode === "card" && selectedCardIdx === idx;
+                    const stanceAccent =
+                      def.stance === "pojun"
+                        ? "#b8312a"
+                        : def.stance === "lingshe"
+                        ? "#2e5b88"
+                        : "#4b7a62";
                     return (
                       <div
                         key={`${cardId}_${idx}`}
+                        className={`ir-martial-card ${isSelected ? "selected" : ""} ${!affordable ? "disabled" : ""}`}
                         style={{
-                          padding: "5px 7px",
-                          backgroundColor: isSelected ? "#F8EBD8" : "#F3ECE0",
-                          border: isSelected ? "2px solid #B8312A" : "1.5px solid #2B251F",
-                          opacity: affordable ? 1 : 0.55,
+                          padding: "6px 8px",
+                          backgroundColor: isSelected ? "#fbf1df" : "#f5ede0",
+                          borderTop: `3.5px solid ${stanceAccent}`,
+                          borderRight: isSelected ? `2px solid ${stanceAccent}` : "1px solid rgba(92, 72, 48, 0.45)",
+                          borderBottom: isSelected ? `2px solid ${stanceAccent}` : "1px solid rgba(92, 72, 48, 0.45)",
+                          borderLeft: isSelected ? `2px solid ${stanceAccent}` : "1px solid rgba(92, 72, 48, 0.45)",
+                          opacity: affordable ? 1 : 0.52,
                           display: "flex",
                           flexDirection: "column",
                           justifyContent: "space-between",
@@ -1139,40 +1267,85 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       >
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <strong style={{ fontSize: 12 }}>{def.name}</strong>
+                            <strong style={{ fontSize: 12.5, color: "#1d1813" }}>{def.name}</strong>
                             {def.stance && (
-                              <span style={{ fontSize: 10, color: "#8F221D" }}>
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  color: stanceAccent,
+                                  padding: "0 4px",
+                                  borderRadius: 2,
+                                  backgroundColor: "rgba(0,0,0,0.05)",
+                                }}
+                              >
                                 {STANCE_LABEL_CN[def.stance]}
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: 10, color: "#4E463D", marginTop: 1 }}>
+                          <div style={{ fontSize: 10.5, color: "#4E463D", marginTop: 2, fontWeight: 600 }}>
                             {def.apCost}AP · {def.qiCost}气 · 程{def.range} · 伤{def.damage}
                             {def.knockback ? ` · 退${def.knockback}` : ""}
                           </div>
-                          <div style={{ fontSize: 10, color: "#5B5146", marginTop: 2, lineHeight: 1.25 }}>
+                          <div style={{ fontSize: 10, color: "#5B5146", marginTop: 2, lineHeight: 1.3 }}>
                             {def.description}
                           </div>
                         </div>
-                        <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+                        <div style={{ display: "flex", gap: 4, marginTop: 5 }}>
                           <button
                             type="button"
                             className={`ir-plaque-btn ${isSelected ? "active" : ""}`}
-                            style={{ flex: 1, padding: "3px 6px", fontSize: 11 }}
+                            style={{ flex: 1, padding: "4px 6px", fontSize: 11 }}
                             disabled={!affordable}
                             onClick={() => {
                               if (def.range === 0) {
                                 handleSelfPlayCard(idx, cardId);
-                              } else {
-                                playCue("wood_clack");
-                                setInteractionMode("card");
-                                setSelectedCardIdx(idx);
-                                setActionHint(`已择【${def.name}】（射程 ${def.range} 格），请点击棋盘红框目标。`);
+                                return;
                               }
+                              // Second click on an already-selected card quick-casts on nearest enemy in range!
+                              if (isSelected) {
+                                const inRangeEnemy = enemies
+                                  .filter((e) => e.alive && manhattan(activeUnit.x, activeUnit.y, e.x, e.y) <= def.range)
+                                  .sort((a, b) => manhattan(activeUnit.x, activeUnit.y, a.x, a.y) - manhattan(activeUnit.x, activeUnit.y, b.x, b.y))[0];
+                                if (inRangeEnemy) {
+                                  onMutateState((draft) => {
+                                    const res = playDuelCard(draft, activeUnit.id, cardId, inRangeEnemy.x, inRangeEnemy.y);
+                                    if (res.ok) {
+                                      playCue("blade_clash");
+                                      spawnInkSplash(splashesRef.current, inRangeEnemy.x, inRangeEnemy.y, "slash");
+                                      const dmg = res.damageDealt ?? 0;
+                                      triggerCombatStrike(juiceRef.current, {
+                                        attackerId: activeUnit.id,
+                                        targetId: inRangeEnemy.id,
+                                        fromX: activeUnit.x,
+                                        fromY: activeUnit.y,
+                                        toX: inRangeEnemy.x,
+                                        toY: inRangeEnemy.y,
+                                        beamColor: stanceAccent,
+                                        shakePx: dmg >= 22 ? 8 : 5,
+                                        floatingText: dmg > 0 ? `-${dmg}` : def.name,
+                                        floatingColor: "#ff8470",
+                                        floatingScale: 1.15,
+                                      });
+                                      setInteractionMode("move");
+                                      setSelectedCardIdx(null);
+                                    } else {
+                                      playCue("alert");
+                                    }
+                                    setActionHint(res.message);
+                                    return {};
+                                  });
+                                  return;
+                                }
+                              }
+                              playCue("wood_clack");
+                              setInteractionMode("card");
+                              setSelectedCardIdx(idx);
+                              setActionHint(`已择【${def.name}】（射程 ${def.range} 格），点击棋盘红框目标或再点一次直接出招。`);
                             }}
                             data-testid={`duel-card-${idx}`}
                           >
-                            {def.range === 0 ? "运功施展" : isSelected ? "待发…" : "出招"}
+                            {def.range === 0 ? "运功施展" : isSelected ? "再点直击" : "出招"}
                           </button>
                           <button
                             type="button"
