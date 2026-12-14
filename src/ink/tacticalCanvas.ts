@@ -18,7 +18,8 @@ import {
   type DuelState,
   type DuelUnit,
 } from "../sim/duel";
-import type { Season, TroopType, WorldState } from "../sim/types";
+import type { Character, Season, TroopType, WorldState } from "../sim/types";
+import { getPortraitArtImage, getSceneArt } from "./artAssets";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, PAPER_SURFACES, SEASON_PALETTES } from "./palette";
 import {
   drawFeiBaiStroke,
@@ -278,34 +279,58 @@ export function drawTacticalGridBackdrop(
   const { canvasWidth, canvasHeight, originX, originY, boardWidth, boardHeight, cols, rows, cellWidth, cellHeight } =
     metrics;
 
-  fillRicePaperBackdrop(ctx, canvasWidth, canvasHeight, season);
-
-  // Subtle ambient ink wash clouds around corners
-  drawInkWashBlob(ctx, originX + 16, originY + 18, 70, INK_TONES.qing, 0.22, 17);
-  drawInkWashBlob(ctx, originX + boardWidth - 18, originY + boardHeight - 16, 80, INK_TONES.dan, 0.16, 41);
-
-  // Outer Song-woodblock double frame around the grid
   ctx.save();
-  ctx.fillStyle = hexWithAlpha(PAPER_SURFACES.aged, 0.65);
+  ctx.fillStyle = "#14110e";
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+  // Paint museum-grade arena / battlefield artwork full-bleed
+  const sceneKey = cols <= 8 ? "duel_arena" : "battle_field";
+  const art = getSceneArt(sceneKey);
+  if (art) {
+    const imgRatio = art.naturalWidth / Math.max(1, art.naturalHeight);
+    const boxRatio = canvasWidth / Math.max(1, canvasHeight);
+    let dw = canvasWidth;
+    let dh = canvasHeight;
+    let dx = 0;
+    let dy = 0;
+    if (imgRatio > boxRatio) {
+      dh = canvasHeight;
+      dw = dh * imgRatio;
+      dx = (canvasWidth - dw) * 0.5;
+    } else {
+      dw = canvasWidth;
+      dh = dw / imgRatio;
+      dy = (canvasHeight - dh) * 0.5;
+    }
+    ctx.drawImage(art, dx, dy, dw, dh);
+    // Subtle dark atmospheric glaze outside board to focus eyes on the combat floor
+    ctx.fillStyle = cols <= 8 ? "rgba(14, 11, 9, 0.24)" : "rgba(16, 14, 11, 0.20)";
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  } else {
+    fillRicePaperBackdrop(ctx, canvasWidth, canvasHeight, season);
+  }
+
+  // Translucent tactical surface inside board boundaries
+  ctx.fillStyle = cols <= 8 ? "rgba(18, 14, 11, 0.22)" : "rgba(22, 18, 14, 0.16)";
   ctx.fillRect(originX, originY, boardWidth, boardHeight);
 
-  // Alternating faint Xuan stone floor checker
+  // Ultra-subtle checker contrast so cells stay readable without hiding artwork
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const cx = originX + x * cellWidth;
       const cy = originY + y * cellHeight;
       if ((x + y) % 2 === 0) {
-        ctx.fillStyle = "rgba(255, 251, 244, 0.28)";
+        ctx.fillStyle = "rgba(255, 245, 224, 0.05)";
         ctx.fillRect(cx, cy, cellWidth, cellHeight);
       } else {
-        ctx.fillStyle = "rgba(184, 174, 158, 0.14)";
+        ctx.fillStyle = "rgba(10, 8, 6, 0.08)";
         ctx.fillRect(cx, cy, cellWidth, cellHeight);
       }
     }
   }
 
-  // Mineral-pigment grid lines
-  ctx.strokeStyle = hexWithAlpha(INK_TONES.zhong, 0.36);
+  // Delicate antique-gold & ink grid hairlines
+  ctx.strokeStyle = "rgba(242, 222, 178, 0.24)";
   ctx.lineWidth = 1;
   for (let x = 1; x < cols; x++) {
     const px = originX + x * cellWidth;
@@ -322,16 +347,16 @@ export function drawTacticalGridBackdrop(
     ctx.stroke();
   }
 
-  // Outer calligraphy ink frame
-  ctx.strokeStyle = INK_TONES.nong;
-  ctx.lineWidth = 2.4;
+  // Sculpted double gold-and-ink frame
+  ctx.strokeStyle = "rgba(216, 190, 131, 0.72)";
+  ctx.lineWidth = 2;
   ctx.strokeRect(originX - 1, originY - 1, boardWidth + 2, boardHeight + 2);
-  ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zheshi, 0.55);
+  ctx.strokeStyle = "rgba(18, 14, 10, 0.85)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(originX - 5, originY - 5, boardWidth + 10, boardHeight + 10);
+  ctx.strokeRect(originX - 4, originY - 4, boardWidth + 8, boardHeight + 8);
 
-  // Column & Row classical coordinate markers
-  ctx.fillStyle = PAPER_SURFACES.mutedText;
+  // Column & Row classical coordinate markers in luminous gold-ivory
+  ctx.fillStyle = "rgba(244, 229, 196, 0.86)";
   ctx.font = "600 11px 'Noto Serif SC', 'Songti SC', serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -504,75 +529,109 @@ function drawDuelUnitToken(
   cy: number,
   cellSize: number,
   isActive: boolean,
-  timeSec: number
+  timeSec: number,
+  character?: Character
 ): void {
-  const r = cellSize * 0.36;
+  const r = cellSize * 0.38;
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Active unit pulsing ink aura
+  // Active unit pulsing golden-jade chi aura
   if (isActive) {
     const pulse = 1 + Math.sin(timeSec * 4.5) * 0.08;
-    ctx.strokeStyle = MINERAL_PIGMENTS.tenghuang;
+    const aura = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.45 * pulse);
+    aura.addColorStop(0, "rgba(242, 200, 102, 0.42)");
+    aura.addColorStop(1, "rgba(242, 200, 102, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.45 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#f2cf84";
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 1.24 * pulse, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 1.18 * pulse, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Soft ink shadow
-  drawInkWashBlob(ctx, 2, 4, r * 1.05, INK_TONES.jiao, 0.22, 9);
+  // Deep drop shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+  ctx.beginPath();
+  ctx.arc(2, 4, r * 1.02, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Medallion base color by team & role
-  const fillCol = unit.isVip
-    ? MINERAL_PIGMENTS.tenghuang
+  const rimCol = unit.isVip
+    ? "#e6b95c"
     : unit.team === "player"
-    ? MINERAL_PIGMENTS.shiqing
-    : MINERAL_PIGMENTS.zhusha;
+    ? "#58a8c8"
+    : "#d94638";
 
-  ctx.fillStyle = fillCol;
-  ctx.strokeStyle = INK_TONES.jiao;
-  ctx.lineWidth = 2;
+  // Clip painted portrait inside circular medallion
+  ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = "#1c1814";
   ctx.fill();
-  ctx.stroke();
+  ctx.clip();
 
-  // Inner gold/ivory ring
-  ctx.strokeStyle = unit.isPlayer || unit.isTarget ? MINERAL_PIGMENTS.nijin : "rgba(255,248,236,0.65)";
-  ctx.lineWidth = unit.isPlayer || unit.isTarget ? 1.8 : 1;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
-  ctx.stroke();
+  const img = character ? getPortraitArtImage(character) : null;
+  if (img) {
+    ctx.drawImage(img, -r, -r, r * 2, r * 2);
+  } else {
+    ctx.fillStyle = rimCol;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.fillStyle = "#FFF8EC";
+    ctx.font = `700 ${Math.max(12, Math.round(r * 0.72))}px 'Noto Serif SC', 'Songti SC', serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const label = unit.isVip ? "要" : unit.name.slice(0, 2);
+    ctx.fillText(label, 0, -1);
+  }
 
-  // Character name glyph
-  ctx.fillStyle = "#FFF8EC";
-  ctx.font = `700 ${Math.max(12, Math.round(r * 0.72))}px 'Noto Serif SC', 'Songti SC', serif`;
+  // Subtle bottom name banner inside medallion
+  ctx.fillStyle = "rgba(16, 13, 10, 0.76)";
+  ctx.fillRect(-r, r * 0.35, r * 2, r * 0.65);
+  ctx.fillStyle = "#fff6e5";
+  ctx.font = `700 ${Math.max(9.5, Math.round(r * 0.42))}px 'Noto Serif SC', 'Songti SC', serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const label = unit.isVip ? "要" : unit.name.slice(0, 2);
-  ctx.fillText(label, 0, -1);
+  ctx.fillText(unit.isVip ? "要客" : unit.name.slice(0, 2), 0, r * 0.66);
+  ctx.restore();
+
+  // Sculpted faction & gold double rim
+  ctx.strokeStyle = rimCol;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = unit.isPlayer || unit.isTarget ? "#f6d88e" : "rgba(255, 240, 210, 0.55)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 2.2, 0, Math.PI * 2);
+  ctx.stroke();
 
   // HP Bar (top of token)
-  const barW = cellSize * 0.72;
+  const barW = cellSize * 0.74;
   const barH = 5;
   const barY = -r - 9;
   const hpRatio = Math.max(0, Math.min(1, unit.hp / Math.max(1, unit.maxHp)));
-  ctx.fillStyle = INK_TONES.jiao;
+  ctx.fillStyle = "rgba(12, 10, 8, 0.92)";
   ctx.fillRect(-barW * 0.5 - 1, barY - 1, barW + 2, barH + 2);
-  ctx.fillStyle = "#4A4038";
+  ctx.fillStyle = "#3a312a";
   ctx.fillRect(-barW * 0.5, barY, barW, barH);
-  ctx.fillStyle = unit.team === "player" ? "#5A8E6B" : "#C94338";
+  ctx.fillStyle = unit.team === "player" ? "#54b47c" : "#e04838";
   ctx.fillRect(-barW * 0.5, barY, barW * hpRatio, barH);
 
   // Qi Bar (bottom of token)
   const qiBarY = r + 4;
   const qiRatio = Math.max(0, Math.min(1, unit.qi / Math.max(1, unit.maxQi)));
-  ctx.fillStyle = INK_TONES.jiao;
+  ctx.fillStyle = "rgba(12, 10, 8, 0.92)";
   ctx.fillRect(-barW * 0.5 - 1, qiBarY - 1, barW + 2, 4);
-  ctx.fillStyle = "#3E3832";
+  ctx.fillStyle = "#312b25";
   ctx.fillRect(-barW * 0.5, qiBarY, barW, 3);
-  ctx.fillStyle = MINERAL_PIGMENTS.nijin;
+  ctx.fillStyle = "#f2cf84";
   ctx.fillRect(-barW * 0.5, qiBarY, barW * qiRatio, 3);
 
   // Guard / Status pips
@@ -583,12 +642,15 @@ function drawDuelUnitToken(
   if (unit.frostSlowTurns > 0) badges.push("寒");
   if (badges.length > 0) {
     const tag = badges.join(" ");
-    ctx.font = "700 9px 'Noto Serif SC', 'Songti SC', serif";
-    const tw = Math.max(20, tag.length * 9 + 6);
-    ctx.fillStyle = "rgba(20, 17, 14, 0.84)";
-    ctx.fillRect(-tw * 0.5, barY - 13, tw, 11);
-    ctx.fillStyle = "#F5EAD4";
-    ctx.fillText(tag, 0, barY - 7);
+    ctx.font = "700 9.5px 'Noto Serif SC', 'Songti SC', serif";
+    const tw = Math.max(22, tag.length * 9.5 + 8);
+    ctx.fillStyle = "rgba(16, 13, 10, 0.9)";
+    ctx.fillRect(-tw * 0.5, barY - 14, tw, 12);
+    ctx.strokeStyle = "rgba(242, 207, 132, 0.55)";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-tw * 0.5, barY - 14, tw, 12);
+    ctx.fillStyle = "#f8eed9";
+    ctx.fillText(tag, 0, barY - 8);
   }
 
   ctx.restore();
@@ -836,7 +898,8 @@ export function renderDuelBoard(
       cy,
       Math.min(cellWidth, cellHeight),
       options.activeUnitId === unit.id,
-      options.timeSec
+      options.timeSec,
+      unit.charId ? state.characters[unit.charId] : undefined
     );
   }
 
@@ -1257,14 +1320,17 @@ function drawBattleUnitToken(
 
   // Troop count pill strictly inside [r + 1.5, +0.46 * cellSize]
   const troopText = String(unit.troops);
-  const pillFontSize = Math.max(7.5, Math.min(9, Math.round(cellSize * 0.17)));
-  const pillH = Math.max(8, Math.min(10, cellSize * 0.19));
+  const pillFontSize = Math.max(7.5, Math.min(9.5, Math.round(cellSize * 0.175)));
+  const pillH = Math.max(8.5, Math.min(11, cellSize * 0.2));
   const pillY = r + Math.max(1.5, cellSize * 0.03);
   ctx.font = `700 ${pillFontSize}px 'Noto Serif SC', serif`;
-  const pillW = Math.max(20, troopText.length * (pillFontSize * 0.68) + 5);
-  ctx.fillStyle = "rgba(243, 236, 224, 0.9)";
+  const pillW = Math.max(22, troopText.length * (pillFontSize * 0.68) + 6);
+  ctx.fillStyle = "rgba(18, 14, 11, 0.88)";
   ctx.fillRect(-pillW * 0.5, pillY, pillW, pillH);
-  ctx.fillStyle = INK_TONES.jiao;
+  ctx.strokeStyle = "rgba(216, 190, 131, 0.55)";
+  ctx.lineWidth = 0.7;
+  ctx.strokeRect(-pillW * 0.5, pillY, pillW, pillH);
+  ctx.fillStyle = "#f9f0dc";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(troopText, 0, pillY + pillH * 0.52);

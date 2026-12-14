@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
+import { getSceneArtUrl } from "../../ink/artAssets";
 import { platformBridge, type PackSourceInfo } from "../../platform/bridge";
 import { validateCustomCharacterInput } from "../../sim/interpreter/schema";
 import type {
@@ -340,17 +341,30 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
 
   return (
     <div className="ir-title-screen" data-testid="title-workshop">
-      {/* Top Banner */}
-      <div className="ir-woodblock-panel ir-title-banner">
-        <div>
-          <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: "0.14em" }}>
-            《铁血之治》
-            <span style={{ fontSize: 15, color: "#5B5146", marginLeft: 12, letterSpacing: "0.08em" }}>
-              IRON REIGN · 九州水墨长卷
-            </span>
+      {/* Full-bleed animated Northern Song key art backdrop */}
+      <div
+        className="ir-title-hero-bg"
+        style={{ backgroundImage: `url("${getSceneArtUrl("title_hero")}")` }}
+        aria-hidden="true"
+      />
+      <div className="ir-title-hero-scrim" aria-hidden="true" />
+
+      {/* Cinematic Top Header */}
+      <div className="ir-glass-panel ir-title-banner">
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div className="ir-title-chop" aria-hidden="true">
+            铁血
           </div>
-          <div style={{ fontSize: 13, color: "#5B5146", marginTop: 4 }}>
-            庙堂、宗门、商帮、绿林四轨交错 · 宋代水墨山河开放世界策略角色扮演
+          <div>
+            <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: "0.16em", color: "#fbf3e3" }}>
+              《铁血之治》
+              <span style={{ fontSize: 13.5, color: "#d6b268", marginLeft: 12, letterSpacing: "0.14em" }}>
+                IRON REIGN · 九州水墨长卷
+              </span>
+            </div>
+            <div style={{ fontSize: 12.5, color: "rgba(235, 222, 198, 0.78)", marginTop: 3 }}>
+              庙堂、宗门、商帮、绿林四轨交错 · 宋韵山河开放世界策略角色扮演
+            </div>
           </div>
         </div>
 
@@ -389,21 +403,109 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
         </div>
       )}
       {modStatus && (
-        <div className="ir-aged-card" style={{ padding: "8px 12px", fontSize: 13 }}>
+        <div className="ir-glass-panel" style={{ padding: "8px 14px", fontSize: 13, color: "#f2cf84" }}>
           {modStatus}
         </div>
       )}
       {workshopMsg && (
-        <div className="ir-aged-card" style={{ padding: "8px 12px", fontSize: 13, borderColor: "#4B6D5B" }}>
+        <div className="ir-glass-panel" style={{ padding: "8px 14px", fontSize: 13, borderColor: "#5ea38c", color: "#a8e6c4" }}>
           {workshopMsg}
         </div>
       )}
 
       <div className="ir-title-grid">
-        {/* Left Column: Pack, Mod, & Scenario Selector */}
-        <div className="ir-woodblock-panel" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+        {/* Left Column: Protagonist Spotlight + Scenario & Pack */}
+        <div className="ir-glass-panel" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          {/* Selected Protagonist Spotlight */}
+          {selectedChar && (
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 6,
+                background: "linear-gradient(145deg, rgba(42, 32, 24, 0.84) 0%, rgba(22, 17, 14, 0.92) 100%)",
+                border: "1px solid rgba(214, 178, 104, 0.45)",
+                display: "flex",
+                gap: 12,
+              }}
+            >
+              <PortraitCanvas character={selectedChar} width={104} height={126} />
+              <div style={{ flex: 1, fontSize: 12, lineHeight: 1.5, minWidth: 0 }}>
+                <div style={{ fontSize: 17, fontWeight: 700, color: "#fbf3e3", letterSpacing: "0.06em" }}>
+                  {selectedChar.name}
+                  {selectedChar.courtesyName ? (
+                    <span style={{ fontSize: 12.5, color: "#d6b268", marginLeft: 6 }}>
+                      字{selectedChar.courtesyName}
+                    </span>
+                  ) : null}
+                </div>
+                <div style={{ color: "#ef8272", fontWeight: 600, marginTop: 2 }}>
+                  {TRACK_LABELS[selectedChar.track]} · {selectedChar.age}岁 · 现居{" "}
+                  {bundle?.geography.locations.find((l) => l.id === selectedChar.locationId)?.name ??
+                    selectedChar.locationId}
+                </div>
+                <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 3 }}>
+                  {(
+                    [
+                      ["武", selectedChar.stats.martial],
+                      ["统", selectedChar.stats.command],
+                      ["智", selectedChar.stats.intellect],
+                      ["政", selectedChar.stats.politics],
+                      ["魅", selectedChar.stats.charm],
+                    ] as const
+                  ).map(([lbl, val]) => (
+                    <div key={lbl} className="ir-stat-row">
+                      <span style={{ color: "#d6b268", fontWeight: 700 }}>{lbl}</span>
+                      <div className="ir-stat-track">
+                        <div className="ir-stat-fill" style={{ width: `${Math.min(100, val)}%` }} />
+                      </div>
+                      <span style={{ textAlign: "right", color: "#fbf3e3", fontWeight: 600 }}>{val}</span>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ color: "rgba(235, 222, 198, 0.78)", marginTop: 6, fontSize: 11.5 }}>
+                  {selectedChar.bio}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <h3 style={{ margin: "2px 0 0", fontSize: 14.5, color: "#f2cf84", letterSpacing: "0.08em" }}>
+            一 · 时代剧本择定
+          </h3>
+          {bundle?.manifest.scenarios.map((sc) => {
+            const isSel = sc.id === activeScenarioId;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                className={`ir-char-card ${isSel ? "selected" : ""}`}
+                style={{ flexDirection: "column", gap: 4, padding: "10px 12px" }}
+                onClick={() => {
+                  playCue("wood_clack");
+                  setScenarioId(sc.id);
+                }}
+                data-testid={`scenario-card-${sc.id}`}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }}>
+                  <strong style={{ fontSize: 15, color: "#fbf3e3" }}>「{sc.name}」</strong>
+                  <span className="ir-badge">{sc.mode === "canonical" ? "史诗定局" : "随机洗牌"}</span>
+                </div>
+                {sc.subtitle && (
+                  <div style={{ fontSize: 12, color: "#f2cf84", fontWeight: 600 }}>{sc.subtitle}</div>
+                )}
+                <div style={{ fontSize: 11.5, color: "rgba(235, 222, 198, 0.78)", lineHeight: 1.5 }}>
+                  {sc.description}
+                </div>
+              </button>
+            );
+          })}
+
+          <hr style={{ border: "none", borderTop: "1px solid rgba(216,186,124,0.22)", width: "100%", margin: "2px 0" }} />
+
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h3 style={{ margin: 0, fontSize: 16 }}>一 · 剧本包与模组</h3>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: "#d6b268", letterSpacing: "0.06em" }}>
+              二 · 剧本包与天命种
+            </h3>
             <button
               type="button"
               className="ir-ink-btn"
@@ -433,100 +535,48 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
             ))}
           </select>
 
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept=".json"
-              style={{ display: "none" }}
-              onChange={(e) => void handleImportBrowserModFiles(e)}
-            />
-            <button
-              type="button"
-              className="ir-ink-btn"
-              onClick={() => fileInputRef.current?.click()}
-              data-testid="import-mod-btn"
-            >
-              导入外部模组 (.json)
-            </button>
-            <span style={{ fontSize: 12, color: "#5B5146" }}>
-              {bundle
-                ? `${Object.keys(bundle.geography.regions).length} 州 · ${bundle.geography.locations.length} 据点 · ${combinedCharacters.length} 人物`
-                : "载入中…"}
-            </span>
-          </div>
-
-          <hr style={{ border: "none", borderTop: "1px solid rgba(43,37,31,0.25)", width: "100%", margin: "2px 0" }} />
-
-          <h3 style={{ margin: 0, fontSize: 16 }}>二 · 时代剧本择定</h3>
-          {bundle?.manifest.scenarios.map((sc) => {
-            const isSel = sc.id === activeScenarioId;
-            return (
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".json"
+                style={{ display: "none" }}
+                onChange={(e) => void handleImportBrowserModFiles(e)}
+              />
               <button
-                key={sc.id}
                 type="button"
-                className={`ir-char-card ${isSel ? "selected" : ""}`}
-                style={{ flexDirection: "column", gap: 4 }}
-                onClick={() => {
-                  playCue("wood_clack");
-                  setScenarioId(sc.id);
-                }}
-                data-testid={`scenario-card-${sc.id}`}
+                className="ir-ink-btn"
+                onClick={() => fileInputRef.current?.click()}
+                data-testid="import-mod-btn"
               >
-                <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-                  <strong style={{ fontSize: 15 }}>「{sc.name}」</strong>
-                  <span className="ir-badge">{sc.mode === "canonical" ? "史诗定局" : "随机洗牌"}</span>
-                </div>
-                {sc.subtitle && (
-                  <div style={{ fontSize: 12, color: "#8F221D", fontWeight: 600 }}>{sc.subtitle}</div>
-                )}
-                <div style={{ fontSize: 12, color: "#4E463D", lineHeight: 1.5 }}>{sc.description}</div>
+                导入外部模组 (.json)
               </button>
-            );
-          })}
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <label htmlFor="campaign-seed-input" style={{ fontSize: 12, fontWeight: 700 }}>
-              推演天命种 (Seed)：
-            </label>
-            <input
-              id="campaign-seed-input"
-              className="ir-input"
-              style={{ width: 120 }}
-              value={seedInput}
-              onChange={(e) => setSeedInput(e.target.value)}
-              data-testid="seed-input"
-            />
-          </div>
-
-          {/* Selected Protagonist Summary */}
-          {selectedChar && (
-            <div className="ir-aged-card" style={{ padding: 10, display: "flex", gap: 10 }}>
-              <PortraitCanvas character={selectedChar} width={88} height={106} />
-              <div style={{ flex: 1, fontSize: 12, lineHeight: 1.55 }}>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>
-                  {selectedChar.name}
-                  {selectedChar.courtesyName ? ` · 字${selectedChar.courtesyName}` : ""}
-                </div>
-                <div style={{ color: "#8F221D", fontWeight: 600 }}>
-                  {TRACK_LABELS[selectedChar.track]} · {selectedChar.age}岁 · 现居{" "}
-                  {bundle?.geography.locations.find((l) => l.id === selectedChar.locationId)?.name ??
-                    selectedChar.locationId}
-                </div>
-                <div style={{ marginTop: 4 }}>
-                  武{selectedChar.stats.martial} / 统{selectedChar.stats.command} / 智
-                  {selectedChar.stats.intellect} / 政{selectedChar.stats.politics} / 魅
-                  {selectedChar.stats.charm}
-                </div>
-                <div style={{ color: "#5B5146", marginTop: 4 }}>{selectedChar.bio}</div>
-              </div>
             </div>
-          )}
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <label htmlFor="campaign-seed-input" style={{ fontSize: 12, color: "rgba(235,222,198,0.8)" }}>
+                天命种
+              </label>
+              <input
+                id="campaign-seed-input"
+                className="ir-input"
+                style={{ width: 104, padding: "4px 8px" }}
+                value={seedInput}
+                onChange={(e) => setSeedInput(e.target.value)}
+                data-testid="seed-input"
+              />
+            </div>
+          </div>
+          <div style={{ fontSize: 11.5, color: "rgba(235, 222, 198, 0.65)" }}>
+            {bundle
+              ? `当前剧本：${Object.keys(bundle.geography.regions).length} 州 · ${bundle.geography.locations.length} 据点 · ${combinedCharacters.length} 人物`
+              : "正在展开九州画卷…"}
+          </div>
         </div>
 
-        {/* Right Column: 132-Character Picker OR Custom Character Workshop */}
-        <div className="ir-woodblock-panel" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, minHeight: 0 }}>
+        {/* Right Column: Painted Portrait Gallery OR Custom Character Workshop */}
+        <div className="ir-glass-panel" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, minHeight: 0 }}>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <div style={{ display: "flex", gap: 8 }}>
               <button
@@ -552,6 +602,9 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 自建豪杰工坊
               </button>
             </div>
+            <span style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.72)" }}>
+              择一豪杰入主九州 · 四轨身份皆可开局
+            </span>
           </div>
 
           {mode === "roster" ? (
@@ -563,7 +616,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   placeholder="搜寻姓名、字号、平生…"
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
-                  style={{ width: 180 }}
+                  style={{ width: 185 }}
                   data-testid="roster-search-input"
                 />
                 <select
@@ -590,7 +643,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     </option>
                   ))}
                 </select>
-                <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 4 }}>
+                <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 5, color: "rgba(235,222,198,0.85)" }}>
                   <input
                     type="checkbox"
                     checked={coreOnly}
@@ -598,12 +651,12 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   />
                   仅看核心名士
                 </label>
-                <span style={{ fontSize: 12, color: "#5B5146" }}>
+                <span style={{ fontSize: 12, color: "#d6b268", marginLeft: "auto" }}>
                   共筛选 {filteredCharacters.length} 位
                 </span>
               </div>
 
-              {/* Character Grid */}
+              {/* Painted Character Grid */}
               <div className="ir-char-grid" data-testid="character-picker-grid">
                 {filteredCharacters.map((c) => {
                   const isSel = c.id === activeCharId;
@@ -618,23 +671,23 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       }}
                       data-testid={`char-pick-${c.id}`}
                     >
-                      <PortraitCanvas character={c} width={52} height={64} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 14, display: "flex", alignItems: "center", gap: 4 }}>
+                      <PortraitCanvas character={c} width={58} height={70} />
+                      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center", gap: 3 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14.5, color: "#fbf3e3", display: "flex", alignItems: "center", gap: 4 }}>
                           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {c.name}
                           </span>
                           {c.id.startsWith("custom_") && (
-                            <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
+                            <span className="ir-badge" style={{ color: "#ff9b8c", borderColor: "#e05848" }}>
                               自建
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: 11, color: "#5B5146" }}>
+                        <div style={{ fontSize: 11, color: "#d6b268" }}>
                           {TRACK_LABELS[c.track]} · {c.age}岁
                         </div>
-                        <div style={{ fontSize: 11, marginTop: 2 }}>
-                          武{c.stats.martial} 统{c.stats.command} 智{c.stats.intellect}
+                        <div style={{ fontSize: 11, color: "rgba(235, 222, 198, 0.78)" }}>
+                          武{c.stats.martial} · 统{c.stats.command} · 智{c.stats.intellect}
                         </div>
                       </div>
                     </button>

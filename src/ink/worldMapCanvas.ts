@@ -1,14 +1,14 @@
-// Data-driven 2D Canvas Kyushu map renderer reading exclusively from WorldState
-// (locations, regions, roads, trails, organizations, squads).
-// Zero hardcoded coordinates, city names, or sect IDs.
+// Museum-grade 2D Song-dynasty Kyushu world map renderer.
+// Layers the painted mineral-pigment Kyushu landscape painting beneath curved
+// calligraphic roads, seasonal lighting & drifting mist, animated silk faction banners,
+// dark-lacquer nameplates, and a live portrait medallion for the player squad.
 
 import type { Location, Organization, Region, Season, Squad, WorldState } from "../sim/types";
-import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, PAPER_SURFACES, SEASON_PALETTES } from "./palette";
+import { getPortraitArtImage, getSceneArt } from "./artAssets";
+import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, SEASON_PALETTES } from "./palette";
 import {
   drawFeiBaiStroke,
   drawInkCloudLayer,
-  drawInkWashBlob,
-  fillRicePaperBackdrop,
   updateAndDrawWeatherParticles,
   type WeatherParticle,
 } from "./paperShader";
@@ -35,16 +35,27 @@ export type MapHitResult =
   | { kind: "squad"; squadId: string; x: number; y: number }
   | null;
 
+const SEASON_TINT: Record<Season, { color: string; alpha: number; vignette: string }> = {
+  spring: { color: "#4d7a58", alpha: 0.08, vignette: "rgba(18, 22, 16, 0.36)" },
+  summer: { color: "#1d3d5c", alpha: 0.16, vignette: "rgba(12, 20, 30, 0.44)" },
+  autumn: { color: "#b56924", alpha: 0.15, vignette: "rgba(28, 18, 10, 0.42)" },
+  winter: { color: "#c8dce8", alpha: 0.24, vignette: "rgba(16, 24, 34, 0.42)" },
+};
+
 export function computeFittedViewport(
   mapWidth: number,
   mapHeight: number,
   canvasWidth: number,
   canvasHeight: number
 ): MapViewport {
-  const pad = 36;
-  const scaleX = (canvasWidth - pad * 2) / Math.max(1, mapWidth);
-  const scaleY = (canvasHeight - pad * 2) / Math.max(1, mapHeight);
-  const zoom = Math.max(0.35, Math.min(2.0, Math.min(scaleX, scaleY)));
+  const padX = 12;
+  const padY = 12;
+  const scaleX = (canvasWidth - padX * 2) / Math.max(1, mapWidth);
+  const scaleY = (canvasHeight - padY * 2) / Math.max(1, mapHeight);
+  // Cover-bias slightly so the painted world fills the full viewport luxuriously
+  const fit = Math.min(scaleX, scaleY);
+  const cover = Math.max(scaleX, scaleY);
+  const zoom = Math.max(0.45, Math.min(2.0, fit * 0.85 + cover * 0.15));
   const panX = (canvasWidth - mapWidth * zoom) * 0.5;
   const panY = (canvasHeight - mapHeight * zoom) * 0.5;
   return { zoom, panX, panY };
@@ -81,105 +92,49 @@ function hashId(id: string): number {
   return h >>> 0;
 }
 
-function drawMountainCluster(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  scale: number,
-  washColor: string,
-  snowOpacity: number,
-  seed: number
-): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  // Soft back ridge wash
-  ctx.fillStyle = hexWithAlpha(washColor, 0.24);
-  ctx.beginPath();
-  ctx.moveTo(-42 * scale, 18 * scale);
-  ctx.quadraticCurveTo(-18 * scale, -28 * scale, 0, -34 * scale);
-  ctx.quadraticCurveTo(20 * scale, -24 * scale, 44 * scale, 18 * scale);
-  ctx.closePath();
-  ctx.fill();
-
-  // Foreground ink peaks
-  const peaks = [
-    { ox: -18 * scale, oy: 4 * scale, w: 28 * scale, h: 28 * scale },
-    { ox: 12 * scale, oy: 6 * scale, w: 26 * scale, h: 24 * scale },
-    { ox: (seed % 7) - 3, oy: 2 * scale, w: 34 * scale, h: 36 * scale },
-  ];
-
-  for (const p of peaks) {
-    const grad = ctx.createLinearGradient(p.ox, p.oy - p.h, p.ox, p.oy + 8 * scale);
-    grad.addColorStop(0, hexWithAlpha(INK_TONES.zhong, 0.42));
-    grad.addColorStop(0.55, hexWithAlpha(washColor, 0.22));
-    grad.addColorStop(1, hexWithAlpha(washColor, 0));
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(p.ox - p.w, p.oy + 8 * scale);
-    ctx.quadraticCurveTo(p.ox - p.w * 0.35, p.oy - p.h * 0.65, p.ox, p.oy - p.h);
-    ctx.quadraticCurveTo(p.ox + p.w * 0.38, p.oy - p.h * 0.6, p.ox + p.w, p.oy + 8 * scale);
-    ctx.closePath();
-    ctx.fill();
-
-    // Ridge ink contour stroke
-    ctx.strokeStyle = hexWithAlpha(INK_TONES.nong, 0.48);
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.moveTo(p.ox - p.w * 0.75, p.oy + 4 * scale);
-    ctx.quadraticCurveTo(p.ox - p.w * 0.28, p.oy - p.h * 0.72, p.ox, p.oy - p.h);
-    ctx.quadraticCurveTo(p.ox + p.w * 0.25, p.oy - p.h * 0.65, p.ox + p.w * 0.6, p.oy + 2 * scale);
-    ctx.stroke();
-
-    // Winter snow cap
-    if (snowOpacity > 0.1) {
-      ctx.fillStyle = `rgba(252, 253, 255, ${snowOpacity * 0.78})`;
-      ctx.beginPath();
-      ctx.moveTo(p.ox - p.w * 0.25, p.oy - p.h * 0.56);
-      ctx.quadraticCurveTo(p.ox, p.oy - p.h * 1.02, p.ox + p.w * 0.26, p.oy - p.h * 0.52);
-      ctx.quadraticCurveTo(p.ox, p.oy - p.h * 0.44, p.ox - p.w * 0.25, p.oy - p.h * 0.56);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-}
-
-function drawRiverWaterway(
-  ctx: CanvasRenderingContext2D,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  waterColor: string,
-  isWinter: boolean
-): void {
-  const mx = (x1 + x2) * 0.5;
-  const my = (y1 + y2) * 0.5;
-  const dx = x2 - x1;
-  const dy = y2 - y1;
+function curvedControlPoint(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  seed: number,
+  bendScale = 0.11
+): { cx: number; cy: number } {
+  const dx = bx - ax;
+  const dy = by - ay;
   const len = Math.hypot(dx, dy) || 1;
-  const nx = (-dy / len) * 22;
-  const ny = (dx / len) * 22;
-
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = hexWithAlpha(isWinter ? MINERAL_PIGMENTS.iceBlue : waterColor, isWinter ? 0.36 : 0.24);
-  ctx.lineWidth = 14;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.quadraticCurveTo(mx + nx, my + ny, x2, y2);
-  ctx.stroke();
-
-  ctx.strokeStyle = hexWithAlpha(INK_TONES.dan, 0.22);
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.quadraticCurveTo(mx + nx, my + ny, x2, y2);
-  ctx.stroke();
-  ctx.restore();
+  const nx = -dy / len;
+  const ny = dx / len;
+  const dir = seed % 2 === 0 ? 1 : -1;
+  const mag = Math.min(34, len * bendScale) * dir;
+  return {
+    cx: (ax + bx) * 0.5 + nx * mag,
+    cy: (ay + by) * 0.5 + ny * mag,
+  };
 }
 
-function drawLocationIcon(
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawLocationMarker(
   ctx: CanvasRenderingContext2D,
   loc: Location,
   org: Organization | undefined,
@@ -187,174 +142,218 @@ function drawLocationIcon(
   isPlayerHere: boolean,
   isHovered: boolean,
   isSelected: boolean,
-  season: Season,
   timeSec: number
 ): void {
-  const pal = SEASON_PALETTES[season];
-  const color = org?.color ?? region?.pigmentTheme.primary ?? INK_TONES.zhong;
-  const baseRadius =
-    loc.type === "city"
-      ? loc.tags.includes("imperial_capital") || loc.tags.includes("capital_tier")
-        ? 15
-        : 12
-      : loc.type === "sect"
-      ? 11
-      : 10;
+  const bannerColor = org?.color ?? region?.pigmentTheme.primary ?? "#8a6d3b";
+  const scale = isHovered || isSelected ? 1.15 : isPlayerHere ? 1.08 : 1.0;
 
   ctx.save();
   ctx.translate(loc.x, loc.y);
 
-  // Subtle ink wash aura
-  drawInkWashBlob(ctx, 0, 0, baseRadius * 1.9, color, isHovered ? 0.26 : 0.14, hashId(loc.id));
+  // Subtle territorial ink-aura ring on ground
+  const auraRadius = loc.type === "city" ? 26 : loc.type === "sect" ? 23 : 20;
+  const aura = ctx.createRadialGradient(0, 2, 2, 0, 2, auraRadius);
+  aura.addColorStop(0, hexWithAlpha(bannerColor, isSelected || isHovered ? 0.42 : 0.22));
+  aura.addColorStop(1, hexWithAlpha(bannerColor, 0));
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 2, auraRadius, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Hover or selection halo
-  if (isHovered || isSelected || isPlayerHere) {
-    const pulse = 1 + Math.sin(timeSec * 4) * 0.08;
+  // Pulsing gold/vermilion focus ring for selection, hover, or player presence
+  if (isSelected || isHovered || isPlayerHere) {
+    const pulse = 1 + Math.sin(timeSec * 3.8) * 0.09;
     ctx.strokeStyle = isPlayerHere
-      ? MINERAL_PIGMENTS.zhusha
+      ? "#e04838"
       : isSelected
-      ? MINERAL_PIGMENTS.tenghuang
-      : INK_TONES.jiao;
-    ctx.lineWidth = isPlayerHere ? 2.4 : 1.6;
+      ? "#f0c86e"
+      : "rgba(245, 224, 172, 0.85)";
+    ctx.lineWidth = isSelected || isPlayerHere ? 2.4 : 1.6;
     ctx.beginPath();
-    ctx.arc(0, 0, (baseRadius + 7) * pulse, 0, Math.PI * 2);
+    ctx.ellipse(0, 5, 19 * pulse, 10.5 * pulse, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Architectural icon silhouette by location.type
-  ctx.fillStyle = PAPER_SURFACES.base;
-  ctx.strokeStyle = INK_TONES.jiao;
-  ctx.lineWidth = 1.8;
+  ctx.save();
+  ctx.scale(scale, scale);
 
+  // Ground drop shadow
+  ctx.fillStyle = "rgba(12, 10, 8, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 7, 15, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Architectural icon crafted as crisp dark-lacquer & gold Song miniature
   if (loc.type === "city") {
-    // Song walled battlement square + upturned eaves
-    const s = baseRadius;
-    ctx.fillRect(-s * 0.72, -s * 0.55, s * 1.44, s * 1.15);
-    ctx.strokeRect(-s * 0.72, -s * 0.55, s * 1.44, s * 1.15);
-    // Upturned pagoda roof
-    ctx.fillStyle = color;
+    // Stone fortress plinth
+    ctx.fillStyle = "#2b2622";
+    ctx.strokeStyle = "#d9ba7b";
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(-13, -1, 26, 8);
+    ctx.strokeRect(-13, -1, 26, 8);
+    // Warm gate arch
+    ctx.fillStyle = "#e8a54c";
+    ctx.fillRect(-3, 2, 6, 5);
+    // Two-tier Song roof eaves
+    ctx.fillStyle = "#1c1a18";
     ctx.beginPath();
-    ctx.moveTo(-s * 1.0, -s * 0.45);
-    ctx.quadraticCurveTo(0, -s * 1.25, s * 1.0, -s * 0.45);
-    ctx.lineTo(s * 0.68, -s * 0.28);
-    ctx.lineTo(-s * 0.68, -s * 0.28);
+    ctx.moveTo(-17, 0);
+    ctx.quadraticCurveTo(-8, -5, 0, -9);
+    ctx.quadraticCurveTo(8, -5, 17, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = bannerColor;
+    ctx.fillRect(-8, -11, 16, 5);
+    ctx.fillStyle = "#1a1816";
+    ctx.beginPath();
+    ctx.moveTo(-12, -10);
+    ctx.quadraticCurveTo(-5, -14, 0, -18);
+    ctx.quadraticCurveTo(5, -14, 12, -10);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   } else if (loc.type === "pass") {
-    // Twin pass towers + archway
-    ctx.fillStyle = INK_TONES.zhong;
-    ctx.fillRect(-10, -8, 6, 15);
-    ctx.fillRect(4, -8, 6, 15);
-    ctx.fillStyle = color;
-    ctx.fillRect(-11, -11, 22, 5);
-    ctx.strokeRect(-11, -11, 22, 5);
-  } else if (loc.type === "ferry") {
-    // Boat & river wave glyph
-    ctx.strokeStyle = season === "winter" ? MINERAL_PIGMENTS.iceBlue : pal.waterTint;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-12, 6);
-    ctx.quadraticCurveTo(-4, 2, 0, 6);
-    ctx.quadraticCurveTo(4, 10, 12, 6);
-    ctx.stroke();
-    ctx.fillStyle = PAPER_SURFACES.plaqueWood;
-    ctx.beginPath();
-    ctx.moveTo(-9, 1);
-    ctx.lineTo(9, 1);
-    ctx.lineTo(6, 5);
-    ctx.lineTo(-6, 5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = INK_TONES.jiao;
+    // Double battlement frontier watchtower
+    ctx.fillStyle = "#312b26";
+    ctx.strokeStyle = "#d9ba7b";
     ctx.lineWidth = 1.2;
-    ctx.stroke();
+    ctx.fillRect(-15, -5, 30, 12);
+    ctx.strokeRect(-15, -5, 30, 12);
+    for (let cx = -13; cx <= 9; cx += 7) {
+      ctx.fillStyle = "#1e1a16";
+      ctx.fillRect(cx, -9, 4, 4);
+    }
+    ctx.fillStyle = "#c94b3c";
+    ctx.fillRect(-3.5, 1, 7, 6);
   } else if (loc.type === "sect") {
-    // Two-tier mountain pavilion diamond
-    ctx.fillStyle = color;
+    // Mountain temple pavilion
+    ctx.fillStyle = "#223430";
+    ctx.strokeStyle = "#9fd1b8";
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(-9, -4, 18, 10);
+    ctx.strokeRect(-9, -4, 18, 10);
     ctx.beginPath();
-    ctx.moveTo(0, -13);
-    ctx.lineTo(11, -3);
-    ctx.lineTo(6, -3);
-    ctx.lineTo(6, 7);
-    ctx.lineTo(-6, 7);
-    ctx.lineTo(-6, -3);
-    ctx.lineTo(-11, -3);
+    ctx.moveTo(-15, -4);
+    ctx.quadraticCurveTo(-6, -11, 0, -17);
+    ctx.quadraticCurveTo(6, -11, 15, -4);
     ctx.closePath();
+    ctx.fillStyle = "#1c3b36";
     ctx.fill();
     ctx.stroke();
   } else if (loc.type === "port") {
-    // Merchant junk sail
-    ctx.fillStyle = MINERAL_PIGMENTS.tenghuang;
+    // Merchant junk with billowing silk sail
+    ctx.fillStyle = "#4d3420";
+    ctx.strokeStyle = "#e8c47a";
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(-2, -12);
-    ctx.lineTo(9, 2);
-    ctx.lineTo(-2, 4);
+    ctx.moveTo(-12, 3);
+    ctx.lineTo(12, 3);
+    ctx.lineTo(8, 8);
+    ctx.lineTo(-8, 8);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = PAPER_SURFACES.plaqueWood;
-    ctx.fillRect(-9, 4, 18, 4);
+    ctx.fillStyle = "#f2e4c4";
+    ctx.beginPath();
+    ctx.moveTo(-1, -15);
+    ctx.quadraticCurveTo(10, -8, 1, 2);
+    ctx.lineTo(-3, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (loc.type === "stronghold") {
+    // Outlaw timber watchtower with crimson roof
+    ctx.fillStyle = "#3a251d";
+    ctx.strokeStyle = "#d98c5c";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-12, 7);
+    ctx.lineTo(0, -14);
+    ctx.lineTo(12, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#e0583c";
+    ctx.beginPath();
+    ctx.arc(0, -4, 3, 0, Math.PI * 2);
+    ctx.fill();
   } else {
-    // Stronghold palisade triangle/bastion
-    ctx.fillStyle = color;
+    // Ferry dock lantern stone
+    ctx.fillStyle = "#2b4254";
+    ctx.strokeStyle = "#b8d6e6";
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(0, -11);
-    ctx.lineTo(10, 7);
-    ctx.lineTo(-10, 7);
-    ctx.closePath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = "#f5d790";
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Fluttering faction banner pole
+  // Animated swaying silk faction banner
   if (org) {
-    const wave = Math.sin(timeSec * 3.2 + loc.x * 0.05) * 2.2;
-    const bx = baseRadius * 0.72;
-    const by = -baseRadius * 0.45;
-    ctx.strokeStyle = INK_TONES.jiao;
-    ctx.lineWidth = 1.4;
+    const wave = Math.sin(timeSec * 3.4 + loc.x * 0.04) * 2.2;
+    ctx.strokeStyle = "#e6cfa0";
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(bx, by + 9);
-    ctx.lineTo(bx, by - 16);
+    ctx.moveTo(11, 5);
+    ctx.lineTo(11, -18);
     ctx.stroke();
 
-    ctx.fillStyle = org.color;
+    ctx.fillStyle = bannerColor;
+    ctx.strokeStyle = "rgba(255, 238, 200, 0.72)";
+    ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.moveTo(bx, by - 16);
-    ctx.quadraticCurveTo(bx + 9, by - 14 + wave, bx + 16, by - 13 - wave * 0.6);
-    ctx.lineTo(bx + 14, by - 3 - wave * 0.5);
-    ctx.quadraticCurveTo(bx + 7, by - 4 + wave, bx, by - 4);
+    ctx.moveTo(11, -18);
+    ctx.quadraticCurveTo(20, -17 + wave * 0.5, 27, -15 + wave);
+    ctx.lineTo(25, -6 + wave);
+    ctx.quadraticCurveTo(18, -7 + wave * 0.4, 11, -7);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = INK_TONES.jiao;
-    ctx.lineWidth = 0.8;
     ctx.stroke();
 
-    ctx.fillStyle = PAPER_SURFACES.plaqueText;
-    ctx.font = 'bold 9px "Songti SC", "Noto Serif SC", serif';
+    ctx.fillStyle = "#fff7e8";
+    ctx.font = 'bold 8.5px "Songti SC", "Noto Serif SC", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(org.bannerSymbol.slice(0, 1), bx + 7.5, by - 9.5 + wave * 0.3);
+    ctx.fillText(org.bannerSymbol, 18.5, -11.5 + wave * 0.45);
   }
 
-  // City / Location calligraphic nameplate
-  const labelY = baseRadius + 13;
-  ctx.font =
-    loc.type === "city"
-      ? 'bold 12px "Songti SC", "Noto Serif SC", serif'
-      : '11px "Songti SC", "Noto Serif SC", serif';
-  const textWidth = ctx.measureText(loc.name).width;
-  ctx.fillStyle = "rgba(243, 236, 224, 0.86)";
-  ctx.fillRect(-textWidth * 0.5 - 5, labelY - 7, textWidth + 10, 15);
-  ctx.strokeStyle = hexWithAlpha(INK_TONES.zhong, 0.35);
-  ctx.lineWidth = 0.8;
-  ctx.strokeRect(-textWidth * 0.5 - 5, labelY - 7, textWidth + 10, 15);
+  ctx.restore();
 
-  ctx.fillStyle = isHovered ? MINERAL_PIGMENTS.zhusha : INK_TONES.jiao;
+  // Crisp dark-lacquer nameplate with antique gold hairline
+  ctx.font = `${isSelected || isHovered ? "700" : "600"} 11.5px "Songti SC", "Noto Serif SC", serif`;
+  const textW = ctx.measureText(loc.name).width;
+  const pillW = textW + 14;
+  const pillH = 19;
+  const pillX = -pillW * 0.5;
+  const pillY = 12;
+
+  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 3);
+  ctx.fillStyle =
+    isSelected || isHovered
+      ? "rgba(138, 32, 26, 0.94)"
+      : isPlayerHere
+      ? "rgba(38, 26, 20, 0.94)"
+      : "rgba(18, 15, 13, 0.80)";
+  ctx.fill();
+  ctx.strokeStyle =
+    isSelected || isHovered
+      ? "#f2d394"
+      : isPlayerHere
+      ? "#e06c55"
+      : "rgba(216, 190, 131, 0.52)";
+  ctx.lineWidth = isSelected || isHovered ? 1.2 : 0.85;
+  ctx.stroke();
+
+  ctx.fillStyle = "#f7eedc";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(loc.name, 0, labelY + 0.5);
+  ctx.fillText(loc.name, 0, pillY + pillH * 0.52);
 
   ctx.restore();
 }
@@ -366,76 +365,94 @@ function drawSquadMarker(
   isPlayer: boolean,
   timeSec: number
 ): void {
-  // Draw FeiBai movement trail along planned path
-  if (sq.path.length >= 2) {
-    const pts: Array<{ x: number; y: number }> = [];
-    const curLoc = state.locations[sq.path[sq.edgeIndex] ?? ""];
-    if (curLoc) {
-      pts.push({
-        x: curLoc.x + (sq.pos.x - curLoc.x) * 0.25,
-        y: curLoc.y + (sq.pos.y - curLoc.y) * 0.25,
-      });
+  const leader = state.characters[sq.ownerCharId];
+  const orgColor = sq.orgId ? state.organizations[sq.orgId]?.color : undefined;
+
+  // Marching brush path for active moving squad
+  if (sq.path.length >= 2 && sq.edgeIndex < sq.path.length - 1) {
+    const pts: Array<{ x: number; y: number }> = [{ x: sq.pos.x, y: sq.pos.y }];
+    for (let i = sq.edgeIndex + 1; i < sq.path.length; i++) {
+      const nextLocId = sq.path[i];
+      const loc = nextLocId ? state.locations[nextLocId] : undefined;
+      if (loc) pts.push({ x: loc.x, y: loc.y });
     }
-    pts.push({ x: sq.pos.x, y: sq.pos.y });
-
-    const trailColor = isPlayer
-      ? MINERAL_PIGMENTS.zhusha
-      : sq.orgId
-      ? state.organizations[sq.orgId]?.color ?? INK_TONES.zhong
-      : INK_TONES.zhong;
-
-    drawFeiBaiStroke(ctx, pts, trailColor, isPlayer ? 4.2 : 2.6, isPlayer ? 0.82 : 0.45);
-
-    // For player squad, also draw subtle dotted remaining route to destination
-    if (isPlayer && sq.edgeIndex < sq.path.length - 1) {
-      ctx.save();
-      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zhusha, 0.65);
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath();
-      ctx.moveTo(sq.pos.x, sq.pos.y);
-      for (let idx = sq.edgeIndex + 1; idx < sq.path.length; idx++) {
-        const node = state.locations[sq.path[idx] ?? ""];
-        if (node) ctx.lineTo(node.x, node.y);
-      }
-      ctx.stroke();
-      ctx.restore();
+    if (pts.length >= 2) {
+      drawFeiBaiStroke(
+        ctx,
+        pts,
+        isPlayer ? "#e04838" : orgColor ?? "#c8a45c",
+        isPlayer ? 4.4 : 2.6,
+        isPlayer ? 0.92 : 0.58
+      );
     }
   }
-
-  // Only draw off-node squad token when moving or when player
-  const isAtNode = sq.path.length <= 1 || sq.edgeIndex >= sq.path.length - 1;
-  if (!isPlayer && isAtNode) return;
 
   ctx.save();
   ctx.translate(sq.pos.x, sq.pos.y);
 
-  const pulse = isPlayer ? 1 + Math.sin(timeSec * 5) * 0.1 : 1;
-  const orgColor = sq.orgId ? state.organizations[sq.orgId]?.color : undefined;
-
   if (isPlayer) {
-    // Vermilion seal stamp token for protagonist
-    ctx.fillStyle = MINERAL_PIGMENTS.zhusha;
-    ctx.strokeStyle = PAPER_SURFACES.base;
+    const bob = Math.sin(timeSec * 3.4) * 2.2;
+    const pulse = 1 + Math.sin(timeSec * 4.2) * 0.08;
+    const r = 16;
+
+    // Expanding crimson-gold pulse ring
+    ctx.strokeStyle = "rgba(240, 196, 108, 0.65)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, -14, 9 * pulse, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(0, -18 + bob, (r + 5) * pulse, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = PAPER_SURFACES.base;
-    ctx.font = 'bold 10px "Songti SC", "Noto Serif SC", serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("帅", 0, -14);
+    // Pointer tail
+    ctx.fillStyle = "#9c261f";
+    ctx.beginPath();
+    ctx.moveTo(-5, -4 + bob);
+    ctx.lineTo(5, -4 + bob);
+    ctx.lineTo(0, 4 + bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Circular framed real painted portrait medallion!
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, -18 + bob, r, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.fillStyle = "#1c1814";
+    ctx.fill();
+    ctx.clip();
+
+    const portraitImg = leader ? getPortraitArtImage(leader) : null;
+    if (portraitImg) {
+      ctx.drawImage(portraitImg, -r, -18 + bob - r, r * 2, r * 2);
+    } else {
+      ctx.fillStyle = "#b8312a";
+      ctx.fillRect(-r, -18 + bob - r, r * 2, r * 2);
+      ctx.fillStyle = "#fff5e4";
+      ctx.font = 'bold 13px "Songti SC", serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(leader?.name.slice(0, 1) ?? "帅", 0, -18 + bob);
+    }
+    ctx.restore();
+
+    // Vermilion & gold double rim
+    ctx.strokeStyle = "#f2cf84";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, -18 + bob, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#a8241d";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, -18 + bob, r + 2, 0, Math.PI * 2);
+    ctx.stroke();
   } else {
-    // Ambient squad token (caravan/army/martial)
-    const tokenColor = orgColor ?? INK_TONES.zhong;
-    ctx.fillStyle = PAPER_SURFACES.aged;
+    const tokenColor = orgColor ?? "#c8a45c";
+    ctx.fillStyle = "rgba(20, 17, 14, 0.9)";
     ctx.strokeStyle = tokenColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -447,8 +464,8 @@ function drawSquadMarker(
         : sq.kind === "assassin"
         ? "影"
         : "侠";
-    ctx.fillStyle = tokenColor;
-    ctx.font = 'bold 9px "Songti SC", "Noto Serif SC", serif';
+    ctx.fillStyle = "#f7ead0";
+    ctx.font = 'bold 10px "Songti SC", "Noto Serif SC", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(glyph, 0, 0.5);
@@ -466,18 +483,37 @@ export function renderWorldMap(
 ): void {
   const season = options.seasonOverride ?? state.season;
   const pal = SEASON_PALETTES[season];
+  const tint = SEASON_TINT[season];
   const vp = options.viewport;
 
   ctx.save();
-  fillRicePaperBackdrop(ctx, canvasWidth, canvasHeight, season);
+  // Deep antique obsidian-parchment surround outside map bounds
+  ctx.fillStyle = "#1a1714";
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
   ctx.save();
   ctx.translate(vp.panX, vp.panY);
   ctx.scale(vp.zoom, vp.zoom);
 
-  const locs = Object.values(state.locations);
+  // 1. Painted Northern Song 《千里江山图》 Kyushu cartographic painting
+  const mapImg = getSceneArt("kyushu_map");
+  if (mapImg) {
+    // Draw slightly oversized bleed so slight pans stay lush
+    ctx.drawImage(mapImg, -60, -40, state.mapWidth + 120, state.mapHeight + 80);
+  } else {
+    const fallbackGrad = ctx.createLinearGradient(0, 0, state.mapWidth, state.mapHeight);
+    fallbackGrad.addColorStop(0, "#d7c39c");
+    fallbackGrad.addColorStop(0.5, "#c5b592");
+    fallbackGrad.addColorStop(1, "#9eb3a8");
+    ctx.fillStyle = fallbackGrad;
+    ctx.fillRect(-60, -40, state.mapWidth + 120, state.mapHeight + 80);
+  }
 
-  // 1. Regional mineral pigment washes (computed from member locations)
+  // Seasonal atmospheric lighting glaze over painted terrain
+  ctx.fillStyle = hexWithAlpha(tint.color, tint.alpha);
+  ctx.fillRect(-60, -40, state.mapWidth + 120, state.mapHeight + 80);
+
+  const locs = Object.values(state.locations);
   const regionGroups = new Map<string, Location[]>();
   for (const l of locs) {
     const arr = regionGroups.get(l.regionId) ?? [];
@@ -485,57 +521,7 @@ export function renderWorldMap(
     regionGroups.set(l.regionId, arr);
   }
 
-  for (const [regionId, group] of regionGroups.entries()) {
-    const reg = state.regions[regionId];
-    if (!reg || group.length === 0) continue;
-    let sx = 0;
-    let sy = 0;
-    for (const l of group) {
-      sx += l.x;
-      sy += l.y;
-    }
-    const cx = sx / group.length;
-    const cy = sy / group.length;
-
-    let maxR = 140;
-    for (const l of group) {
-      maxR = Math.max(maxR, Math.hypot(l.x - cx, l.y - cy) + 85);
-    }
-    drawInkWashBlob(ctx, cx, cy, maxR, reg.pigmentTheme.secondary, 0.18, hashId(regionId));
-    drawInkWashBlob(ctx, cx + 24, cy - 16, maxR * 0.72, reg.pigmentTheme.primary, 0.11, hashId(regionId) + 7);
-  }
-
-  // 2. River washes derived from river-terrain roads
-  for (const road of state.roads) {
-    if (road.terrain !== "river") continue;
-    const a = state.locations[road.from];
-    const b = state.locations[road.to];
-    if (!a || !b) continue;
-    drawRiverWaterway(ctx, a.x, a.y, b.x, b.y, pal.waterTint, season === "winter");
-  }
-
-  // 3. Layered ink mountains derived from mountain/cliff/pass locations
-  for (const loc of locs) {
-    const isMountainish =
-      loc.type === "pass" ||
-      loc.type === "sect" ||
-      loc.tags.includes("mountain");
-    if (!isMountainish) continue;
-    const seed = hashId(loc.id);
-    const offsetX = ((seed % 30) - 15) * 1.4;
-    const offsetY = -26 - (seed % 14);
-    drawMountainCluster(
-      ctx,
-      loc.x + offsetX,
-      loc.y + offsetY,
-      loc.type === "pass" ? 1.1 : 0.9,
-      pal.mountainWash,
-      pal.snowOpacity,
-      seed
-    );
-  }
-
-  // 4. Region calligraphic watermarks
+  // 2. Subtle classical calligraphic region titles etched over terrain
   for (const [regionId, group] of regionGroups.entries()) {
     const reg = state.regions[regionId];
     if (!reg || group.length === 0) continue;
@@ -548,93 +534,105 @@ export function renderWorldMap(
     const cx = sx / group.length;
     const cy = sy / group.length;
     ctx.save();
-    ctx.fillStyle = hexWithAlpha(reg.pigmentTheme.primary, 0.28);
-    ctx.font = 'bold 28px "Songti SC", "Noto Serif SC", serif';
+    ctx.font = '700 32px "Songti SC", "Noto Serif SC", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(reg.name, cx, cy - 12);
+    ctx.strokeStyle = "rgba(245, 236, 218, 0.55)";
+    ctx.lineWidth = 4;
+    ctx.strokeText(reg.name, cx, cy - 18);
+    ctx.fillStyle = hexWithAlpha(INK_TONES.jiao, 0.48);
+    ctx.fillText(reg.name, cx, cy - 18);
     ctx.restore();
   }
 
-  // 5. Off-road trails (dashed mountain/forest links)
+  // 3. Off-road martial & stealth trails (curved ochre-gold dashed ink trails)
   if (options.showTrails !== false) {
     ctx.save();
-    ctx.setLineDash([4, 6]);
-    ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 6]);
+    ctx.lineWidth = 1.8;
     for (const trail of state.trails) {
       const a = state.locations[trail.from];
       const b = state.locations[trail.to];
       if (!a || !b) continue;
-      ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.zheshi, 0.55);
+      const cp = curvedControlPoint(a.x, a.y, b.x, b.y, hashId(trail.id), 0.14);
+      ctx.strokeStyle = "rgba(232, 188, 108, 0.62)";
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
-      const mx = (a.x + b.x) * 0.5 + ((hashId(trail.id) % 24) - 12);
-      const my = (a.y + b.y) * 0.5 + (((hashId(trail.id) >> 4) % 24) - 12);
-      ctx.quadraticCurveTo(mx, my, b.x, b.y);
+      ctx.quadraticCurveTo(cp.cx, cp.cy, b.x, b.y);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  // 6. Roads & Winter Ice Crossing indicators
+  // 4. Curved calligraphic imperial roads & winter ice crossings
   for (const road of state.roads) {
     const a = state.locations[road.from];
     const b = state.locations[road.to];
     if (!a || !b) continue;
+    const cp = curvedControlPoint(a.x, a.y, b.x, b.y, hashId(road.id), 0.08);
 
     if (road.winterIceOnly) {
       const iceActive = season === "winter";
       ctx.save();
       ctx.setLineDash(iceActive ? [8, 5] : [3, 7]);
-      ctx.lineWidth = iceActive ? 3.2 : 1.5;
+      ctx.lineWidth = iceActive ? 3.5 : 1.6;
       ctx.strokeStyle = iceActive
-        ? MINERAL_PIGMENTS.iceBlue
-        : hexWithAlpha(INK_TONES.qing, 0.55);
+        ? "#8ae0ff"
+        : "rgba(240, 232, 214, 0.42)";
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+      ctx.quadraticCurveTo(cp.cx, cp.cy, b.x, b.y);
       ctx.stroke();
 
-      // Midpoint ice-crossing badge
-      const mx = (a.x + b.x) * 0.5;
-      const my = (a.y + b.y) * 0.5;
+      const mx = (a.x + b.x) * 0.25 + cp.cx * 0.5;
+      const my = (a.y + b.y) * 0.25 + cp.cy * 0.5;
       ctx.setLineDash([]);
-      ctx.fillStyle = iceActive ? "#E6F3FA" : "rgba(234, 224, 206, 0.88)";
-      ctx.strokeStyle = iceActive ? MINERAL_PIGMENTS.shiqing : MINERAL_PIGMENTS.zhusha;
-      ctx.lineWidth = 1.3;
+      ctx.fillStyle = iceActive ? "rgba(28, 78, 112, 0.92)" : "rgba(28, 22, 18, 0.82)";
+      ctx.strokeStyle = iceActive ? "#9ee8ff" : "#c85a4a";
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(mx, my, 9, 0, Math.PI * 2);
+      ctx.arc(mx, my, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = iceActive ? MINERAL_PIGMENTS.shiqing : MINERAL_PIGMENTS.zhusha;
+      ctx.fillStyle = iceActive ? "#eefaff" : "#f2a090";
       ctx.font = 'bold 10px "Songti SC", "Noto Serif SC", serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(iceActive ? "冰" : "✕", mx, my + 0.5);
+      ctx.fillText(iceActive ? "冰" : "封", mx, my + 0.5);
       ctx.restore();
       continue;
     }
 
-    // Standard road ink line
     ctx.save();
     ctx.lineCap = "round";
-    ctx.strokeStyle = hexWithAlpha(INK_TONES.zhong, 0.7);
-    ctx.lineWidth = road.terrain === "plain" ? 2.4 : 2.0;
+    // Warm sunlit halo underneath ink road for clarity over dark mountains
+    ctx.strokeStyle = "rgba(247, 238, 216, 0.46)";
+    ctx.lineWidth = road.terrain === "plain" ? 4.6 : 3.8;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
+    ctx.quadraticCurveTo(cp.cx, cp.cy, b.x, b.y);
+    ctx.stroke();
+
+    ctx.strokeStyle =
+      road.terrain === "river"
+        ? "rgba(42, 92, 128, 0.78)"
+        : "rgba(38, 28, 20, 0.76)";
+    ctx.lineWidth = road.terrain === "plain" ? 2.2 : 1.7;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(cp.cx, cp.cy, b.x, b.y);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 7. Locations & Faction Banners
+  // 5. Locations & Faction Banners
   const player = state.characters[state.playerCharId];
   const sortedLocs = locs.slice().sort((a, b) => a.y - b.y);
   for (const loc of sortedLocs) {
     const org = loc.ownerOrgId ? state.organizations[loc.ownerOrgId] : undefined;
     const reg = state.regions[loc.regionId];
-    drawLocationIcon(
+    drawLocationMarker(
       ctx,
       loc,
       org,
@@ -642,12 +640,11 @@ export function renderWorldMap(
       player?.locationId === loc.id,
       options.hoveredLocationId === loc.id,
       options.selectedLocationId === loc.id,
-      season,
       options.timeSec
     );
   }
 
-  // 8. Active Squads (non-player first, player on top)
+  // 6. Active Squads
   const squads = Object.values(state.squads);
   for (const sq of squads) {
     if (sq.id === state.playerSquadId) continue;
@@ -660,7 +657,7 @@ export function renderWorldMap(
 
   ctx.restore();
 
-  // 9. Screen-space drifting ink-cloud borders & seasonal weather particles
+  // 7. Drifting screen-space ink mist & seasonal weather particles (petals / rain / leaves / snow)
   drawInkCloudLayer(ctx, canvasWidth, canvasHeight, options.timeSec, season);
   updateAndDrawWeatherParticles(
     ctx,
@@ -672,13 +669,24 @@ export function renderWorldMap(
     options.timeSec
   );
 
-  // Subtle Song woodblock double inner frame
-  ctx.strokeStyle = hexWithAlpha(INK_TONES.nong, 0.55);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(8, 8, canvasWidth - 16, canvasHeight - 16);
-  ctx.strokeStyle = hexWithAlpha(INK_TONES.zhong, 0.35);
+  // Cinematic soft edge vignette framing the scroll
+  const vignette = ctx.createRadialGradient(
+    canvasWidth * 0.5,
+    canvasHeight * 0.5,
+    Math.min(canvasWidth, canvasHeight) * 0.36,
+    canvasWidth * 0.5,
+    canvasHeight * 0.5,
+    Math.max(canvasWidth, canvasHeight) * 0.72
+  );
+  vignette.addColorStop(0, "rgba(0,0,0,0)");
+  vignette.addColorStop(1, tint.vignette);
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+  // Subtle golden hairline scroll trim
+  ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.nijin, pal.snowOpacity > 0 ? 0.35 : 0.25);
   ctx.lineWidth = 1;
-  ctx.strokeRect(13, 13, canvasWidth - 26, canvasHeight - 26);
+  ctx.strokeRect(10, 10, canvasWidth - 20, canvasHeight - 20);
 
   ctx.restore();
 }
@@ -691,20 +699,18 @@ export function hitTestWorldMap(
 ): MapHitResult {
   const world = screenToWorld(screenX, screenY, vp);
 
-  // Check moving squads first
   for (const sq of Object.values(state.squads)) {
     if (sq.id === state.playerSquadId) continue;
     if (sq.path.length < 2) continue;
     const d = Math.hypot(world.x - sq.pos.x, world.y - sq.pos.y);
-    if (d <= 16 / Math.max(0.5, vp.zoom)) {
+    if (d <= 18 / Math.max(0.5, vp.zoom)) {
       return { kind: "squad", squadId: sq.id, x: sq.pos.x, y: sq.pos.y };
     }
   }
 
-  // Check locations
   let bestLoc: Location | null = null;
   let bestDist = Infinity;
-  const hitRadius = 24 / Math.max(0.5, vp.zoom);
+  const hitRadius = 28 / Math.max(0.5, vp.zoom);
   for (const loc of Object.values(state.locations)) {
     const d = Math.hypot(world.x - loc.x, world.y - loc.y);
     if (d <= hitRadius && d < bestDist) {

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { pentatonicSynth, playCue } from "../../audio/pentatonicSynth";
+import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
 import { evaluateCareerEndgame } from "../../sim/career";
 import type { GameSpeed, Location, MovementMode, Season, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
@@ -114,19 +115,20 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
   return (
     <>
-      {/* Top Ledger HUD */}
+      {/* Top Floating Obsidian-Glass HUD Bar */}
       <header className="ir-hud-bar" data-testid="map-hud-bar">
         <div className="ir-hud-group">
           {player && <PortraitCanvas character={player} width={44} height={52} />}
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>
-              {player?.name ?? "无名氏"}{" "}
-              <span className="ir-badge" style={{ marginLeft: 4 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: "#fbf3e3", display: "flex", alignItems: "center", gap: 6 }}>
+              <span>{player?.name ?? "无名氏"}</span>
+              <span className="ir-badge">
                 {playerTrack?.name ?? ""} · {rankTitle}
               </span>
             </div>
-            <div style={{ fontSize: 12, color: "#4E463D" }}>
-              行迹：{currentLoc?.name ?? "在途"} · 银两：{player?.wealth ?? 0} · 体力：
+            <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.8)" }}>
+              行迹：<strong style={{ color: "#f2cf84" }}>{currentLoc?.name ?? "在途"}</strong> · 银两：
+              <strong style={{ color: "#f2cf84" }}>{player?.wealth ?? 0}</strong> · 体力：
               {player?.health ?? 0}/{player?.maxHealth ?? 100}
             </div>
           </div>
@@ -136,11 +138,14 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         <div className="ir-hud-group">
           <div
             style={{
-              padding: "4px 10px",
-              border: "1.5px solid #2B251F",
-              backgroundColor: "#F3ECE0",
+              padding: "4px 11px",
+              border: "1px solid rgba(216, 186, 124, 0.48)",
+              borderRadius: 4,
+              background: "rgba(32, 26, 20, 0.9)",
+              color: "#fbf3e3",
               fontWeight: 700,
               fontSize: 13,
+              letterSpacing: "0.04em",
             }}
             data-testid="hud-date"
           >
@@ -207,124 +212,6 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               +1日
             </button>
           </div>
-        </div>
-
-        {/* Navigation & Quick Buttons */}
-        <div className="ir-hud-group">
-          <div style={{ display: "flex", gap: 4 }}>
-            <button
-              type="button"
-              className={`ir-ink-btn ${travelMode === "regular" ? "active" : ""}`}
-              onClick={() => {
-                playCue("wood_clack");
-                onSetTravelMode("regular");
-              }}
-              data-testid="mode-regular-btn"
-              title="官道正途（需经关津，冬可踏冰）"
-            >
-              官道
-            </button>
-            <button
-              type="button"
-              className={`ir-ink-btn ${travelMode === "martial" ? "active" : ""}`}
-              onClick={() => {
-                playCue("wood_clack");
-                onSetTravelMode("martial");
-              }}
-              data-testid="mode-martial-btn"
-              title="山野密径（江湖轻功绕越关隘）"
-            >
-              密径
-            </button>
-          </div>
-
-          {currentLoc && (
-            <SealStampButton
-              label={currentLoc.type === "sect" ? "入山门" : "进城"}
-              onClick={() => onEnterLocation(currentLoc.id)}
-              testId="enter-current-location-btn"
-            />
-          )}
-
-          <button
-            type="button"
-            className="ir-plaque-btn"
-            onClick={() => {
-              playCue("wood_clack");
-              onOpenCouncil();
-            }}
-            data-testid="open-council-btn"
-          >
-            评定/内政
-          </button>
-
-          <button
-            type="button"
-            className="ir-plaque-btn"
-            onClick={() => {
-              playCue("wood_clack");
-              onOpenMarket();
-            }}
-            data-testid="open-market-btn"
-          >
-            商市行商
-          </button>
-
-          <button
-            type="button"
-            className="ir-plaque-btn"
-            onClick={() => {
-              playCue("wood_clack");
-              onOpenGazette();
-            }}
-            data-testid="open-gazette-btn"
-          >
-            九州邸报
-          </button>
-
-          <button
-            type="button"
-            className="ir-plaque-btn"
-            onClick={() => {
-              playCue("wood_clack");
-              onSetShowRosterModal(true);
-            }}
-            data-testid="open-roster-btn"
-          >
-            人物名录
-          </button>
-
-          <button
-            type="button"
-            className="ir-plaque-btn"
-            onClick={() => {
-              playCue("wood_clack");
-              onOpenMemoryGraph();
-            }}
-            data-testid="open-memory-graph-btn"
-          >
-            恩怨图谱
-          </button>
-
-          {(state.endgameResult || endgameEval.achieved) && (
-            <SealStampButton
-              label={state.endgameResult ? "生平列传" : "终局定鼎"}
-              onClick={onOpenEndgameScroll}
-              testId="open-endgame-btn"
-            />
-          )}
-
-          <button
-            type="button"
-            className="ir-plaque-btn"
-            onClick={() => {
-              playCue("wood_clack");
-              onOpenSaveLoad();
-            }}
-            data-testid="open-saveload-btn"
-          >
-            档卷存读
-          </button>
 
           <button
             type="button"
@@ -349,21 +236,127 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </div>
       </header>
 
-      {/* Active Travel / Notice Strip */}
-      {(isTraveling || travelNotice) && (
-        <div
-          style={{
-            padding: "5px 14px",
-            backgroundColor: "#EAE0CE",
-            borderBottom: "1px solid rgba(43,37,31,0.35)",
-            fontSize: 12,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexShrink: 0,
+      {/* Floating Bottom-Center Obsidian Command Dock */}
+      <nav className="ir-hud-dock" aria-label="九州令箭栏">
+        <div style={{ display: "flex", gap: 4 }}>
+          <button
+            type="button"
+            className={`ir-ink-btn ${travelMode === "regular" ? "active" : ""}`}
+            onClick={() => {
+              playCue("wood_clack");
+              onSetTravelMode("regular");
+            }}
+            data-testid="mode-regular-btn"
+            title="官道正途（需经关津，冬可踏冰）"
+          >
+            官道
+          </button>
+          <button
+            type="button"
+            className={`ir-ink-btn ${travelMode === "martial" ? "active" : ""}`}
+            onClick={() => {
+              playCue("wood_clack");
+              onSetTravelMode("martial");
+            }}
+            data-testid="mode-martial-btn"
+            title="山野密径（江湖轻功绕越关隘）"
+          >
+            密径
+          </button>
+        </div>
+
+        {currentLoc && (
+          <SealStampButton
+            label={currentLoc.type === "sect" ? "入山门" : "进城"}
+            onClick={() => onEnterLocation(currentLoc.id)}
+            testId="enter-current-location-btn"
+          />
+        )}
+
+        <button
+          type="button"
+          className="ir-plaque-btn"
+          onClick={() => {
+            playCue("wood_clack");
+            onOpenCouncil();
           }}
-          data-testid="travel-status-strip"
+          data-testid="open-council-btn"
         >
+          评定/内政
+        </button>
+
+        <button
+          type="button"
+          className="ir-plaque-btn"
+          onClick={() => {
+            playCue("wood_clack");
+            onOpenMarket();
+          }}
+          data-testid="open-market-btn"
+        >
+          商市行商
+        </button>
+
+        <button
+          type="button"
+          className="ir-plaque-btn"
+          onClick={() => {
+            playCue("wood_clack");
+            onOpenGazette();
+          }}
+          data-testid="open-gazette-btn"
+        >
+          九州邸报
+        </button>
+
+        <button
+          type="button"
+          className="ir-plaque-btn"
+          onClick={() => {
+            playCue("wood_clack");
+            onSetShowRosterModal(true);
+          }}
+          data-testid="open-roster-btn"
+        >
+          人物名录
+        </button>
+
+        <button
+          type="button"
+          className="ir-plaque-btn"
+          onClick={() => {
+            playCue("wood_clack");
+            onOpenMemoryGraph();
+          }}
+          data-testid="open-memory-graph-btn"
+        >
+          恩怨图谱
+        </button>
+
+        {(state.endgameResult || endgameEval.achieved) && (
+          <SealStampButton
+            label={state.endgameResult ? "生平列传" : "终局定鼎"}
+            onClick={onOpenEndgameScroll}
+            testId="open-endgame-btn"
+          />
+        )}
+
+        <button
+          type="button"
+          className="ir-plaque-btn"
+          onClick={() => {
+            playCue("wood_clack");
+            onOpenSaveLoad();
+          }}
+          data-testid="open-saveload-btn"
+        >
+          档卷存读
+        </button>
+      </nav>
+
+      {/* Active Travel / Guidance Floating Pill */}
+      {(isTraveling || travelNotice) && (
+        <div className="ir-travel-pill" data-testid="travel-status-strip">
           <span>
             {isTraveling && playerSquad
               ? `行军赴途：前往「${
@@ -371,7 +364,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 }」（${playerSquad.mode === "martial" ? "山野密径" : "官道正途"}）`
               : travelNotice}
           </span>
-          {travelNotice && isTraveling && <span style={{ color: "#8F221D" }}>{travelNotice}</span>}
+          {travelNotice && isTraveling && (
+            <span style={{ color: "#f2cf84" }}>{travelNotice}</span>
+          )}
         </div>
       )}
 
@@ -419,88 +414,125 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </div>
       )}
 
-      {/* Selected Location Inspector Card (non-overlapping floating card inside stage) */}
+      {/* Selected Location Inspector Card (painted panorama header + dark lacquer) */}
       {selectedLoc && (
         <aside
-          className="ir-woodblock-panel ir-map-inspector"
+          className="ir-glass-panel ir-map-inspector"
           data-testid="location-inspector"
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <strong style={{ fontSize: 16 }}>{selectedLoc.name}</strong>
-            <button
-              type="button"
-              className="ir-ink-btn"
-              style={{ padding: "2px 7px", fontSize: 12 }}
-              onClick={onCloseLocationInspector}
+          <div
+            style={{
+              height: 108,
+              backgroundImage: `linear-gradient(180deg, rgba(16,13,11,0.18) 0%, rgba(16,13,11,0.92) 100%), url("${getSceneArtUrl(
+                resolveCityArtKey(selectedLoc.type)
+              )}")`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              padding: "10px 14px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              borderBottom: "1px solid rgba(216, 186, 124, 0.35)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <span className="ir-badge">
+                {state.regions[selectedLoc.regionId]?.name ?? selectedLoc.regionId}
+              </span>
+              <button
+                type="button"
+                className="ir-ink-btn"
+                style={{ padding: "2px 8px", fontSize: 12 }}
+                onClick={onCloseLocationInspector}
+              >
+                ×
+              </button>
+            </div>
+            <div>
+              <strong style={{ fontSize: 18, color: "#fbf3e3", letterSpacing: "0.06em" }}>
+                {selectedLoc.name}
+              </strong>
+              <div style={{ fontSize: 12, color: "#f2cf84", marginTop: 1 }}>
+                {selectedLoc.ownerOrgId
+                  ? state.organizations[selectedLoc.ownerOrgId]?.name ?? selectedLoc.ownerOrgId
+                  : "无主之城"}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ padding: "10px 14px 14px" }}>
+            <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.84)", lineHeight: 1.55 }}>
+              {selectedLoc.description}
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                marginTop: 8,
+                padding: "6px 8px",
+                borderRadius: 4,
+                background: "rgba(255, 240, 210, 0.06)",
+                border: "1px solid rgba(216, 186, 124, 0.2)",
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "4px 10px",
+              }}
             >
-              ×
-            </button>
-          </div>
-          <div style={{ fontSize: 12, color: "#8F221D", marginTop: 3 }}>
-            {state.regions[selectedLoc.regionId]?.name ?? selectedLoc.regionId} ·{" "}
-            {selectedLoc.ownerOrgId
-              ? state.organizations[selectedLoc.ownerOrgId]?.name ?? selectedLoc.ownerOrgId
-              : "无主之城"}
-          </div>
-          <div style={{ fontSize: 12, color: "#4E463D", marginTop: 6, lineHeight: 1.5 }}>
-            {selectedLoc.description}
-          </div>
-          <div style={{ fontSize: 12, marginTop: 6, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-            <span>人口：{selectedLoc.population.toLocaleString()}</span>
-            <span>守军：{selectedLoc.totalGarrison}</span>
-            <span>繁荣：{selectedLoc.prosperity}</span>
-            <span>治安：{selectedLoc.order}</span>
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-            {player?.locationId === selectedLoc.id ? (
-              <SealStampButton
-                label={selectedLoc.type === "sect" ? "入山门" : "进城巡访"}
-                onClick={() => onEnterLocation(selectedLoc.id)}
-                testId="inspector-enter-btn"
-              />
-            ) : (
-              <SealStampButton
-                label="动身前往"
-                onClick={() => onTravelTo(selectedLoc.id)}
-                testId="inspector-travel-btn"
-              />
-            )}
-            {!(player?.orgId && selectedLoc.ownerOrgId === player.orgId) &&
-              selectedLoc.rulerCharId !== player?.id && (
-                <button
-                  type="button"
-                  className="ir-plaque-btn"
-                  style={{ borderColor: "#B8312A" }}
-                  onClick={() => {
-                    const isSiege =
-                      selectedLoc.type === "city" ||
-                      selectedLoc.type === "pass" ||
-                      selectedLoc.type === "stronghold";
-                    onLaunchBattle(selectedLoc.id, isSiege);
-                  }}
-                  data-testid="inspector-attack-btn"
-                >
-                  {selectedLoc.type === "city" ||
-                  selectedLoc.type === "pass" ||
-                  selectedLoc.type === "stronghold"
-                    ? "出兵攻城 (14×10)"
-                    : "出兵野战 (14×10)"}
-                </button>
+              <span>人口：<strong style={{ color: "#f2cf84" }}>{selectedLoc.population.toLocaleString()}</strong></span>
+              <span>守军：<strong style={{ color: "#f2cf84" }}>{selectedLoc.totalGarrison}</strong></span>
+              <span>繁荣：<strong style={{ color: "#9fd6b0" }}>{selectedLoc.prosperity}</strong></span>
+              <span>治安：<strong style={{ color: "#9fd6b0" }}>{selectedLoc.order}</strong></span>
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+              {player?.locationId === selectedLoc.id ? (
+                <SealStampButton
+                  label={selectedLoc.type === "sect" ? "入山门" : "进城巡访"}
+                  onClick={() => onEnterLocation(selectedLoc.id)}
+                  testId="inspector-enter-btn"
+                />
+              ) : (
+                <SealStampButton
+                  label="动身前往"
+                  onClick={() => onTravelTo(selectedLoc.id)}
+                  testId="inspector-travel-btn"
+                />
               )}
+              {!(player?.orgId && selectedLoc.ownerOrgId === player.orgId) &&
+                selectedLoc.rulerCharId !== player?.id && (
+                  <button
+                    type="button"
+                    className="ir-plaque-btn"
+                    style={{ borderColor: "#d95b48" }}
+                    onClick={() => {
+                      const isSiege =
+                        selectedLoc.type === "city" ||
+                        selectedLoc.type === "pass" ||
+                        selectedLoc.type === "stronghold";
+                      onLaunchBattle(selectedLoc.id, isSiege);
+                    }}
+                    data-testid="inspector-attack-btn"
+                  >
+                    {selectedLoc.type === "city" ||
+                    selectedLoc.type === "pass" ||
+                    selectedLoc.type === "stronghold"
+                      ? "出兵攻城 (14×10)"
+                      : "出兵野战 (14×10)"}
+                  </button>
+                )}
+            </div>
           </div>
         </aside>
       )}
 
       {/* Map Legend */}
-      <div className="ir-woodblock-panel ir-map-legend" aria-hidden="true">
+      <div className="ir-glass-panel ir-map-legend" aria-hidden="true">
         <div>
-          <span style={{ color: "#2B251F", fontWeight: 700 }}>━━</span> 官道驿路
+          <span style={{ color: "#f2e6cc", fontWeight: 700 }}>━━</span> 官道驿路
         </div>
         <div>
-          <span style={{ color: "#8E4B32", fontWeight: 700 }}>┄┄</span> 山野密径
+          <span style={{ color: "#e8bc6c", fontWeight: 700 }}>┄┄</span> 山野密径
         </div>
         <div>
-          <span style={{ color: "#2E5B88", fontWeight: 700 }}>[冰]</span> 冬令河冰古渡
+          <span style={{ color: "#8ae0ff", fontWeight: 700 }}>[冰]</span> 冬令河冰古渡
         </div>
       </div>
 

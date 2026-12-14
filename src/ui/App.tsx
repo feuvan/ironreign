@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pentatonicSynth, playCue } from "../audio/pentatonicSynth";
+import { preloadCoreArtwork } from "../ink/artAssets";
 import { createWeatherParticles, type WeatherParticle } from "../ink/paperShader";
 import {
   computeFittedViewport,
@@ -228,6 +229,7 @@ export const App: React.FC = () => {
 
   // Initial bootstrap: discover packs and load default pack
   useEffect(() => {
+    preloadCoreArtwork();
     let active = true;
     (async () => {
       try {
@@ -835,7 +837,26 @@ export const App: React.FC = () => {
           }}
         />
       ) : (
-        <>
+        <main className="ir-map-stage">
+          <canvas
+            ref={mapCanvasRef}
+            className="ir-map-canvas"
+            onPointerDown={handleMapPointerDown}
+            onPointerMove={handleMapPointerMove}
+            onPointerUp={handleMapPointerUp}
+            onDoubleClick={() => {
+              if (!selectedLocationId || !worldState) return;
+              const pLoc = worldState.characters[worldState.playerCharId]?.locationId;
+              if (pLoc === selectedLocationId) {
+                handleEnterLocation(selectedLocationId);
+              } else {
+                handleTravelTo(selectedLocationId);
+              }
+            }}
+            onWheel={handleMapWheel}
+            data-testid="world-map-canvas"
+          />
+
           <MapHUD
             state={worldState}
             selectedLocationId={selectedLocationId}
@@ -889,28 +910,7 @@ export const App: React.FC = () => {
               setScreenMode("title");
             }}
           />
-
-          <main className="ir-map-stage">
-            <canvas
-              ref={mapCanvasRef}
-              className="ir-map-canvas"
-              onPointerDown={handleMapPointerDown}
-              onPointerMove={handleMapPointerMove}
-              onPointerUp={handleMapPointerUp}
-              onDoubleClick={() => {
-                if (!selectedLocationId || !worldState) return;
-                const pLoc = worldState.characters[worldState.playerCharId]?.locationId;
-                if (pLoc === selectedLocationId) {
-                  handleEnterLocation(selectedLocationId);
-                } else {
-                  handleTravelTo(selectedLocationId);
-                }
-              }}
-              onWheel={handleMapWheel}
-              data-testid="world-map-canvas"
-            />
-          </main>
-        </>
+        </main>
       )}
 
       {worldState && (worldState.pendingCouncil || manualCouncilOpen) && (

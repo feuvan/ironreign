@@ -526,7 +526,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span
               className="ir-badge"
-              style={{ borderColor: "#B8312A", color: "#8F221D", fontWeight: 700 }}
+              style={{ borderColor: "#e67363", color: "#ffb2a6", fontWeight: 700 }}
             >
               14×10 {(battle?.isSiege ?? outcomeSummary?.isSiege) ? "攻城拔寨" : "原野会战"}
             </span>
@@ -540,7 +540,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 </span>
                 <span
                   className="ir-badge"
-                  style={{ borderColor: "#8E4B32", color: "#8E4B32" }}
+                  style={{ borderColor: "#d99b56", color: "#f6cf92" }}
                   data-testid="battle-wind-badge"
                 >
                   风向：{WIND_CN[battle.windDir]}
@@ -548,7 +548,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 {isSummer && (
                   <span
                     className="ir-badge"
-                    style={{ borderColor: "#2E5B88", color: "#2E5B88" }}
+                    style={{ borderColor: "#6caae0", color: "#b6deff" }}
                     data-testid="battle-summer-rain-badge"
                   >
                     夏霖暴雨（火攻受阻 · 燃1回合）
@@ -562,27 +562,27 @@ export const BattleView: React.FC<BattleViewProps> = ({
             <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 12, flexWrap: "wrap" }}>
               {/* Morale Gauges */}
               <div style={{ display: "flex", alignItems: "center", gap: 6 }} data-testid="battle-morale-gauges">
-                <span style={{ fontWeight: 700, color: "#2E5B88" }}>
+                <span style={{ fontWeight: 700, color: "#82c6f4" }}>
                   攻方士气 {battle.attackerMorale}
                 </span>
-                <div style={{ width: 64, height: 8, border: "1px solid #2B251F", backgroundColor: "#EAE0CE" }}>
+                <div style={{ width: 64, height: 8, border: "1px solid rgba(216,186,124,0.45)", backgroundColor: "rgba(255,245,225,0.16)" }}>
                   <div
                     style={{
                       width: `${Math.max(0, Math.min(100, battle.attackerMorale))}%`,
                       height: "100%",
-                      backgroundColor: "#2E5B88",
+                      backgroundColor: "#4ea3dc",
                     }}
                   />
                 </div>
-                <span style={{ fontWeight: 700, color: "#B8312A" }}>
+                <span style={{ fontWeight: 700, color: "#ff9282" }}>
                   守方士气 {battle.defenderMorale}
                 </span>
-                <div style={{ width: 64, height: 8, border: "1px solid #2B251F", backgroundColor: "#EAE0CE" }}>
+                <div style={{ width: 64, height: 8, border: "1px solid rgba(216,186,124,0.45)", backgroundColor: "rgba(255,245,225,0.16)" }}>
                   <div
                     style={{
                       width: `${Math.max(0, Math.min(100, battle.defenderMorale))}%`,
                       height: "100%",
-                      backgroundColor: "#B8312A",
+                      backgroundColor: "#df4c3e",
                     }}
                   />
                 </div>

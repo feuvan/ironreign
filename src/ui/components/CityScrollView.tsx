@@ -328,9 +328,11 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             {state.regions[location.regionId]?.name ?? location.regionId}
           </span>
           <span className="ir-badge">{ownerOrg ? ownerOrg.name : "无主之地"}</span>
-          <span style={{ fontSize: 12, color: "#4E463D" }}>
-            繁荣 {location.prosperity} · 治安 {location.order} · 粮仓 {location.granary} · 守军{" "}
-            {location.totalGarrison}
+          <span style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.8)" }}>
+            繁荣 <strong style={{ color: "#f2cf84" }}>{location.prosperity}</strong> · 治安{" "}
+            <strong style={{ color: "#f2cf84" }}>{location.order}</strong> · 粮仓{" "}
+            <strong style={{ color: "#f2cf84" }}>{location.granary}</strong> · 守军{" "}
+            <strong style={{ color: "#f2cf84" }}>{location.totalGarrison}</strong>
           </span>
         </div>
 
@@ -410,7 +412,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               marginLeft: "auto",
               fontSize: 13,
               fontWeight: 600,
-              color: "#8F221D",
+              color: "#f2cf84",
               alignSelf: "center",
             }}
             data-testid="city-feedback-msg"
@@ -430,25 +432,38 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             {residents.map((npc) => {
               const isSelf = npc.id === state.playerCharId;
               const isSel = selectedNpc?.id === npc.id;
+              const rankText =
+                npc.title ??
+                state.tracks[npc.track]?.ranks.find((r) => r.rank === npc.rank)?.title ??
+                "";
               return (
                 <button
                   key={npc.id}
                   type="button"
-                  className={`ir-plaque-btn ${isSel ? "active" : ""}`}
-                  style={{ flexDirection: "column", alignItems: "flex-start", gap: 2, padding: "7px 9px" }}
+                  className={`ir-resident-card ${isSel ? "active" : ""}`}
                   onClick={() => {
                     playCue("wood_clack");
                     setSelectedNpcId(npc.id);
                   }}
                   data-testid={`resident-plaque-${npc.id}`}
                 >
-                  <span style={{ fontSize: 13 }}>
-                    {npc.name}
-                    {isSelf ? " (己身)" : ""}
-                  </span>
-                  <span style={{ fontSize: 11, opacity: 0.82 }}>
-                    {npc.title ?? state.tracks[npc.track]?.ranks.find((r) => r.rank === npc.rank)?.title ?? ""}
-                  </span>
+                  <PortraitCanvas character={npc} width={42} height={50} />
+                  <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span>
+                        {npc.name}
+                        {isSelf ? " (己身)" : ""}
+                      </span>
+                      {!isSelf && (
+                        <span style={{ fontSize: 11, opacity: 0.85 }}>
+                          好感 {npc.affinityToPlayer}
+                        </span>
+                      )}
+                    </div>
+                    <span style={{ fontSize: 11.5, opacity: 0.82 }}>
+                      {rankText} · 武{npc.stats.martial} 智{npc.stats.intellect}
+                    </span>
+                  </div>
                 </button>
               );
             })}

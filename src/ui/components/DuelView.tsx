@@ -557,7 +557,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span
               className="ir-badge"
-              style={{ borderColor: "#B8312A", color: "#8F221D", fontWeight: 700 }}
+              style={{ borderColor: "#e67363", color: "#ffb2a6", fontWeight: 700 }}
             >
               7×5 {modeInfo.badge}
             </span>
@@ -572,7 +572,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}
                 data-testid="night-raid-alert-gauge"
               >
-                <span style={{ fontWeight: 700, color: alertPct >= 75 ? "#B8312A" : "#4E463D" }}>
+                <span style={{ fontWeight: 700, color: alertPct >= 75 ? "#ff9282" : "#f2cf84" }}>
                   警戒 {duel.alertLevel}/{duel.alertThreshold}
                 </span>
                 <div
@@ -599,7 +599,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
               </div>
             )}
           </div>
-          <div style={{ fontSize: 12, color: "#4E463D" }}>{modeInfo.goal}</div>
+          <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.82)" }}>{modeInfo.goal}</div>
         </div>
 
         {/* Post-Completion Summary Screen */}

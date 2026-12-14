@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { onArtAssetLoaded } from "../../ink/artAssets";
 import { drawPortrait } from "../../ink/portraitGen";
 import type { Character } from "../../sim/types";
 
@@ -16,6 +17,13 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
   className = "",
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [artTick, setArtTick] = useState(0);
+
+  useEffect(() => {
+    return onArtAssetLoaded(() => {
+      setArtTick((t) => t + 1);
+    });
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -27,7 +35,7 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawPortrait(ctx, character, width, height);
-  }, [character, width, height]);
+  }, [character, width, height, artTick]);
 
   return (
     <canvas
@@ -38,7 +46,8 @@ export const PortraitCanvas: React.FC<PortraitCanvasProps> = ({
       style={{
         width: `${width}px`,
         height: `${height}px`,
-        border: "1px solid rgba(43, 37, 31, 0.45)",
+        borderRadius: "3px",
+        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.42)",
         flexShrink: 0,
         display: "block",
       }}

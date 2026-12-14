@@ -5,7 +5,7 @@ import { prepareLegacyInheritance } from "../../src/sim/memoryGraph";
 import { deserializeSave, serializeSave } from "../../src/sim/saveLoad";
 
 const SCREENSHOT_DIR =
-  "/Users/feuvan/.gemini/antigravity-cli/brain/59b8c26f-1795-4bfa-b538-c8b0ba5d9ed6/scratch/.agents/teamwork/orchestrator/screenshots";
+  process.env.IRONREIGN_SCREENSHOT_DIR || path.resolve(process.cwd(), "test-results/screenshots");
 
 function ensureScreenshotDir(): void {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
