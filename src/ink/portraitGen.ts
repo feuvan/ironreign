@@ -15,6 +15,310 @@ const TRACK_ACCENT: Record<string, string> = {
   outlaw: "#c94b3c",
 };
 
+interface ImgFrame {
+  dx: number;
+  dy: number;
+  drawW: number;
+  drawH: number;
+}
+
+function imgPt(frame: ImgFrame, u: number, v: number): { x: number; y: number } {
+  return {
+    x: frame.dx + u * frame.drawW,
+    y: frame.dy + v * frame.drawH,
+  };
+}
+
+/**
+ * Draws a tapered, organic, multi-pass gongbi ink-wash scar ribbon along a sequence of points.
+ * Tapers smoothly to razor-sharp tips at both ends with a recessed umber-crimson core,
+ * soft multiply shadow halo, raised parchment highlight ridge, and delicate healed skin pucker marks.
+ */
+function drawPainterlyScarSegment(
+  ctx: CanvasRenderingContext2D,
+  pts: ReadonlyArray<{ x: number; y: number }>,
+  maxHalfWidth: number,
+  seed: number
+): void {
+  if (pts.length < 2) return;
+
+  // Resample polyline smoothly into fine steps for seamless tapering
+  const steps = 18;
+  const samples: Array<{ x: number; y: number; nx: number; ny: number; t: number }> = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const scaled = t * (pts.length - 1);
+    const idx = Math.min(pts.length - 2, Math.floor(scaled));
+    const localT = scaled - idx;
+    const p0 = pts[idx]!;
+    const p1 = pts[idx + 1]!;
+    // Subtle organic hand-drawn micro-jitter in middle only
+    const env = Math.sin(t * Math.PI);
+    const jitter = Math.sin(t * 17.3 + seed * 2.1) * maxHalfWidth * 0.22 * env;
+    const tx = p1.x - p0.x;
+    const ty = p1.y - p0.y;
+    const len = Math.hypot(tx, ty) || 1;
+    const nx = -ty / len;
+    const ny = tx / len;
+    samples.push({
+      x: p0.x + tx * localT + nx * jitter,
+      y: p0.y + ty * localT + ny * jitter,
+      nx,
+      ny,
+      t,
+    });
+  }
+
+  const buildRibbonPath = (widthScale: number, offsetX = 0, offsetY = 0) => {
+    ctx.beginPath();
+    for (let i = 0; i < samples.length; i += 1) {
+      const s = samples[i]!;
+      // Taper to razor points at ends, slightly irregular flesh width in center
+      const taper = Math.pow(Math.sin(s.t * Math.PI), 0.72);
+      const bulge = 0.85 + 0.25 * Math.sin(s.t * 9.4 + seed);
+      const hw = maxHalfWidth * widthScale * taper * bulge;
+      const px = s.x + offsetX + s.nx * hw;
+      const py = s.y + offsetY + s.ny * hw;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    for (let i = samples.length - 1; i >= 0; i -= 1) {
+      const s = samples[i]!;
+      const taper = Math.pow(Math.sin(s.t * Math.PI), 0.72);
+      const bulge = 0.85 + 0.25 * Math.sin(s.t * 9.4 + seed);
+      const hw = maxHalfWidth * widthScale * taper * bulge;
+      const px = s.x + offsetX - s.nx * hw;
+      const py = s.y + offsetY - s.ny * hw;
+      ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+
+  // Pass 1: Soft outer skin-indentation / umber-rose shadow halo (sinks scar into skin)
+  ctx.save();
+  ctx.globalCompositeOperation = "multiply";
+  buildRibbonPath(2.35, 0.35, 0.35);
+  ctx.fillStyle = "rgba(128, 82, 64, 0.22)";
+  ctx.fill();
+  ctx.restore();
+
+  // Pass 2: Raised healed-tissue pale parchment highlight ridge along upper-left edge
+  ctx.save();
+  buildRibbonPath(1.1, -maxHalfWidth * 0.75, -maxHalfWidth * 0.35);
+  ctx.fillStyle = "rgba(248, 236, 214, 0.34)";
+  ctx.fill();
+  ctx.restore();
+
+  // Pass 3: Muted gongbi umber-crimson scar body (multiply blends naturally with skin tone)
+  ctx.save();
+  ctx.globalCompositeOperation = "multiply";
+  buildRibbonPath(1.0);
+  ctx.fillStyle = "rgba(126, 62, 48, 0.48)";
+  ctx.fill();
+
+  // Pass 4: Hairline deep recessed cleft down the center
+  buildRibbonPath(0.38, 0.15, 0.1);
+  ctx.fillStyle = "rgba(78, 34, 26, 0.46)";
+  ctx.fill();
+
+  // Pass 5: Subtle healed skin-pucker / cross-fiber ticks (2-3 ultra-fine strokes)
+  ctx.strokeStyle = "rgba(98, 50, 40, 0.22)";
+  ctx.lineWidth = Math.max(0.5, maxHalfWidth * 0.34);
+  ctx.lineCap = "round";
+  for (const frac of [0.28, 0.52, 0.74]) {
+    const s = samples[Math.round(frac * steps)];
+    if (!s) continue;
+    const tickLen = maxHalfWidth * 1.45;
+    ctx.beginPath();
+    ctx.moveTo(s.x - s.nx * tickLen, s.y - s.ny * tickLen);
+    ctx.lineTo(s.x + s.nx * tickLen, s.y + s.ny * tickLen);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPainterlyEyepatch(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
+  const eye = imgPt(frame, 0.560, 0.369);
+  // Diagonal strap tucks cleanly into the hair at upper-left forehead & right temple
+  const strapL = imgPt(frame, 0.402, 0.282);
+  const strapMid = imgPt(frame, 0.495, 0.340);
+  const strapR = imgPt(frame, 0.618, 0.366);
+  const rx = frame.drawW * 0.044;
+  const ry = frame.drawH * 0.028;
+
+  ctx.save();
+  // Soft cast shadow under leather strap
+  ctx.strokeStyle = "rgba(22, 14, 10, 0.36)";
+  ctx.lineWidth = Math.max(1.6, frame.drawW * 0.011);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(strapL.x, strapL.y + 1.2);
+  ctx.quadraticCurveTo(strapMid.x, strapMid.y + 1.8, strapR.x, strapR.y + 1.2);
+  ctx.stroke();
+
+  // Dark oiled-leather diagonal cord
+  ctx.strokeStyle = "#211a15";
+  ctx.lineWidth = Math.max(1.25, frame.drawW * 0.0085);
+  ctx.beginPath();
+  ctx.moveTo(strapL.x, strapL.y);
+  ctx.quadraticCurveTo(strapMid.x, strapMid.y, strapR.x, strapR.y);
+  ctx.stroke();
+
+  // Subtle highlight edge along upper strap
+  ctx.strokeStyle = "rgba(182, 152, 110, 0.32)";
+  ctx.lineWidth = Math.max(0.45, frame.drawW * 0.0026);
+  ctx.beginPath();
+  ctx.moveTo(strapL.x, strapL.y - 0.5);
+  ctx.quadraticCurveTo(strapMid.x, strapMid.y - 0.5, strapR.x, strapR.y - 0.5);
+  ctx.stroke();
+
+  // Contoured shield path (follows brow ridge flat on top, cups cheekbone underneath)
+  const buildShield = (ox = 0, oy = 0, s = 1) => {
+    const cx = eye.x + ox;
+    const cy = eye.y + oy;
+    const w = rx * s;
+    const h = ry * s;
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.92, cy - h * 0.35);
+    ctx.quadraticCurveTo(cx, cy - h * 0.92, cx + w * 0.96, cy - h * 0.28);
+    ctx.quadraticCurveTo(cx + w * 0.92, cy + h * 0.85, cx + w * 0.06, cy + h * 1.05);
+    ctx.quadraticCurveTo(cx - w * 0.88, cy + h * 0.82, cx - w * 0.92, cy - h * 0.35);
+    ctx.closePath();
+  };
+
+  // Cast shadow onto cheekbone
+  buildShield(0.8, 1.8, 1.04);
+  ctx.fillStyle = "rgba(18, 12, 9, 0.42)";
+  ctx.fill();
+
+  // Oiled-leather shield gradient
+  const grad = ctx.createRadialGradient(
+    eye.x - rx * 0.25,
+    eye.y - ry * 0.25,
+    rx * 0.08,
+    eye.x,
+    eye.y,
+    rx * 1.2
+  );
+  grad.addColorStop(0, "#3d3127");
+  grad.addColorStop(0.58, "#221b16");
+  grad.addColorStop(1, "#130f0c");
+  buildShield(0, 0, 1);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Fine antique bronze stitched border
+  ctx.strokeStyle = "rgba(172, 138, 86, 0.52)";
+  ctx.lineWidth = Math.max(0.7, frame.drawW * 0.004);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawIronHalfMask(ctx: CanvasRenderingContext2D, frame: ImgFrame): void {
+  // Sculpted Song-dynasty forged dark-iron half-face war mask (玄铁护面)
+  // Hugs nose bridge, high cheekbones, and tapered jaw cleanly with faceted armor planes
+  const nosePeak = imgPt(frame, 0.498, 0.405);
+  const underEyeL = imgPt(frame, 0.435, 0.418);
+  const cheekL = imgPt(frame, 0.394, 0.436);
+  const jawL = imgPt(frame, 0.424, 0.514);
+  const chin = imgPt(frame, 0.498, 0.562);
+  const jawR = imgPt(frame, 0.572, 0.514);
+  const cheekR = imgPt(frame, 0.602, 0.436);
+  const underEyeR = imgPt(frame, 0.561, 0.418);
+  const tieL = imgPt(frame, 0.376, 0.426);
+  const tieR = imgPt(frame, 0.618, 0.426);
+
+  const buildMaskPath = (ox = 0, oy = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(nosePeak.x + ox, nosePeak.y + oy);
+    ctx.quadraticCurveTo(underEyeL.x + ox, underEyeL.y + oy, cheekL.x + ox, cheekL.y + oy);
+    ctx.lineTo(jawL.x + ox, jawL.y + oy);
+    ctx.quadraticCurveTo(chin.x + ox, chin.y + oy + 2, chin.x + ox, chin.y + oy);
+    ctx.quadraticCurveTo(chin.x + ox, chin.y + oy + 2, jawR.x + ox, jawR.y + oy);
+    ctx.lineTo(cheekR.x + ox, cheekR.y + oy);
+    ctx.quadraticCurveTo(underEyeR.x + ox, underEyeR.y + oy, nosePeak.x + ox, nosePeak.y + oy);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  // Dark side cords tucking behind hair/ears
+  ctx.strokeStyle = "#1c1713";
+  ctx.lineWidth = Math.max(1.2, frame.drawW * 0.008);
+  ctx.beginPath();
+  ctx.moveTo(tieL.x, tieL.y);
+  ctx.lineTo(cheekL.x + 2, cheekL.y + 1);
+  ctx.moveTo(cheekR.x - 2, cheekR.y + 1);
+  ctx.lineTo(tieR.x, tieR.y);
+  ctx.stroke();
+
+  // Cast shadow onto face under mask
+  buildMaskPath(0.6, 2.0);
+  ctx.fillStyle = "rgba(16, 12, 10, 0.45)";
+  ctx.fill();
+
+  // Clip inside sculpted mask silhouette for multi-plane forged-iron shading
+  buildMaskPath(0, 0);
+  ctx.save();
+  ctx.clip();
+
+  // Left armor plane (catches warm skylight)
+  const leftGrad = ctx.createLinearGradient(cheekL.x, nosePeak.y, nosePeak.x, chin.y);
+  leftGrad.addColorStop(0, "#504d49");
+  leftGrad.addColorStop(0.55, "#3a3734");
+  leftGrad.addColorStop(1, "#262422");
+  ctx.fillStyle = leftGrad;
+  ctx.fillRect(cheekL.x - 2, nosePeak.y - 2, nosePeak.x - cheekL.x + 3, chin.y - nosePeak.y + 8);
+
+  // Right armor plane (deeper gunmetal shadow)
+  const rightGrad = ctx.createLinearGradient(nosePeak.x, nosePeak.y, cheekR.x, chin.y);
+  rightGrad.addColorStop(0, "#343230");
+  rightGrad.addColorStop(0.55, "#232120");
+  rightGrad.addColorStop(1, "#161514");
+  ctx.fillStyle = rightGrad;
+  ctx.fillRect(nosePeak.x, nosePeak.y - 2, cheekR.x - nosePeak.x + 3, chin.y - nosePeak.y + 8);
+
+  // Sculpted angular jaw bevel highlight
+  ctx.strokeStyle = "rgba(218, 198, 162, 0.24)";
+  ctx.lineWidth = Math.max(0.7, frame.drawW * 0.0045);
+  ctx.beginPath();
+  ctx.moveTo(cheekL.x + 3, cheekL.y + 5);
+  ctx.lineTo(nosePeak.x, nosePeak.y + (chin.y - nosePeak.y) * 0.42);
+  ctx.lineTo(cheekR.x - 3, cheekR.y + 5);
+  ctx.stroke();
+
+  // Subtle recessed vent slits on lower cheeks
+  ctx.strokeStyle = "rgba(10, 8, 7, 0.72)";
+  ctx.lineWidth = Math.max(0.85, frame.drawW * 0.005);
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 2; k += 1) {
+      const yOff = 0.486 + k * 0.018;
+      const p1 = imgPt(frame, 0.498 + side * 0.024, yOff);
+      const p2 = imgPt(frame, 0.498 + side * 0.056, yOff - 0.009);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+  }
+
+  // Center forged spine highlight
+  ctx.strokeStyle = "rgba(226, 208, 174, 0.46)";
+  ctx.lineWidth = Math.max(0.75, frame.drawW * 0.0045);
+  ctx.beginPath();
+  ctx.moveTo(nosePeak.x, nosePeak.y + 1.5);
+  ctx.lineTo(chin.x, chin.y - 2);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Antique gilt-bronze / dark-iron outer rim
+  buildMaskPath(0, 0);
+  ctx.strokeStyle = "rgba(182, 150, 98, 0.65)";
+  ctx.lineWidth = Math.max(0.8, frame.drawW * 0.005);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawPortrait(
   ctx: CanvasRenderingContext2D,
   character: Character,
@@ -23,12 +327,16 @@ export function drawPortrait(
 ): void {
   if (width <= 0 || height <= 0) return;
   const g = character.portraitGene;
-  const hasScarFace = character.traits.includes("scar_face") || g?.accessory === "scar";
+  const acc = g?.accessory ?? "";
+  const hasScarFace =
+    character.traits.includes("scar_face") || acc === "scar" || acc === "scar_eyepatch";
   const hasScarCheek = character.traits.includes("scar_cheek");
   const hasBrokenArm =
     character.traits.includes("broken_arm") || character.traits.includes("broken_arm_master");
   const hasInternalWound = character.traits.includes("internal_wound");
-  const hasEyepatch = g?.accessory === "eyepatch" || character.traits.includes("eyepatch");
+  const hasEyepatch =
+    acc === "eyepatch" || acc === "scar_eyepatch" || character.traits.includes("eyepatch");
+  const hasIronMask = acc === "iron_mask";
   const accent = TRACK_ACCENT[character.track] ?? "#c8a45c";
 
   ctx.save();
@@ -40,6 +348,7 @@ export function drawPortrait(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
+  let frame: ImgFrame = { dx: 0, dy: 0, drawW: width, drawH: height };
   const img = getPortraitArtImage(character);
   if (img) {
     // Cover-fit with slight top bias so faces & crowns are always framed cleanly
@@ -58,6 +367,7 @@ export function drawPortrait(
       drawH = width / imgRatio;
       dy = (height - drawH) * 0.22;
     }
+    frame = { dx, dy, drawW, drawH };
 
     ctx.save();
     if (hasInternalWound) {
@@ -87,38 +397,64 @@ export function drawPortrait(
     ctx.fillText(character.name.slice(0, 1), width * 0.5, height * 0.48);
   }
 
-  // Dynamic battle scar slash overlay
-  if (hasScarFace || hasScarCheek) {
+  // Painterly gongbi battle scar overlay (split cleanly across brow & cheekbone, respecting the eye)
+  if (hasScarFace && img) {
+    const halfW = Math.max(0.75, frame.drawW * 0.0052);
+    // Upper segment: forehead notch across outer eyebrow down to brow bone
+    drawPainterlyScarSegment(
+      ctx,
+      [
+        imgPt(frame, 0.543, 0.294),
+        imgPt(frame, 0.556, 0.324),
+        imgPt(frame, 0.562, 0.348),
+      ],
+      halfW * 0.92,
+      1.3
+    );
+    // Subtle pale eyebrow-break notch where the old blade split the brow hair
     ctx.save();
-    ctx.strokeStyle = "rgba(176, 36, 30, 0.88)";
-    ctx.lineWidth = Math.max(1.6, width * 0.022);
-    ctx.lineCap = "round";
+    const notch = imgPt(frame, 0.558, 0.328);
+    ctx.fillStyle = "rgba(232, 206, 178, 0.52)";
     ctx.beginPath();
-    if (hasScarFace) {
-      ctx.moveTo(width * 0.56, height * 0.31);
-      ctx.lineTo(width * 0.65, height * 0.50);
-    } else {
-      ctx.moveTo(width * 0.36, height * 0.44);
-      ctx.lineTo(width * 0.44, height * 0.53);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Dynamic eyepatch overlay if acquired
-  if (hasEyepatch) {
-    ctx.save();
-    ctx.strokeStyle = "#161310";
-    ctx.lineWidth = Math.max(1.5, width * 0.02);
-    ctx.beginPath();
-    ctx.moveTo(width * 0.25, height * 0.32);
-    ctx.lineTo(width * 0.62, height * 0.48);
-    ctx.stroke();
-    ctx.fillStyle = "#14110e";
-    ctx.beginPath();
-    ctx.ellipse(width * 0.43, height * 0.39, width * 0.065, height * 0.04, 0, 0, Math.PI * 2);
+    ctx.ellipse(notch.x, notch.y, halfW * 1.1, halfW * 1.9, -0.22, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    // Lower segment: resumes beneath lower eyelid and curves organically along cheekbone
+    drawPainterlyScarSegment(
+      ctx,
+      [
+        imgPt(frame, 0.567, 0.394),
+        imgPt(frame, 0.579, 0.425),
+        imgPt(frame, 0.587, 0.456),
+      ],
+      halfW,
+      2.7
+    );
+  }
+
+  if (hasScarCheek && img) {
+    const halfW = Math.max(0.8, frame.drawW * 0.0056);
+    drawPainterlyScarSegment(
+      ctx,
+      [
+        imgPt(frame, 0.408, 0.418),
+        imgPt(frame, 0.432, 0.440),
+        imgPt(frame, 0.454, 0.458),
+      ],
+      halfW,
+      4.1
+    );
+  }
+
+  // Contoured oiled-leather eyepatch if equipped
+  if (hasEyepatch && img) {
+    drawPainterlyEyepatch(ctx, frame);
+  }
+
+  // Forged dark-iron lower half-mask if equipped
+  if (hasIronMask && img) {
+    drawIronHalfMask(ctx, frame);
   }
 
   // Dynamic broken-arm / wounded / elder badge seal (bottom-left)

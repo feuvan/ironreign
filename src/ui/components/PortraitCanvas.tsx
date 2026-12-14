@@ -18,16 +18,19 @@ export interface PortraitCanvasProps {
 function portraitVisualSignature(character: Character): string {
   const artKey = resolvePortraitArtKey(character);
   const g = character.portraitGene;
-  const hasScarFace = character.traits.includes("scar_face") || g?.accessory === "scar";
+  const acc = g?.accessory ?? "";
+  const hasScarFace =
+    character.traits.includes("scar_face") || acc === "scar" || acc === "scar_eyepatch";
   const hasScarCheek = character.traits.includes("scar_cheek");
   const hasBrokenArm =
     character.traits.includes("broken_arm") || character.traits.includes("broken_arm_master");
   const hasInternalWound = character.traits.includes("internal_wound");
-  const hasEyepatch = g?.accessory === "eyepatch" || character.traits.includes("eyepatch");
+  const hasEyepatch =
+    acc === "eyepatch" || acc === "scar_eyepatch" || character.traits.includes("eyepatch");
   const elder = character.age >= 58 ? 1 : 0;
   const rankHigh = character.rank >= 3 ? 1 : 0;
   const initial = character.name.slice(0, 1);
-  return `${artKey}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${initial}`;
+  return `${artKey}|${character.track}|${character.isCore ? 1 : 0}|${rankHigh}|${elder}|${acc}|${hasScarFace ? 1 : 0}${hasScarCheek ? 1 : 0}${hasBrokenArm ? 1 : 0}${hasInternalWound ? 1 : 0}${hasEyepatch ? 1 : 0}|${initial}`;
 }
 
 const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({
