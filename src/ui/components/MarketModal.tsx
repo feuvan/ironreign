@@ -395,7 +395,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               </div>
 
               {/* Regional Price Comparison & Buy/Sell + Caravan Load Table */}
-              <div style={{ overflowX: "auto" }}>
+              <div className="ir-table-scroll">
                 <table className="ir-table" data-testid="market-price-table">
                   <thead>
                     <tr>

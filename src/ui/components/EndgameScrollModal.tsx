@@ -136,7 +136,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
               borderColor: "#2B251F",
             }}
           >
-            <div style={{ display: "flex", gap: 14, alignItems: "center", flex: 1, minWidth: 280 }}>
+            <div style={{ display: "flex", gap: 14, alignItems: "center", flex: 1, minWidth: 0 }}>
               {champion && <PortraitCanvas character={champion} width={96} height={116} />}
               <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -213,7 +213,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
           </div>
 
           {/* Two-Column Breakdown: Achievements & Key Bonds */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div className="ir-two-col-grid">
             <section className="ir-aged-card" style={{ padding: 12 }}>
               <h3 style={{ margin: "0 0 8px 0", fontSize: 15, color: "#8F221D" }}>
                 {t("endgame.achievementsHeading")}

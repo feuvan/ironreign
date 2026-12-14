@@ -989,17 +989,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
             />
           </div>
         ) : duel ? (
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              display: "grid",
-              gridTemplateColumns: "270px 1fr 270px",
-              gap: 10,
-              padding: 10,
-              overflow: "hidden",
-            }}
-          >
+          <div className="ir-duel-body-grid">
             {/* Left Column: Player & Allies Status + Inner Arts */}
             <aside
               className="ir-aged-card"
@@ -1182,6 +1172,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
             {/* Center Column: Stance Bar + 7x5 Canvas + Action Controls + Hand */}
             <main
+              className="ir-duel-center-col"
               style={{
                 display: "flex",
                 flexDirection: "column",
@@ -1288,6 +1279,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
               {/* 7x5 Tactical Canvas Stage */}
               <div
+                className="ir-tactical-canvas-box"
                 style={{
                   position: "relative",
                   flex: "1 1 auto",
@@ -1298,6 +1290,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
               >
                 <canvas
                   ref={canvasRef}
+                  className="ir-tactical-canvas"
                   style={{ width: "100%", height: "100%", display: "block", cursor: "pointer" }}
                   onPointerMove={handleCanvasPointerMove}
                   onPointerDown={handleCanvasClick}

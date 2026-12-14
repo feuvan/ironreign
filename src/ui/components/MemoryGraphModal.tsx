@@ -228,7 +228,7 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
           </div>
 
           {/* Two-Column Split: Gratitude vs Grudge */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div className="ir-two-col-grid">
             {/* Gratitude Column */}
             <section
               className="ir-aged-card"

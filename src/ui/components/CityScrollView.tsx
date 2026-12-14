@@ -434,10 +434,14 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
       <div className="ir-city-canvas-wrap">
         <canvas
           ref={canvasRef}
+          className="ir-city-canvas"
           style={{ width: "100%", height: "100%", display: "block", cursor: hoveredHotspot ? "pointer" : "grab" }}
           onPointerDown={handleCanvasPointerDown}
           onPointerMove={handleCanvasPointerMove}
           onPointerUp={handleCanvasPointerUp}
+          onPointerCancel={() => {
+            dragRef.current.dragging = false;
+          }}
           onWheel={(e) => setScrollX((s) => clampScroll(s + e.deltaY + e.deltaX))}
           data-testid="city-scroll-canvas"
         />
@@ -902,7 +906,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#4E463D" }}>
                 {location.description}
               </p>
-              <div className="ir-aged-card" style={{ padding: 10, fontSize: 13, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              <div className="ir-aged-card ir-two-col-grid" style={{ padding: 10, fontSize: 13, gap: 6 }}>
                 <span>
                   {t("cityScroll.gov.ruler", { name: ruler?.name ?? t("cityScroll.gov.rulerNone") })}
                 </span>

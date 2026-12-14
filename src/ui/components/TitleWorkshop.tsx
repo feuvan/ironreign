@@ -690,7 +690,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     : t("title:landing.footerLoading")}
                 </span>
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div className="ir-landing-footer-controls" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <button
                   type="button"
                   className="ir-whisper-btn"
@@ -1057,7 +1057,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       placeholder={t("title:roster.searchPlaceholder")}
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}
-                      style={{ width: 185 }}
+                      style={{ width: "min(185px, 100%)", flex: "1 1 150px" }}
                       data-testid="roster-search-input"
                     />
                     <InkSelect
@@ -1145,7 +1145,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 </>
               ) : (
                 /* Custom Character Workshop */
-                <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 14, overflowY: "auto", scrollbarGutter: "stable" }}>
+                <div className="ir-workshop-layout">
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
                     <PortraitCanvas character={previewChar} width={180} height={216} />
                     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
@@ -1362,7 +1362,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       />
                     </label>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <div className="ir-two-col-grid">
                       <div className="ir-aged-card" style={{ padding: 8, fontSize: 12 }}>
                         <strong>{t("title:workshop.statsHeading")}</strong>
                         {(["martial", "command", "intellect", "politics", "charm"] as const).map(
@@ -1542,7 +1542,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     </button>
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div className="ir-landing-footer-controls" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <label htmlFor="campaign-seed-input" style={{ fontSize: 13, fontWeight: 700 }}>
                       {t("title:mods.seedLabel")}
                     </label>

@@ -234,7 +234,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                 {player.rank < 4 && (
                   <div
                     style={{
-                      width: 240,
+                      width: "min(240px, 100%)",
                       height: 7,
                       backgroundColor: "#D8CBB4",
                       border: "1px solid #4E463D",
@@ -343,7 +343,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   }}
                   data-testid="council-active-mission"
                 >
-                  <div style={{ flex: 1, minWidth: 240 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, color: "#8F221D", fontSize: 14 }}>
                       {t("council.activeMissionTag", { title: activeMission.title })}
                     </div>

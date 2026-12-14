@@ -86,7 +86,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const { t } = useTranslation(["map", "common"]);
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
   const [rosterSearch, setRosterSearch] = useState("");
-  const [compassCollapsed, setCompassCollapsed] = useState(false);
+  const [compassCollapsed, setCompassCollapsed] = useState(
+    () => typeof window !== "undefined" && window.innerWidth <= 768
+  );
   const [showHelpPopover, setShowHelpPopover] = useState(false);
 
   const player = state.characters[state.playerCharId];
@@ -361,7 +363,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
           <button
             type="button"
-            className={`ir-ink-btn ${showHelpPopover ? "active" : ""}`}
+            className={`ir-ink-btn ir-desktop-only ${showHelpPopover ? "active" : ""}`}
             onClick={() => {
               playCue("wood_clack");
               setShowHelpPopover((v) => !v);
@@ -552,7 +554,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           className="ir-woodblock-panel ir-interception-banner"
           data-testid="interception-banner"
         >
-          <div style={{ flex: 1, minWidth: 220 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: 15, color: "#B8312A" }}>
               {t("map:interception.bannerTitle", {
                 kind: t(`map:interception.titles.${interception.kind}`, {
@@ -732,8 +734,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         compassCollapsed ? (
           <button
             type="button"
-            className="ir-glass-panel ir-plaque-btn"
-            style={{ position: "absolute", top: 76, right: 16, zIndex: 19 }}
+            className="ir-glass-panel ir-plaque-btn ir-compass-toggle"
             onClick={() => {
               playCue("wood_clack");
               setCompassCollapsed(false);

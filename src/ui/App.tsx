@@ -132,6 +132,15 @@ export const App: React.FC = () => {
     startPanY: 0,
     moved: false,
   });
+  const mapPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const mapPinchRef = useRef<{
+    dist: number;
+    midX: number;
+    midY: number;
+    startZoom: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
   const smokeRanRef = useRef<boolean>(false);
 
   // M2 + M3 + M4 SimHooks registration
@@ -858,6 +867,31 @@ export const App: React.FC = () => {
     const vp = viewportRef.current;
     if (!vp) return;
     targetViewportRef.current = null;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointerId
+    }
+    mapPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (mapPointersRef.current.size === 2) {
+      const [p1, p2] = Array.from(mapPointersRef.current.values());
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dist = Math.max(10, Math.hypot(p2!.x - p1!.x, p2!.y - p1!.y));
+      mapPinchRef.current = {
+        dist,
+        midX: (p1!.x + p2!.x) * 0.5 - rect.left,
+        midY: (p1!.y + p2!.y) * 0.5 - rect.top,
+        startZoom: vp.zoom,
+        startPanX: vp.panX,
+        startPanY: vp.panY,
+      };
+      mapDragRef.current.dragging = false;
+      mapDragRef.current.moved = true;
+      setHoveredMapInfo(null);
+      return;
+    }
+
     mapDragRef.current = {
       dragging: true,
       startX: e.clientX,
@@ -872,6 +906,29 @@ export const App: React.FC = () => {
     const canvas = mapCanvasRef.current;
     const vp = viewportRef.current;
     if (!canvas || !vp || !worldState) return;
+
+    if (mapPointersRef.current.has(e.pointerId)) {
+      mapPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Two-finger touch pinch-to-zoom & pan
+    if (mapPointersRef.current.size >= 2 && mapPinchRef.current) {
+      const [p1, p2] = Array.from(mapPointersRef.current.values());
+      const rect = canvas.getBoundingClientRect();
+      const dist = Math.max(10, Math.hypot(p2!.x - p1!.x, p2!.y - p1!.y));
+      const curMidX = (p1!.x + p2!.x) * 0.5 - rect.left;
+      const curMidY = (p1!.y + p2!.y) * 0.5 - rect.top;
+      const pinch = mapPinchRef.current;
+      const nextZoom = Math.max(0.45, Math.min(2.4, pinch.startZoom * (dist / pinch.dist)));
+      const ratio = nextZoom / pinch.startZoom;
+      viewportRef.current = {
+        zoom: nextZoom,
+        panX: curMidX - (pinch.midX - pinch.startPanX) * ratio,
+        panY: curMidY - (pinch.midY - pinch.startPanY) * ratio,
+      };
+      mapDragRef.current.moved = true;
+      return;
+    }
 
     if (mapDragRef.current.dragging) {
       const dx = e.clientX - mapDragRef.current.startX;
@@ -888,6 +945,8 @@ export const App: React.FC = () => {
       return;
     }
 
+    if (e.pointerType === "touch") return;
+
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -897,9 +956,23 @@ export const App: React.FC = () => {
   };
 
   const handleMapPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const wasPinching = mapPinchRef.current !== null;
+    mapPointersRef.current.delete(e.pointerId);
+    if (mapPointersRef.current.size < 2) {
+      mapPinchRef.current = null;
+    }
     const wasMoved = mapDragRef.current.moved;
     mapDragRef.current.dragging = false;
-    if (e.button !== 0 || wasMoved || !worldState || !viewportRef.current || !mapCanvasRef.current) return;
+    if (
+      wasPinching ||
+      (e.pointerType !== "touch" && e.button !== 0) ||
+      wasMoved ||
+      !worldState ||
+      !viewportRef.current ||
+      !mapCanvasRef.current
+    ) {
+      return;
+    }
 
     const rect = mapCanvasRef.current.getBoundingClientRect();
     const hit = hitTestWorldMap(
@@ -1179,12 +1252,19 @@ export const App: React.FC = () => {
             ref={mapCanvasRef}
             className="ir-map-canvas"
             onPointerDown={(e) => {
-              if (e.button === 0) handleMapPointerDown(e);
+              if (e.button === 0 || e.pointerType === "touch") handleMapPointerDown(e);
             }}
             onPointerMove={handleMapPointerMove}
             onPointerUp={handleMapPointerUp}
-            onPointerLeave={() => {
+            onPointerCancel={(e) => {
+              mapPointersRef.current.delete(e.pointerId);
+              if (mapPointersRef.current.size < 2) mapPinchRef.current = null;
               mapDragRef.current.dragging = false;
+            }}
+            onPointerLeave={() => {
+              if (mapPointersRef.current.size === 0) {
+                mapDragRef.current.dragging = false;
+              }
               setHoveredLocationId(null);
               setHoveredMapInfo(null);
             }}

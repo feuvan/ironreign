@@ -908,17 +908,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             />
           </div>
         ) : battle ? (
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              display: "grid",
-              gridTemplateColumns: "260px 1fr 250px",
-              gap: 10,
-              padding: 10,
-              overflow: "hidden",
-            }}
-          >
+          <div className="ir-battle-body-grid">
             {/* Left Sidebar: Player Units, Enemy Units, MemoryGraph Recognition */}
             <aside
               className="ir-aged-card"
@@ -1089,6 +1079,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
             {/* Center Column: 14x10 Battlefield Canvas + Action Toolbar + Advisor Preview */}
             <main
+              className="ir-battle-center-col"
               style={{
                 display: "flex",
                 flexDirection: "column",
@@ -1271,6 +1262,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
               {/* 14x10 Battlefield Canvas */}
               <div
+                className="ir-tactical-canvas-box"
                 style={{
                   position: "relative",
                   flex: "1 1 auto",
@@ -1281,6 +1273,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               >
                 <canvas
                   ref={canvasRef}
+                  className="ir-tactical-canvas"
                   style={{ width: "100%", height: "100%", display: "block", cursor: "pointer" }}
                   onPointerMove={handleCanvasPointerMove}
                   onPointerDown={handleCanvasClick}

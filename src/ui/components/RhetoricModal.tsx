@@ -204,7 +204,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
             }}
           >
             {target && <PortraitCanvas character={target} width={92} height={110} />}
-            <div style={{ flex: 1, minWidth: 260, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                 <strong style={{ fontSize: 16 }}>
                   {target?.name ?? t("rhetoric.fallbackDebater")}
@@ -291,13 +291,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
                 {t("rhetoric.chooseCardPrompt", { rhetoric: player?.arts.rhetoric ?? 1 })}
               </div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(4, minmax(130px, 1fr))",
-                  gap: 10,
-                }}
-              >
+              <div className="ir-rhetoric-cards-grid">
                 {CARD_TYPES.map((cardType, idx) => {
                   const countInHand = debate.hand.filter((c) => c === cardType).length;
                   const isMatch =
