@@ -106,5 +106,23 @@
     "githubReleases": "GitHub Releases ↗",
     "matchFix": "修正",
     "matchImprove": "改善"
+  },
+  "credits": {
+    "ariaLabel": "制作録・クレジット",
+    "title": "制作録・クレジット",
+    "subtitle": "鉄血の治・九州水墨絵巻",
+    "dedicationSeal": "懐故",
+    "dedicationTitle": "君を偲ぶ、我らが兄弟よ",
+    "dedicationBody": "かつて共にゲームを語り、夢を描いた兄弟へ捧ぐ。山河は絵巻となり、あの日の夢は今も色褪せず。",
+    "roleCreator": "企画・ディレクション",
+    "roleCreatorValue": "feuvan",
+    "roleEngine": "世界観・シナリオエンジン",
+    "roleEngineValue": "IronScript データ駆動インタプリタ・大胤九州コアシナリオ",
+    "roleArt": "水墨美術・五音雅楽",
+    "roleArtValue": "北宋青緑水墨絵巻・宮商角徴羽 五音シンセサイザー",
+    "roleTech": "オープンソース技術・書体",
+    "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Noto Serif CJK / Playfair Display (SIL OFL)",
+    "githubRepo": "GitHub リポジトリ ↗",
+    "footerNote": "鉄血の治 v{{version}}・山河と江湖の夢を胸に抱くすべての友へ"
   }
 }

@@ -45,6 +45,7 @@ export interface TitleWorkshopProps {
   onSaveCustomCharacters: (packId: string, list: CustomCharacterInput[]) => Promise<void>;
   onOpenSaveLoad: () => void;
   onOpenChangelog: () => void;
+  onOpenCredits: () => void;
   onStartCampaign: (opts: {
     scenarioId: string;
     seed: number;
@@ -217,6 +218,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   onSaveCustomCharacters,
   onOpenSaveLoad,
   onOpenChangelog,
+  onOpenCredits,
   onStartCampaign,
 }) => {
   const { t, i18n } = useTranslation(["title", "common"]);
@@ -589,7 +591,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               <div className="ir-landing-left">
                 <div className="ir-title-emblem">
                   <span className="ir-title-era-tag">
-                    <span>{activePackMeta?.name ?? t("title:landing.fallbackPackName")}</span>
+                    <span>{bundle?.manifest.name ?? activePackMeta?.name ?? t("title:landing.fallbackPackName")}</span>
                     <span>·</span>
                     <span>
                       {bundle
@@ -681,10 +683,23 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   >
                     <span>{t("title:landing.modsArchive")}</span>
                     <span className="ir-menu-sub">
-                      {activePackMeta ? activePackMeta.name : t("title:landing.modsArchiveFallbackSub")}
+                      {bundle?.manifest.name ?? activePackMeta?.name ?? t("title:landing.modsArchiveFallbackSub")}
                     </span>
                   </button>
                 </nav>
+
+                <button
+                  type="button"
+                  className="ir-landing-dedication"
+                  onClick={() => {
+                    playCue("wood_clack");
+                    onOpenCredits();
+                  }}
+                  data-testid="title-landing-dedication"
+                >
+                  <span className="ir-landing-dedication-dot" aria-hidden="true" />
+                  <span>{t("title:landing.dedication")}</span>
+                </button>
               </div>
 
               {/* Right Vertical Ink Couplet (floats cleanly in upper-right misty sky) */}
@@ -699,7 +714,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 <span>
                   {bundle
                     ? t("title:landing.footerLoaded", {
-                        packName: activePackMeta?.name ?? bundle.manifest.name,
+                        packName: bundle.manifest.name ?? activePackMeta?.name,
                         regions: Object.keys(bundle.geography.regions).length,
                         locations: bundle.geography.locations.length,
                         characters: combinedCharacters.length,
@@ -742,6 +757,17 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     );
                   })}
                 </div>
+                <button
+                  type="button"
+                  className="ir-whisper-btn"
+                  onClick={() => {
+                    playCue("wood_clack");
+                    onOpenCredits();
+                  }}
+                  data-testid="title-open-credits-btn"
+                >
+                  {t("title:landing.creditsBtn")}
+                </button>
                 <button
                   type="button"
                   className="ir-whisper-btn"
@@ -790,7 +816,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 </div>
                 <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.76)", marginTop: 1 }}>
                   {t("title:setup.subtitle", {
-                    packName: activePackMeta?.name ?? t("title:landing.fallbackPackName"),
+                    packName: bundle?.manifest.name ?? activePackMeta?.name ?? t("title:landing.fallbackPackName"),
                   })}
                 </div>
               </div>
@@ -1576,7 +1602,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         p.source === "builtin"
                           ? t("title:mods.sourceBuiltin")
                           : t("title:mods.sourceMod"),
-                      name: p.name,
+                      name: p.id === selectedPackId && bundle ? bundle.manifest.name : p.name,
                       version: p.version,
                     }),
                   }))}

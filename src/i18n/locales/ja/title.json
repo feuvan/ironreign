@@ -19,6 +19,8 @@
     "couplet": "乱世に風雲起こり・朝廷と江湖は一局の碁盤",
     "footerLoaded": "現在の巻：{{packName}}・{{regions}}州 {{locations}}拠点 {{characters}}名",
     "footerLoading": "九州の絵巻を紐解いています…",
+    "dedication": "君を偲ぶ、我らが兄弟よ",
+    "creditsBtn": "制作録・クレジット",
     "changelogBtn": "v{{version}}・更新履歴"
   },
   "setup": {

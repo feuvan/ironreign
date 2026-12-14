@@ -268,6 +268,20 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="changelog-close-btn"]').click();
     await expect(page.locator('[data-testid="changelog-modal"]')).toHaveCount(0);
 
+    // Verify landing dedication & Credits modal
+    await expect(page.locator('[data-testid="title-landing-dedication"]')).toContainText(
+      "纪念你，我们的兄弟"
+    );
+    await page.locator('[data-testid="title-open-credits-btn"]').click();
+    await expect(page.locator('[data-testid="credits-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="credits-dedication-plaque"]')).toContainText(
+      "纪念你，我们的兄弟"
+    );
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01b_credits_modal.png") });
+    await page.locator('[data-testid="credits-close-btn"]').click();
+    await expect(page.locator('[data-testid="credits-modal"]')).toHaveCount(0);
+
     // Enter Guided Campaign Setup ("踏入九州")
     await page.locator('[data-testid="title-new-campaign-btn"]').click();
     await expect(page.locator('[data-testid="campaign-setup-stage"]')).toBeVisible();

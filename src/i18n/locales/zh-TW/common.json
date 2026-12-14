@@ -106,5 +106,23 @@
     "githubReleases": "GitHub Releases ↗",
     "matchFix": "修復",
     "matchImprove": "優化"
+  },
+  "credits": {
+    "ariaLabel": "製作錄與鳴謝",
+    "title": "製作錄 · 鳴謝",
+    "subtitle": "鐵血之治 · 九州水墨長卷",
+    "dedicationSeal": "懷故",
+    "dedicationTitle": "紀念你，我們的兄弟",
+    "dedicationBody": "謹以此作，紀念曾經一起幻想過遊戲的兄弟。山河入卷，舊夢未涼。",
+    "roleCreator": "策劃與主持",
+    "roleCreatorValue": "feuvan",
+    "roleEngine": "世界觀與劇本引擎",
+    "roleEngineValue": "IronScript 資料驅動劇本直譯器 · 大胤九州核心卷宗",
+    "roleArt": "水墨丹青與五音雅樂",
+    "roleArtValue": "宋韻青綠工筆人物長卷 · 宮商角徵羽五音合成引擎",
+    "roleTech": "開源基石與字體",
+    "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Noto Serif CJK / Playfair Display (SIL OFL)",
+    "githubRepo": "GitHub 倉庫 ↗",
+    "footerNote": "鐵血之治 v{{version}} · 獻給所有心懷山河與江湖舊夢的同路人"
   }
 }

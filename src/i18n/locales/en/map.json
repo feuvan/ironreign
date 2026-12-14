@@ -146,7 +146,8 @@
     "cameraDesc": "Center on Hero / Zoom / Fit Map",
     "duelDesc": "7×5 Duel stances & card hotkeys",
     "tip": "Tip: Pick a top arbitrage route with one click in Market; on the 14×10 battlefield, click enemies in range directly to attack.",
-    "viewChangelog": "View Version Changelog"
+    "viewChangelog": "View Version Changelog",
+    "viewCredits": "Credits & Dedication"
   },
   "legend": {
     "imperialRoad": "Imperial Road",

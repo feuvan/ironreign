@@ -19,6 +19,8 @@
     "couplet": "Storms rise across the Nine Provinces · Court and Jianghu on one board",
     "footerLoaded": "Active Scroll: {{packName}} · {{regions}} Regions · {{locations}} Strongholds · {{characters}} Heroes",
     "footerLoading": "Unfurling the Nine Provinces scroll…",
+    "dedication": "In memory of you, our brother.",
+    "creditsBtn": "Credits",
     "changelogBtn": "v{{version}} · Changelog"
   },
   "setup": {

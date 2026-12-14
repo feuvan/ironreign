@@ -146,7 +146,8 @@
     "cameraDesc": "定位己身 / 縮放 / 全圖復位",
     "duelDesc": "7×5 單挑快選三勢與手牌出招",
     "tip": "貼士：商市中可一鍵選定「最佳套利商路」；14×10 戰場上直接點擊射程內敵軍即可出擊。",
-    "viewChangelog": "查看版本更新日誌"
+    "viewChangelog": "查看版本更新日誌",
+    "viewCredits": "製作錄 · 鳴謝"
   },
   "legend": {
     "imperialRoad": "官道驛路",

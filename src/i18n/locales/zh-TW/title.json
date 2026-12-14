@@ -19,6 +19,8 @@
     "couplet": "九州風雲起亂世 · 廟堂江湖一局棋",
     "footerLoaded": "當前卷宗：{{packName}} · {{regions}} 州 {{locations}} 據點 {{characters}} 豪傑",
     "footerLoading": "正在展開九州畫卷…",
+    "dedication": "紀念你，我們的兄弟",
+    "creditsBtn": "製作錄 · 鳴謝",
     "changelogBtn": "v{{version}} · 更新日誌"
   },
   "setup": {

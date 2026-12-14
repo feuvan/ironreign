@@ -50,6 +50,7 @@ export interface MapHUDProps {
   onZoomMap?: (action: "in" | "out" | "reset") => void;
   onQuickSpar?: () => void;
   onOpenChangelog?: () => void;
+  onOpenCredits?: () => void;
   onReturnTitle: () => void;
 }
 
@@ -81,6 +82,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onZoomMap,
   onQuickSpar,
   onOpenChangelog,
+  onOpenCredits,
   onReturnTitle,
 }) => {
   const { t } = useTranslation(["map", "common"]);
@@ -1008,6 +1010,22 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             >
               <span>{t("map:help.viewChangelog")}</span>
               <span style={{ color: "#f2cf84", fontWeight: 700 }}>v{APP_VERSION} →</span>
+            </button>
+          )}
+          {onOpenCredits && (
+            <button
+              type="button"
+              className="ir-plaque-btn"
+              style={{ width: "100%", justifyContent: "space-between", fontSize: 12, marginTop: 6 }}
+              onClick={() => {
+                playCue("wood_clack");
+                setShowHelpPopover(false);
+                onOpenCredits();
+              }}
+              data-testid="hud-open-credits-btn"
+            >
+              <span>{t("map:help.viewCredits")}</span>
+              <span style={{ color: "#f2cf84", fontWeight: 700 }}>→</span>
             </button>
           )}
         </aside>

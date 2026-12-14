@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pentatonicSynth, playCue } from "../audio/pentatonicSynth";
-import { useTranslation } from "../i18n";
+import { normalizeLocale, useTranslation } from "../i18n";
 import { preloadCoreArtwork } from "../ink/artAssets";
 import { createWeatherParticles, type WeatherParticle } from "../ink/paperShader";
 import {
@@ -27,7 +27,12 @@ import { settleCaravan } from "../sim/economy";
 import { startDuel, type DuelOutcome } from "../sim/duel";
 import { submitChoice } from "../sim/interpreter/vm";
 import { defaultNarrativeProvider } from "../sim/narrative";
-import { buildPackBundleFromRawFiles, createWorldFromPack } from "../sim/packLoader";
+import {
+  applyPackLocaleToWorldState,
+  buildPackBundleFromRawFiles,
+  createWorldFromPack,
+  localizePackBundle,
+} from "../sim/packLoader";
 import { startDebate, type DebateOutcomeResult } from "../sim/rhetoric";
 import { deserializeSave, serializeSave } from "../sim/saveLoad";
 import {
@@ -47,6 +52,7 @@ import type {
 } from "../sim/types";
 import { BattleView } from "./components/BattleView";
 import { ChangelogModal } from "./components/ChangelogModal";
+import { CreditsModal } from "./components/CreditsModal";
 import { CityScrollView } from "./components/CityScrollView";
 import { CouncilModal } from "./components/CouncilModal";
 import { DuelView } from "./components/DuelView";
@@ -66,7 +72,8 @@ function cloneWorld(state: WorldState): WorldState {
 }
 
 export const App: React.FC = () => {
-  const { t } = useTranslation(["map", "common"]);
+  const { t, i18n } = useTranslation(["map", "common"]);
+  const activeLocale = normalizeLocale(i18n.language);
   const [packs, setPacks] = useState<PackSourceInfo[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<string>("dayin-core");
   const [bundle, setBundle] = useState<PackBundle | null>(null);
@@ -96,6 +103,7 @@ export const App: React.FC = () => {
   const [showGazette, setShowGazette] = useState<boolean>(false);
   const [showSaveLoad, setShowSaveLoad] = useState<boolean>(false);
   const [showChangelog, setShowChangelog] = useState<boolean>(false);
+  const [showCredits, setShowCredits] = useState<boolean>(false);
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
   const [openingCurtain, setOpeningCurtain] = useState<{
     id: number;
@@ -413,10 +421,28 @@ export const App: React.FC = () => {
     [bundle, commitWorldState, t]
   );
 
+  const localizedBundle = useMemo(
+    () => (bundle ? localizePackBundle(bundle, activeLocale) : null),
+    [bundle, activeLocale]
+  );
+
+  // Sync active WorldState pack text immediately whenever the player switches language mid-game
+  useEffect(() => {
+    const cur = worldStateRef.current;
+    if (!cur || !bundle || cur.packId !== bundle.manifest.id) return;
+    const next = cloneWorld(cur);
+    applyPackLocaleToWorldState(next, bundle, activeLocale);
+    commitWorldState(next);
+  }, [activeLocale, bundle, commitWorldState]);
+
   const handleLoadWorld = useCallback(
     (restored: WorldState) => {
-      commitWorldState(restored);
-      const player = restored.characters[restored.playerCharId];
+      const next = cloneWorld(restored);
+      if (bundle && next.packId === bundle.manifest.id) {
+        applyPackLocaleToWorldState(next, bundle, activeLocale);
+      }
+      commitWorldState(next);
+      const player = next.characters[next.playerCharId];
       setSelectedLocationId(player?.locationId ?? null);
       setActiveCityId(null);
       setManualCouncilOpen(false);
@@ -432,7 +458,7 @@ export const App: React.FC = () => {
       viewportRef.current = null;
       pentatonicSynth.startAmbient();
     },
-    [commitWorldState]
+    [activeLocale, bundle, commitWorldState]
   );
 
   // Auto-open EndgameScrollModal when worldState.endgameResult is newly produced
@@ -467,6 +493,7 @@ export const App: React.FC = () => {
       showEndgameModal ||
       showRosterModal ||
       showChangelog ||
+      showCredits ||
       worldState.pendingInheritance ||
       worldState.endgameResult
     ) {
@@ -517,6 +544,7 @@ export const App: React.FC = () => {
     showEndgameModal,
     showRosterModal,
     showChangelog,
+    showCredits,
     memoryGraphCharId,
     screenMode,
     runTickDayWithM2Hooks,
@@ -530,8 +558,12 @@ export const App: React.FC = () => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
-      // Allow Escape to close Changelog or Save/Load even on Title screen
+      // Allow Escape to close Credits, Changelog, or Save/Load even on Title screen
       if (e.key === "Escape") {
+        if (showCredits) {
+          setShowCredits(false);
+          return;
+        }
         if (showChangelog) {
           setShowChangelog(false);
           return;
@@ -610,6 +642,7 @@ export const App: React.FC = () => {
         showGazette ||
         showSaveLoad ||
         showChangelog ||
+        showCredits ||
         showRosterModal ||
         manualCouncilOpen ||
         marketModalTab !== null ||
@@ -749,6 +782,7 @@ export const App: React.FC = () => {
     showGazette,
     showSaveLoad,
     showChangelog,
+    showCredits,
     showRosterModal,
     manualCouncilOpen,
     marketModalTab,
@@ -764,6 +798,7 @@ export const App: React.FC = () => {
     showGazette ||
       showSaveLoad ||
       showChangelog ||
+      showCredits ||
       showRosterModal ||
       manualCouncilOpen ||
       marketModalTab !== null ||
@@ -1200,7 +1235,7 @@ export const App: React.FC = () => {
         <TitleWorkshop
           packs={packs}
           selectedPackId={selectedPackId}
-          bundle={bundle}
+          bundle={localizedBundle}
           customCharacters={customCharacters}
           loadingPack={loadingPack}
           packError={packError}
@@ -1212,6 +1247,7 @@ export const App: React.FC = () => {
           onSaveCustomCharacters={handleSaveCustomCharacters}
           onOpenSaveLoad={() => setShowSaveLoad(true)}
           onOpenChangelog={() => setShowChangelog(true)}
+          onOpenCredits={() => setShowCredits(true)}
           onStartCampaign={handleStartCampaign}
         />
       ) : screenMode === "city" && activeCityLocation ? (
@@ -1354,6 +1390,7 @@ export const App: React.FC = () => {
             onZoomMap={handleZoomMap}
             onQuickSpar={handleQuickSpar}
             onOpenChangelog={() => setShowChangelog(true)}
+            onOpenCredits={() => setShowCredits(true)}
             onReturnTitle={() => {
               pentatonicSynth.stopAmbient();
               setShowRosterModal(false);
@@ -1575,6 +1612,10 @@ export const App: React.FC = () => {
 
       {showChangelog && (
         <ChangelogModal onClose={() => setShowChangelog(false)} />
+      )}
+
+      {showCredits && (
+        <CreditsModal onClose={() => setShowCredits(false)} />
       )}
     </div>
   );
