@@ -22,7 +22,9 @@
     "footerLoading": "Unfurling the Nine Provinces scroll…",
     "dedication": "In memory of you, our brother.",
     "creditsBtn": "Credits",
-    "changelogBtn": "v{{version}} · Changelog"
+    "changelogBtn": "v{{version}} · Changelog",
+    "quickContinueBtn": "Resume",
+    "quickContinueTitle": "Load the latest save immediately"
   },
   "setup": {
     "chop": "IR",
@@ -42,7 +44,10 @@
     "hintRoster": "Over a hundred figures across the Nine Provinces are playable",
     "hintWorkshop": "Paint a portrait · Customize Five Attributes & Six Arts",
     "customBadge": "Custom",
-    "legendStats": "MAR {{martial}} · CMD {{command}} · INT {{intellect}} · CHA {{charm}}"
+    "legendStats": "MAR {{martial}} · CMD {{command}} · INT {{intellect}} · CHA {{charm}}",
+    "scenarioPillLabel": "Scenario:",
+    "deleteCustomBtn": "×",
+    "deleteCustomTitle": "Delete custom hero {{name}}"
   },
   "roster": {
     "searchPlaceholder": "Search name, courtesy, bio…",
@@ -124,7 +129,8 @@
       "broken_arm": "One-Armed Master",
       "internal_wound": "Chronic Internal Injury"
     },
-    "nameRequired": "Please enter both surname and given name."
+    "nameRequired": "Please enter both surname and given name.",
+    "deletedCustom": "Deleted custom hero {{name}}."
   },
   "mods": {
     "ariaLabel": "Scenario Scrolls & Mods",

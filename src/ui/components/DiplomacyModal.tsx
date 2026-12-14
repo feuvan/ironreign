@@ -67,6 +67,12 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
       role="dialog"
       aria-modal="true"
       data-testid="diplomacy-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          playCue("wood_clack");
+          onClose();
+        }
+      }}
     >
       <div
         className="ir-woodblock-panel ir-modal-card"
@@ -143,17 +149,21 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
               {feedback && (
                 <div
                   className={feedbackError ? "ir-error-banner" : "ir-aged-card"}
-                  style={
-                    feedbackError
-                      ? undefined
+                  style={{
+                    position: "sticky",
+                    top: 0,
+                    zIndex: 6,
+                    ...(feedbackError
+                      ? { boxShadow: "0 4px 12px rgba(0,0,0,0.22)" }
                       : {
                           padding: "8px 12px",
                           borderColor: "#4B6D5B",
                           color: "#2D4C3E",
                           fontSize: 13,
                           fontWeight: 600,
-                        }
-                  }
+                          boxShadow: "0 4px 12px rgba(0,0,0,0.16)",
+                        }),
+                  }}
                   data-testid="diplomacy-feedback"
                 >
                   {feedback}
@@ -273,9 +283,16 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                           <button
                             type="button"
                             className="ir-plaque-btn"
-                            disabled={!peaceCheck.ok}
+                            aria-disabled={!peaceCheck.ok}
+                            style={!peaceCheck.ok ? { opacity: 0.6 } : undefined}
                             title={peaceCheck.reason}
                             onClick={() => {
+                              if (!peaceCheck.ok) {
+                                playCue("alert");
+                                setFeedbackError(true);
+                                setFeedback(peaceCheck.reason ?? "");
+                                return;
+                              }
                               onMutateState((draft) => {
                                 const res = proposePeace(draft, org.id);
                                 playCue(res.ok ? "seal_stamp" : "alert");
@@ -296,9 +313,16 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                               <button
                                 type="button"
                                 className="ir-ink-btn"
-                                disabled={!breakCheck.ok}
+                                aria-disabled={!breakCheck.ok}
+                                style={!breakCheck.ok ? { opacity: 0.6 } : undefined}
                                 title={breakCheck.reason}
                                 onClick={() => {
+                                  if (!breakCheck.ok) {
+                                    playCue("alert");
+                                    setFeedbackError(true);
+                                    setFeedback(breakCheck.reason ?? "");
+                                    return;
+                                  }
                                   onMutateState((draft) => {
                                     const res = breakAlliance(draft, org.id);
                                     playCue(res.ok ? "wood_clack" : "alert");
@@ -315,9 +339,16 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                               <button
                                 type="button"
                                 className="ir-plaque-btn"
-                                disabled={!allyCheck.ok}
+                                aria-disabled={!allyCheck.ok}
+                                style={!allyCheck.ok ? { opacity: 0.6 } : undefined}
                                 title={allyCheck.reason}
                                 onClick={() => {
+                                  if (!allyCheck.ok) {
+                                    playCue("alert");
+                                    setFeedbackError(true);
+                                    setFeedback(allyCheck.reason ?? "");
+                                    return;
+                                  }
                                   onMutateState((draft) => {
                                     const res = proposeAlliance(draft, org.id);
                                     playCue(res.ok ? "seal_stamp" : "alert");
@@ -336,10 +367,20 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                             <button
                               type="button"
                               className="ir-ink-btn"
-                              style={{ borderColor: "#b8312a", color: "#8f221d" }}
-                              disabled={!warCheck.ok}
+                              style={{
+                                borderColor: "#b8312a",
+                                color: "#8f221d",
+                                ...(!warCheck.ok ? { opacity: 0.6 } : {}),
+                              }}
+                              aria-disabled={!warCheck.ok}
                               title={warCheck.reason}
                               onClick={() => {
+                                if (!warCheck.ok) {
+                                  playCue("alert");
+                                  setFeedbackError(true);
+                                  setFeedback(warCheck.reason ?? "");
+                                  return;
+                                }
                                 onMutateState((draft) => {
                                   const res = declareWar(draft, org.id);
                                   playCue(res.ok ? "war_drum" : "alert");
@@ -358,9 +399,16 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                         <button
                           type="button"
                           className="ir-ink-btn"
-                          disabled={!fundCheck.ok}
+                          aria-disabled={!fundCheck.ok}
+                          style={!fundCheck.ok ? { opacity: 0.6 } : undefined}
                           title={fundCheck.reason}
                           onClick={() => {
+                            if (!fundCheck.ok) {
+                              playCue("alert");
+                              setFeedbackError(true);
+                              setFeedback(fundCheck.reason ?? "");
+                              return;
+                            }
                             onMutateState((draft) => {
                               const res = fundOrganization(draft, org.id);
                               playCue(res.ok ? "abacus" : "alert");
@@ -377,9 +425,16 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                         <button
                           type="button"
                           className="ir-ink-btn"
-                          disabled={!embargoCheck.ok}
+                          aria-disabled={!embargoCheck.ok}
+                          style={!embargoCheck.ok ? { opacity: 0.6 } : undefined}
                           title={embargoCheck.reason}
                           onClick={() => {
+                            if (!embargoCheck.ok) {
+                              playCue("alert");
+                              setFeedbackError(true);
+                              setFeedback(embargoCheck.reason ?? "");
+                              return;
+                            }
                             onMutateState((draft) => {
                               const res = embargoOrganization(draft, org.id);
                               playCue(res.ok ? "wood_clack" : "alert");
@@ -393,6 +448,18 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                           {t("diplomacy.btnEmbargo")}
                         </button>
                       </div>
+                      {(() => {
+                        const primaryLock = isWar
+                          ? peaceCheck.reason
+                          : isAlly
+                          ? breakCheck.reason
+                          : allyCheck.reason;
+                        return primaryLock ? (
+                          <div style={{ fontSize: 11, color: "#8F221D", lineHeight: 1.4 }}>
+                            {primaryLock}
+                          </div>
+                        ) : null;
+                      })()}
                     </div>
                   );
                 })}

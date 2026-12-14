@@ -22,7 +22,9 @@
     "footerLoading": "九州の絵巻を紐解いています…",
     "dedication": "君を偲ぶ、我らが兄弟よ",
     "creditsBtn": "制作録・クレジット",
-    "changelogBtn": "v{{version}}・更新履歴"
+    "changelogBtn": "v{{version}}・更新履歴",
+    "quickContinueBtn": "即再開",
+    "quickContinueTitle": "最新の記録を直接ロード"
   },
   "setup": {
     "chop": "択主",
@@ -42,7 +44,10 @@
     "hintRoster": "九州百余名の英傑すべてがプレイ可能",
     "hintWorkshop": "顔絵作成・五能力と六芸を自由に設定",
     "customBadge": "作成",
-    "legendStats": "武{{martial}}・統{{command}}・知{{intellect}}・魅{{charm}}"
+    "legendStats": "武{{martial}}・統{{command}}・知{{intellect}}・魅{{charm}}",
+    "scenarioPillLabel": "シナリオ：",
+    "deleteCustomBtn": "削",
+    "deleteCustomTitle": "自作武将「{{name}}」を削除"
   },
   "roster": {
     "searchPlaceholder": "氏名・字・列伝を検索…",
@@ -124,7 +129,8 @@
       "broken_arm": "隻腕の奇侠",
       "internal_wound": "内傷の宿痾"
     },
-    "nameRequired": "姓と名を入力してください。"
+    "nameRequired": "姓と名を入力してください。",
+    "deletedCustom": "自作武将「{{name}}」を削除しました。"
   },
   "mods": {
     "ariaLabel": "シナリオ・MOD管理",

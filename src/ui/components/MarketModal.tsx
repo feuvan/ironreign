@@ -9,7 +9,7 @@ import {
   type DomesticActionKind,
 } from "../../sim/economy";
 import { defaultNarrativeProvider } from "../../sim/narrative";
-import { buyMarketItem, sellMarketItem } from "../../sim/timeEngine";
+import { buyMarketItem, getMovementSpeedMultiplier, sellMarketItem } from "../../sim/timeEngine";
 import type { Location, SimHooks, WorldState } from "../../sim/types";
 import { InkSelect } from "./InkSelect";
 import { SealStampButton } from "./SealStampButton";
@@ -142,6 +142,9 @@ export const MarketModal: React.FC<MarketModalProps> = ({
   if (!player || !originLoc) return null;
 
   const hasPermit = hasTradePermit(state, player.id);
+  const dailyRoadSpeed = Math.max(1, 45 * getMovementSpeedMultiplier(state));
+  const estTravelDays = (distance: number) => Math.max(1, Math.ceil(distance / dailyRoadSpeed));
+  const remainingSilver = player.wealth - caravanSummary.totalCost;
 
   const itemCountInBag = (itemId: string) =>
     player.treasures.filter((id) => id === itemId).length;
@@ -180,6 +183,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
       role="dialog"
       aria-modal="true"
       data-testid="market-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          playCue("wood_clack");
+          onClose();
+        }
+      }}
     >
       <div
         className="ir-woodblock-panel ir-modal-card"
@@ -345,7 +354,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                               buy: r.buyPrice,
                               sell: r.sellPrice,
                               stock: r.stock,
-                              distance: r.distance,
+                              distance: t("market.arbitrageDays", { days: estTravelDays(r.distance) }),
                             })}
                           </div>
                         </button>
@@ -393,7 +402,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 </div>
                 <div style={{ fontSize: 12, color: "#4E463D" }}>
                   {marketRows[0]?.estimate?.routeExists
-                    ? t("market.routeOpen", { distance: marketRows[0]?.estimate?.distance ?? 0 })
+                    ? t("market.routeDays", { days: estTravelDays(marketRows[0]?.estimate?.distance ?? 0) })
                     : t("market.routeBlocked")}
                 </div>
               </div>
@@ -411,12 +420,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   const unitProfit = row.estimate?.netProfit ?? 0;
                   const sellPrice = row.estimate?.sellUnitPrice ?? 0;
                   const loadQty = caravanQtys[row.itemId] ?? 0;
-                  const maxAffordable = Math.min(
-                    row.stock,
-                    Math.max(0, Math.floor(player.wealth / Math.max(1, row.buyPrice)))
+                  const extraAffordable = Math.floor(
+                    Math.max(0, remainingSilver) / Math.max(1, row.buyPrice)
                   );
+                  const maxAffordable = Math.min(row.stock, loadQty + extraAffordable);
                   const setQty = (nextQty: number) => {
-                    const clamped = Math.max(0, Math.min(row.stock, nextQty));
+                    const clamped = Math.max(0, Math.min(maxAffordable, nextQty));
                     playCue("abacus");
                     setCaravanQtys((prev) => ({ ...prev, [row.itemId]: clamped }));
                   };
@@ -524,7 +533,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                               type="button"
                               className="ir-ink-btn"
                               style={{ padding: "1px 6px", fontSize: 11 }}
-                              disabled={loadQty >= row.stock}
+                              disabled={loadQty >= maxAffordable}
                               onClick={() => setQty(loadQty + 1)}
                             >
                               +1
@@ -533,7 +542,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                               type="button"
                               className="ir-ink-btn"
                               style={{ padding: "1px 6px", fontSize: 11 }}
-                              disabled={loadQty >= row.stock}
+                              disabled={loadQty >= maxAffordable}
                               onClick={() => setQty(loadQty + 5)}
                             >
                               +5
@@ -582,7 +591,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                           type="button"
                           className="ir-ink-btn"
                           style={{ padding: "2px 8px", fontSize: 11.5 }}
-                          disabled={row.stock < 1}
+                          disabled={row.stock < 1 || player.wealth < row.buyPrice}
                           onClick={() => {
                             onMutateState((draft) => {
                               const res = buyMarketItem(draft, row.itemId, 1);
@@ -630,26 +639,52 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   gap: 10,
                 }}
               >
-                <div style={{ fontSize: 13 }}>
-                  {t("market.caravanUnitsLabel")}
-                  <strong>{caravanSummary.totalUnits}</strong>
-                  {t("market.caravanUnitsUnit")}
-                  <strong>{caravanSummary.totalCost}</strong>
-                  {t("market.caravanCostUnit")}
-                  <strong
-                    style={{
-                      color: caravanSummary.totalProfit >= 0 ? "#4B6D5B" : "#B8312A",
-                    }}
-                  >
-                    {caravanSummary.totalProfit >= 0
-                      ? `+${caravanSummary.totalProfit}`
-                      : caravanSummary.totalProfit}
-                    {t("market.caravanProfitUnit")}
-                  </strong>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ fontSize: 13 }}>
+                    {t("market.caravanUnitsLabel")}
+                    <strong>{caravanSummary.totalUnits}</strong>
+                    {t("market.caravanUnitsUnit")}
+                    <strong>{caravanSummary.totalCost}</strong>
+                    {t("market.caravanCostUnit")}
+                    <strong
+                      style={{
+                        color: caravanSummary.totalProfit >= 0 ? "#4B6D5B" : "#B8312A",
+                      }}
+                    >
+                      {caravanSummary.totalProfit >= 0
+                        ? `+${caravanSummary.totalProfit}`
+                        : caravanSummary.totalProfit}
+                      {t("market.caravanProfitUnit")}
+                    </strong>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "#5B5146", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                    <span style={{ color: remainingSilver < 0 ? "#B8312A" : "#4E463D", fontWeight: 600 }}>
+                      {t("market.remainingSilver", { silver: Math.max(0, remainingSilver) })}
+                    </span>
+                    {caravanSummary.totalUnits > 0 && caravanSummary.routeExists && (
+                      <span>
+                        {t("market.estDaysFooter", { days: estTravelDays(caravanSummary.distance) })}
+                      </span>
+                    )}
+                    {caravanSummary.totalCost > player.wealth && (
+                      <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
+                        {t("market.shortageWarn", { diff: caravanSummary.totalCost - player.wealth })}
+                      </span>
+                    )}
+                    {caravanSummary.totalUnits > 0 && !caravanSummary.routeExists && (
+                      <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
+                        {t("market.routeBlockedWarn")}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <SealStampButton
                   label={t("market.dispatchBtn")}
-                  disabled={caravanSummary.totalUnits <= 0}
+                  disabled={
+                    caravanSummary.totalUnits <= 0 ||
+                    caravanSummary.totalCost > player.wealth ||
+                    !caravanSummary.routeExists
+                  }
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = dispatchCaravanSquad(
@@ -677,16 +712,73 @@ export const MarketModal: React.FC<MarketModalProps> = ({
 
               {/* Active Caravans in Transit */}
               {activeCaravans.length > 0 && (
-                <div className="ir-aged-card" style={{ padding: "8px 12px" }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
+                <div className="ir-aged-card" style={{ padding: "10px 12px" }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
                     {t("market.activeCaravansHeading", { count: activeCaravans.length })}
                   </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {activeCaravans.map((sq) => (
-                      <span key={sq.id} className="ir-badge">
-                        {sq.name ?? sq.id} → {state.locations[sq.destinationId]?.name ?? sq.destinationId}
-                      </span>
-                    ))}
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+                      gap: 8,
+                    }}
+                  >
+                    {activeCaravans.map((sq) => {
+                      const destName = state.locations[sq.destinationId]?.name ?? sq.destinationId;
+                      const cargoUnits = sq.cargo
+                        ? Object.values(sq.cargo.goods).reduce((acc, n) => acc + n, 0)
+                        : 0;
+                      const pct =
+                        sq.path.length > 1
+                          ? Math.min(
+                              100,
+                              Math.round(
+                                ((sq.edgeIndex + sq.edgeProgress) / (sq.path.length - 1)) * 100
+                              )
+                            )
+                          : 0;
+                      return (
+                        <div
+                          key={sq.id}
+                          style={{
+                            padding: "7px 10px",
+                            borderRadius: 5,
+                            background: "rgba(43,37,31,0.06)",
+                            border: "1px solid rgba(110,88,58,0.28)",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 4,
+                          }}
+                        >
+                          <div style={{ fontSize: 12.5, fontWeight: 700, color: "#1d1813" }}>
+                            {sq.name ?? sq.id}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: "#5B5146" }}>
+                            {t("market.caravanCardMeta", {
+                              dest: destName,
+                              units: cargoUnits,
+                              pct,
+                            })}
+                          </div>
+                          <div
+                            style={{
+                              height: 5,
+                              borderRadius: 3,
+                              background: "rgba(91,81,70,0.18)",
+                              overflow: "hidden",
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: `${pct}%`,
+                                height: "100%",
+                                background: "linear-gradient(90deg, #C49A3E, #4B6D5B)",
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -746,6 +838,19 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 {DOMESTIC_ACTION_SPECS.map((act) => {
                   const title = t(`shared.domesticActions.${act.kind}.title`);
                   const desc = t(`shared.domesticActions.${act.kind}.desc`);
+                  const isHostileForeign =
+                    Boolean(domesticLoc.ownerOrgId) &&
+                    domesticLoc.ownerOrgId !== player.orgId &&
+                    domesticLoc.rulerCharId !== player.id;
+                  const canAfford = domesticLoc.treasury >= act.cost || player.wealth >= act.cost;
+                  const hasStamina = player.health >= 16;
+                  const blockReason = isHostileForeign
+                    ? t("market.domesticNoAuthority")
+                    : !canAfford
+                    ? t("market.domesticShortFunds", { cost: act.cost })
+                    : !hasStamina
+                    ? t("market.domesticLowStamina")
+                    : null;
                   return (
                     <div
                       key={act.kind}
@@ -769,33 +874,41 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                           {desc}
                         </div>
                       </div>
-                      <SealStampButton
-                        label={t("market.domesticExecuteBtn", { title })}
-                        onClick={() => {
-                          let triggeredEvent = false;
-                          onMutateState((draft) => {
-                            const res = executeDomesticAction(
-                              draft,
-                              act.kind,
-                              domesticLoc.id,
-                              draft.playerCharId,
-                              simHooks,
-                              defaultNarrativeProvider
-                            );
-                            setFeedbackError(!res.ok);
-                            setFeedback(res.message);
-                            if (!res.ok) playCue("alert");
-                            if (res.triggeredEventId || draft.pendingEvent) {
-                              triggeredEvent = true;
+                      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                        <SealStampButton
+                          label={t("market.domesticExecuteBtn", { title })}
+                          disabled={Boolean(blockReason)}
+                          onClick={() => {
+                            let triggeredEvent = false;
+                            onMutateState((draft) => {
+                              const res = executeDomesticAction(
+                                draft,
+                                act.kind,
+                                domesticLoc.id,
+                                draft.playerCharId,
+                                simHooks,
+                                defaultNarrativeProvider
+                              );
+                              setFeedbackError(!res.ok);
+                              setFeedback(res.message);
+                              if (!res.ok) playCue("alert");
+                              if (res.triggeredEventId || draft.pendingEvent) {
+                                triggeredEvent = true;
+                              }
+                              return res.ok ? res.message : null;
+                            });
+                            if (triggeredEvent) {
+                              onClose();
                             }
-                            return res.ok ? res.message : null;
-                          });
-                          if (triggeredEvent) {
-                            onClose();
-                          }
-                        }}
-                        testId={`domestic-action-${act.kind}`}
-                      />
+                          }}
+                          testId={`domestic-action-${act.kind}`}
+                        />
+                        {blockReason && (
+                          <span style={{ fontSize: 11, color: "#B8312A", fontWeight: 600 }}>
+                            {blockReason}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}

@@ -159,7 +159,11 @@
     "duelDesc": "一騎討ち方針（1–4）とスペース交鋒",
     "tip": "助言：商市では「最適交易路」をワンクリック選択可能。14×10 合戦では射程内の敵を直接クリックして攻撃できます。",
     "viewChangelog": "更新履歴を見る",
-    "viewCredits": "制作録・クレジット"
+    "viewCredits": "制作録・クレジット",
+    "diplomacySaveDesc": "諸侯外交 / セーブ・ロード",
+    "battleTabDesc": "未行動部隊切替 / 攻城兵器",
+    "helpKeyDesc": "操作一覧を開閉",
+    "duelDescV2": "一騎討ち方針（1–4）・秘技（Q–R）・Space決着"
   },
   "legend": {
     "imperialRoad": "官道・街道",
@@ -328,7 +332,8 @@
       "summer": "盛夏・梅雨の風雲",
       "autumn": "深秋・鉄馬金風",
       "winter": "隆冬・大河結氷"
-    }
+    },
+    "confirmReturnTitle": "タイトルへ戻りますか？（先に保存推奨）"
   },
   "missionChip": {
     "prefix": "主命：",

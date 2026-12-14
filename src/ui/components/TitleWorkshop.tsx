@@ -47,6 +47,7 @@ export interface TitleWorkshopProps {
   onRefreshPacks: () => Promise<void>;
   onSaveCustomCharacters: (packId: string, list: CustomCharacterInput[]) => Promise<void>;
   onOpenSaveLoad: () => void;
+  onQuickContinueLatest?: (slotId: string) => void;
   onOpenChangelog: () => void;
   onOpenCredits: () => void;
   saveListVersion?: number;
@@ -318,6 +319,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   onRefreshPacks,
   onSaveCustomCharacters,
   onOpenSaveLoad,
+  onQuickContinueLatest,
   onOpenChangelog,
   onOpenCredits,
   saveListVersion = 0,
@@ -404,6 +406,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const [customTraits, setCustomTraits] = useState<string[]>([]);
   const [workshopVisualTab, setWorkshopVisualTab] = useState<"portrait" | "appearance">("portrait");
   const [workshopMsg, setWorkshopMsg] = useState<string | null>(null);
+  const [workshopMsgError, setWorkshopMsgError] = useState<boolean>(false);
 
   // Escape closes mods modal or returns from setup to landing
   useEffect(() => {
@@ -622,6 +625,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const handleSaveCustom = async () => {
     const valid = validateCustomCharacterInput(workshopPreviewInput);
     if (!valid.ok) {
+      setWorkshopMsgError(true);
       setWorkshopMsg(
         t("title:workshop.validationFailed", {
           errors: valid.errors.join(t("title:workshop.errorSeparator")),
@@ -633,6 +637,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     const nextList = [workshopPreviewInput, ...customCharacters];
     await onSaveCustomCharacters(selectedPackId, nextList);
     setSelectedCharId(workshopPreviewInput.id ?? "");
+    setWorkshopMsgError(false);
     setWorkshopMsg(t("title:workshop.savedCustom", { name: workshopPreviewInput.name }));
     setSetupMode("legends");
     playCue("seal_stamp");
@@ -641,10 +646,23 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const handleSaveAndStartCustom = async () => {
     if (!bundle || !activeScenarioId) return;
     if (!customGivenName.trim()) {
+      setWorkshopMsgError(true);
       setWorkshopMsg(t("title:workshop.nameRequired"));
       playCue("alert");
       return;
     }
+    const valid = validateCustomCharacterInput(workshopPreviewInput);
+    if (!valid.ok) {
+      setWorkshopMsgError(true);
+      setWorkshopMsg(
+        t("title:workshop.validationFailed", {
+          errors: valid.errors.join(t("title:workshop.errorSeparator")),
+        })
+      );
+      playCue("alert");
+      return;
+    }
+    setWorkshopMsgError(false);
     const nextList = [workshopPreviewInput, ...customCharacters];
     await onSaveCustomCharacters(selectedPackId, nextList);
     const createdId = workshopPreviewInput.id ?? "";
@@ -656,6 +674,17 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
       playerCharId: createdId,
       customCharacters: nextList,
     });
+  };
+
+  const handleDeleteCustom = async (charId: string, charName: string) => {
+    const nextList = customCharacters.filter((cc, idx) => (cc.id ?? `custom_${idx + 1}`) !== charId);
+    await onSaveCustomCharacters(selectedPackId, nextList);
+    if (selectedCharId === charId) {
+      setSelectedCharId("");
+    }
+    setWorkshopMsgError(false);
+    setWorkshopMsg(t("title:workshop.deletedCustom", { name: charName }));
+    playCue("wood_clack");
   };
 
   const handleImportBrowserModFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -790,29 +819,45 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     <span className="ir-menu-sub">{t("title:landing.newCampaignSub")}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    className="ir-game-menu-btn"
-                    onClick={() => {
-                      playCue("wood_clack");
-                      onOpenSaveLoad();
-                    }}
-                    data-testid="title-open-saveload-btn"
-                  >
-                    <span>{t("title:landing.continueSave")}</span>
-                    <span className="ir-menu-sub" data-testid="title-continue-preview">
-                      {latestSaveMeta
-                        ? t("title:landing.continueSavePreview", {
-                            name: latestSaveMeta.protagonistName ?? t("common:character.unnamedHero"),
-                            date: t("common:date.ymd", {
-                              year: latestSaveMeta.year ?? "?",
-                              month: latestSaveMeta.month ?? "?",
-                              day: latestSaveMeta.day ?? "?",
-                            }),
-                          })
-                        : t("title:landing.continueSaveSub")}
-                    </span>
-                  </button>
+                  <div className="ir-game-menu-continue-row">
+                    <button
+                      type="button"
+                      className="ir-game-menu-btn"
+                      onClick={() => {
+                        playCue("wood_clack");
+                        onOpenSaveLoad();
+                      }}
+                      data-testid="title-open-saveload-btn"
+                    >
+                      <span>{t("title:landing.continueSave")}</span>
+                      <span className="ir-menu-sub" data-testid="title-continue-preview">
+                        {latestSaveMeta
+                          ? t("title:landing.continueSavePreview", {
+                              name: latestSaveMeta.protagonistName ?? t("common:character.unnamedHero"),
+                              date: t("common:date.ymd", {
+                                year: latestSaveMeta.year ?? "?",
+                                month: latestSaveMeta.month ?? "?",
+                                day: latestSaveMeta.day ?? "?",
+                              }),
+                            })
+                          : t("title:landing.continueSaveSub")}
+                      </span>
+                    </button>
+                    {latestSaveMeta && onQuickContinueLatest && (
+                      <button
+                        type="button"
+                        className="ir-game-menu-quick-resume"
+                        title={t("title:landing.quickContinueTitle")}
+                        onClick={() => {
+                          playCue("seal_stamp");
+                          onQuickContinueLatest(latestSaveMeta.slotId);
+                        }}
+                        data-testid="title-quick-continue-btn"
+                      >
+                        {t("title:landing.quickContinueBtn")}
+                      </button>
+                    )}
+                  </div>
 
                   <button
                     type="button"
@@ -985,6 +1030,24 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
             </div>
 
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              {setupMode === "workshop" && bundle && bundle.manifest.scenarios.length > 1 && (
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.78)" }}>
+                    {t("title:setup.scenarioPillLabel")}
+                  </span>
+                  <InkSelect
+                    variant="obsidian"
+                    compact
+                    value={activeScenarioId}
+                    onChange={(val) => setScenarioId(val)}
+                    testId="workshop-scenario-select"
+                    options={bundle.manifest.scenarios.map((sc) => ({
+                      value: sc.id,
+                      label: sc.name,
+                    }))}
+                  />
+                </div>
+              )}
               <button
                 type="button"
                 className="ir-ink-btn"
@@ -1036,7 +1099,15 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
             </div>
           )}
           {workshopMsg && (
-            <div className="ir-glass-panel" style={{ padding: "8px 14px", fontSize: 13, borderColor: "#5ea38c", color: "#a8e6c4" }}>
+            <div
+              className={workshopMsgError ? "ir-error-banner" : "ir-glass-panel"}
+              style={
+                workshopMsgError
+                  ? undefined
+                  : { padding: "8px 14px", fontSize: 13, borderColor: "#5ea38c", color: "#a8e6c4" }
+              }
+              data-testid="workshop-status-msg"
+            >
               {workshopMsg}
             </div>
           )}
@@ -1245,9 +1316,39 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                             <strong style={{ fontSize: 16, color: "#fbf3e3" }}>{c.name}</strong>
                             {c.id.startsWith("custom_") && (
-                              <span className="ir-badge" style={{ color: "#ff9b8c", borderColor: "#e05848" }}>
-                                {t("title:setup.customBadge")}
-                              </span>
+                              <>
+                                <span className="ir-badge" style={{ color: "#ff9b8c", borderColor: "#e05848" }}>
+                                  {t("title:setup.customBadge")}
+                                </span>
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  title={t("title:setup.deleteCustomTitle", { name: c.name })}
+                                  style={{
+                                    marginLeft: "auto",
+                                    fontSize: 11,
+                                    padding: "0 5px",
+                                    borderRadius: 3,
+                                    border: "1px solid rgba(224,88,72,0.55)",
+                                    color: "#ff9b8c",
+                                    cursor: "pointer",
+                                  }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleDeleteCustom(c.id, c.name);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      void handleDeleteCustom(c.id, c.name);
+                                    }
+                                  }}
+                                  data-testid={`delete-custom-${c.id}`}
+                                >
+                                  {t("title:setup.deleteCustomBtn")}
+                                </span>
+                              </>
                             )}
                           </div>
                           <div style={{ fontSize: 11.5, fontWeight: 700, color: trackColor }}>
@@ -1334,6 +1435,17 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                             playCue("wood_clack");
                             setSelectedCharId(c.id);
                           }}
+                          onDoubleClick={() => {
+                            setSelectedCharId(c.id);
+                            if (bundle && activeScenarioId) {
+                              onStartCampaign({
+                                scenarioId: activeScenarioId,
+                                seed: effectiveSeed,
+                                playerCharId: c.id,
+                                customCharacters,
+                              });
+                            }
+                          }}
                           data-testid={`char-pick-${c.id}`}
                         >
                           <PortraitCanvas character={c} width={58} height={70} />
@@ -1343,9 +1455,38 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                 {c.name}
                               </span>
                               {c.id.startsWith("custom_") && (
-                                <span className="ir-badge" style={{ color: "#ff9b8c", borderColor: "#e05848" }}>
-                                  {t("title:setup.customBadge")}
-                                </span>
+                                <>
+                                  <span className="ir-badge" style={{ color: "#ff9b8c", borderColor: "#e05848" }}>
+                                    {t("title:setup.customBadge")}
+                                  </span>
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    title={t("title:setup.deleteCustomTitle", { name: c.name })}
+                                    style={{
+                                      marginLeft: "auto",
+                                      fontSize: 11,
+                                      padding: "0 5px",
+                                      borderRadius: 3,
+                                      border: "1px solid rgba(224,88,72,0.55)",
+                                      color: "#ff9b8c",
+                                      cursor: "pointer",
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void handleDeleteCustom(c.id, c.name);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        void handleDeleteCustom(c.id, c.name);
+                                      }
+                                    }}
+                                  >
+                                    {t("title:setup.deleteCustomBtn")}
+                                  </span>
+                                </>
                               )}
                             </div>
                             <div style={{ fontSize: 11, color: "#d6b268" }}>
@@ -1965,12 +2106,6 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         >
                           {t("title:workshop.saveBtn")}
                         </button>
-                        <SealStampButton
-                          label={t("title:workshop.saveAndStartBtn")}
-                          onClick={() => void handleSaveAndStartCustom()}
-                          disabled={!bundle || loadingPack || !customGivenName.trim()}
-                          testId="save-and-start-custom-btn"
-                        />
                       </div>
                     </section>
                   </div>
@@ -1990,6 +2125,12 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
           aria-label={t("title:mods.ariaLabel")}
           data-testid="mods-modal"
           style={{ zIndex: 65 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              playCue("wood_clack");
+              setShowModsModal(false);
+            }
+          }}
         >
           <div
             className="ir-woodblock-panel ir-modal-card"

@@ -355,6 +355,9 @@ body,
 }
 
 .ir-title-banner {
+  position: sticky;
+  top: 0;
+  z-index: 12;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1208,6 +1211,26 @@ input[type="checkbox"] {
   border: 1px solid rgba(216, 186, 124, 0.45);
 }
 
+.ir-dock-kbd {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: rgba(246, 220, 155, 0.72);
+  background: rgba(255, 240, 210, 0.08);
+  border: 1px solid rgba(216, 186, 124, 0.28);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .ir-dock-kbd {
+    display: none;
+  }
+}
+
 .ir-tactical-forecast {
   position: absolute;
   top: 10px;
@@ -1336,8 +1359,42 @@ input[type="checkbox"] {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(330px, 100%);
+  width: min(350px, 100%);
   margin-top: 6px;
+}
+
+.ir-game-menu-continue-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.ir-game-menu-continue-row .ir-game-menu-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.ir-game-menu-quick-resume {
+  flex-shrink: 0;
+  padding: 0 13px;
+  background: linear-gradient(180deg, rgba(168, 42, 33, 0.92) 0%, rgba(114, 24, 19, 0.86) 100%);
+  border: 1px solid rgba(244, 211, 153, 0.56);
+  border-radius: 5px;
+  color: #fff6e6;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.ir-game-menu-quick-resume:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, rgba(196, 52, 42, 0.98) 0%, rgba(138, 30, 24, 0.92) 100%);
+  box-shadow: 0 6px 18px rgba(154, 30, 22, 0.45);
 }
 
 .ir-game-menu-btn {

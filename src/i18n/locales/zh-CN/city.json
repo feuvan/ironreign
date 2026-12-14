@@ -160,7 +160,9 @@
       "scoutBtn": "打探舌战破绽",
       "scoutFound": "酒楼听风得悉：{{notes}}",
       "scoutNone": "暂无额外风声。",
-      "emptyGazette": "掌柜擦拭酒案道：「眼下四方尚算平静，待月朔驿使抵埠，便有新消息传出。」"
+      "emptyGazette": "掌柜擦拭酒案道：「眼下四方尚算平静，待月朔驿使抵埠，便有新消息传出。」",
+      "scoutedCached": "已探明破绽：{{leverages}}",
+      "reScoutBtn": "重新打探"
     },
     "market": {
       "heading": "市集 · 奇货盐茶行市",
@@ -170,7 +172,8 @@
       "colStock": "存货",
       "colActions": "操作",
       "buyBtn": "购入",
-      "sellBtn": "售出"
+      "sellBtn": "售出",
+      "colOwned": "随身"
     },
     "dojo": {
       "heading": "{{label}} · 习武参悟",
@@ -184,7 +187,11 @@
       "trainBtn": "演武练剑 (+35 武艺经验 / +1 武力)",
       "trainFeedback": "苦练一番！武艺 {{rank}}阶，武力升至 {{martial}}。",
       "sparringOption": "{{name}}（武{{martial}}）",
-      "sparringBtn": "擂台一骑讨"
+      "sparringBtn": "擂台一骑讨",
+      "trainCostBtn": "演武练剑 (-20体 · +35经验/+1武)",
+      "lowStaminaHint": "体力不足 20，需先休养生息。",
+      "goRestBtn": "前往居所歇息",
+      "noLocalOpponent": "本城暂无在场豪侠可供切磋，可先闭关演武或远游访友。"
     },
     "blacksmith": {
       "heading": "铁匠铺 · 神兵名驹",
@@ -197,7 +204,13 @@
       "equippedBadge": "已佩挂",
       "equipBtn": "佩挂",
       "buyBtn": "购置",
-      "rackSubtitle": "兵甲陈列架 · 实时对比装佩增减"
+      "rackSubtitle": "兵甲陈列架 · 实时对比装佩增减",
+      "filterAll": "全部",
+      "filterWeapon": "神兵",
+      "filterArmor": "护甲",
+      "filterSteed": "名驹",
+      "buyAndEquipBtn": "购置并佩挂",
+      "shortSilver": "差 {{diff}} 两"
     },
     "home": {
       "heading": "{{label}} · 休养整备",
@@ -373,7 +386,8 @@
       "trade": "亲赴目标商埠，或派遣商队 / 完成一次市集交易即可复命。",
       "persuade": "与目标人物交谈 / 舌战，或亲赴其所在城池即可复命。",
       "espionage": "亲赴目标据点刺探，或与目标人物交谈 / 舌战即可复命。"
-    }
+    },
+    "missionHasActive": "已有在身主命"
   },
   "market": {
     "title": "九州行商与内政治理 · {{location}}",
@@ -414,7 +428,17 @@
     "domesticStats": "人口 {{population}} · 繁荣 {{prosperity}} · 治安 {{order}} · 府库 {{treasury}}两 · 仓粮 {{granary}} · 守军 {{garrison}}",
     "domesticCostBadge": "耗银 {{cost}} 两",
     "domesticExecuteBtn": "施行「{{title}}」",
-    "maxLoadBtn": "满载"
+    "maxLoadBtn": "满载",
+    "routeDays": "官道通畅 · 约 {{days}} 日抵达",
+    "arbitrageDays": "约{{days}}日",
+    "remainingSilver": "余银：{{silver}} 两",
+    "estDaysFooter": " · 预计航程：约 {{days}} 日",
+    "shortageWarn": "银两不足（尚差 {{diff}} 两）",
+    "routeBlockedWarn": "官道受阻，无法发车",
+    "caravanCardMeta": "赴 {{dest}} · 载货 {{units}} 件 · 进度 {{pct}}%",
+    "domesticShortFunds": "府库与私财均不足 {{cost}} 两",
+    "domesticLowStamina": "体力不足 16，暂不可施政",
+    "domesticNoAuthority": "非己方辖城，不可施政"
   },
   "rhetoric": {
     "leverageBadge": "破绽 · {{label}}",
@@ -623,7 +647,8 @@
       "pre_battle": "大战之前",
       "pre_duel": "死斗之前",
       "inheritance": "衣钵承继"
-    }
+    },
+    "importSlotsFullError": "10 个手动存档槽已满，请先删除一个手动槽后再导入。"
   },
   "inheritance": {
     "relations": {

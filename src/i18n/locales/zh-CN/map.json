@@ -159,7 +159,11 @@
     "duelDesc": "一骑讨方针切换（1–4）与空格出招",
     "tip": "贴士：商市中可一键选定「最佳套利商路」；14×10 战场上直接点击射程内敌军即可出击。",
     "viewChangelog": "查看版本更新日志",
-    "viewCredits": "制作录 · 鸣谢"
+    "viewCredits": "制作录 · 鸣谢",
+    "diplomacySaveDesc": "诸侯外交 / 档卷存读",
+    "battleTabDesc": "战场切换未动部队 / 攻城器械",
+    "helpKeyDesc": "打开 / 收起键位速览",
+    "duelDescV2": "一骑讨方针（1–4）、秘技（Q–R）与空格交锋"
   },
   "legend": {
     "imperialRoad": "官道驿路",
@@ -328,7 +332,8 @@
       "summer": "盛夏 · 烟雨行舟",
       "autumn": "深秋 · 铁马金风",
       "winter": "隆冬 · 冰封大河"
-    }
+    },
+    "confirmReturnTitle": "确认返回题首？（请先存档）"
   },
   "missionChip": {
     "prefix": "主命：",

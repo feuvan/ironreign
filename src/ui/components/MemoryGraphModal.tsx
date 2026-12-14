@@ -132,6 +132,12 @@ export const MemoryGraphModal: React.FC<MemoryGraphModalProps> = ({
       aria-modal="true"
       data-testid="memory-graph-modal"
       style={{ zIndex: 65 }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          playCue("wood_clack");
+          onClose();
+        }
+      }}
     >
       <div className="ir-woodblock-panel ir-modal-card" style={{ width: "min(960px, 96vw)" }}>
         <div className="ir-modal-header">

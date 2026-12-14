@@ -34,7 +34,18 @@ export const GazetteModal: React.FC<GazetteModalProps> = ({
   }, [state.gazette, filter]);
 
   return (
-    <div className="ir-modal-backdrop" role="dialog" aria-modal="true" data-testid="gazette-modal">
+    <div
+      className="ir-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      data-testid="gazette-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          playCue("wood_clack");
+          onClose();
+        }
+      }}
+    >
       <div className="ir-woodblock-panel ir-modal-card">
         <div className="ir-modal-header">
           <h2 className="ir-modal-title">{t("gazette.title")}</h2>

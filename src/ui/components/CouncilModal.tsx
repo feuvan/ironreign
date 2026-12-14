@@ -171,6 +171,11 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
       role="dialog"
       aria-modal="true"
       data-testid="council-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !state.pendingCouncil) {
+          handleClose();
+        }
+      }}
     >
       <div
         className="ir-woodblock-panel ir-modal-card"
@@ -704,7 +709,12 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             <button
                               type="button"
                               className={`ir-plaque-btn ${isAccepted ? "active" : ""}`}
-                              disabled={isCompleted || isAccepted || isFailed}
+                              disabled={
+                                isCompleted ||
+                                isAccepted ||
+                                isFailed ||
+                                Boolean(activeMission && !isAccepted)
+                              }
                               onClick={() => {
                                 setConfirmAbandon(false);
                                 onMutateState((draft) => {
@@ -727,6 +737,8 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                                 ? t("council.missionAbandonedTag")
                                 : isAccepted
                                 ? t("council.missionAccepted")
+                                : activeMission
+                                ? t("council.missionHasActive")
                                 : t("council.missionAcceptBtn")}
                             </button>
                           </div>

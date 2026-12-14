@@ -107,6 +107,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   const [tavernIntelNotes, setTavernIntelNotes] = useState<string[]>([]);
   const [scoutTargetId, setScoutTargetId] = useState<string>("");
   const [dojoOpponentId, setDojoOpponentId] = useState<string>("");
+  const [smithFilter, setSmithFilter] = useState<"all" | "weapon" | "armor" | "steed">("all");
   const [battleTargetLocId, setBattleTargetLocId] = useState<string>("");
   const dragRef = useRef<{ dragging: boolean; startX: number; startScroll: number; moved: boolean }>({
     dragging: false,
@@ -312,15 +313,20 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     return scoutCandidates[0]?.id ?? "";
   }, [scoutTargetId, scoutCandidates]);
 
+  const localSparringCandidates = useMemo(
+    () => residents.filter((r) => r.id !== state.playerCharId),
+    [residents, state.playerCharId]
+  );
+
   const effectiveDojoOpponentId = useMemo(() => {
-    if (dojoOpponentId && scoutCandidates.some((c) => c.id === dojoOpponentId)) {
+    if (dojoOpponentId && localSparringCandidates.some((c) => c.id === dojoOpponentId)) {
       return dojoOpponentId;
     }
-    const martialSort = scoutCandidates
+    const martialSort = localSparringCandidates
       .slice()
       .sort((a, b) => b.stats.martial - a.stats.martial);
     return martialSort[0]?.id ?? "";
-  }, [dojoOpponentId, scoutCandidates]);
+  }, [dojoOpponentId, localSparringCandidates]);
 
   const hostileLocationTargets = useMemo(() => {
     const pOrg = player?.orgId;
@@ -1311,7 +1317,11 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               )}
 
               {/* Tavern Pre-debate Intel Gathering */}
-              {scoutCandidates.length > 0 && (
+              {scoutCandidates.length > 0 && (() => {
+                const cachedLeverages = effectiveScoutTargetId
+                  ? getCachedLeverage(effectiveScoutTargetId)
+                  : [];
+                return (
                 <div
                   className="ir-aged-card"
                   style={{
@@ -1357,9 +1367,25 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       }}
                       data-testid="tavern-scout-btn"
                     >
-                      {t("cityScroll.tavern.scoutBtn")}
+                      {cachedLeverages.length > 0
+                        ? t("cityScroll.tavern.reScoutBtn")
+                        : t("cityScroll.tavern.scoutBtn")}
                     </button>
                   </div>
+                  {cachedLeverages.length > 0 && (
+                    <div
+                      style={{ fontSize: 12, color: "#2D6A4F", fontWeight: 700 }}
+                      data-testid="tavern-cached-leverages"
+                    >
+                      {t("cityScroll.tavern.scoutedCached", {
+                        leverages: cachedLeverages
+                          .map((lv) =>
+                            KNOWN_LEVERAGE_KEYS.has(lv) ? t(`shared.leverage.${lv}`) : lv
+                          )
+                          .join(t("shared.listSeparator")),
+                      })}
+                    </div>
+                  )}
                   {tavernIntelNotes.length > 0 && (
                     <div style={{ fontSize: 12, color: "#8F221D", lineHeight: 1.5 }} data-testid="tavern-intel-notes">
                       {tavernIntelNotes.map((n, idx) => (
@@ -1368,7 +1394,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     </div>
                   )}
                 </div>
-              )}
+                );
+              })()}
 
               {localGazette.length === 0 ? (
                 <div className="ir-aged-card" style={{ padding: 12, fontSize: 13 }}>
@@ -1395,57 +1422,68 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   testId="market-open-modal-btn"
                 />
               </div>
-              <table className="ir-table">
-                <thead>
-                  <tr>
-                    <th>{t("cityScroll.market.colItem")}</th>
-                    <th>{t("cityScroll.market.colPrice")}</th>
-                    <th>{t("cityScroll.market.colStock")}</th>
-                    <th>{t("cityScroll.market.colActions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {marketEntries.map((row) => (
-                    <tr key={row.itemId}>
-                      <td>{row.def?.name ?? row.itemId}</td>
-                      <td>{row.price}</td>
-                      <td>{row.stock}</td>
-                      <td style={{ display: "flex", gap: 6 }}>
-                        <button
-                          type="button"
-                          className="ir-ink-btn"
-                          onClick={() => {
-                            onMutateState((draft) => {
-                              const res = buyMarketItem(draft, row.itemId, 1);
-                              playCue(res.ok ? "abacus" : "alert");
-                              setFeedbackMsg(res.message);
-                              return null;
-                            });
-                          }}
-                          data-testid={`market-buy-${row.itemId}`}
-                        >
-                          {t("cityScroll.market.buyBtn")}
-                        </button>
-                        <button
-                          type="button"
-                          className="ir-ink-btn"
-                          onClick={() => {
-                            onMutateState((draft) => {
-                              const res = sellMarketItem(draft, row.itemId, 1);
-                              playCue(res.ok ? "abacus" : "alert");
-                              setFeedbackMsg(res.message);
-                              return null;
-                            });
-                          }}
-                          data-testid={`market-sell-${row.itemId}`}
-                        >
-                          {t("cityScroll.market.sellBtn")}
-                        </button>
-                      </td>
+              <div className="ir-table-scroll">
+                <table className="ir-table">
+                  <thead>
+                    <tr>
+                      <th>{t("cityScroll.market.colItem")}</th>
+                      <th>{t("cityScroll.market.colPrice")}</th>
+                      <th>{t("cityScroll.market.colStock")}</th>
+                      <th>{t("cityScroll.market.colOwned")}</th>
+                      <th>{t("cityScroll.market.colActions")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {marketEntries.map((row) => {
+                      const ownedCount = (player?.treasures ?? []).filter(
+                        (tid) => tid === row.itemId
+                      ).length;
+                      return (
+                        <tr key={row.itemId}>
+                          <td>{row.def?.name ?? row.itemId}</td>
+                          <td>{row.price}</td>
+                          <td>{row.stock}</td>
+                          <td>{ownedCount}</td>
+                          <td style={{ display: "flex", gap: 6 }}>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              disabled={row.stock < 1 || (player?.wealth ?? 0) < row.price}
+                              onClick={() => {
+                                onMutateState((draft) => {
+                                  const res = buyMarketItem(draft, row.itemId, 1);
+                                  playCue(res.ok ? "abacus" : "alert");
+                                  setFeedbackMsg(res.message);
+                                  return null;
+                                });
+                              }}
+                              data-testid={`market-buy-${row.itemId}`}
+                            >
+                              {t("cityScroll.market.buyBtn")}
+                            </button>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              disabled={ownedCount < 1}
+                              onClick={() => {
+                                onMutateState((draft) => {
+                                  const res = sellMarketItem(draft, row.itemId, 1);
+                                  playCue(res.ok ? "abacus" : "alert");
+                                  setFeedbackMsg(res.message);
+                                  return null;
+                                });
+                              }}
+                              data-testid={`market-sell-${row.itemId}`}
+                            >
+                              {t("cityScroll.market.sellBtn")}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : selectedHotspot === "dojo" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="hotspot-panel-dojo">
@@ -1546,7 +1584,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   label={
                     hasTrainedToday(state)
                       ? t("cityScroll.phase1.trainDoneToday")
-                      : t("cityScroll.dojo.trainBtn")
+                      : t("cityScroll.dojo.trainCostBtn")
                   }
                   disabled={hasTrainedToday(state) || (player?.health ?? 0) < 20}
                   onClick={() => {
@@ -1567,14 +1605,33 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   testId="dojo-train-btn"
                 />
 
-                {scoutCandidates.length > 0 && (
+                {!hasTrainedToday(state) && (player?.health ?? 0) < 20 && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 12, color: "#B8312A", fontWeight: 600 }}>
+                      {t("cityScroll.dojo.lowStaminaHint")}
+                    </span>
+                    <button
+                      type="button"
+                      className="ir-ink-btn"
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setSelectedHotspot("home");
+                      }}
+                      data-testid="dojo-go-rest-btn"
+                    >
+                      {t("cityScroll.dojo.goRestBtn")}
+                    </button>
+                  </div>
+                )}
+
+                {localSparringCandidates.length > 0 ? (
                   <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                     <InkSelect
                       variant="paper"
                       value={effectiveDojoOpponentId}
                       onChange={(val) => setDojoOpponentId(val)}
                       testId="dojo-sparring-select"
-                      options={scoutCandidates.map((c) => ({
+                      options={localSparringCandidates.map((c) => ({
                         value: c.id,
                         label: t("cityScroll.dojo.sparringOption", {
                           name: c.name,
@@ -1607,6 +1664,14 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       testId="dojo-sparring-btn"
                     />
                   </div>
+                ) : (
+                  <div
+                    className="ir-aged-card"
+                    style={{ padding: "6px 10px", fontSize: 12, color: "#5B5146" }}
+                    data-testid="dojo-no-local-opponent"
+                  >
+                    {t("cityScroll.dojo.noLocalOpponent")}
+                  </div>
                 )}
               </div>
             </div>
@@ -1614,9 +1679,30 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-testid="hotspot-panel-blacksmith">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                 <h3 style={{ margin: 0, fontSize: 16 }}>{t("cityScroll.blacksmith.heading")}</h3>
-                <span className="ir-badge" style={{ color: "#5B5146" }}>
-                  {t("cityScroll.blacksmith.rackSubtitle")}
-                </span>
+                <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                  {(
+                    [
+                      ["all", "filterAll"],
+                      ["weapon", "filterWeapon"],
+                      ["armor", "filterArmor"],
+                      ["steed", "filterSteed"],
+                    ] as const
+                  ).map(([kind, labelKey]) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      className={`ir-ink-btn ${smithFilter === kind ? "active" : ""}`}
+                      style={{ padding: "2px 8px", fontSize: 11.5 }}
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setSmithFilter(kind);
+                      }}
+                      data-testid={`blacksmith-filter-${kind}`}
+                    >
+                      {t(`cityScroll.blacksmith.${labelKey}`)}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div
                 style={{
@@ -1625,12 +1711,16 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   gap: 10,
                 }}
               >
-                {smithItems.map((it) => {
+                {smithItems
+                  .filter((it) => smithFilter === "all" || it.kind === smithFilter)
+                  .map((it) => {
                   const owned = player?.treasures.includes(it.id) ?? false;
                   const equipped =
                     player?.equippedWeaponId === it.id ||
                     player?.equippedArmorId === it.id ||
                     player?.equippedSteedId === it.id;
+                  const canAfford = (player?.wealth ?? 0) >= it.basePrice;
+                  const shortDiff = Math.max(0, it.basePrice - (player?.wealth ?? 0));
                   const delta = player ? getEquipmentPreviewDelta(state, player, it.id) : { stats: {}, arts: {} };
                   const deltaBadges: Array<{ label: string; positive: boolean }> = [];
                   for (const [k, v] of Object.entries(delta.stats)) {
@@ -1725,20 +1815,52 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                             {t("cityScroll.blacksmith.equipBtn")}
                           </button>
                         ) : (
-                          <button
-                            type="button"
-                            className="ir-ink-btn"
-                            onClick={() => {
-                              onMutateState((draft) => {
-                                const res = visitBlacksmith(draft, "buy", it.id);
-                                playCue(res.ok ? "abacus" : "alert");
-                                setFeedbackMsg(res.message);
-                                return null;
-                              });
-                            }}
-                          >
-                            {t("cityScroll.blacksmith.buyBtn")}
-                          </button>
+                          <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                            {!canAfford && (
+                              <span style={{ fontSize: 11, color: "#B8312A", fontWeight: 700 }}>
+                                {t("cityScroll.blacksmith.shortSilver", { diff: shortDiff })}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              className="ir-plaque-btn"
+                              style={{ padding: "3px 8px", fontSize: 11.5 }}
+                              disabled={!canAfford}
+                              onClick={() => {
+                                onMutateState((draft) => {
+                                  const buyRes = visitBlacksmith(draft, "buy", it.id);
+                                  if (!buyRes.ok) {
+                                    playCue("alert");
+                                    setFeedbackMsg(buyRes.message);
+                                    return null;
+                                  }
+                                  const eqRes = visitBlacksmith(draft, "equip", it.id);
+                                  playCue("blade_clash");
+                                  setFeedbackMsg(eqRes.ok ? eqRes.message : buyRes.message);
+                                  return null;
+                                });
+                              }}
+                              data-testid={`blacksmith-buy-equip-${it.id}`}
+                            >
+                              {t("cityScroll.blacksmith.buyAndEquipBtn")}
+                            </button>
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "3px 7px", fontSize: 11.5 }}
+                              disabled={!canAfford}
+                              onClick={() => {
+                                onMutateState((draft) => {
+                                  const res = visitBlacksmith(draft, "buy", it.id);
+                                  playCue(res.ok ? "abacus" : "alert");
+                                  setFeedbackMsg(res.message);
+                                  return null;
+                                });
+                              }}
+                            >
+                              {t("cityScroll.blacksmith.buyBtn")}
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>

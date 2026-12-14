@@ -160,7 +160,9 @@
       "scoutBtn": "Scout Debate Leverage",
       "scoutFound": "Tavern whispers reveal: {{notes}}",
       "scoutNone": "No additional rumors heard.",
-      "emptyGazette": "The innkeeper wipes the counter: \"All is quiet across the provinces for now. Fresh dispatches will arrive with the New Moon couriers.\""
+      "emptyGazette": "The innkeeper wipes the counter: \"All is quiet across the provinces for now. Fresh dispatches will arrive with the New Moon couriers.\"",
+      "scoutedCached": "Known leverage: {{leverages}}",
+      "reScoutBtn": "Scout Again"
     },
     "market": {
       "heading": "Market · Salt, Tea & Curiosities",
@@ -170,7 +172,8 @@
       "colStock": "Stock",
       "colActions": "Actions",
       "buyBtn": "Buy",
-      "sellBtn": "Sell"
+      "sellBtn": "Sell",
+      "colOwned": "Owned"
     },
     "dojo": {
       "heading": "{{label}} · Martial Training & Insight",
@@ -184,7 +187,11 @@
       "trainBtn": "Practice Swordplay (+35 Combat XP / +1 Martial)",
       "trainFeedback": "Hard training pays off! Combat Rank Tier {{rank}}, Martial raised to {{martial}}.",
       "sparringOption": "{{name}} (MAR {{martial}})",
-      "sparringBtn": "Arena Sparring"
+      "sparringBtn": "Arena Sparring",
+      "trainCostBtn": "Train (-20 Stamina · +35 XP / +1 Martial)",
+      "lowStaminaHint": "Below 20 stamina — rest before training.",
+      "goRestBtn": "Rest at Quarters",
+      "noLocalOpponent": "No local heroes are currently in town to spar with. Train solo or travel to challenge others."
     },
     "blacksmith": {
       "heading": "Blacksmith · Fine Arms & Steeds",
@@ -197,7 +204,13 @@
       "equippedBadge": "Equipped",
       "equipBtn": "Equip",
       "buyBtn": "Purchase",
-      "rackSubtitle": "Armory Rack · Live equip stat comparison"
+      "rackSubtitle": "Armory Rack · Live equip stat comparison",
+      "filterAll": "All",
+      "filterWeapon": "Weapons",
+      "filterArmor": "Armor",
+      "filterSteed": "Steeds",
+      "buyAndEquipBtn": "Buy & Equip",
+      "shortSilver": "Need {{diff}} more"
     },
     "home": {
       "heading": "{{label}} · Rest & Provisions",
@@ -373,7 +386,8 @@
       "trade": "Visit the target market, or dispatch a caravan / complete a trade.",
       "persuade": "Talk or debate with the target character, or visit their city.",
       "espionage": "Travel to the target stronghold, or talk/debate with the target."
-    }
+    },
+    "missionHasActive": "Mission Active"
   },
   "market": {
     "title": "Inter-Provincial Trade & Governance · {{location}}",
@@ -414,7 +428,17 @@
     "domesticStats": "Pop {{population}} · Prosperity {{prosperity}} · Order {{order}} · Treasury {{treasury}} taels · Granary {{granary}} · Garrison {{garrison}}",
     "domesticCostBadge": "Cost: {{cost}} taels",
     "domesticExecuteBtn": "Enact \"{{title}}\"",
-    "maxLoadBtn": "Max"
+    "maxLoadBtn": "Max",
+    "routeDays": "Road open · ~{{days}} days",
+    "arbitrageDays": "~{{days}}d",
+    "remainingSilver": "Leftover: {{silver}} taels",
+    "estDaysFooter": " · ETA: ~{{days}} days",
+    "shortageWarn": "Short {{diff}} taels",
+    "routeBlockedWarn": "Imperial road blocked",
+    "caravanCardMeta": "To {{dest}} · {{units}} cargo · {{pct}}%",
+    "domesticShortFunds": "Need {{cost}} taels (treasury or personal)",
+    "domesticLowStamina": "Need at least 16 stamina",
+    "domesticNoAuthority": "Foreign territory — cannot govern"
   },
   "rhetoric": {
     "leverageBadge": "Leverage · {{label}}",
@@ -623,7 +647,8 @@
       "pre_battle": "Pre-Battle",
       "pre_duel": "Pre-Duel",
       "inheritance": "Legacy Heir"
-    }
+    },
+    "importSlotsFullError": "All 10 manual save slots are full. Delete one before importing."
   },
   "inheritance": {
     "relations": {

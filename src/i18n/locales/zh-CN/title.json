@@ -22,7 +22,9 @@
     "footerLoading": "正在展开九州画卷…",
     "dedication": "纪念你，我们的兄弟",
     "creditsBtn": "制作录 · 鸣谢",
-    "changelogBtn": "v{{version}} · 更新日志"
+    "changelogBtn": "v{{version}} · 更新日志",
+    "quickContinueBtn": "一键直续",
+    "quickContinueTitle": "直接载入最近档卷，跳过档卷阁"
   },
   "setup": {
     "chop": "择主",
@@ -42,7 +44,10 @@
     "hintRoster": "九州百余名士皆可扮演",
     "hintWorkshop": "丹青塑像 · 自定义五维六艺",
     "customBadge": "自建",
-    "legendStats": "武{{martial}} · 统{{command}} · 智{{intellect}} · 魅{{charm}}"
+    "legendStats": "武{{martial}} · 统{{command}} · 智{{intellect}} · 魅{{charm}}",
+    "scenarioPillLabel": "剧本：",
+    "deleteCustomBtn": "删",
+    "deleteCustomTitle": "删除自建豪杰「{{name}}」"
   },
   "roster": {
     "searchPlaceholder": "搜寻姓名、字号、平生…",
@@ -124,7 +129,8 @@
       "broken_arm": "独臂奇侠",
       "internal_wound": "内伤宿疾"
     },
-    "nameRequired": "请先输入姓氏与名字。"
+    "nameRequired": "请先输入姓氏与名字。",
+    "deletedCustom": "已删除自建豪杰「{{name}}」。"
   },
   "mods": {
     "ariaLabel": "剧本卷宗与模组",

@@ -215,6 +215,7 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("林逍遥");
     await page.locator('[data-testid="settings-drawer-btn"]').click();
     await page.locator('[data-testid="return-title-btn"]').click();
+    await page.locator('[data-testid="confirm-return-title-btn"]').click();
     await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
 
     // Switch back to dayin-core via Landing -> Packs Modal & test Custom Character Workshop persistence
@@ -244,6 +245,7 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="map-hud-bar"]')).toContainText("长孙北溟");
     await page.locator('[data-testid="settings-drawer-btn"]').click();
     await page.locator('[data-testid="return-title-btn"]').click();
+    await page.locator('[data-testid="confirm-return-title-btn"]').click();
     await expect(page.locator('[data-testid="title-landing-stage"]')).toBeVisible();
 
     // =========================================================================

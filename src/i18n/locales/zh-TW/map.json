@@ -159,7 +159,11 @@
     "duelDesc": "一騎討方針切換（1–4）與空白鍵出招",
     "tip": "貼士：商市中可一鍵選定「最佳套利商路」；14×10 戰場上直接點擊射程內敵軍即可出擊。",
     "viewChangelog": "查看版本更新日誌",
-    "viewCredits": "製作錄 · 鳴謝"
+    "viewCredits": "製作錄 · 鳴謝",
+    "diplomacySaveDesc": "諸侯外交 / 檔卷存讀",
+    "battleTabDesc": "戰場切換未動部隊 / 攻城器械",
+    "helpKeyDesc": "開啟 / 收起鍵位速覽",
+    "duelDescV2": "一騎討方針（1–4）、秘技（Q–R）與空白鍵交鋒"
   },
   "legend": {
     "imperialRoad": "官道驛路",
@@ -328,7 +332,8 @@
       "summer": "盛夏 · 煙雨行舟",
       "autumn": "深秋 · 鐵馬金風",
       "winter": "隆冬 · 冰封大河"
-    }
+    },
+    "confirmReturnTitle": "確認返回題首？（請先存檔）"
   },
   "missionChip": {
     "prefix": "主命：",

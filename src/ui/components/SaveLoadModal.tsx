@@ -271,8 +271,12 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       const raw = await file.text();
       const packs = availablePacks.length > 0 ? availablePacks : await platformBridge.listPacks();
       const { saveData } = validateSaveImportJson(raw, packs);
-      const targetSlot =
-        MANUAL_SLOT_IDS.find((id) => !slotMap.has(id)) ?? MANUAL_SLOT_IDS[MANUAL_SLOT_IDS.length - 1]!;
+      const targetSlot = MANUAL_SLOT_IDS.find((id) => !slotMap.has(id));
+      if (!targetSlot) {
+        setErrorMsg(t("city:saveLoad.importSlotsFullError"));
+        playCue("alert");
+        return;
+      }
       await platformBridge.saveSlot(targetSlot, raw);
       playCue("seal_stamp");
       setStatusMsg(
@@ -479,17 +483,17 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                   {meta ? t("city:saveLoad.overwriteBtn") : t("city:saveLoad.saveIntoEmptyBtn")}
                 </button>
               )}
-              <button
-                type="button"
-                className="ir-plaque-btn"
-                disabled={busy || !meta}
-                onClick={() => void handleLoad(slotId)}
-                data-testid={`load-btn-${slotId}`}
-              >
-                {t("city:saveLoad.loadBtn")}
-              </button>
               {meta && (
                 <>
+                  <button
+                    type="button"
+                    className="ir-plaque-btn"
+                    disabled={busy}
+                    onClick={() => void handleLoad(slotId)}
+                    data-testid={`load-btn-${slotId}`}
+                  >
+                    {t("city:saveLoad.loadBtn")}
+                  </button>
                   <button
                     type="button"
                     className="ir-ink-btn"
@@ -529,6 +533,12 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       aria-modal="true"
       data-testid="save-load-modal"
       style={{ zIndex: 66 }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) {
+          playCue("wood_clack");
+          onClose();
+        }
+      }}
     >
       <div
         className="ir-woodblock-panel ir-modal-card"

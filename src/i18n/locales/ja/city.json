@@ -160,7 +160,9 @@
       "scoutBtn": "舌戦の弱点を探る",
       "scoutFound": "酒楼の噂より得た情報：{{notes}}",
       "scoutNone": "新たな噂は聞こえてこない。",
-      "emptyGazette": "主人が卓を拭きながら言う。「今は四方とも平穏でな。朔日の早馬が着けば、また新たな報せが届くじゃろう」"
+      "emptyGazette": "主人が卓を拭きながら言う。「今は四方とも平穏でな。朔日の早馬が着けば、また新たな報せが届くじゃろう」",
+      "scoutedCached": "判明済みの弱み：{{leverages}}",
+      "reScoutBtn": "再調査"
     },
     "market": {
       "heading": "商市・交易 · 塩茶と珍品",
@@ -170,7 +172,8 @@
       "colStock": "在庫",
       "colActions": "売買",
       "buyBtn": "購入",
-      "sellBtn": "売却"
+      "sellBtn": "売却",
+      "colOwned": "所持"
     },
     "dojo": {
       "heading": "{{label}} · 武芸鍛錬",
@@ -184,7 +187,11 @@
       "trainBtn": "稽古・鍛錬 (+35 武芸経験 / +1 武力)",
       "trainFeedback": "鍛錬の成果あり！武芸 {{rank}}階、武力が {{martial}} に上昇した。",
       "sparringOption": "{{name}}（武{{martial}}）",
-      "sparringBtn": "稽古一騎討ち"
+      "sparringBtn": "稽古一騎討ち",
+      "trainCostBtn": "鍛錬 (-20体力 · +35経験/+1武)",
+      "lowStaminaHint": "体力が20未満です。まず休息してください。",
+      "goRestBtn": "居室で休む",
+      "noLocalOpponent": "この城に手合わせ可能な滞在武将はいません。稽古または旅先で挑みましょう。"
     },
     "blacksmith": {
       "heading": "鍛冶屋 · 名器と駿馬",
@@ -197,7 +204,13 @@
       "equippedBadge": "装備中",
       "equipBtn": "装備",
       "buyBtn": "購入",
-      "rackSubtitle": "武具陳列棚 ・ 装備時の能力増減を表示"
+      "rackSubtitle": "武具陳列棚 ・ 装備時の能力増減を表示",
+      "filterAll": "すべて",
+      "filterWeapon": "武器",
+      "filterArmor": "防具",
+      "filterSteed": "名馬",
+      "buyAndEquipBtn": "購入して装備",
+      "shortSilver": "{{diff}}両不足"
     },
     "home": {
       "heading": "{{label}} · 休養と支度",
@@ -373,7 +386,8 @@
       "trade": "対象商埠へ赴くか、隊商派遣・市場交易を行う。",
       "persuade": "対象人物と交談・舌戦するか、その滞在拠点へ赴く。",
       "espionage": "対象拠点へ潜入するか、対象人物と交談・舌戦を行う。"
-    }
+    },
+    "missionHasActive": "主命を進行中"
   },
   "market": {
     "title": "商市・交易と内政 · {{location}}",
@@ -414,7 +428,17 @@
     "domesticStats": "人口 {{population}} · 繁栄 {{prosperity}} · 治安 {{order}} · 府庫 {{treasury}}両 · 兵糧 {{granary}} · 守備兵 {{garrison}}",
     "domesticCostBadge": "費用 {{cost}} 両",
     "domesticExecuteBtn": "「{{title}}」を実行",
-    "maxLoadBtn": "満載"
+    "maxLoadBtn": "満載",
+    "routeDays": "街道開通 · 約 {{days}} 日で到着",
+    "arbitrageDays": "約{{days}}日",
+    "remainingSilver": "残銀：{{silver}} 両",
+    "estDaysFooter": " · 予想日数：約 {{days}} 日",
+    "shortageWarn": "銀両不足（あと {{diff}} 両）",
+    "routeBlockedWarn": "街道封鎖のため出立不可",
+    "caravanCardMeta": "{{dest}} 行き · 積荷 {{units}} 点 · 進行 {{pct}}%",
+    "domesticShortFunds": "城庫・私財ともに {{cost}} 両不足",
+    "domesticLowStamina": "体力16未満のため内政不可",
+    "domesticNoAuthority": "自勢力領外のため内政不可"
   },
   "rhetoric": {
     "leverageBadge": "弱点 · {{label}}",
@@ -623,7 +647,8 @@
       "pre_battle": "合戦直前",
       "pre_duel": "真剣勝負前",
       "inheritance": "衣鉢継承"
-    }
+    },
+    "importSlotsFullError": "手動スロット10件が満杯です。先に不要な手動セーブを削除してください。"
   },
   "inheritance": {
     "relations": {

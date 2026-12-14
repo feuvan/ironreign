@@ -159,7 +159,11 @@
     "duelDesc": "Duel directives (1–4) & Space to clash",
     "tip": "Tip: Pick a top arbitrage route with one click in Market; on the 14×10 battlefield, click enemies in range directly to attack.",
     "viewChangelog": "View Version Changelog",
-    "viewCredits": "Credits & Dedication"
+    "viewCredits": "Credits & Dedication",
+    "diplomacySaveDesc": "Diplomacy / Save & Load",
+    "battleTabDesc": "Battle next unacted unit / siege engines",
+    "helpKeyDesc": "Toggle shortcut help",
+    "duelDescV2": "Duel stance (1–4), finishers (Q–R) & Space"
   },
   "legend": {
     "imperialRoad": "Imperial Road",
@@ -328,7 +332,8 @@
       "summer": "Summer · Monsoon Rains",
       "autumn": "Autumn · Harvest & Campaigns",
       "winter": "Winter · Frozen Rivers"
-    }
+    },
+    "confirmReturnTitle": "Return to Title? (Save first)"
   },
   "missionChip": {
     "prefix": "Mission:",

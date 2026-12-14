@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { pentatonicSynth, playCue } from "../../audio/pentatonicSynth";
 import {
   getAppLanguage,
@@ -112,8 +112,39 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [compassCollapsed, setCompassCollapsed] = useState(true);
   const [showHelpPopover, setShowHelpPopover] = useState(false);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
+  const [confirmReturnTitle, setConfirmReturnTitle] = useState(false);
   const [musicVol, setMusicVol] = useState(() => pentatonicSynth.getMusicVolume());
   const [sfxVol, setSfxVol] = useState(() => pentatonicSynth.getSfxVolume());
+
+  // Close HUD drawers/popovers on Escape BEFORE map inspector behind them, and toggle Help on '?'
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "Escape") {
+        if (showHelpPopover) {
+          e.stopImmediatePropagation();
+          playCue("wood_clack");
+          setShowHelpPopover(false);
+          return;
+        }
+        if (showSettingsDrawer) {
+          e.stopImmediatePropagation();
+          playCue("wood_clack");
+          setShowSettingsDrawer(false);
+          setConfirmReturnTitle(false);
+          return;
+        }
+      } else if (e.key === "?" || (e.shiftKey && e.key === "/")) {
+        e.preventDefault();
+        playCue("wood_clack");
+        setShowSettingsDrawer(false);
+        setShowHelpPopover((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [showHelpPopover, showSettingsDrawer]);
 
   const player = state.characters[state.playerCharId];
   const currentLoc = player ? state.locations[player.locationId] : undefined;
@@ -421,6 +452,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             className={`ir-ink-btn ${showSettingsDrawer ? "active" : ""}`}
             onClick={() => {
               playCue("paper_unfurl");
+              setConfirmReturnTitle(false);
               setShowSettingsDrawer((v) => !v);
             }}
             data-testid="settings-drawer-btn"
@@ -589,18 +621,51 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             </button>
           </div>
 
-          <button
-            type="button"
-            className="ir-ink-btn"
-            onClick={() => {
-              playCue("wood_clack");
-              setShowSettingsDrawer(false);
-              onReturnTitle();
-            }}
-            data-testid="return-title-btn"
-          >
-            {t("common:actions.titleHome")}
-          </button>
+          {!confirmReturnTitle ? (
+            <button
+              type="button"
+              className="ir-ink-btn"
+              onClick={() => {
+                playCue("wood_clack");
+                setConfirmReturnTitle(true);
+              }}
+              data-testid="return-title-btn"
+            >
+              {t("common:actions.titleHome")}
+            </button>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 4 }}>
+              <span style={{ fontSize: 11.5, color: "#ff9a88", fontWeight: 700 }}>
+                {t("map:settings.confirmReturnTitle")}
+              </span>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  className="ir-plaque-btn"
+                  style={{ flex: 1, background: "#8F221D", borderColor: "#f2cf84", color: "#fbf3e3" }}
+                  onClick={() => {
+                    playCue("wood_clack");
+                    setConfirmReturnTitle(false);
+                    setShowSettingsDrawer(false);
+                    onReturnTitle();
+                  }}
+                  data-testid="confirm-return-title-btn"
+                >
+                  {t("common:actions.titleHome")}
+                </button>
+                <button
+                  type="button"
+                  className="ir-ink-btn"
+                  onClick={() => {
+                    playCue("wood_clack");
+                    setConfirmReturnTitle(false);
+                  }}
+                >
+                  {t("common:actions.cancel")}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -652,6 +717,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           title={t("map:dock.councilTitle")}
         >
           {t("map:dock.council")}
+          <span className="ir-dock-kbd" aria-hidden="true">C</span>
         </button>
 
         {onOpenDiplomacy && (
@@ -666,6 +732,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             title={t("map:dock.diplomacyTitle")}
           >
             {t("map:dock.diplomacy")}
+            <span className="ir-dock-kbd" aria-hidden="true">D</span>
           </button>
         )}
 
@@ -680,6 +747,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           title={t("map:dock.marketTitle")}
         >
           {t("map:dock.market")}
+          <span className="ir-dock-kbd" aria-hidden="true">T</span>
         </button>
 
         <button
@@ -693,6 +761,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           title={t("map:dock.gazetteTitle")}
         >
           {t("map:dock.gazette")}
+          <span className="ir-dock-kbd" aria-hidden="true">G</span>
         </button>
 
         <button
@@ -706,6 +775,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           title={t("map:dock.rosterTitle")}
         >
           {t("map:dock.roster")}
+          <span className="ir-dock-kbd" aria-hidden="true">R</span>
         </button>
 
         <button
@@ -719,6 +789,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           title={t("map:dock.memoryTitle")}
         >
           {t("map:dock.memory")}
+          <span className="ir-dock-kbd" aria-hidden="true">M</span>
         </button>
 
         {(state.endgameResult || endgameEval.achieved) && (
@@ -1376,14 +1447,17 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "5px 10px", alignItems: "center" }}>
             <span className="ir-kbd">Space</span><span>{t("map:help.spaceDesc")}</span>
-            <span className="ir-kbd">1 / 2 / 3</span><span>{t("map:help.speedDesc")}</span>
+            <span className="ir-kbd">1 / 2 / 3 / 4</span><span>{t("map:help.speedDesc")}</span>
             <span className="ir-kbd">{t("map:help.rightClickKey")}</span><span>{t("map:help.rightClickDesc")}</span>
             <span className="ir-kbd">E / Esc</span><span>{t("map:help.enterEscDesc")}</span>
             <span className="ir-kbd">C / T</span><span>{t("map:help.councilMarketDesc")}</span>
+            <span className="ir-kbd">D / S</span><span>{t("map:help.diplomacySaveDesc")}</span>
             <span className="ir-kbd">G / R / M</span><span>{t("map:help.recordsDesc")}</span>
             <span className="ir-kbd">H / + / - / 0</span><span>{t("map:help.cameraDesc")}</span>
             <span className="ir-kbd">F5 / F9</span><span>{t("map:help.quickSaveDesc")}</span>
-            <span className="ir-kbd">Q W E / 1-6</span><span>{t("map:help.duelDesc")}</span>
+            <span className="ir-kbd">Tab / 4–5</span><span>{t("map:help.battleTabDesc")}</span>
+            <span className="ir-kbd">1–4 / Q–R / Space</span><span>{t("map:help.duelDescV2")}</span>
+            <span className="ir-kbd">?</span><span>{t("map:help.helpKeyDesc")}</span>
           </div>
           <div
             style={{
@@ -1433,83 +1507,6 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </aside>
       )}
 
-      {/* Selected Squad Inspector Card (touch + desktop parity for marching armies/caravans) */}
-      {!selectedLoc && selectedSquad && (() => {
-        const sqLeader = state.characters[selectedSquad.ownerCharId];
-        const sqOrg = selectedSquad.orgId ? state.organizations[selectedSquad.orgId] : undefined;
-        const destLoc = state.locations[selectedSquad.destinationId];
-        const totalTroops = (selectedSquad.troops ?? []).reduce((s, st) => s + st.count, 0);
-        const totalGoods = selectedSquad.cargo
-          ? Object.values(selectedSquad.cargo.goods).reduce((s, v) => s + v, 0)
-          : 0;
-        const progressPct =
-          selectedSquad.path.length > 1
-            ? Math.min(
-                100,
-                Math.round(
-                  ((selectedSquad.edgeIndex + selectedSquad.edgeProgress) /
-                    (selectedSquad.path.length - 1)) *
-                    100
-                )
-              )
-            : 0;
-        return (
-          <aside className="ir-glass-panel ir-map-inspector" data-testid="squad-inspector">
-            <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  {sqLeader && <PortraitCanvas character={sqLeader} width={44} height={52} />}
-                  <div>
-                    <strong style={{ fontSize: 15, color: "#fbf3e3" }}>
-                      {selectedSquad.name ?? sqLeader?.name ?? selectedSquad.id}
-                    </strong>
-                    <div style={{ fontSize: 12, color: "#f2cf84", marginTop: 2 }}>
-                      {t(`map:tooltip.squadKind.${selectedSquad.kind}`)} ·{" "}
-                      {sqOrg?.name ?? t("map:tooltip.freelancer")}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="ir-ink-btn"
-                  style={{ padding: "2px 8px", fontSize: 12 }}
-                  onClick={() => onCloseSquadInspector?.()}
-                >
-                  ×
-                </button>
-              </div>
-              <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.88)", display: "flex", flexDirection: "column", gap: 4 }}>
-                <div>
-                  {t("map:tooltip.squadHeading", { dest: destLoc?.name ?? selectedSquad.destinationId })} ({progressPct}%)
-                </div>
-                {totalTroops > 0 && (
-                  <div>{t("map:inspector.squadTroops", { count: totalTroops })}</div>
-                )}
-                {totalGoods > 0 && (
-                  <div>{t("map:inspector.squadCargo", { count: totalGoods })}</div>
-                )}
-              </div>
-              {destLoc && onFocusLocation && (
-                <div>
-                  <button
-                    type="button"
-                    className="ir-ink-btn"
-                    style={{ fontSize: 11.5 }}
-                    onClick={() => {
-                      playCue("wood_clack");
-                      onCloseSquadInspector?.();
-                      onFocusLocation(destLoc.id, 1.25);
-                    }}
-                  >
-                    ⌖ {destLoc.name}
-                  </button>
-                </div>
-              )}
-            </div>
-          </aside>
-        );
-      })()}
-
       {/* Map Legend */}
       <div className="ir-glass-panel ir-map-legend" aria-hidden="true">
         <div>
@@ -1525,7 +1522,18 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
       {/* Roster Directory Modal */}
       {showRosterModal && (
-        <div className="ir-modal-backdrop" role="dialog" aria-modal="true" data-testid="roster-modal">
+        <div
+          className="ir-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          data-testid="roster-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              playCue("wood_clack");
+              onSetShowRosterModal(false);
+            }
+          }}
+        >
           <div className="ir-woodblock-panel ir-modal-card">
             <div className="ir-modal-header">
               <h2 className="ir-modal-title">

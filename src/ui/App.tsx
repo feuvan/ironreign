@@ -652,6 +652,28 @@ export const App: React.FC = () => {
     [activeLocale, bundle, commitWorldState]
   );
 
+  const handleQuickContinueLatest = useCallback(
+    async (slotId: string) => {
+      try {
+        const raw = await platformBridge.loadSlot(slotId);
+        const saveData = deserializeSave(raw);
+        const availPacks = packs.length > 0 ? packs : await platformBridge.listPacks();
+        const compat = validateSaveCompatibility(saveData, availPacks);
+        const restored = restoreWorldFromSave(saveData, availPacks);
+        playCue("seal_stamp");
+        handleLoadWorld(restored);
+        if (compat.versionMismatch) {
+          pushGlobalToast(t("city:saveLoad.loadVersionMismatch", { slotId }), "warning");
+        }
+      } catch (err) {
+        playCue("alert");
+        pushGlobalToast(err instanceof Error ? err.message : String(err), "error");
+        setShowSaveLoad(true);
+      }
+    },
+    [packs, handleLoadWorld, pushGlobalToast, t]
+  );
+
   // Auto-open EndgameScrollModal when worldState.endgameResult is newly produced
   const prevEndgameRef = useRef<boolean>(false);
   useEffect(() => {
@@ -1637,6 +1659,7 @@ export const App: React.FC = () => {
           }}
           onSaveCustomCharacters={handleSaveCustomCharacters}
           onOpenSaveLoad={() => setShowSaveLoad(true)}
+          onQuickContinueLatest={(slotId) => void handleQuickContinueLatest(slotId)}
           onOpenChangelog={() => setShowChangelog(true)}
           onOpenCredits={() => setShowCredits(true)}
           saveListVersion={saveListVersion}
