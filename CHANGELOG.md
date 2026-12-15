@@ -2,6 +2,28 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，记录《Iron Reign（铁血之治）》每个版本的核心特性、体验优化与工程演进。
 
+## [0.14.0] - 2026-12-15
+
+<!-- theme: 经纬重铸 · 五阶段系统架构解耦与全维度数值引擎大修 -->
+<!-- summary: 完成五阶段系统架构解耦与数值平衡大修：分离静态模组目录（存档体积缩减约 65%）并实现强类型域状态与 O(1) 档位元数据索引；确立「居所小憩 + 宿夜推日」时间体力循环与单一月度粮饷经济；全面收敛至《三国志9》对称四方针一骑讨引擎并实装全部内功被动与绝学秘技；打通 14×10 战棋计略值（SP）、近战反击、双城门/避火 AI 与对称四策舌战交锋；扩充 IronScript VM 算子并校准 200+ 乱世洗牌种子结构不变量。 -->
+
+### 新增
+- **静态模组目录分离、强类型域状态与 Schema v2 无损迁移（Phase 1 · `stateStore.ts` / `saveLoad.ts` / `main.go`）**：将不可变模组静态数据抽离为 `PackRuntimeCatalog`（通过非枚举属性挂载于运行态 `WorldState`，仅在动态模组覆写时增量落盘，存档 JSON 体积缩减约 **65%**）；废除 `state.vars` 弱类型魔法键混用，建立强类型 `councilSessions`、`activeMissions`、`debateScoutCache`、`cooldowns`、`playerCareerStats`、`nextMemoryId` 与 `recentNotices` 域状态并消除 `src/ui/**` 全部直读 `.vars` 耦合，支持 v1 旧档无损自动升级至 `SAVE_SCHEMA_VERSION = 2`；`memoryGraph` 引入 `MAX_MEMORY_GRAPH_EDGES = 480` 上界裁剪与已故路人 NPC 垃圾回收；Go 桌面端与 Web IndexedDB 存档引擎双端建立内存元数据索引缓存，使 `ListSlots()` 达到 O(1) 零全档反序列化读取。
+- **1A 时间体力循环、单一月度经济与 3A 外交及四轨终局评估（Phase 2 · `timeEngine.ts` / `economy.ts` / `diplomacy.ts` / `career.ts`）**：确立 **1A 居所休整规则**（每日首次「居所小憩」恢复 `+20` 体力且不耗天数，同日再次休整则「宿夜安歇」推进 `1` 日并恢复 `+45` 体力），为内政、征兵与秘籍研习补齐每日限额及 `organizations.json` 阶位职权校验；实装 **3A 确定性外交评估 `evaluateDiplomacyAcceptance`**（综合邦交、跨轨战略实力比、魅力、性格、血仇一票否决与官军—绿林禁盟红线）；全面收紧四轨终局门槛（全四轨统一要求 `rank >= 4` 最高阶位，盟友城池/门派折算占比封顶 `<= 25%–34%`，商帮霸主须具备真实行商结算商队或直控商埠）。
+- **14×10 战场计略值（SP）体系、近战反击与双城门攻城 AI（Phase 4 · `battle.ts` / `BattleView.tsx`）**：全面激活战场双端 `stratagemPoints`（由主将有效智谋与兵法推算初始 SP、每回合恢复 `+5 SP`，按 `martial_war.json` 数据驱动扣除火计、阵前斗将与里应外合消耗）；新增每支部队 2 回合火计冷却与远程/主将施放限制、城墙火计半伤与每回合团队火攻士气打击上限（`<= 16`）、20 回合守城坚守胜利判定、雄关（`480`）/山寨（`340`）/城池（`300`）差异化城门耐久及严格 `canOperateRam` / `canDeployLadder` 器械兵种校验；补齐与 `previewBattleAttack` 100% 同源的近战反击伤害，升级 AI 双城门最短破门路径、避火寻路与破门同回合突入逻辑。
+- **对称四策克制舌战引擎与筹码外交门控（Phase 4 · `rhetoric.ts` / `RhetoricModal.tsx`）**：打通「大义 > 利诱 > 威压 > 人情 > 大义」四策交锋克制环与 `playerComposure <= 0` 己方心防溃败判定；抽离 `computeDebateCardMetrics` 使 `previewDebateCard` 与 `playDebateCard` 达到 100% 数值同源，将空牌堆免费重抽改为 `0.72×` 词穷递减惩罚；为「劝降招揽 / 合纵缔盟」舌战筹码接入血仇一票否决与外交准入校验，并为 `debateScoutCache` 增加好感/恩怨变动自动失效刷新。
+- **IronScript VM 算子扩充与活跃事件四语热切换（Phase 5 · `interpreter/*` / `packLoader.ts`）**：新增 `not_same_entity`、`org_track_is`、`org_at_war`、`org_relation_cmp`、`char_metric_cmp`、`location_metric_cmp` 六大触发算子与 `grant_concurrent_title`、`modify_org_relation`、`modify_org_resource` 及 `modify_health.lethal` 效果算子；支持在事件弹窗、舌战、一骑讨与战场开启期间实时热切换简/繁/日/英四语文本。
+
+### 优化
+- **《三国志9》一骑讨引擎 100% 收敛与战败奇遇重平衡（Phase 3 · `duel.ts` / `tacticalCanvas.ts` / `memoryGraph.ts`）**：清理逾 2,300 行废弃 7×5 走格单挑遗留代码；确立「猛攻 > 奇招 > 蓄势 > 固守 > 猛攻」对称四方针克制环与同合双杀无先手偏置结算（2,500 场镜像蒙特卡洛对决先手胜率稳定在 `50% ± 4.5%`）；废除 `46` 点硬伤害封顶，改用 `52 + round((raw - 52) * 0.58)` 平滑边际递减曲线并纳入统率减伤与智谋奇招加成；开放全部已学必杀绝学（移除前 3 招截断锁死），100% 实装全部内功心法被动（霸体、寒霜迟滞、北冥吸气、回春、变招、残血狂暴、卸力反震、断臂残阳）与秘技特效，并在横版演武场完整还原 `escort_vip` 护卫挡刀与 `night_raid` 夜袭奇袭/警觉增援机制；战败奇遇改为须后续真正赢下一场一骑讨方可觉醒 `broken_arm_master` 宗师特性，狱中传功封顶 Tier 2 招式，面对高恶名血仇宿敌战败时引入 25% 真实生死处决风险。
+- **战棋幂律兵力缩放、出师规则与撤兵防刷校准（Phase 4 · `battle.ts`）**：兵力伤害基数由 `sqrt(troops)*6` 升级为 `troops^0.62 * 3.8` 平滑幂律缩放，重骑冲锋要求起止双格平原；玩家主动出征接入每日 1 次冷却、15 点体力消耗且严禁凭空造兵，战败保留 35% 残部退回出征据点，首回合零交战「鸣金撤兵」不发放任何兵法经验或功勋。
+- **乱世变局（`shuffled_chaos`）结构不变量校准（Phase 5 · `packLoader.ts`）**：确保全 18 个势力 100% 拥有 1 对 1 唯一且归属自身的本据（宗门配名山、绿林配水寨山寨、商帮配海港商埠、官军配城池雄关）；按四轨专长选举势力领袖并将原四阶退位人物降为三阶；基于洗牌后真实接壤边界重算初始邦交、战事与同盟；剥离洗牌初始记忆边中的正史硬编码详情文本并确保主角开局必带至少 1 条初始羁绊边。
+
+### 修复
+- **双引擎重复月度收支、商队银两蒸发与兵甲套利修复（Phase 2 · `timeEngine.ts` / `agentAi.ts` / `economy.ts`）**：消除 `timeEngine` 与 `agentAi` 每月重复结算秋收与冬饷的双倍膨胀；统一大地图行军移速公式；补齐全 34 座据点对全部 12 种地域特产的完整定价，修复商队起运时未买满预算银两凭空蒸发的问题，并将兵甲出售折旧统一校准至 `55%` 以消除高商才无风险套利。
+- **事件自战、空选死锁、负银白嫖与空壳商队修复（Phase 5 · `packs/dayin-core/events/*.json` + `vm.ts`）**：为全部战役事件补齐 `not_same_entity`（排除己方势力）与官军/绿林军事轨道过滤，根除「己方攻打己方」及商帮/宗门化作攻城军团的异常；为全部扣银选项补齐 `char_metric_cmp` 银两门槛并保留无条件兜底分支；修复礼聘客卿与纳银捐官事件未真正授予 `ConcurrentTitle` 兼衔的问题；修复事件派遣商队时生成玩家同名空货幽灵部曲及两点直线穿山越岭的问题（现改为贸易伙伴领队并经 `pathfind` 沿官道多跳行进）；默认保护事件扣血下限 `>= 1`（仅显式 `lethal: true` 触发死亡与衣钵传承），并在空可见选项时安全跳过防软锁。
+- **五大确定性架构、蒙特卡洛与模糊测试守卫**：新增 `architecture_bounds_and_migration.test.ts`、`economy_diplomacy_balance.test.ts`、`combat_monte_carlo_balance.test.ts` 与 `shuffled_seed_fuzz.test.ts`（全库 27 文件 129 项确定性单测、200 种子洗牌模糊校验、2,500+ 场战斗蒙特卡洛仿真、Go 宿主单测与 Playwright E2E 全绿）。
+
 ## [0.13.1] - 2026-12-15
 
 <!-- theme: 止戈有度 · 防无限刷量机制收口与全界面停靠排版精修 -->
