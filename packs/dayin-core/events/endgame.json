@@ -265,15 +265,24 @@
         "enemyOrg": {
           "target": "org",
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "track_is",
-                "track": "court"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "track_is",
-                "track": "outlaw"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
               }
             ]
           },
@@ -518,8 +527,26 @@
         "defenderOrg": {
           "target": "org",
           "filter": {
-            "op": "track_is",
-            "track": "court"
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
+              }
+            ]
           },
           "sortBy": "granary",
           "sortOrder": "desc",
@@ -747,15 +774,24 @@
         "foeOrg": {
           "target": "org",
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "track_is",
-                "track": "court"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "track_is",
-                "track": "outlaw"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
               }
             ]
           },
@@ -925,15 +961,24 @@
         "campOrg": {
           "target": "org",
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "track_is",
-                "track": "court"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "track_is",
-                "track": "outlaw"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
               }
             ]
           },
@@ -1059,7 +1104,7 @@
                         {
                           "op": "modify_location",
                           "target": "$supplyCity",
-                          "granaryDelta": -1000,
+                          "granaryDelta": -550,
                           "orderDelta": -8
                         },
                         {
@@ -1182,8 +1227,26 @@
         "foeOrg": {
           "target": "org",
           "filter": {
-            "op": "track_is",
-            "track": "court"
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
+              }
+            ]
           },
           "sortBy": "treasury",
           "sortOrder": "desc",
@@ -1342,23 +1405,24 @@
         "rivalOrg": {
           "target": "org",
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "track_is",
-                "track": "court"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "track_is",
-                "track": "sect"
-              },
-              {
-                "op": "track_is",
-                "track": "merchant"
-              },
-              {
-                "op": "track_is",
-                "track": "outlaw"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
               }
             ]
           },

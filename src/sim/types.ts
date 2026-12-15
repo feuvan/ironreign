@@ -469,6 +469,36 @@ export type TriggerExpr =
   | { op: "is_player"; target?: string }
   | { op: "alive"; target?: string }
   | { op: "same_location"; a?: string; b: string }
+  | { op: "not_same_entity"; leftRef?: string; rightRef: string }
+  | { op: "org_track_is"; orgRef?: string; track: TrackId }
+  | { op: "org_at_war"; orgRef?: string; targetOrgRef?: string }
+  | {
+      op: "org_relation_cmp";
+      orgARef?: string;
+      orgBRef: string;
+      cmp: "eq" | "neq" | "gt" | "gte" | "lt" | "lte";
+      value: number;
+    }
+  | {
+      op: "char_metric_cmp";
+      target?: string;
+      metric: "wealth" | "fame" | "infamy" | "affinity" | "health" | "age";
+      cmp: "eq" | "neq" | "gt" | "gte" | "lt" | "lte";
+      value: number;
+    }
+  | {
+      op: "location_metric_cmp";
+      target?: string;
+      metric:
+        | "prosperity"
+        | "order"
+        | "treasury"
+        | "granary"
+        | "totalGarrison"
+        | "population";
+      cmp: "eq" | "neq" | "gt" | "gte" | "lt" | "lte";
+      value: number;
+    }
   | {
       op: "personality_gte";
       target?: string;
@@ -499,7 +529,7 @@ export type EffectStmt =
   | { op: "set_var"; name: string; value?: number | string; delta?: number }
   | { op: "modify_stat"; target?: string; stat: keyof CharacterStats; delta: number }
   | { op: "modify_art"; target?: string; art: keyof CharacterArts; delta: number }
-  | { op: "modify_health"; target?: string; delta: number }
+  | { op: "modify_health"; target?: string; delta: number; lethal?: boolean }
   | { op: "modify_wealth"; target?: string; delta: number }
   | { op: "modify_affinity"; target?: string; delta: number }
   | {
@@ -537,6 +567,27 @@ export type EffectStmt =
       mode?: "recruit" | "retire" | "outlaw" | "direct";
     }
   | { op: "promote_rank"; target?: string; delta?: number }
+  | {
+      op: "grant_concurrent_title";
+      target?: string;
+      orgRef?: string;
+      orgId?: string;
+      ruleId?: string;
+      titleName?: string;
+      bypassCost?: boolean;
+    }
+  | {
+      op: "modify_org_relation";
+      orgARef?: string;
+      orgBRef: string;
+      delta: number;
+    }
+  | {
+      op: "modify_org_resource";
+      orgRef?: string;
+      treasuryDelta?: number;
+      granaryDelta?: number;
+    }
   | {
       op: "emit_rumor";
       category?: GazetteEntry["category"];

@@ -14,6 +14,7 @@ export interface ScopeContext {
   actorId?: string;
   locationId?: string;
   orgId?: string | null;
+  focusKind?: "character" | "location" | "org";
   bindings: Record<string, string>;
 }
 
@@ -125,6 +126,58 @@ export function resolveOrg(
   return id ? state.organizations[id] : undefined;
 }
 
+function compareNumbers(
+  actual: number,
+  cmp: "eq" | "neq" | "gt" | "gte" | "lt" | "lte",
+  target: number
+): boolean {
+  switch (cmp) {
+    case "eq":
+      return actual === target;
+    case "neq":
+      return actual !== target;
+    case "gt":
+      return actual > target;
+    case "gte":
+      return actual >= target;
+    case "lt":
+      return actual < target;
+    case "lte":
+      return actual <= target;
+  }
+}
+
+function inferEntityDomain(
+  state: WorldState,
+  ref: string | undefined,
+  ctx: ScopeContext
+): "character" | "location" | "org" {
+  if (!ref || ref === "this") {
+    return ctx.focusKind ?? "character";
+  }
+  if (ref === "player" || ref === "actor" || ref === "root") return "character";
+  if (ref === "player_org") return "org";
+  if (ref === "player_location" || ref === "current") return "location";
+  const clean = ref.startsWith("$") ? ref.slice(1) : ref;
+  const bound = ctx.bindings[clean] ?? ctx.bindings[ref];
+  const probe = bound ?? ref;
+  if (state.organizations[probe]) return "org";
+  if (state.locations[probe]) return "location";
+  if (state.characters[probe]) return "character";
+  return ctx.focusKind ?? "character";
+}
+
+export function resolveEntityIdByDomain(
+  state: WorldState,
+  ref: string | undefined,
+  domain: "character" | "location" | "org",
+  ctx: ScopeContext
+): string | null | undefined {
+  if (domain === "org") return resolveOrgId(state, ref, ctx);
+  if (domain === "location") return resolveLocationId(state, ref, ctx);
+  return resolveCharId(state, ref, ctx);
+}
+
 export function evaluateTrigger(
   state: WorldState,
   expr: TriggerExpr,
@@ -155,6 +208,14 @@ export function evaluateTrigger(
       return ch ? ch.arts[expr.art] >= expr.value : false;
     }
     case "track_is": {
+      if ((!expr.target || expr.target === "this") && ctx.focusKind === "org") {
+        const org = resolveOrg(state, undefined, ctx);
+        return org ? org.track === expr.track : false;
+      }
+      if (expr.target && inferEntityDomain(state, expr.target, ctx) === "org") {
+        const org = resolveOrg(state, expr.target, ctx);
+        return org ? org.track === expr.track : false;
+      }
       const ch = resolveChar(state, expr.target, ctx);
       return ch ? ch.track === expr.track : false;
     }
@@ -228,6 +289,60 @@ export function evaluateTrigger(
       const locA = resolveLocationId(state, expr.a, ctx);
       const locB = resolveLocationId(state, expr.b, ctx);
       return Boolean(locA && locB && locA === locB);
+    }
+    case "not_same_entity": {
+      const domain = inferEntityDomain(state, expr.rightRef, ctx);
+      const rightId = resolveEntityIdByDomain(state, expr.rightRef, domain, ctx);
+      if (!rightId) return true;
+      const leftId = resolveEntityIdByDomain(state, expr.leftRef, domain, ctx);
+      return leftId !== rightId;
+    }
+    case "org_track_is": {
+      const org = resolveOrg(state, expr.orgRef, ctx);
+      return org ? org.track === expr.track : false;
+    }
+    case "org_at_war": {
+      const org = resolveOrg(state, expr.orgRef, ctx);
+      if (!org) return false;
+      if (expr.targetOrgRef) {
+        const targetId = resolveOrgId(state, expr.targetOrgRef, ctx);
+        if (!targetId) return false;
+        const targetOrg = state.organizations[targetId];
+        return (
+          org.atWarWith.includes(targetId) ||
+          Boolean(targetOrg?.atWarWith.includes(org.id))
+        );
+      }
+      return org.atWarWith.length > 0;
+    }
+    case "org_relation_cmp": {
+      const orgA = resolveOrg(state, expr.orgARef, ctx);
+      const orgBId = resolveOrgId(state, expr.orgBRef, ctx);
+      if (!orgA || !orgBId) return false;
+      const rel = orgA.id === orgBId ? 100 : (orgA.relations[orgBId] ?? 0);
+      return compareNumbers(rel, expr.cmp, expr.value);
+    }
+    case "char_metric_cmp": {
+      const ch = resolveChar(state, expr.target, ctx);
+      if (!ch) return false;
+      const val =
+        expr.metric === "wealth"
+          ? ch.wealth
+          : expr.metric === "fame"
+          ? ch.fame
+          : expr.metric === "infamy"
+          ? ch.infamy
+          : expr.metric === "affinity"
+          ? ch.affinityToPlayer
+          : expr.metric === "health"
+          ? ch.health
+          : ch.age;
+      return compareNumbers(val, expr.cmp, expr.value);
+    }
+    case "location_metric_cmp": {
+      const loc = resolveLocation(state, expr.target, ctx);
+      if (!loc) return false;
+      return compareNumbers(loc[expr.metric], expr.cmp, expr.value);
     }
     case "personality_gte": {
       const ch = resolveChar(state, expr.target, ctx);

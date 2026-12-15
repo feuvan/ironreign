@@ -363,6 +363,24 @@
             }
           },
           {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 250
+              },
+              {
+                "op": "art_gte",
+                "target": "player",
+                "art": "stealth",
+                "value": 2
+              }
+            ]
+          },
+          {
             "op": "rng_lt",
             "threshold": 0.4
           }
@@ -438,6 +456,13 @@
             {
               "id": "opt_seal_investigate",
               "textKey": "epic.seal_ch1.choice.buy",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 250
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -737,8 +762,26 @@
         "guardianOrg": {
           "target": "org",
           "filter": {
-            "op": "track_is",
-            "track": "court"
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
+              }
+            ]
           },
           "sortBy": "treasury",
           "sortOrder": "desc",
@@ -1057,6 +1100,13 @@
             {
               "id": "opt_sword_offer_wine",
               "textKey": "epic.sword_ch1.choice.wine",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 120
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -1465,6 +1515,13 @@
             {
               "id": "opt_twin_rescue",
               "textKey": "epic.twin_ch1.choice.rescue",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 200
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -1791,19 +1848,24 @@
         "rivalOrg": {
           "target": "org",
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "track_is",
-                "track": "court"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "track_is",
-                "track": "outlaw"
-              },
-              {
-                "op": "track_is",
-                "track": "sect"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
               }
             ]
           },
@@ -1820,6 +1882,50 @@
         }
       },
       "steps": [
+        {
+          "op": "bind_scope",
+          "as": "fatedCounterpart",
+          "selector": {
+            "target": "character",
+            "filter": {
+              "op": "all",
+              "clauses": [
+                {
+                  "op": "not",
+                  "clause": {
+                    "op": "is_player"
+                  }
+                },
+                {
+                  "op": "any",
+                  "clauses": [
+                    {
+                      "op": "memory_exists",
+                      "to": "player",
+                      "edgeType": "saved_life",
+                      "minWeight": 30
+                    },
+                    {
+                      "op": "memory_exists",
+                      "to": "player",
+                      "edgeType": "betrayal",
+                      "minWeight": 30
+                    },
+                    {
+                      "op": "memory_exists",
+                      "to": "player",
+                      "edgeType": "crippled",
+                      "minWeight": 25
+                    }
+                  ]
+                }
+              ]
+            },
+            "sortBy": "fame",
+            "sortOrder": "desc",
+            "limit": 1
+          }
+        },
         {
           "op": "if",
           "condition": {
@@ -2307,6 +2413,13 @@
             {
               "id": "opt_canal_save_poisoned",
               "textKey": "epic.canal_ch2.choice.elixir",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 250
+              },
               "effects": [
                 {
                   "op": "modify_wealth",

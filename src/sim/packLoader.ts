@@ -8,6 +8,7 @@ import {
   validateCustomCharacterInput,
   validatePackBundle,
 } from "./interpreter/schema";
+import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import {
   attachPackCatalog,
@@ -512,6 +513,192 @@ export function applyPackLocaleToWorldState(
       }
     }
   }
+
+  // Build bidirectional reverse maps for inline event prompts & debate stakes
+  const basePrompts = new Set<string>();
+  const baseStakes = new Set<string>();
+  const collectStmtStrings = (stmts: unknown) => {
+    if (!Array.isArray(stmts)) return;
+    for (const raw of stmts) {
+      if (!raw || typeof raw !== "object") continue;
+      const st = raw as Record<string, unknown>;
+      if (typeof st.prompt === "string") basePrompts.add(st.prompt);
+      if (typeof st.stakes === "string") baseStakes.add(st.stakes);
+      collectStmtStrings(st.then);
+      collectStmtStrings(st.else);
+      collectStmtStrings(st.onWin);
+      collectStmtStrings(st.onLose);
+      if (Array.isArray(st.options)) {
+        for (const opt of st.options) {
+          if (opt && typeof opt === "object") {
+            collectStmtStrings((opt as Record<string, unknown>).effects);
+          }
+        }
+      }
+    }
+  };
+  for (const file of Object.values(baseBundle.eventFiles)) {
+    for (const ev of file.events) {
+      collectStmtStrings(ev.steps);
+    }
+  }
+
+  const promptToTarget = new Map<string, string>();
+  for (const bp of basePrompts) {
+    const tp = targetOverlay?.eventPrompts?.[bp] ?? bp;
+    promptToTarget.set(bp, tp);
+    if (baseBundle.locales) {
+      for (const locOv of Object.values(baseBundle.locales)) {
+        const alias = locOv.eventPrompts?.[bp];
+        if (alias) promptToTarget.set(alias, tp);
+      }
+    }
+  }
+
+  const stakeToTarget = new Map<string, string>();
+  for (const bs of baseStakes) {
+    const ts = targetOverlay?.eventStakes?.[bs] ?? bs;
+    stakeToTarget.set(bs, ts);
+    if (baseBundle.locales) {
+      for (const locOv of Object.values(baseBundle.locales)) {
+        const alias = locOv.eventStakes?.[bs];
+        if (alias) stakeToTarget.set(alias, ts);
+      }
+    }
+  }
+
+  // Re-localize active pendingEvent (title, prompt, choices, dialogue lines)
+  if (state.pendingEvent) {
+    const pending = state.pendingEvent;
+    const localizedEvt =
+      catalog.events.find((e) => e.id === pending.eventId) ??
+      state.events.find((e) => e.id === pending.eventId);
+    if (localizedEvt) {
+      pending.title = localizedEvt.title;
+    }
+    const renderBindings: Record<string, string | number> = {
+      season: t(`sim:narrative.season.${state.season}`, { lng: targetLocale }),
+    };
+    for (const [k, v] of Object.entries(pending.scopeBindings)) {
+      renderBindings[k] =
+        state.characters[v]?.name ??
+        state.locations[v]?.name ??
+        state.organizations[v]?.name ??
+        v;
+    }
+    if (pending.promptText) {
+      const mappedPrompt = promptToTarget.get(pending.promptText);
+      if (mappedPrompt) pending.promptText = mappedPrompt;
+    }
+    const choiceStmt =
+      pending.activeBranch && pending.branchStepIndex !== undefined
+        ? pending.activeBranch[pending.branchStepIndex]
+        : localizedEvt?.steps[pending.stepIndex];
+    if (choiceStmt && choiceStmt.op === "choice") {
+      if (choiceStmt.promptKey && state.narrativeTemplates[choiceStmt.promptKey] !== undefined) {
+        pending.promptText = defaultNarrativeProvider.renderDialogue(
+          choiceStmt.promptKey,
+          renderBindings,
+          { state }
+        );
+      } else if (choiceStmt.prompt) {
+        pending.promptText = promptToTarget.get(choiceStmt.prompt) ?? choiceStmt.prompt;
+      }
+    }
+    for (const chOpt of pending.choices) {
+      if (chOpt.textKey && state.narrativeTemplates[chOpt.textKey] !== undefined) {
+        chOpt.resolvedText = defaultNarrativeProvider.renderDialogue(
+          chOpt.textKey,
+          renderBindings,
+          { state }
+        );
+      }
+    }
+    if (!pending.activeBranch && localizedEvt) {
+      const refreshedLines: typeof pending.dialogueLines = [];
+      for (let idx = 0; idx < pending.stepIndex && idx < localizedEvt.steps.length; idx++) {
+        const st = localizedEvt.steps[idx];
+        if (!st || st.op !== "dialogue") continue;
+        const rawRef = st.speakerRef;
+        const cleanRef = rawRef?.startsWith("$") ? rawRef.slice(1) : rawRef;
+        const speakerId =
+          rawRef === "player"
+            ? state.playerCharId
+            : cleanRef
+            ? pending.scopeBindings[cleanRef] ?? (state.characters[cleanRef] ? cleanRef : null)
+            : state.playerCharId;
+        const speaker = speakerId ? state.characters[speakerId] : undefined;
+        const lineParams: Record<string, string | number> = { ...renderBindings };
+        if (st.params) {
+          for (const [pk, pv] of Object.entries(st.params)) {
+            if (typeof pv === "string" && pv.startsWith("$")) {
+              const boundId = pending.scopeBindings[pv.slice(1)];
+              lineParams[pk] = boundId
+                ? state.characters[boundId]?.name ??
+                  state.locations[boundId]?.name ??
+                  state.organizations[boundId]?.name ??
+                  pv
+                : pv;
+            } else {
+              lineParams[pk] = pv;
+            }
+          }
+        }
+        const hasTpl = state.narrativeTemplates[st.templateKey] !== undefined;
+        const text =
+          hasTpl || !st.text
+            ? defaultNarrativeProvider.renderDialogue(st.templateKey, lineParams, {
+                state,
+                speaker,
+                location: speaker ? state.locations[speaker.locationId] : undefined,
+              })
+            : st.text;
+        refreshedLines.push({
+          speakerId: speaker?.id ?? null,
+          speakerName: speaker?.name ?? t("sim:vm.narrator", { lng: targetLocale }),
+          text,
+        });
+      }
+      if (refreshedLines.length === pending.dialogueLines.length) {
+        pending.dialogueLines = refreshedLines;
+      } else {
+        for (const dl of pending.dialogueLines) {
+          dl.speakerName = dl.speakerId
+            ? state.characters[dl.speakerId]?.name ?? dl.speakerName
+            : t("sim:vm.narrator", { lng: targetLocale });
+        }
+      }
+    } else {
+      for (const dl of pending.dialogueLines) {
+        dl.speakerName = dl.speakerId
+          ? state.characters[dl.speakerId]?.name ?? dl.speakerName
+          : t("sim:vm.narrator", { lng: targetLocale });
+      }
+    }
+  }
+
+  if (state.pendingDebate?.stakes) {
+    const mappedStake = stakeToTarget.get(state.pendingDebate.stakes);
+    if (mappedStake) state.pendingDebate.stakes = mappedStake;
+  }
+
+  if (state.pendingDuel) {
+    for (const u of state.pendingDuel.units) {
+      if (u.charId && state.characters[u.charId]) {
+        u.name = state.characters[u.charId]!.name;
+      }
+    }
+  }
+
+  if (state.pendingBattle) {
+    for (const u of state.pendingBattle.units) {
+      if (u.charId && state.characters[u.charId]) {
+        u.name = state.characters[u.charId]!.name;
+      } else if (state.troopTypes[u.troopType]) {
+        u.name = state.troopTypes[u.troopType].name;
+      }
+    }
+  }
 }
 
 export function injectCustomCharacter(
@@ -581,103 +768,224 @@ export function injectCustomCharacter(
   return character;
 }
 
+function computeLeaderTrackAptitude(c: Character, track: TrackId): number {
+  switch (track) {
+    case "sect":
+      return c.stats.martial * 1.15 + c.arts.combat * 14 + c.stats.intellect * 0.25;
+    case "merchant":
+      return (
+        c.stats.politics * 0.75 +
+        c.stats.charm * 0.55 +
+        c.arts.commerce * 18 +
+        c.arts.rhetoric * 5
+      );
+    case "court":
+      return (
+        c.stats.command * 0.8 +
+        c.stats.politics * 0.65 +
+        c.arts.tactics * 9 +
+        c.arts.governance * 6
+      );
+    case "outlaw":
+      return (
+        c.stats.martial * 0.75 +
+        c.stats.command * 0.55 +
+        c.arts.stealth * 11 +
+        c.arts.combat * 7
+      );
+  }
+}
+
+function matchesOrgHqArchetype(loc: Location, track: TrackId): boolean {
+  if (track === "sect") return loc.type === "sect" || loc.tags.includes("sect");
+  if (track === "outlaw") {
+    return loc.type === "stronghold" || loc.tags.includes("stronghold");
+  }
+  if (track === "merchant") {
+    return (
+      loc.type === "port" ||
+      loc.tags.includes("port") ||
+      loc.tags.includes("trade_hub") ||
+      loc.tags.includes("merchant_hub")
+    );
+  }
+  return loc.type === "city" || loc.tags.includes("walled_city") || loc.type === "pass";
+}
+
 function applyShuffledChaos(state: WorldState, rng: DeterministicRNG): void {
   const allLocs = Object.values(state.locations).sort((a, b) => a.id.localeCompare(b.id));
   const allOrgs = Object.values(state.organizations).sort((a, b) => a.id.localeCompare(b.id));
   const allChars = Object.values(state.characters).sort((a, b) => a.id.localeCompare(b.id));
 
-  // 1. Shuffle organization territories (preserving sect vs non-sect structural role)
+  // 1. Guarantee 1-to-1 unique hqLocationId across all organizations & track-matched HQs
   const sectLocs = allLocs.filter((l) => l.type === "sect");
   const secularLocs = allLocs.filter((l) => l.type !== "sect");
 
-  const sectOrgs = allOrgs.filter((o) => o.track === "sect");
-  const secularOrgs = allOrgs.filter((o) => o.track !== "sect");
+  const sectOrgs = rng.shuffle(allOrgs.filter((o) => o.track === "sect"));
+  const outlawOrgs = rng.shuffle(allOrgs.filter((o) => o.track === "outlaw"));
+  const merchantOrgs = rng.shuffle(allOrgs.filter((o) => o.track === "merchant"));
+  const courtOrgs = rng.shuffle(allOrgs.filter((o) => o.track === "court"));
 
-  // Shuffle sect HQs and sect manuals among sect locations
-  if (sectLocs.length > 0 && sectOrgs.length > 0) {
+  const usedHqIds = new Set<string>();
+
+  // Shuffle sect manuals evenly among sect locations & assign unique sect HQs
+  if (sectLocs.length > 0) {
     const shuffledSectLocs = rng.shuffle(sectLocs);
-    const manualsPool = rng.shuffle(
-      sectLocs.flatMap((l) => l.sectManuals ?? [])
-    );
+    const manualsPool = rng.shuffle(sectLocs.flatMap((l) => l.sectManuals ?? []));
     for (const l of sectLocs) {
       l.sectManuals = [];
+      l.ownerOrgId = null;
     }
     for (let i = 0; i < manualsPool.length; i++) {
       const targetLoc = shuffledSectLocs[i % shuffledSectLocs.length]!;
       targetLoc.sectManuals = targetLoc.sectManuals ?? [];
       targetLoc.sectManuals.push(manualsPool[i]!);
     }
-    for (let i = 0; i < sectOrgs.length; i++) {
-      const org = sectOrgs[i]!;
-      const loc = shuffledSectLocs[i % shuffledSectLocs.length]!;
-      org.hqLocationId = loc.id;
-      loc.ownerOrgId = org.id;
+    for (const org of sectOrgs) {
+      const availableSect = shuffledSectLocs.find((l) => !usedHqIds.has(l.id));
+      const chosen =
+        availableSect ??
+        rng.shuffle(allLocs).find((l) => !usedHqIds.has(l.id)) ??
+        shuffledSectLocs[0]!;
+      usedHqIds.add(chosen.id);
+      org.hqLocationId = chosen.id;
+      chosen.ownerOrgId = org.id;
     }
-  }
-
-  // Shuffle secular territory ownership across secular orgs
-  if (secularLocs.length > 0 && secularOrgs.length > 0) {
-    const originalOwners = secularLocs.map((l) => l.ownerOrgId);
-    const shuffledOwners = rng.shuffle(originalOwners);
-    const orgOwnedLocs = new Map<string, Location[]>();
-    for (let i = 0; i < secularLocs.length; i++) {
-      const loc = secularLocs[i]!;
-      const newOwner = shuffledOwners[i] ?? null;
-      loc.ownerOrgId = newOwner;
-      if (newOwner) {
-        const arr = orgOwnedLocs.get(newOwner) ?? [];
-        arr.push(loc);
-        orgOwnedLocs.set(newOwner, arr);
-      }
-    }
-    for (const org of secularOrgs) {
-      const owned = orgOwnedLocs.get(org.id);
-      if (owned && owned.length > 0) {
-        org.hqLocationId = owned[0]!.id;
-      } else {
-        const fallback = rng.pick(secularLocs);
-        if (fallback) {
-          fallback.ownerOrgId = org.id;
-          org.hqLocationId = fallback.id;
+    // Any extra sect locations beyond sectOrgs count are assigned to shuffled sectOrgs
+    if (sectOrgs.length > 0) {
+      let extraIdx = 0;
+      for (const l of shuffledSectLocs) {
+        if (!usedHqIds.has(l.id)) {
+          l.ownerOrgId = sectOrgs[extraIdx % sectOrgs.length]!.id;
+          extraIdx += 1;
         }
       }
     }
   }
 
-  // 2. Shuffle organization leaders among core/eligible characters
-  const leaderCandidates = rng.shuffle(
-    allChars.filter((c) => c.isCore && c.alive)
-  );
-  if (leaderCandidates.length >= allOrgs.length) {
-    for (let i = 0; i < allOrgs.length; i++) {
-      const org = allOrgs[i]!;
-      const newLeader = leaderCandidates[i]!;
-      org.leaderId = newLeader.id;
-      newLeader.orgId = org.id;
-      newLeader.track = org.track;
-      newLeader.rank = 4;
-      newLeader.locationId = org.hqLocationId;
-      const hq = state.locations[org.hqLocationId];
-      if (hq) hq.rulerCharId = newLeader.id;
+  // Reserve 1 unique track-archetype HQ for every secular org (specialized tracks first: outlaw -> merchant -> court)
+  const shuffledSecularPool = rng.shuffle(secularLocs);
+  const orderedSecularOrgs = [...outlawOrgs, ...merchantOrgs, ...courtOrgs];
+  for (const org of orderedSecularOrgs) {
+    const preferred = shuffledSecularPool.find(
+      (l) => !usedHqIds.has(l.id) && matchesOrgHqArchetype(l, org.track)
+    );
+    const fallback =
+      preferred ??
+      shuffledSecularPool.find((l) => !usedHqIds.has(l.id)) ??
+      allLocs.find((l) => !usedHqIds.has(l.id));
+    if (fallback) {
+      usedHqIds.add(fallback.id);
+      org.hqLocationId = fallback.id;
+      fallback.ownerOrgId = org.id;
     }
   }
 
-  // Relocate non-leader org members to an org-owned location deterministically
+  // Distribute remaining non-HQ secular territories across secular orgs (weighted toward court states)
+  const remainingSecularLocs = shuffledSecularPool.filter((l) => !usedHqIds.has(l.id));
+  if (remainingSecularLocs.length > 0 && orderedSecularOrgs.length > 0) {
+    const expansionOwnerPool: Organization[] = [];
+    for (const cOrg of courtOrgs) {
+      expansionOwnerPool.push(cOrg, cOrg, cOrg);
+    }
+    for (const oOrg of outlawOrgs) {
+      expansionOwnerPool.push(oOrg);
+    }
+    for (const mOrg of merchantOrgs) {
+      expansionOwnerPool.push(mOrg);
+    }
+    const activePool = expansionOwnerPool.length > 0 ? expansionOwnerPool : orderedSecularOrgs;
+    const shuffledExpansion = rng.shuffle(activePool);
+    for (let i = 0; i < remainingSecularLocs.length; i++) {
+      const loc = remainingSecularLocs[i]!;
+      if (loc.type === "stronghold" && outlawOrgs.length > 0) {
+        loc.ownerOrgId = rng.pick(outlawOrgs)!.id;
+      } else {
+        const pickedOrg =
+          courtOrgs.length > 0 && (loc.type === "city" || loc.type === "pass")
+            ? courtOrgs[i % courtOrgs.length]!
+            : shuffledExpansion[i % shuffledExpansion.length]!;
+        loc.ownerOrgId = pickedOrg.id;
+      }
+    }
+  }
+
+  // 2. Demote displaced Rank-4 characters to Rank 3, then elect track-aptitude leaders
+  for (const ch of allChars) {
+    if (ch.rank >= 4) {
+      ch.rank = 3;
+    }
+  }
+
+  const eligiblePool = allChars.filter((c) => c.isCore && c.alive);
+  const candidatePool = eligiblePool.length >= allOrgs.length ? eligiblePool : allChars.filter((c) => c.alive);
+  const assignedLeaders = new Set<string>();
+  const orgElectionOrder = rng.shuffle(allOrgs);
+
+  for (const org of orgElectionOrder) {
+    let bestCandidate: Character | undefined;
+    let bestScore = -Infinity;
+    for (const cand of candidatePool) {
+      if (assignedLeaders.has(cand.id)) continue;
+      const jitter = rng.next() * 18;
+      const score = computeLeaderTrackAptitude(cand, org.track) + jitter;
+      if (score > bestScore) {
+        bestScore = score;
+        bestCandidate = cand;
+      }
+    }
+    if (!bestCandidate) continue;
+    assignedLeaders.add(bestCandidate.id);
+    org.leaderId = bestCandidate.id;
+    bestCandidate.orgId = org.id;
+    bestCandidate.track = org.track;
+    bestCandidate.rank = 4;
+    bestCandidate.merit = Math.max(bestCandidate.merit ?? 0, 900);
+    bestCandidate.locationId = org.hqLocationId;
+    bestCandidate.homeLocationId = org.hqLocationId;
+    if (org.track === "sect" && bestCandidate.arts.combat < 3) {
+      bestCandidate.arts.combat = 3;
+    } else if (org.track === "merchant" && bestCandidate.arts.commerce < 3) {
+      bestCandidate.arts.commerce = 3;
+    } else if (org.track === "court" && bestCandidate.arts.tactics < 2) {
+      bestCandidate.arts.tactics = 2;
+    } else if (org.track === "outlaw" && bestCandidate.arts.stealth < 2 && bestCandidate.arts.combat < 3) {
+      bestCandidate.arts.stealth = 2;
+    }
+    const hq = state.locations[org.hqLocationId];
+    if (hq) hq.rulerCharId = bestCandidate.id;
+  }
+
+  // Sync non-leader org members' track & relocate them to an org-owned location deterministically
+  const ownedLocsByOrg = new Map<string, Location[]>();
+  for (const loc of allLocs) {
+    if (!loc.ownerOrgId) continue;
+    const list = ownedLocsByOrg.get(loc.ownerOrgId) ?? [];
+    list.push(loc);
+    ownedLocsByOrg.set(loc.ownerOrgId, list);
+  }
+
   for (const ch of allChars) {
     if (!ch.orgId) continue;
     const org = state.organizations[ch.orgId];
     if (!org) continue;
     if (org.leaderId === ch.id) continue;
-    const orgLocs = allLocs.filter((l) => l.ownerOrgId === org.id);
+    ch.track = org.track;
+    if (ch.rank >= 4) ch.rank = 3;
+    const orgLocs = ownedLocsByOrg.get(org.id) ?? [];
     if (orgLocs.length > 0) {
       const chosen = rng.pick(orgLocs);
-      if (chosen) ch.locationId = chosen.id;
+      if (chosen) {
+        ch.locationId = chosen.id;
+        ch.homeLocationId = chosen.id;
+      }
     } else {
       ch.locationId = org.hqLocationId;
+      ch.homeLocationId = org.hqLocationId;
     }
   }
 
-  // Ensure every owned location has a ruler if org has members
+  // Ensure every owned location has a valid ruler from its owning org
   for (const loc of allLocs) {
     if (!loc.ownerOrgId) {
       loc.rulerCharId = null;
@@ -688,12 +996,80 @@ function applyShuffledChaos(state: WorldState, rng: DeterministicRNG): void {
     if (loc.id === org.hqLocationId) {
       loc.rulerCharId = org.leaderId;
     } else {
-      const resident = allChars.find((c) => c.orgId === org.id && c.locationId === loc.id);
+      const resident = allChars.find(
+        (c) => c.alive && c.orgId === org.id && c.locationId === loc.id
+      );
       loc.rulerCharId = resident?.id ?? org.leaderId;
     }
   }
 
-  // 3. Shuffle initial MemoryGraph edges while preserving types & weights
+  // 3. Re-derive initial relations, border wars, and alliances from shuffled geography
+  for (const org of allOrgs) {
+    org.relations = {};
+    org.atWarWith = [];
+    org.allies = [];
+  }
+  const borderPairs = new Set<string>();
+  const allEdges = [...state.roads, ...state.trails];
+  for (const edge of allEdges) {
+    const ownerA = state.locations[edge.from]?.ownerOrgId;
+    const ownerB = state.locations[edge.to]?.ownerOrgId;
+    if (ownerA && ownerB && ownerA !== ownerB) {
+      const key = ownerA < ownerB ? `${ownerA}|${ownerB}` : `${ownerB}|${ownerA}`;
+      borderPairs.add(key);
+    }
+  }
+  const sortedBorderPairs = rng.shuffle(Array.from(borderPairs).sort());
+  let initialWarsCreated = 0;
+  let initialAlliancesCreated = 0;
+
+  for (const pairKey of sortedBorderPairs) {
+    const [idA, idB] = pairKey.split("|");
+    if (!idA || !idB) continue;
+    const orgA = state.organizations[idA];
+    const orgB = state.organizations[idB];
+    if (!orgA || !orgB) continue;
+
+    const isCourtOutlaw =
+      (orgA.track === "court" && orgB.track === "outlaw") ||
+      (orgA.track === "outlaw" && orgB.track === "court");
+    const bothCourt = orgA.track === "court" && orgB.track === "court";
+
+    if (isCourtOutlaw) {
+      const rel = -55 - Math.floor(rng.next() * 30);
+      orgA.relations[idB] = rel;
+      orgB.relations[idA] = rel;
+      if (initialWarsCreated < 2) {
+        orgA.atWarWith.push(idB);
+        orgB.atWarWith.push(idA);
+        initialWarsCreated += 1;
+      }
+    } else if (bothCourt) {
+      if (initialAlliancesCreated < 1 && rng.next() < 0.35) {
+        const rel = 45 + Math.floor(rng.next() * 20);
+        orgA.relations[idB] = rel;
+        orgB.relations[idA] = rel;
+        orgA.allies.push(idB);
+        orgB.allies.push(idA);
+        initialAlliancesCreated += 1;
+      } else {
+        const rel = -45 + Math.floor(rng.next() * 55);
+        orgA.relations[idB] = rel;
+        orgB.relations[idA] = rel;
+        if (initialWarsCreated < 1 && rel <= -30) {
+          orgA.atWarWith.push(idB);
+          orgB.atWarWith.push(idA);
+          initialWarsCreated += 1;
+        }
+      }
+    } else {
+      const rel = -15 + Math.floor(rng.next() * 60);
+      orgA.relations[idB] = rel;
+      orgB.relations[idA] = rel;
+    }
+  }
+
+  // 4. Shuffle initial MemoryGraph edges & strip canonical params.detail so no stale names leak
   if (state.memoryGraph.length > 0 && allChars.length >= 2) {
     const charIds = allChars.map((c) => c.id);
     const shuffledFrom = rng.shuffle(charIds);
@@ -704,11 +1080,58 @@ function applyShuffledChaos(state: WorldState, rng: DeterministicRNG): void {
       if (toId === fromId) {
         toId = shuffledTo[(idx + 2) % shuffledTo.length]!;
       }
+      const rest = { ...edge };
+      delete rest.params;
       return {
-        ...edge,
+        ...rest,
         fromCharId: fromId,
         toCharId: toId,
       };
+    });
+  }
+}
+
+function ensureShuffledPlayerMemoryBond(
+  state: WorldState,
+  rng: DeterministicRNG
+): void {
+  const playerId = state.playerCharId;
+  if (!playerId || !state.characters[playerId]) return;
+  const hasPlayerBond = state.memoryGraph.some(
+    (e) => e.fromCharId === playerId || e.toCharId === playerId
+  );
+  if (hasPlayerBond) return;
+
+  const player = state.characters[playerId]!;
+  const peers = Object.values(state.characters)
+    .filter((c) => c.alive && c.id !== playerId)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (peers.length === 0) return;
+
+  const sameOrgPeers = player.orgId
+    ? peers.filter((c) => c.orgId === player.orgId)
+    : [];
+  const partner =
+    (sameOrgPeers.length > 0 ? rng.pick(sameOrgPeers) : rng.pick(peers)) ??
+    peers[0]!;
+
+  if (state.memoryGraph.length > 0) {
+    const first = state.memoryGraph[0]!;
+    delete first.params;
+    first.fromCharId = partner.id;
+    first.toCharId = playerId;
+  } else {
+    state.nextMemoryId = (state.nextMemoryId ?? 0) + 1;
+    state.memoryGraph.push({
+      id: `mem_init_${state.nextMemoryId}`,
+      fromCharId: partner.id,
+      toCharId: playerId,
+      type: "mentored",
+      weight: 65,
+      noteKey: "mem.mentored_by_master",
+      createdYear: state.year,
+      createdMonth: state.month,
+      createdDay: state.day,
     });
   }
 }
@@ -973,6 +1396,10 @@ export function createWorldFromPack(
     ]);
   }
   state.playerCharId = chosenPlayerId;
+
+  if (scenario.mode === "shuffled") {
+    ensureShuffledPlayerMemoryBond(state, rng);
+  }
 
   const player = state.characters[chosenPlayerId]!;
   const playerLoc = state.locations[player.locationId]!;

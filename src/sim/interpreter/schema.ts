@@ -373,6 +373,89 @@ export function validateTriggerExpr(
       }
       break;
     }
+    case "not_same_entity": {
+      if (input.leftRef !== undefined && !isNonEmptyString(input.leftRef)) {
+        pushErr(errors, `${path}.leftRef`, "expected non-empty leftRef");
+      }
+      if (!isNonEmptyString(input.rightRef)) {
+        pushErr(errors, `${path}.rightRef`, "expected non-empty rightRef");
+      }
+      break;
+    }
+    case "org_track_is": {
+      if (input.orgRef !== undefined && !isNonEmptyString(input.orgRef)) {
+        pushErr(errors, `${path}.orgRef`, "expected non-empty orgRef");
+      }
+      if (!isOneOf(input.track, TRACKS)) {
+        pushErr(errors, `${path}.track`, "invalid track");
+      }
+      break;
+    }
+    case "org_at_war": {
+      if (input.orgRef !== undefined && !isNonEmptyString(input.orgRef)) {
+        pushErr(errors, `${path}.orgRef`, "expected non-empty orgRef");
+      }
+      if (input.targetOrgRef !== undefined && !isNonEmptyString(input.targetOrgRef)) {
+        pushErr(errors, `${path}.targetOrgRef`, "expected non-empty targetOrgRef");
+      }
+      break;
+    }
+    case "org_relation_cmp": {
+      if (input.orgARef !== undefined && !isNonEmptyString(input.orgARef)) {
+        pushErr(errors, `${path}.orgARef`, "expected non-empty orgARef");
+      }
+      if (!isNonEmptyString(input.orgBRef)) {
+        pushErr(errors, `${path}.orgBRef`, "expected non-empty orgBRef");
+      }
+      if (!isOneOf(input.cmp, ["eq", "neq", "gt", "gte", "lt", "lte"] as const)) {
+        pushErr(errors, `${path}.cmp`, "invalid cmp operator");
+      }
+      if (!isFiniteNumber(input.value)) {
+        pushErr(errors, `${path}.value`, "expected finite number");
+      }
+      break;
+    }
+    case "char_metric_cmp": {
+      if (
+        !isOneOf(
+          input.metric,
+          ["wealth", "fame", "infamy", "affinity", "health", "age"] as const
+        )
+      ) {
+        pushErr(errors, `${path}.metric`, "invalid character metric");
+      }
+      if (!isOneOf(input.cmp, ["eq", "neq", "gt", "gte", "lt", "lte"] as const)) {
+        pushErr(errors, `${path}.cmp`, "invalid cmp operator");
+      }
+      if (!isFiniteNumber(input.value)) {
+        pushErr(errors, `${path}.value`, "expected finite number");
+      }
+      break;
+    }
+    case "location_metric_cmp": {
+      if (
+        !isOneOf(
+          input.metric,
+          [
+            "prosperity",
+            "order",
+            "treasury",
+            "granary",
+            "totalGarrison",
+            "population",
+          ] as const
+        )
+      ) {
+        pushErr(errors, `${path}.metric`, "invalid location metric");
+      }
+      if (!isOneOf(input.cmp, ["eq", "neq", "gt", "gte", "lt", "lte"] as const)) {
+        pushErr(errors, `${path}.cmp`, "invalid cmp operator");
+      }
+      if (!isFiniteNumber(input.value)) {
+        pushErr(errors, `${path}.value`, "expected finite number");
+      }
+      break;
+    }
     case "personality_gte": {
       if (!isOneOf(input.trait, PERSONALITY_KEYS)) {
         pushErr(errors, `${path}.trait`, "invalid personality trait");
@@ -456,7 +539,13 @@ export function validateEffectStmt(
       if (!isFiniteNumber(input.delta)) pushErr(errors, `${path}.delta`, "expected finite number");
       break;
     }
-    case "modify_health":
+    case "modify_health": {
+      if (!isFiniteNumber(input.delta)) pushErr(errors, `${path}.delta`, "expected finite number");
+      if (input.lethal !== undefined && typeof input.lethal !== "boolean") {
+        pushErr(errors, `${path}.lethal`, "expected boolean");
+      }
+      break;
+    }
     case "modify_wealth":
     case "modify_affinity": {
       if (!isFiniteNumber(input.delta)) pushErr(errors, `${path}.delta`, "expected finite number");
@@ -511,6 +600,42 @@ export function validateEffectStmt(
     case "promote_rank": {
       if (input.delta !== undefined && !isFiniteNumber(input.delta)) {
         pushErr(errors, `${path}.delta`, "expected finite number");
+      }
+      break;
+    }
+    case "grant_concurrent_title": {
+      if (input.orgRef === undefined && input.orgId === undefined) {
+        pushErr(errors, path, "grant_concurrent_title requires orgRef or orgId");
+      }
+      if (input.orgRef !== undefined && !isNonEmptyString(input.orgRef)) {
+        pushErr(errors, `${path}.orgRef`, "expected non-empty orgRef");
+      }
+      if (input.orgId !== undefined && !isNonEmptyString(input.orgId)) {
+        pushErr(errors, `${path}.orgId`, "expected non-empty orgId");
+      }
+      if (input.ruleId !== undefined && !isNonEmptyString(input.ruleId)) {
+        pushErr(errors, `${path}.ruleId`, "expected non-empty ruleId");
+      }
+      if (input.bypassCost !== undefined && typeof input.bypassCost !== "boolean") {
+        pushErr(errors, `${path}.bypassCost`, "expected boolean");
+      }
+      break;
+    }
+    case "modify_org_relation": {
+      if (!isNonEmptyString(input.orgBRef)) {
+        pushErr(errors, `${path}.orgBRef`, "expected non-empty orgBRef");
+      }
+      if (!isFiniteNumber(input.delta)) {
+        pushErr(errors, `${path}.delta`, "expected finite number");
+      }
+      break;
+    }
+    case "modify_org_resource": {
+      if (input.treasuryDelta !== undefined && !isFiniteNumber(input.treasuryDelta)) {
+        pushErr(errors, `${path}.treasuryDelta`, "expected finite number");
+      }
+      if (input.granaryDelta !== undefined && !isFiniteNumber(input.granaryDelta)) {
+        pushErr(errors, `${path}.granaryDelta`, "expected finite number");
       }
       break;
     }

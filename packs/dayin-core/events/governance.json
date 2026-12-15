@@ -230,6 +230,13 @@
             {
               "id": "opt_relief",
               "textKey": "gov.spring_drought.choice.relief",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 300
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -358,11 +365,18 @@
             {
               "id": "opt_open_granary",
               "textKey": "gov.granary_war.choice.relief",
+              "condition": {
+                "op": "location_metric_cmp",
+                "target": "$famineCity",
+                "metric": "granary",
+                "cmp": "gte",
+                "value": 500
+              },
               "effects": [
                 {
                   "op": "modify_location",
                   "target": "$famineCity",
-                  "granaryDelta": -800,
+                  "granaryDelta": -500,
                   "orderDelta": 14,
                   "populationDelta": 1200
                 },
@@ -392,7 +406,7 @@
                 {
                   "op": "modify_location",
                   "target": "$famineCity",
-                  "granaryDelta": 900,
+                  "granaryDelta": 550,
                   "orderDelta": -14
                 },
                 {
@@ -754,7 +768,7 @@
         "courtOrg": {
           "target": "org",
           "filter": {
-            "op": "track_is",
+            "op": "org_track_is",
             "track": "court"
           },
           "sortBy": "treasury",
@@ -1107,7 +1121,7 @@
         "courtOrg": {
           "target": "org",
           "filter": {
-            "op": "track_is",
+            "op": "org_track_is",
             "track": "court"
           },
           "sortBy": "treasury",
@@ -1143,6 +1157,13 @@
                   "op": "set_flag",
                   "flag": "title_gongfeng_keqing",
                   "value": true
+                },
+                {
+                  "op": "grant_concurrent_title",
+                  "target": "player",
+                  "orgRef": "$courtOrg",
+                  "ruleId": "rule_gongfeng_keqing",
+                  "bypassCost": true
                 },
                 {
                   "op": "set_var",
@@ -1213,6 +1234,13 @@
                       "op": "set_flag",
                       "flag": "title_gongfeng_keqing",
                       "value": true
+                    },
+                    {
+                      "op": "grant_concurrent_title",
+                      "target": "player",
+                      "orgRef": "$courtOrg",
+                      "ruleId": "rule_gongfeng_keqing",
+                      "bypassCost": true
                     },
                     {
                       "op": "set_var",
@@ -1339,7 +1367,7 @@
         "courtOrg": {
           "target": "org",
           "filter": {
-            "op": "track_is",
+            "op": "org_track_is",
             "track": "court"
           },
           "sortBy": "treasury",
@@ -1370,6 +1398,13 @@
             {
               "id": "opt_pay_full_donation",
               "textKey": "gov.donate_office.choice.donate",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 600
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -1380,6 +1415,13 @@
                   "op": "set_flag",
                   "flag": "title_juanguan_huangshang",
                   "value": true
+                },
+                {
+                  "op": "grant_concurrent_title",
+                  "target": "player",
+                  "orgRef": "$courtOrg",
+                  "ruleId": "rule_juanguan_huangshang",
+                  "bypassCost": true
                 },
                 {
                   "op": "add_trait",
@@ -1420,10 +1462,22 @@
               "id": "opt_bargain_charter",
               "textKey": "gov.donate_office.choice.debate",
               "condition": {
-                "op": "art_gte",
-                "target": "player",
-                "art": "rhetoric",
-                "value": 2
+                "op": "all",
+                "clauses": [
+                  {
+                    "op": "art_gte",
+                    "target": "player",
+                    "art": "rhetoric",
+                    "value": 2
+                  },
+                  {
+                    "op": "char_metric_cmp",
+                    "target": "player",
+                    "metric": "wealth",
+                    "cmp": "gte",
+                    "value": 250
+                  }
+                ]
               },
               "effects": [
                 {
@@ -1445,6 +1499,13 @@
                       "op": "set_flag",
                       "flag": "title_juanguan_huangshang",
                       "value": true
+                    },
+                    {
+                      "op": "grant_concurrent_title",
+                      "target": "player",
+                      "orgRef": "$courtOrg",
+                      "ruleId": "rule_juanguan_huangshang",
+                      "bypassCost": true
                     },
                     {
                       "op": "add_trait",
@@ -1765,6 +1826,10 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "$warHawk"
+              },
+              {
                 "op": "stat_gte",
                 "stat": "politics",
                 "value": 68
@@ -1956,6 +2021,10 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
                 "op": "rank_gte",
                 "rank": 1
               },
@@ -2050,6 +2119,13 @@
             {
               "id": "opt_gift_and_withdraw",
               "textKey": "gov.rhetoric_defection.choice.gift",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 150
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -2151,19 +2227,28 @@
         "tradeDest": {
           "target": "location",
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "location_tag",
-                "tag": "trade_hub"
+                "op": "not_same_entity",
+                "rightRef": "player_location"
               },
               {
-                "op": "location_tag",
-                "tag": "port"
-              },
-              {
-                "op": "location_tag",
-                "tag": "walled_city"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "trade_hub"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "port"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "walled_city"
+                  }
+                ]
               }
             ]
           },
@@ -2198,7 +2283,7 @@
               "effects": [
                 {
                   "op": "spawn_squad",
-                  "ownerRef": "player",
+                  "ownerRef": "$tradePartner",
                   "kind": "caravan",
                   "mode": "regular",
                   "fromRef": "player_location",

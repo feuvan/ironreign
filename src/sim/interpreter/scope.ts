@@ -132,6 +132,7 @@ export function findCharacters(
           actorId: ch.id,
           locationId: ch.locationId,
           orgId: ch.orgId,
+          focusKind: "character",
           bindings: ctx.bindings,
         },
         rng
@@ -196,6 +197,7 @@ export function findLocations(
           actorId: loc.rulerCharId ?? ctx.actorId ?? state.playerCharId,
           locationId: loc.id,
           orgId: loc.ownerOrgId,
+          focusKind: "location",
           bindings: ctx.bindings,
         },
         rng
@@ -241,6 +243,7 @@ export function findOrgs(
           actorId: org.leaderId ?? ctx.actorId ?? state.playerCharId,
           locationId: org.hqLocationId,
           orgId: org.id,
+          focusKind: "org",
           bindings: ctx.bindings,
         },
         rng

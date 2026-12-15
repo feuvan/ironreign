@@ -565,11 +565,19 @@ export function grantConcurrentTitle(
     ch.concurrentTitles.push(newTitle);
   }
 
-  targetOrg.relations[ch.orgId ?? targetOrg.id] = clamp(
-    (targetOrg.relations[ch.orgId ?? targetOrg.id] ?? 0) + 10,
-    -100,
-    100
-  );
+  if (ch.orgId && ch.orgId !== targetOrg.id && state.organizations[ch.orgId]) {
+    const ownOrg = state.organizations[ch.orgId]!;
+    targetOrg.relations[ch.orgId] = clamp(
+      (targetOrg.relations[ch.orgId] ?? 0) + 10,
+      -100,
+      100
+    );
+    ownOrg.relations[targetOrg.id] = clamp(
+      (ownOrg.relations[targetOrg.id] ?? 0) + 10,
+      -100,
+      100
+    );
+  }
 
   const msg = t("sim:career.concurrentGranted", {
     name: ch.name,

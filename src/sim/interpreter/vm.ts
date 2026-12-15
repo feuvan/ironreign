@@ -3,9 +3,12 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../../i18n/core";
+import { grantConcurrentTitle } from "../career";
+import { prepareLegacyInheritance } from "../memoryGraph";
 import { defaultNarrativeProvider } from "../narrative";
 import { DeterministicRNG } from "../rng";
-import { nextMonotonicMemoryId } from "../stateStore";
+import { nextMonotonicMemoryId, pushSimNotice } from "../stateStore";
+import { getCharacterPassAccessOrgIds, pathfind } from "../timeEngine";
 import type {
   BattleSpec,
   DebateSpec,
@@ -26,6 +29,7 @@ import {
   resolveCharId,
   resolveLocation,
   resolveLocationId,
+  resolveOrg,
   resolveOrgId,
   type ScopeContext,
 } from "./trigger";
@@ -186,9 +190,13 @@ function runStepQueue(
       case "modify_health": {
         const ch = resolveChar(state, stmt.target, ctx);
         if (ch) {
-          ch.health = clamp(ch.health + stmt.delta, 0, ch.maxHealth);
-          if (ch.health <= 0) {
+          const minFloor = stmt.lethal === true || !ch.alive ? 0 : 1;
+          ch.health = clamp(ch.health + stmt.delta, minFloor, ch.maxHealth);
+          if (stmt.lethal === true && ch.health <= 0 && ch.alive) {
             ch.alive = false;
+            if (ch.id === state.playerCharId) {
+              prepareLegacyInheritance(state, ch.id, rng);
+            }
           }
         }
         break;
@@ -336,6 +344,48 @@ function runStepQueue(
         }
         break;
       }
+      case "grant_concurrent_title": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        const targetOrgId =
+          stmt.orgRef !== undefined
+            ? resolveOrgId(state, stmt.orgRef, ctx)
+            : stmt.orgId ?? null;
+        if (ch && targetOrgId) {
+          grantConcurrentTitle(state, ch.id, targetOrgId, {
+            ruleId: stmt.ruleId,
+            titleName: stmt.titleName,
+            bypassCost: stmt.bypassCost ?? true,
+          });
+        }
+        break;
+      }
+      case "modify_org_relation": {
+        const orgAId = resolveOrgId(state, stmt.orgARef, ctx);
+        const orgBId = resolveOrgId(state, stmt.orgBRef, ctx);
+        if (orgAId && orgBId && orgAId !== orgBId) {
+          const orgA = state.organizations[orgAId];
+          const orgB = state.organizations[orgBId];
+          if (orgA && orgB) {
+            const nextAB = clamp((orgA.relations[orgBId] ?? 0) + stmt.delta, -100, 100);
+            const nextBA = clamp((orgB.relations[orgAId] ?? 0) + stmt.delta, -100, 100);
+            orgA.relations[orgBId] = nextAB;
+            orgB.relations[orgAId] = nextBA;
+          }
+        }
+        break;
+      }
+      case "modify_org_resource": {
+        const org = resolveOrg(state, stmt.orgRef, ctx);
+        if (org) {
+          if (stmt.treasuryDelta !== undefined) {
+            org.treasury = clamp(org.treasury + stmt.treasuryDelta, 0, 10_000_000);
+          }
+          if (stmt.granaryDelta !== undefined) {
+            org.granary = clamp(org.granary + stmt.granaryDelta, 0, 10_000_000);
+          }
+        }
+        break;
+      }
       case "emit_rumor": {
         const loc = stmt.locationRef
           ? resolveLocation(state, stmt.locationRef, ctx)
@@ -382,11 +432,55 @@ function runStepQueue(
         break;
       }
       case "spawn_squad": {
-        const owner = resolveChar(state, stmt.ownerRef, ctx);
-        const fromLoc = resolveLocation(state, stmt.fromRef, ctx) ??
-          (owner ? state.locations[owner.locationId] : undefined);
+        const resolvedOwner = resolveChar(state, stmt.ownerRef, ctx);
+        const fromLoc =
+          resolveLocation(state, stmt.fromRef, ctx) ??
+          (resolvedOwner ? state.locations[resolvedOwner.locationId] : undefined);
         const toLoc = resolveLocation(state, stmt.toRef, ctx);
-        if (owner && fromLoc && toLoc) {
+        if (resolvedOwner && fromLoc && toLoc) {
+          let owner = resolvedOwner;
+          if (owner.id === state.playerCharId && stmt.kind === "caravan") {
+            const fallbackCourier =
+              Object.values(ctx.bindings)
+                .map((id) => state.characters[id])
+                .find((c): c is NonNullable<typeof c> => Boolean(c && c.alive && c.id !== state.playerCharId)) ??
+              Object.values(state.characters)
+                .filter((c) => c.alive && c.id !== state.playerCharId)
+                .sort((a, b) => a.id.localeCompare(b.id))[0];
+            if (fallbackCourier) {
+              owner = fallbackCourier;
+            }
+          }
+          const mode =
+            stmt.mode ??
+            (stmt.kind === "martial" || stmt.kind === "assassin" ? "martial" : "regular");
+          let squadPath: string[];
+          if (fromLoc.id === toLoc.id) {
+            squadPath = [fromLoc.id];
+          } else {
+            const passOrgs = getCharacterPassAccessOrgIds(state, owner.id);
+            const found =
+              pathfind(state, fromLoc.id, toLoc.id, mode, state.season, owner.orgId, passOrgs) ??
+              pathfind(
+                state,
+                fromLoc.id,
+                toLoc.id,
+                mode,
+                state.season,
+                owner.orgId,
+                Object.keys(state.organizations)
+              ) ??
+              pathfind(
+                state,
+                fromLoc.id,
+                toLoc.id,
+                "martial",
+                state.season,
+                owner.orgId,
+                Object.keys(state.organizations)
+              );
+            squadPath = found && found.path.length >= 2 ? found.path : [fromLoc.id, toLoc.id];
+          }
           const squadId = `sq_${state.totalDays}_${Object.keys(state.squads).length + 1}`;
           const newSquad: Squad = {
             id: squadId,
@@ -394,12 +488,16 @@ function runStepQueue(
             ownerCharId: owner.id,
             orgId: owner.orgId,
             kind: stmt.kind,
-            mode: stmt.mode ?? (stmt.kind === "martial" || stmt.kind === "assassin" ? "martial" : "regular"),
-            path: fromLoc.id === toLoc.id ? [fromLoc.id] : [fromLoc.id, toLoc.id],
+            mode,
+            path: squadPath,
             edgeIndex: 0,
             edgeProgress: 0,
             pos: { x: fromLoc.x, y: fromLoc.y },
             destinationId: toLoc.id,
+            cargo:
+              stmt.kind === "caravan"
+                ? { grain: 60, goods: {}, silver: 200 }
+                : undefined,
             troops: stmt.troops ? stmt.troops.map((t) => ({ ...t })) : undefined,
             intent: stmt.intent ?? "patrol",
           };
@@ -459,6 +557,10 @@ function runStepQueue(
             resolvedText,
           });
           filteredOptionIndices.push(idx);
+        }
+
+        if (visibleChoices.length === 0) {
+          break;
         }
 
         const promptText =
@@ -556,10 +658,25 @@ function runStepQueue(
           resolveOrgId(state, stmt.attackerOrgRef, ctx) ??
           state.characters[state.playerCharId]?.orgId ??
           "";
-        const defenderOrgId =
+        let defenderOrgId =
           resolveOrgId(state, stmt.defenderOrgRef, ctx) ??
           (locId ? state.locations[locId]?.ownerOrgId ?? "" : "");
-        if (locId) {
+        if (attackerOrgId && defenderOrgId === attackerOrgId) {
+          const locOwner = locId ? state.locations[locId]?.ownerOrgId ?? "" : "";
+          if (locOwner && locOwner !== attackerOrgId) {
+            defenderOrgId = locOwner;
+          } else {
+            const rivalFallback = Object.values(state.organizations)
+              .filter(
+                (o) =>
+                  o.id !== attackerOrgId &&
+                  (o.track === "court" || o.track === "outlaw")
+              )
+              .sort((a, b) => b.treasury - a.treasury || a.id.localeCompare(b.id))[0];
+            defenderOrgId = rivalFallback?.id ?? "";
+          }
+        }
+        if (locId && (!attackerOrgId || defenderOrgId !== attackerOrgId)) {
           const remainingBranch = isTopLevel ? [] : queue.slice(i + 1);
           const cont: EventContinuation = {
             eventId: event.id,
@@ -771,7 +888,7 @@ export function resumeContinuation(
   const ctx = makeCtx(state, { ...cont.scopeBindings });
   const branch = outcome === "win" ? cont.onWinBranch ?? [] : cont.onLoseBranch ?? [];
 
-  return runStepQueue(
+  const res = runStepQueue(
     state,
     event,
     branch,
@@ -784,4 +901,12 @@ export function resumeContinuation(
     narrative,
     activeRng
   );
+  if (res.status === "completed" && res.dialogueLines.length > 0) {
+    const tail = res.dialogueLines[res.dialogueLines.length - 1]!;
+    const noticeText = tail.speakerId
+      ? t("sim:vm.speakerDialogue", { speaker: tail.speakerName, text: tail.text })
+      : tail.text;
+    pushSimNotice(state, noticeText, "wood_clack");
+  }
+  return res;
 }

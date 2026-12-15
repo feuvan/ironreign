@@ -112,6 +112,13 @@
             {
               "id": "opt_toast_wine",
               "textKey": "jianghu.tavern_challenge.choice.toast",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 50
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -234,6 +241,13 @@
             {
               "id": "opt_bribe_raider",
               "textKey": "jianghu.escort_ambush.choice.bribe",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 250
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -427,7 +441,7 @@
         "sectOrg": {
           "target": "org",
           "filter": {
-            "op": "track_is",
+            "op": "org_track_is",
             "track": "sect"
           },
           "sortBy": "treasury",
@@ -527,6 +541,13 @@
             {
               "id": "opt_join_sect_humble",
               "textKey": "jianghu.apprentice.choice.humble",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 200
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -790,6 +811,10 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "$brawlLeader"
+              },
+              {
                 "op": "personality_gte",
                 "trait": "righteous",
                 "value": 60
@@ -874,6 +899,13 @@
             {
               "id": "opt_slip_away",
               "textKey": "jianghu.inn_brawl.choice.evade",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 80
+              },
               "effects": [
                 {
                   "op": "modify_art",
@@ -961,6 +993,10 @@
                 "clause": {
                   "op": "is_player"
                 }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$vipClient"
               },
               {
                 "op": "track_is",
@@ -1146,6 +1182,10 @@
                 "clause": {
                   "op": "is_player"
                 }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$shadowHandler"
               },
               {
                 "op": "track_is",
