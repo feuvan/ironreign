@@ -47,28 +47,59 @@ function getMainGoVersion() {
   return m ? m[1] : null;
 }
 
-function extractChangelogSection(version) {
+function extractChangelogDetails(version) {
   const cleanVer = version.replace(/^v/, "");
   const md = readText(FILES.changelog);
   const lines = md.split(/\r?\n/);
   const headerRe = new RegExp(`^## \\[${cleanVer.replace(/\./g, "\\.")}\\](?:\\s*-\\s*(.+))?$`);
   let startIdx = -1;
+  let date = new Date().toISOString().slice(0, 10);
   for (let i = 0; i < lines.length; i += 1) {
-    if (headerRe.test(lines[i].trim())) {
+    const m = lines[i].trim().match(headerRe);
+    if (m) {
       startIdx = i + 1;
+      if (m[1]) date = m[1].trim();
       break;
     }
   }
   if (startIdx === -1) return null;
 
   let endIdx = lines.length;
+  let prevVersion = null;
   for (let i = startIdx; i < lines.length; i += 1) {
-    if (/^## \[/.test(lines[i].trim())) {
+    const nextMatch = lines[i].trim().match(/^## \[([^\]]+)\]/);
+    if (nextMatch) {
       endIdx = i;
+      prevVersion = nextMatch[1].trim();
       break;
     }
   }
-  return lines.slice(startIdx, endIdx).join("\n").trim();
+
+  let theme = null;
+  let summary = null;
+  const bodyLines = [];
+  for (const raw of lines.slice(startIdx, endIdx)) {
+    const themeMatch = raw.trim().match(/^<!--\s*theme:\s*(.+?)\s*-->$/);
+    if (themeMatch) {
+      theme = themeMatch[1];
+      continue;
+    }
+    const summaryMatch = raw.trim().match(/^<!--\s*summary:\s*(.+?)\s*-->$/);
+    if (summaryMatch) {
+      summary = summaryMatch[1];
+      continue;
+    }
+    bodyLines.push(raw);
+  }
+
+  const body = bodyLines.join("\n").trim();
+  if (!body) return null;
+  return { version: cleanVer, date, prevVersion, theme, summary, body };
+}
+
+function extractChangelogSection(version) {
+  const details = extractChangelogDetails(version);
+  return details ? details.body : null;
 }
 
 function bumpSemver(current, spec) {
@@ -173,12 +204,39 @@ function cmdBump(spec) {
 
 function cmdExtractNotes(versionArg) {
   const ver = versionArg || getPackageVersion();
-  const notes = extractChangelogSection(ver);
-  if (!notes) {
+  const details = extractChangelogDetails(ver);
+  if (!details) {
     console.error(`No CHANGELOG.md section found for version "${ver}"`);
     process.exit(1);
   }
-  process.stdout.write(`${notes}\n`);
+  const tag = `v${details.version}`;
+  const out = [];
+  if (details.theme) {
+    out.push(`## ${details.theme}`, "");
+  }
+  if (details.summary) {
+    out.push(`> ${details.summary}`, ">");
+  }
+  out.push(
+    `> **发布日期**：\`${details.date}\` · **在线试玩**：https://feuvan.github.io/ironreign`,
+    "",
+    details.body,
+    "",
+    "---",
+    "",
+    "### 试玩与安装包指南 / Play & Downloads",
+    "- **在线试玩（Web Live Demo）**：https://feuvan.github.io/ironreign",
+    `- **macOS 原生桌面版（Apple Silicon \`arm64\`）**：下载下方 \`IronReign-${tag}-darwin-arm64.zip\` 解压后运行 \`IronReign.app\`。若首次打开提示「无法验证开发者 / 已损坏」，请在终端执行 \`xattr -cr IronReign.app\` 后启动。`,
+    `- **Web 离线静态包**：下载下方 \`ironreign-web-${tag}.tar.gz\`，解压至任意静态 HTTP 服务即可离线运行。`,
+    ""
+  );
+  if (details.prevVersion) {
+    out.push(
+      `**完整提交变更 / Full Changelog**：https://github.com/feuvan/ironreign/compare/v${details.prevVersion}...${tag}`,
+      ""
+    );
+  }
+  process.stdout.write(`${out.join("\n")}\n`);
 }
 
 const args = process.argv.slice(2);
