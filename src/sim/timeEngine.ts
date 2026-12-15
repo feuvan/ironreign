@@ -68,6 +68,23 @@ export function getMovementSpeedMultiplier(state: WorldState): number {
   return 1.0;
 }
 
+export function getPlayerDailyTravelSpeed(
+  state: WorldState,
+  overrideMode?: MovementMode
+): number {
+  const player = state.characters[state.playerCharId];
+  const squad = state.squads[state.playerSquadId];
+  const seasonMult = getMovementSpeedMultiplier(state);
+  const steedMult = getTravelSpeedMultiplier(state, player);
+  const baseSpeed =
+    overrideMode === "martial" || squad?.kind === "martial" || squad?.kind === "assassin"
+      ? 45
+      : squad?.kind === "caravan"
+      ? 34
+      : 28;
+  return Math.max(1, baseSpeed * seasonMult * steedMult * (squad?.speedMultiplier ?? 1));
+}
+
 export function getFireSpreadMultiplier(state: WorldState): number {
   if (state.season === "summer") {
     return state.seasonalParams.summer.fireSpreadMultiplier;

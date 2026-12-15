@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { pentatonicSynth, playCue } from "../../audio/pentatonicSynth";
 import {
   getAppLanguage,
@@ -24,7 +24,7 @@ import {
 } from "../../sim/characterStats";
 import {
   getCharacterPassAccessOrgIds,
-  getMovementSpeedMultiplier,
+  getPlayerDailyTravelSpeed,
   pathfind,
 } from "../../sim/timeEngine";
 import type { GameSpeed, Location, MovementMode, Season, WorldState } from "../../sim/types";
@@ -115,6 +115,31 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [confirmReturnTitle, setConfirmReturnTitle] = useState(false);
   const [musicVol, setMusicVol] = useState(() => pentatonicSynth.getMusicVolume());
   const [sfxVol, setSfxVol] = useState(() => pentatonicSynth.getSfxVolume());
+  const settingsDrawerRef = useRef<HTMLDivElement | null>(null);
+  const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
+  const helpPopoverRef = useRef<HTMLElement | null>(null);
+
+  // Close settings drawer & help popover when clicking outside them
+  useEffect(() => {
+    if (!showSettingsDrawer && !showHelpPopover) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (
+        showSettingsDrawer &&
+        !settingsDrawerRef.current?.contains(target) &&
+        !settingsBtnRef.current?.contains(target)
+      ) {
+        setShowSettingsDrawer(false);
+        setConfirmReturnTitle(false);
+      }
+      if (showHelpPopover && !helpPopoverRef.current?.contains(target)) {
+        setShowHelpPopover(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [showSettingsDrawer, showHelpPopover]);
 
   // Close HUD drawers/popovers on Escape BEFORE map inspector behind them, and toggle Help on '?'
   useEffect(() => {
@@ -182,10 +207,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
       return { residentsCount, etaText: t("map:tooltip.hereNow"), tone: "gold" as const, canUseTrailFallback: false };
     }
     const passOrgs = getCharacterPassAccessOrgIds(state, player.id);
-    const dailySpeed = Math.max(
-      1,
-      45 * getMovementSpeedMultiplier(state) * getTravelSpeedMultiplier(state, player)
-    );
+    const dailySpeed = getPlayerDailyTravelSpeed(state, travelMode);
     const res = pathfind(state, player.locationId, selectedLoc.id, travelMode, state.season, player.orgId, passOrgs);
     if (res) {
       const days = Math.max(1, Math.ceil(res.totalDistance / dailySpeed));
@@ -204,7 +226,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
     if (travelMode === "regular") {
       const marRes = pathfind(state, player.locationId, selectedLoc.id, "martial", state.season, player.orgId, passOrgs);
       if (marRes) {
-        const days = Math.max(1, Math.ceil(marRes.totalDistance / dailySpeed));
+        const martialSpeed = getPlayerDailyTravelSpeed(state, "martial");
+        const days = Math.max(1, Math.ceil(marRes.totalDistance / martialSpeed));
         return {
           residentsCount,
           etaText: t("map:tooltip.etaBlockedUseTrail", { days }),
@@ -246,14 +269,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
       let etaTone: "gold" | "emerald" | "crimson" = "gold";
       if (!isHere) {
         const passOrgs = getCharacterPassAccessOrgIds(state, player.id);
-        const dailySpeed =
-          (playerSquad?.kind === "martial" || playerSquad?.kind === "assassin"
-            ? 45
-            : playerSquad?.kind === "caravan"
-            ? 34
-            : 28) *
-          getMovementSpeedMultiplier(state) *
-          (playerSquad?.speedMultiplier ?? 1);
+        const dailySpeed = getPlayerDailyTravelSpeed(state, travelMode);
         const res = pathfind(
           state,
           player.locationId,
@@ -283,10 +299,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             passOrgs
           );
           if (martialRes) {
-            const days = Math.max(
-              1,
-              Math.ceil(martialRes.totalDistance / Math.max(1, 45 * getMovementSpeedMultiplier(state)))
-            );
+            const martialSpeed = getPlayerDailyTravelSpeed(state, "martial");
+            const days = Math.max(1, Math.ceil(martialRes.totalDistance / martialSpeed));
             etaText = t("map:tooltip.etaBlockedUseTrail", { days });
             etaTone = "crimson";
           } else {
@@ -448,6 +462,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           </div>
 
           <button
+            ref={settingsBtnRef}
             type="button"
             className={`ir-ink-btn ${showSettingsDrawer ? "active" : ""}`}
             onClick={() => {
@@ -462,10 +477,11 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </div>
       </header>
 
-      {/* Unified System & Atmosphere Drawer (replaces debug/admin chrome on top HUD) */}
+      {/* Unified System & Atmosphere Drawer (Obsidian glass matches light ivory/gold typography) */}
       {showSettingsDrawer && (
         <div
-          className="ir-woodblock-panel"
+          ref={settingsDrawerRef}
+          className="ir-glass-panel"
           style={{
             position: "fixed",
             top: 66,
@@ -476,7 +492,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             display: "flex",
             flexDirection: "column",
             gap: 10,
-            boxShadow: "0 14px 36px rgba(0, 0, 0, 0.55)",
+            boxShadow: "0 14px 36px rgba(0, 0, 0, 0.65)",
           }}
           data-testid="settings-drawer"
         >
@@ -1341,7 +1357,10 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
       {/* Map Camera Zoom Cluster */}
       {onZoomMap && (
-        <div className="ir-map-zoom-cluster" aria-label={t("map:zoom.ariaLabel")}>
+        <div
+          className={`ir-map-zoom-cluster ${selectedLoc || selectedSquad ? "ir-map-zoom-cluster--inspector-open" : ""}`}
+          aria-label={t("map:zoom.ariaLabel")}
+        >
           {currentLoc && onFocusLocation && (
             <button
               type="button"
@@ -1431,7 +1450,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
       {/* Shortcut & Core-Loop Help Popover */}
       {showHelpPopover && (
-        <aside className="ir-glass-panel ir-shortcut-popover" data-testid="shortcut-help-popover">
+        <aside ref={helpPopoverRef} className="ir-glass-panel ir-shortcut-popover" data-testid="shortcut-help-popover">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <strong style={{ fontSize: 14, color: "#f2cf84", letterSpacing: "0.06em" }}>
               {t("map:help.title")}
@@ -1577,7 +1596,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                   </button>
                 </div>
                 {player && (
-                  <div style={{ fontSize: 12, color: "#d6b268", display: "flex", gap: 10, flexWrap: "wrap" }}>
+                  <div style={{ fontSize: 12, color: "#2D4C3E", fontWeight: 700, display: "flex", gap: 10, flexWrap: "wrap" }}>
                     {getTravelSpeedMultiplier(state, player) > 1 && (
                       <span>
                         {t("map:rosterModal.steedSpeedLabel", {

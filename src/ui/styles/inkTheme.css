@@ -1030,7 +1030,8 @@ input[type="checkbox"] {
 }
 
 .ir-glass-panel .ir-badge,
-.ir-hud-bar .ir-badge {
+.ir-hud-bar .ir-badge,
+.ir-plaque-btn .ir-badge {
   background-color: rgba(214, 178, 104, 0.16);
   border-color: rgba(214, 178, 104, 0.44);
   color: var(--gold-bright);
@@ -2613,6 +2614,11 @@ html[lang="zh-TW"] .ir-title-brush {
     top: 50%;
     bottom: auto;
     transform: translateY(-50%);
+    transition: top 0.18s ease, transform 0.18s ease;
+  }
+  .ir-map-zoom-cluster--inspector-open {
+    top: calc(188px + env(safe-area-inset-top));
+    transform: none;
   }
   .ir-map-zoom-cluster button {
     width: 38px !important;
@@ -3786,6 +3792,11 @@ html[lang="en"] .ir-outcome-chop {
   width: min(460px, calc(100vw - 24px));
 }
 
+.ir-toast-stack--combat {
+  top: auto;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+}
+
 .ir-toast-item {
   pointer-events: auto;
   width: 100%;
@@ -3859,6 +3870,55 @@ html[lang="en"] .ir-outcome-chop {
   .ir-toast-stack {
     top: calc(108px + env(safe-area-inset-top));
     width: calc(100vw - 16px);
+  }
+  .ir-toast-stack--combat {
+    top: auto;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ================= RHETORIC RESPONSIVE STAGE ================= */
+.ir-rhetoric-stage {
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.ir-rhetoric-portrait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ir-rhetoric-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .ir-rhetoric-stage {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+    padding: 10px 12px;
+  }
+  .ir-rhetoric-portrait--player {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .ir-rhetoric-portrait--target {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .ir-rhetoric-info {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(43, 37, 31, 0.2);
   }
 }
 

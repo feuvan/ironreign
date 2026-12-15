@@ -203,18 +203,9 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
           style={{ display: "flex", flexDirection: "column", gap: 12 }}
         >
           {/* Dual-Portrait Classical Confrontation Stage */}
-          <div
-            className="ir-aged-card"
-            style={{
-              padding: "12px 14px",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 14,
-              alignItems: "center",
-            }}
-          >
+          <div className="ir-aged-card ir-rhetoric-stage">
             {player && (
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+              <div className="ir-rhetoric-portrait ir-rhetoric-portrait--player">
                 <PortraitCanvas character={player} width={76} height={92} />
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: "#2D4C3E" }}>
                   {player.name}
@@ -222,7 +213,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               </div>
             )}
 
-            <div style={{ flex: 1, minWidth: 200, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div className="ir-rhetoric-info">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                 <strong style={{ fontSize: 16 }}>
                   {target?.name ?? t("rhetoric.fallbackDebater")}
@@ -307,7 +298,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
             </div>
 
             {target && (
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+              <div className="ir-rhetoric-portrait ir-rhetoric-portrait--target">
                 <PortraitCanvas character={target} width={76} height={92} />
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: "#8F221D" }}>
                   {target.name}

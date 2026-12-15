@@ -1246,41 +1246,59 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(158px, 1fr))",
                         gap: 8,
                       }}
                     >
                       <button
                         type="button"
                         className="ir-plaque-btn"
-                        style={{ padding: 12 }}
+                        style={{
+                          padding: "11px 12px",
+                          whiteSpace: "normal",
+                          lineHeight: 1.45,
+                          textAlign: "center",
+                          borderColor: "rgba(150, 224, 180, 0.55)",
+                        }}
                         onClick={() => handleFateChoice("spare")}
                         data-testid="duel-fate-spare"
                       >
-                        <strong style={{ color: "#2D4C3E", fontSize: 13 }}>
-                          {t("duelView.fateOverlay.spare")}
+                        <strong style={{ color: "#96e0b4", fontSize: 13 }}>
+                          [1] {t("duelView.fateOverlay.spare")}
                         </strong>
                       </button>
                       <button
                         type="button"
                         className="ir-plaque-btn"
-                        style={{ padding: 12 }}
+                        style={{
+                          padding: "11px 12px",
+                          whiteSpace: "normal",
+                          lineHeight: 1.45,
+                          textAlign: "center",
+                          borderColor: "rgba(246, 207, 130, 0.55)",
+                        }}
                         onClick={() => handleFateChoice("cripple")}
                         data-testid="duel-fate-cripple"
                       >
-                        <strong style={{ color: "#8A5A1A", fontSize: 13 }}>
-                          {t("duelView.fateOverlay.cripple")}
+                        <strong style={{ color: "#f6cf82", fontSize: 13 }}>
+                          [2] {t("duelView.fateOverlay.cripple")}
                         </strong>
                       </button>
                       <button
                         type="button"
                         className="ir-plaque-btn"
-                        style={{ padding: 12 }}
+                        style={{
+                          padding: "11px 12px",
+                          whiteSpace: "normal",
+                          lineHeight: 1.45,
+                          textAlign: "center",
+                          borderColor: "rgba(255, 158, 142, 0.6)",
+                        }}
                         onClick={() => handleFateChoice("execute")}
                         data-testid="duel-fate-execute"
                       >
-                        <strong style={{ color: "#B8312A", fontSize: 13 }}>
-                          {t("duelView.fateOverlay.execute")}
+                        <strong style={{ color: "#ff9e8e", fontSize: 13 }}>
+                          [3] {t("duelView.fateOverlay.execute")}
                         </strong>
                       </button>
                     </div>

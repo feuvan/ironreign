@@ -5,6 +5,14 @@ import { attackBattleUnit, previewBattleAttack, startBattle } from "../../src/si
 import { buildPackBundleFromRawFiles, createWorldFromPack } from "../../src/sim/packLoader";
 import { playDebateCard, previewDebateCard, startDebate } from "../../src/sim/rhetoric";
 import { DeterministicRNG } from "../../src/sim/rng";
+import {
+  getCharacterPassAccessOrgIds,
+  getPlayerDailyTravelSpeed,
+  pathfind,
+  startPlayerTravel,
+  tickDay,
+} from "../../src/sim/timeEngine";
+import { computeTacticalGridMetrics, hitTestBattleCell } from "../../src/ink/tacticalCanvas";
 
 const CORE_PACK_DIR = path.resolve(process.cwd(), "packs/dayin-core");
 
@@ -89,5 +97,47 @@ describe("Wave 3 UX Sim Parity: Battle Attack Forecast & Rhetoric Card Preview",
     expect(res.ok).toBe(true);
     expect(res.playerLine).toBeTruthy();
     expect(res.opponentLine).toBeTruthy();
+  });
+
+  it("getPlayerDailyTravelSpeed matches actual tickDay travel arrival days", () => {
+    const state = makeWorld(703);
+    const player = state.characters[state.playerCharId]!;
+    const destId = "loc_jiankang";
+    const passOrgs = getCharacterPassAccessOrgIds(state, player.id);
+    const pf = pathfind(state, player.locationId, destId, "regular", state.season, player.orgId, passOrgs);
+    expect(pf).not.toBeNull();
+
+    const dailySpeed = getPlayerDailyTravelSpeed(state, "regular");
+    const predictedDays = Math.max(1, Math.ceil(pf!.totalDistance / dailySpeed));
+
+    const started = startPlayerTravel(state, destId, "regular");
+    expect(started).not.toBeNull();
+    let elapsed = 0;
+    while (player.locationId !== destId && elapsed < 30) {
+      state.pendingEvent = null;
+      state.pendingInterception = null;
+      state.pendingCouncil = false;
+      tickDay(state);
+      elapsed += 1;
+    }
+    expect(player.locationId).toBe(destId);
+    expect(Math.abs(elapsed - predictedDays)).toBeLessThanOrEqual(1);
+  });
+
+  it("mobile 330x270 battle grid fits all 14x10 cells with top/bottom margin and accurate hit-testing", () => {
+    const metrics = computeTacticalGridMetrics(330, 270, 14, 10, {
+      top: 22,
+      right: 10,
+      bottom: 30,
+      left: 24,
+    });
+    expect(metrics.originY).toBeGreaterThanOrEqual(22);
+    expect(metrics.originY + metrics.boardHeight + 24).toBeLessThanOrEqual(270);
+    expect(metrics.originX + metrics.boardWidth).toBeLessThanOrEqual(330);
+
+    const cx = metrics.originX + 13.5 * metrics.cellWidth;
+    const cy = metrics.originY + 9.5 * metrics.cellHeight;
+    const hit = hitTestBattleCell(330, 270, cx, cy);
+    expect(hit).toEqual({ x: 13, y: 9 });
   });
 });

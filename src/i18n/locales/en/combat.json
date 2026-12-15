@@ -506,7 +506,7 @@
       "sparConcludeBtn": "Conclude Spar",
       "guideTitle": "RTK9-Style Duel Guide:",
       "guideBody": "No grid walking! Choose Assault, Guard, Focus, or Feint each bout (or toggle Auto Clash and switch live). Build Spirit to unleash learned martial Finishers with ink-brush cut-ins!",
-      "policyCounterDiagram": "Fury ⚔▶ Feint ⚡▶ Guard 🛡▶ Fury · Focus +36 Spirit (weak to Fury/Feint)",
+      "policyCounterDiagram": "Assault ⚔▶ Feint ⚡▶ Guard 🛡▶ Assault · Focus +36 Spirit (weak to Assault/Feint)",
       "enemyLastPolicy": "Enemy Last: {{policy}}",
       "spiritDeficit": "{{cur}}/{{cost}} SP",
       "finisherEstDmgTag": "Est. ~{{dmg}} DMG",

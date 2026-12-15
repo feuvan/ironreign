@@ -397,11 +397,13 @@ export function computeTacticalGridMetrics(
   const safeH = Math.max(180, canvasHeight);
   const availW = Math.max(100, safeW - padding.left - padding.right);
   const availH = Math.max(100, safeH - padding.top - padding.bottom);
-  const cellSize = Math.max(24, Math.floor(Math.min(availW / cols, availH / rows)));
+  const cellSize = Math.max(16, Math.floor(Math.min(availW / cols, availH / rows)));
   const boardWidth = cellSize * cols;
   const boardHeight = cellSize * rows;
-  const originX = Math.round((safeW - boardWidth) * 0.5);
-  const originY = Math.round((safeH - boardHeight) * 0.5);
+  const extraX = Math.max(0, availW - boardWidth);
+  const extraY = Math.max(0, availH - boardHeight);
+  const originX = Math.round(padding.left + extraX * 0.5);
+  const originY = Math.round(padding.top + extraY * 0.5);
 
   return {
     cols,
@@ -674,16 +676,19 @@ export function drawTacticalGridBackdrop(
   ctx.strokeRect(originX - 4, originY - 4, boardWidth + 8, boardHeight + 8);
 
   // Column & Row classical coordinate markers in luminous gold-ivory
-  ctx.fillStyle = "rgba(244, 229, 196, 0.86)";
-  ctx.font = "600 11px 'Noto Serif SC', 'Songti SC', serif";
+  const compactAxis = cellWidth < 24;
+  ctx.fillStyle = "rgba(244, 229, 196, 0.88)";
+  ctx.font = `600 ${compactAxis ? 9.5 : 11}px 'Noto Serif SC', 'Songti SC', serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const colNums = t("map:tactical.colLabels").split(",");
+  const colLabelOffset = compactAxis ? 11 : 14;
+  const rowLabelOffset = compactAxis ? 13 : 16;
   for (let x = 0; x < cols; x++) {
-    ctx.fillText(colNums[x] ?? String(x + 1), originX + (x + 0.5) * cellWidth, originY - 14);
+    ctx.fillText(colNums[x] ?? String(x + 1), originX + (x + 0.5) * cellWidth, originY - colLabelOffset);
   }
   for (let y = 0; y < rows; y++) {
-    ctx.fillText(String(y + 1), originX - 16, originY + (y + 0.5) * cellHeight);
+    ctx.fillText(String(y + 1), originX - rowLabelOffset, originY + (y + 0.5) * cellHeight);
   }
 
   if (particles && particles.length > 0) {
@@ -1522,12 +1527,17 @@ function getWindLabel(windDir: WindDirection): string {
   return t(`map:tactical.battle.wind.${windDir}`);
 }
 
-const BATTLE_BOARD_PADDING = {
-  top: 26,
-  right: 26,
-  bottom: 32,
-  left: 32,
-} as const;
+function getBattleBoardPadding(canvasWidth: number): {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+} {
+  if (canvasWidth < 460) {
+    return { top: 22, right: 10, bottom: 30, left: 24 };
+  }
+  return { top: 26, right: 26, bottom: 32, left: 32 };
+}
 
 export function hitTestBattleCell(
   canvasWidth: number,
@@ -1540,7 +1550,7 @@ export function hitTestBattleCell(
     canvasHeight,
     BATTLE_GRID_WIDTH,
     BATTLE_GRID_HEIGHT,
-    BATTLE_BOARD_PADDING
+    getBattleBoardPadding(canvasWidth)
   );
   return hitTestGridCell(metrics, px, py);
 }
@@ -1557,7 +1567,7 @@ export function inspectBattleCell(
   const visibleUnit =
     rawUnit && rawUnit.hidden && !rawUnit.isPlayerTeam ? null : rawUnit;
 
-  const parts: string[] = [t("map:tactical.coord", { x, y })];
+  const parts: string[] = [t("map:tactical.coord", { x: x + 1, y: y + 1 })];
   if (tile) {
     let terrainDesc = getTerrainLabel(tile.terrain);
     if (tile.terrain === "gate") {
@@ -2197,7 +2207,7 @@ export function renderBattleBoard(
     height,
     BATTLE_GRID_WIDTH,
     BATTLE_GRID_HEIGHT,
-    BATTLE_BOARD_PADDING
+    getBattleBoardPadding(width)
   );
   const season = options.seasonOverride ?? state.season;
   const { shakeX, shakeY } = stepCombatJuice(options.juice, options.dtSec);
@@ -2316,16 +2326,17 @@ export function renderBattleBoard(
     }
   }
 
-  // 5. Wind Compass Badge in bottom-right margin (clear of top column headers)
+  // 5. Wind Compass Badge in bottom-right margin (clamped inside canvas bounds)
   ctx.save();
   const windText = t("map:tactical.battle.windCompass", {
     wind: getWindLabel(battle.windDir),
   });
-  ctx.font = "700 11px 'Noto Serif SC', serif";
-  const badgeW = Math.max(94, Math.ceil(ctx.measureText(windText).width) + 18);
-  const badgeH = 20;
-  const bx = originX + metrics.boardWidth - badgeW;
-  const by = originY + metrics.boardHeight + 8;
+  const compactBadge = width < 460;
+  ctx.font = `700 ${compactBadge ? 10 : 11}px 'Noto Serif SC', serif`;
+  const badgeW = Math.max(compactBadge ? 82 : 94, Math.ceil(ctx.measureText(windText).width) + 16);
+  const badgeH = compactBadge ? 18 : 20;
+  const bx = Math.max(6, Math.min(width - badgeW - 6, originX + metrics.boardWidth - badgeW));
+  const by = Math.min(height - badgeH - 4, originY + metrics.boardHeight + 6);
   ctx.fillStyle = "rgba(18, 15, 12, 0.90)";
   ctx.strokeStyle = "rgba(216, 186, 124, 0.65)";
   ctx.lineWidth = 1.2;

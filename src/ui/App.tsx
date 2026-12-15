@@ -2101,7 +2101,9 @@ export const App: React.FC = () => {
 
       {globalToasts.length > 0 && (
         <div
-          className="ir-toast-stack"
+          className={`ir-toast-stack ${
+            worldState?.pendingBattle || worldState?.pendingDuel ? "ir-toast-stack--combat" : ""
+          }`}
           role="status"
           aria-live="polite"
           data-testid="global-toast-stack"

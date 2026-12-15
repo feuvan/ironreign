@@ -308,8 +308,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
       const canvas = canvasRef.current;
       if (canvas && snap.battle) {
         const rect = canvas.getBoundingClientRect();
-        const w = Math.max(360, Math.floor(rect.width));
-        const h = Math.max(240, Math.floor(rect.height));
+        const w = Math.max(240, Math.floor(rect.width));
+        const h = Math.max(180, Math.floor(rect.height));
         const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
         const targetW = Math.floor(w * dpr);
         const targetH = Math.floor(h * dpr);
@@ -460,8 +460,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const cell = hitTestBattleCell(
-      rect.width,
-      rect.height,
+      Math.max(240, Math.floor(rect.width)),
+      Math.max(180, Math.floor(rect.height)),
       e.clientX - rect.left,
       e.clientY - rect.top
     );
@@ -486,8 +486,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const cell = hitTestBattleCell(
-      rect.width,
-      rect.height,
+      Math.max(240, Math.floor(rect.width)),
+      Math.max(180, Math.floor(rect.height)),
       e.clientX - rect.left,
       e.clientY - rect.top
     );
@@ -1317,7 +1317,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       </div>
                       {!e.hidden && (
                         <div style={{ color: "#5B5146" }}>
-                          {t("battleView.sidebar.coords", { x: e.x, y: e.y })}
+                          {t("battleView.sidebar.coords", { x: e.x + 1, y: e.y + 1 })}
                           {e.confusedTurns > 0 ? t("battleView.sidebar.tagConfused") : ""}
                           {e.onWall ? t("battleView.sidebar.tagOnWall") : ""}
                         </div>
