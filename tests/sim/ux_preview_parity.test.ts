@@ -1,9 +1,23 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { attackBattleUnit, previewBattleAttack, startBattle } from "../../src/sim/battle";
+import {
+  attackBattleUnit,
+  canRetreatBattle,
+  launchPlayerCampaign,
+  previewBattleAttack,
+  retreatBattle,
+  startBattle,
+} from "../../src/sim/battle";
+import { getSan9FinisherOptions, startDuel } from "../../src/sim/duel";
 import { buildPackBundleFromRawFiles, createWorldFromPack } from "../../src/sim/packLoader";
-import { playDebateCard, previewDebateCard, startDebate } from "../../src/sim/rhetoric";
+import {
+  canForfeitDebate,
+  forfeitDebate,
+  playDebateCard,
+  previewDebateCard,
+  startDebate,
+} from "../../src/sim/rhetoric";
 import { DeterministicRNG } from "../../src/sim/rng";
 import {
   getCharacterPassAccessOrgIds,
@@ -139,5 +153,90 @@ describe("Wave 3 UX Sim Parity: Battle Attack Forecast & Rhetoric Card Preview",
     const cy = metrics.originY + 9.5 * metrics.cellHeight;
     const hit = hitTestBattleCell(330, 270, cx, cy);
     expect(hit).toEqual({ x: 13, y: 9 });
+  });
+
+  it("retreatBattle saves 80% surviving troops back to staging city and blocks story-locked battles", () => {
+    const state = makeWorld(704);
+    const stagingLoc = state.locations[state.characters[state.playerCharId]!.locationId]!;
+    const beforeGarrison = stagingLoc.totalGarrison;
+    const launch = launchPlayerCampaign(state, "loc_linan", true);
+    expect(launch.ok).toBe(true);
+    expect(canRetreatBattle(state)).toBe(true);
+
+    const committed = launch.committedTroops ?? 0;
+    expect(stagingLoc.totalGarrison).toBe(beforeGarrison - committed);
+
+    const outcome = retreatBattle(state);
+    expect(outcome).not.toBeNull();
+    expect(outcome!.playerWon).toBe(false);
+    expect(state.pendingBattle).toBeNull();
+    // ~80% of committed troops returned to staging location
+    expect(stagingLoc.totalGarrison).toBeGreaterThanOrEqual(
+      beforeGarrison - Math.ceil(committed * 0.22)
+    );
+
+    // Story-locked battle (with continuation) forbids retreat
+    startBattle(
+      state,
+      {
+        locationId: "loc_linan",
+        attackerOrgId: "org_taihu",
+        defenderOrgId: "org_jiangdong",
+        isSiege: false,
+      },
+      { eventId: "evt_story_lock", stepIndex: 0, scopeBindings: {} }
+    );
+    expect(canRetreatBattle(state)).toBe(false);
+    expect(retreatBattle(state)).toBeNull();
+  });
+
+  it("getSan9FinisherOptions exposes sim-exact estimatedDamage & combatArt-scaled heal", () => {
+    const state = makeWorld(705);
+    startDuel(state, {
+      mode: "duel",
+      locationId: "loc_taihu",
+      enemyCharIds: ["char_npc_063"],
+      isSparring: true,
+    });
+    const opts = getSan9FinisherOptions(state);
+    expect(opts.length).toBeGreaterThan(0);
+    const dmgOpt = opts.find((o) => !o.isHeal);
+    expect(dmgOpt).toBeDefined();
+    expect(dmgOpt!.estimatedDamage).toBeGreaterThan(20);
+    const healOpt = opts.find((o) => o.isHeal);
+    if (healOpt) {
+      expect(healOpt.heal).toBeGreaterThanOrEqual(24);
+      expect(healOpt.estimatedDamage).toBe(0);
+    }
+  });
+
+  it("forfeitDebate allows voluntary withdrawal from city_persuasion with -6 affinity and blocks story debates", () => {
+    const state = makeWorld(706);
+    const target = state.characters["char_npc_063"]!;
+    const beforeAff = target.affinityToPlayer;
+    startDebate(state, {
+      targetCharId: target.id,
+      stakes: "discourse",
+      topicKey: "city_persuasion",
+    });
+    expect(canForfeitDebate(state)).toBe(true);
+    const res = forfeitDebate(state);
+    expect(res).not.toBeNull();
+    expect(res!.won).toBe(false);
+    expect(res!.affinityDelta).toBe(-6);
+    expect(target.affinityToPlayer).toBe(beforeAff - 6);
+    expect(state.pendingDebate).toBeNull();
+
+    startDebate(
+      state,
+      {
+        targetCharId: target.id,
+        stakes: "discourse",
+        topicKey: "city_persuasion",
+      },
+      { eventId: "evt_story_debate", stepIndex: 0, scopeBindings: {} }
+    );
+    expect(canForfeitDebate(state)).toBe(false);
+    expect(forfeitDebate(state)).toBeNull();
   });
 });

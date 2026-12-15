@@ -244,7 +244,9 @@
     "campaignNoAuthority": "Your rank is too low to muster an army (requires Rank 1+ or Outlaw status).",
     "campaignLowGarrison": "Adjacent base {{location}} lacks troops ({{garrison}} available; need at least 100).",
     "campaignNotAdjacent": "Out of reach! Launch from an adjacent owned stronghold with garrison or march there first.",
-    "campaignLaunched": "Mustered {{troops}} troops from {{staging}} to march on {{target}}!"
+    "campaignLaunched": "Mustered {{troops}} troops from {{staging}} to march on {{target}}!",
+    "retreatLog": "{{org}} sounds the gong and withdraws from {{location}} in good order, saving {{returned}} troops!",
+    "retreatSummary": "{{org}} withdraws from {{location}} to preserve strength, bringing {{returned}} surviving troops home."
   },
   "duelView": {
     "modes": {
@@ -510,7 +512,10 @@
       "enemyLastPolicy": "Enemy Last: {{policy}}",
       "spiritDeficit": "{{cur}}/{{cost}} SP",
       "finisherEstDmgTag": "Est. ~{{dmg}} DMG",
-      "finisherHealAmount": "Heal +{{heal}} HP"
+      "finisherHealAmount": "Heal +{{heal}} HP",
+      "momentumPlayer": "Your Momentum",
+      "momentumEnemy": "Foe Momentum",
+      "doubleClickHint": "Double-click directive or press Space to clash"
     }
   },
   "battleView": {
@@ -554,6 +559,8 @@
       "switchedUnit": "Command shifted to '{{name}}'.",
       "hoverInspectDefault": "Hover any tile to inspect terrain, gate HP, and unit status",
       "confirmEndTurnWarn": "{{count}} unit(s) still ready — click End Turn or press Space again to confirm.",
+      "aiTurnReplay": "Enemy forces are maneuvering…",
+      "hoverInspectTouch": "Tap a tile to preview terrain & combat, tap again to commit",
       "touchTapConfirm": "Tile previewed — tap the same tile again to confirm move or strike."
     },
     "floating": {
@@ -599,6 +606,8 @@
       "tagHidden": " · Hidden",
       "tagConfused": " · Confused",
       "tagOnWall": " · On Wall",
+      "enemyFocusHint": "Click to focus",
+      "countersShort": "Beats {{targets}}",
       "recognitionTitle": "Mid-Battle Recognition (MemoryGraph)",
       "recStandDownBtn": "Appeal to Past Debt · Stand Down",
       "recDefectBtn": "Call to Defect",
@@ -619,7 +628,10 @@
       "endTurn": "End Turn",
       "endTurnPending": "End Turn ({{count}} ready)",
       "confirmEndTurn": "Confirm End ({{count}} ready)",
-      "nextUnitBtn": "Next Unit [Tab]"
+      "nextUnitBtn": "Next Unit [Tab]",
+      "retreatBtn": "Retreat",
+      "retreatConfirm": "Confirm Retreat (Save 80%)",
+      "retreatStoryLocked": "Story-critical battle — withdrawal is forbidden."
     },
     "advisor": {
       "estMorale": "Est. Morale: Attacker {{attacker}} / Defender {{defender}}",

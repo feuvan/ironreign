@@ -147,6 +147,8 @@ export const DuelView: React.FC<DuelViewProps> = ({
     enemyPolicy: DuelPolicy;
     playerPolicyLabel: string;
     enemyPolicyLabel: string;
+    momentumPlayerLabel: string;
+    momentumEnemyLabel: string;
     playerImg: HTMLImageElement | null;
     enemyImg: HTMLImageElement | null;
     momentum: number;
@@ -163,6 +165,8 @@ export const DuelView: React.FC<DuelViewProps> = ({
       enemyPolicy: san9.enemyPolicy,
       playerPolicyLabel: t(`duelView.policies.${san9.playerPolicy}.short`),
       enemyPolicyLabel: t(`duelView.policies.${san9.enemyPolicy}.short`),
+      momentumPlayerLabel: t("duelView.san9.momentumPlayer"),
+      momentumEnemyLabel: t("duelView.san9.momentumEnemy"),
       playerImg: playerChar ? getPortraitArtImage(playerChar) : null,
       enemyImg: enemyChar ? getPortraitArtImage(enemyChar) : null,
       momentum: san9.momentum,
@@ -271,14 +275,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
     });
   };
 
-  const handleRunBout = (finisherOverride?: string | null) => {
-    if (!duel || duel.outcome !== "ongoing") return;
+  const handleRunBout = (finisherOverride?: string | null, policyOverride?: DuelPolicy) => {
+    if (!duel || duel.outcome !== "ongoing" || isAnimatingBout) return;
     let boutRes: DuelBoutResult | null = null;
     onMutateState((draft) => {
-      boutRes = resolveDuelBout(
-        draft,
-        finisherOverride !== undefined ? { finisherCardId: finisherOverride } : {}
-      );
+      boutRes = resolveDuelBout(draft, {
+        ...(finisherOverride !== undefined ? { finisherCardId: finisherOverride } : {}),
+        ...(policyOverride !== undefined ? { policy: policyOverride } : {}),
+      });
       return {};
     });
     if (boutRes) {
@@ -340,19 +344,28 @@ export const DuelView: React.FC<DuelViewProps> = ({
     setIsAnimatingBout(false);
   };
 
-  // Keyboard shortcuts: 1-4 select policies, Q/W/E/R toggle finishers, Space/Enter runs bout or fast-finishes animation
+  // Keyboard shortcuts: 1-4 select policies, Q/W/E/R toggle finishers, Space/Enter runs bout or confirms outcome,
+  // and 1/2/3 choose fate on victory overlay
   const keyRef = useRef<{
     select: (p: DuelPolicy) => void;
     bout: () => void;
     fastFinish: () => void;
     toggleFinisherIdx: (idx: number) => void;
+    fate: (f: DuelFateChoice) => void;
+    concludeLoss: () => void;
+    dismissSummary: () => void;
     animating: boolean;
+    isSpar: boolean;
   }>({
     select: handleSelectPolicy,
     bout: () => handleRunBout(),
     fastFinish: fastFinishBoutAnimation,
     toggleFinisherIdx: () => {},
+    fate: handleFateChoice,
+    concludeLoss: handleConcludeLossOrDraw,
+    dismissSummary: onDismissSummary,
     animating: isAnimatingBout,
+    isSpar: Boolean(duel?.isSparring || outcomeSummary?.isSparring),
   });
   keyRef.current = {
     select: handleSelectPolicy,
@@ -362,14 +375,56 @@ export const DuelView: React.FC<DuelViewProps> = ({
       const fin = finisherOptions[idx];
       if (fin && fin.ready) handleToggleFinisher(fin.cardId);
     },
+    fate: handleFateChoice,
+    concludeLoss: handleConcludeLossOrDraw,
+    dismissSummary: onDismissSummary,
     animating: isAnimatingBout,
+    isSpar: Boolean(duel?.isSparring || outcomeSummary?.isSparring),
   };
 
   useEffect(() => {
-    if (!duel || outcomeSummary) return;
+    if (!duel && !outcomeSummary) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+
+      if (!duel && outcomeSummary) {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          playCue("wood_clack");
+          keyRef.current.dismissSummary();
+        }
+        return;
+      }
+      if (!duel) return;
+
+      if (duel.outcome === "win" && !keyRef.current.animating) {
+        if (keyRef.current.isSpar && (e.key === " " || e.key === "Enter" || e.key === "1")) {
+          e.preventDefault();
+          keyRef.current.fate("spare");
+        } else if (!keyRef.current.isSpar) {
+          if (e.key === "1") {
+            e.preventDefault();
+            keyRef.current.fate("spare");
+          } else if (e.key === "2") {
+            e.preventDefault();
+            keyRef.current.fate("cripple");
+          } else if (e.key === "3") {
+            e.preventDefault();
+            keyRef.current.fate("execute");
+          }
+        }
+        return;
+      }
+
+      if ((duel.outcome === "lose" || duel.outcome === "draw") && !keyRef.current.animating) {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          keyRef.current.concludeLoss();
+        }
+        return;
+      }
+
       if (duel.outcome !== "ongoing") return;
       const lower = e.key.toLowerCase();
       if (e.key === "1") keyRef.current.select("aggressive");
@@ -940,7 +995,12 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       marginBottom: 5,
                     }}
                   >
-                    <span>{t("duelView.san9.policySectionTitle")}</span>
+                    <span>
+                      {t("duelView.san9.policySectionTitle")}
+                      <span className="ir-desktop-only" style={{ fontWeight: 500, fontSize: 10.5, marginLeft: 6, color: "#786958" }}>
+                        · {t("duelView.san9.doubleClickHint")}
+                      </span>
+                    </span>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <span
                         style={{
@@ -981,6 +1041,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
                           type="button"
                           disabled={duel.outcome !== "ongoing"}
                           onClick={() => handleSelectPolicy(p.id)}
+                          onDoubleClick={() => {
+                            if (duel.outcome !== "ongoing" || isAnimatingBout) return;
+                            handleRunBout(undefined, p.id);
+                          }}
                           className={`ir-san9-policy-btn ${active ? "active" : ""}`}
                           style={{ ["--policy-accent" as string]: p.accent }}
                           data-testid={`duel-policy-${p.id}`}
@@ -1028,11 +1092,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       const visuallyReady = shownSpirit >= fin.spiritCost;
                       const spiritPct = Math.min(100, Math.round((shownSpirit / Math.max(1, fin.spiritCost)) * 100));
                       const deficit = Math.max(0, fin.spiritCost - shownSpirit);
-                      const estDmg = Math.round(
-                        fin.damage * 1.4 +
-                          (playerChar?.stats.martial ?? 65) * 0.35 +
-                          (playerChar?.arts.combat ?? 1) * 5
-                      );
+                      const estDmg = fin.estimatedDamage;
                       const hotkey = ["Q", "W", "E", "R"][fIdx] ?? "";
                       return (
                         <button
@@ -1087,18 +1147,8 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   </div>
                 </div>
 
-                {/* Row 3: Bout Execution Bar */}
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    paddingTop: 4,
-                    borderTop: "1px solid rgba(43,37,31,0.18)",
-                  }}
-                >
+                {/* Row 3: Bout Execution Bar (sticky at bottom on mobile) */}
+                <div className="ir-duel-exec-bar">
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     <button
                       type="button"

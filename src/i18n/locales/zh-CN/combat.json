@@ -244,7 +244,9 @@
     "campaignNoAuthority": "官阶名分尚浅（需至少一阶或绿林身份），暂无法调兵出征。",
     "campaignLowGarrison": "毗邻据点{{location}}守军不足（当前 {{garrison}} 人，至少需 100 人方能出师）。",
     "campaignNotAdjacent": "鞭长莫及！须从毗邻的己方据点发兵，或先亲率部曲行军抵达目标。",
-    "campaignLaunched": "自{{staging}}调拨精兵 {{troops}} 人，挥师直指{{target}}！"
+    "campaignLaunched": "自{{staging}}调拨精兵 {{troops}} 人，挥师直指{{target}}！",
+    "retreatLog": "{{org}}鸣金收兵，有序撤出{{location}}战阵，保存残部 {{returned}} 人！",
+    "retreatSummary": "{{org}}见势不利，鸣金收兵撤出{{location}}，保全精锐 {{returned}} 人归建。"
   },
   "duelView": {
     "modes": {
@@ -510,7 +512,10 @@
       "enemyLastPolicy": "敌上合：{{policy}}",
       "spiritDeficit": "{{cur}}/{{cost}}志",
       "finisherEstDmgTag": "预计 ~{{dmg}} 伤",
-      "finisherHealAmount": "回血 +{{heal}}"
+      "finisherHealAmount": "回血 +{{heal}}",
+      "momentumPlayer": "己方气势",
+      "momentumEnemy": "敌方气势",
+      "doubleClickHint": "双击方针或按 Space 直出招"
     }
   },
   "battleView": {
@@ -554,6 +559,8 @@
       "switchedUnit": "改由「{{name}}」领衔行动。",
       "hoverInspectDefault": "悬停沙盘可察看地形、城门耐久与部曲状态",
       "confirmEndTurnWarn": "尚有 {{count}} 营未行动，再次点击「结束回合」或按空格确认结束。",
+      "aiTurnReplay": "敌军调兵遣将中，请稍候…",
+      "hoverInspectTouch": "轻触沙盘预览地形与战损，再触确认行动",
       "touchTapConfirm": "已选定格点并预览战况，再次轻触同一格确认移动或出击。"
     },
     "floating": {
@@ -599,6 +606,8 @@
       "tagHidden": " · 潜隐",
       "tagConfused": " · 混乱",
       "tagOnWall": " · 城头",
+      "enemyFocusHint": "点击定位",
+      "countersShort": "克{{targets}}",
       "recognitionTitle": "阵前旧恩感召（MemoryGraph）",
       "recStandDownBtn": "感念昔恩 · 劝其退兵",
       "recDefectBtn": "呼其倒戈",
@@ -619,7 +628,10 @@
       "endTurn": "结束回合",
       "endTurnPending": "结束回合 ({{count}}营待命)",
       "confirmEndTurn": "确认结束 ({{count}}营未动)",
-      "nextUnitBtn": "下一待命营 [Tab]"
+      "nextUnitBtn": "下一待命营 [Tab]",
+      "retreatBtn": "鸣金撤兵",
+      "retreatConfirm": "确认撤兵(保八成残部)",
+      "retreatStoryLocked": "此系关键剧情战局，不可临阵退兵。"
     },
     "advisor": {
       "estMorale": "预计士气：攻方 {{attacker}} / 守方 {{defender}}",

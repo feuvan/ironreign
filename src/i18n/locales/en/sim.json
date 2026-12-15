@@ -239,6 +239,8 @@
     "defaultOpponent": "Opponent",
     "intelLogPrefix": "Intel gathered: {{notes}}",
     "noOngoingDebate": "There is no active debate.",
+    "forfeitLog": "{{player}} rises and withdraws from the debate (Affinity with {{target}} -6).",
+    "forfeitSummary": "{{player}} withdrew from the debate without persuading {{target}}.",
     "recruitStakeKeywords": "recruit,defect,enlist,surrender",
     "allianceStakeKeywords": "alliance,ally,truce,peace",
     "debateRecruited": "Won over by {{player}}'s eloquence, {{target}} pledged service under your banner!",

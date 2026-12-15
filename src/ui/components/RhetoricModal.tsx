@@ -1,9 +1,11 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
+  canForfeitDebate,
   doesCardMatchTarget,
+  forfeitDebate,
   playDebateCard,
   previewDebateCard,
   type DebateCardType,
@@ -36,12 +38,26 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
   const { t } = useTranslation("city");
   const debate = state.pendingDebate;
   const playCardRef = useRef<(card: DebateCardType) => void>(() => {});
+  const [confirmForfeit, setConfirmForfeit] = useState(false);
 
   useEffect(() => {
-    if (!debate) return;
+    setConfirmForfeit(false);
+  }, [debate?.targetCharId, debate?.round, Boolean(outcomeSummary)]);
+
+  useEffect(() => {
+    if (!debate && !outcomeSummary) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (!debate && outcomeSummary) {
+        if (e.code === "Space" || e.key === "Enter") {
+          e.preventDefault();
+          playCue("wood_clack");
+          onDismissSummary();
+        }
+        return;
+      }
+      if (!debate) return;
       const map: Record<string, DebateCardType> = {
         "1": "favor",
         "2": "bribe",
@@ -58,7 +74,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [debate]);
+  }, [debate, outcomeSummary, onDismissSummary]);
 
   if (!debate && !outcomeSummary) return null;
 
@@ -183,7 +199,36 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
               </span>
             )}
           </div>
-          {!debate && outcomeSummary && (
+          {debate && canForfeitDebate(state) ? (
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={
+                confirmForfeit
+                  ? { background: "#9e2822", borderColor: "#f2cf84", color: "#fff8eb" }
+                  : undefined
+              }
+              onClick={() => {
+                if (!confirmForfeit) {
+                  playCue("wood_clack");
+                  setConfirmForfeit(true);
+                  return;
+                }
+                setConfirmForfeit(false);
+                onMutateState((draft) => {
+                  const res = forfeitDebate(draft);
+                  playCue("alert");
+                  return {
+                    notice: res?.summary ?? null,
+                    outcome: res,
+                  };
+                });
+              }}
+              data-testid={confirmForfeit ? "rhetoric-forfeit-confirm-btn" : "rhetoric-forfeit-btn"}
+            >
+              {confirmForfeit ? t("rhetoric.forfeitConfirm") : t("rhetoric.forfeitBtn")}
+            </button>
+          ) : !debate && outcomeSummary ? (
             <button
               type="button"
               className="ir-ink-btn"
@@ -195,7 +240,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
             >
               {t("rhetoric.closeBtn")}
             </button>
-          )}
+          ) : null}
         </div>
 
         <div

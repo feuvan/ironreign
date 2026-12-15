@@ -487,6 +487,8 @@
     "sealLose": "END",
     "stakesBadge": "Stakes: {{stakes}}",
     "closeBtn": "Close & Depart",
+    "forfeitBtn": "Withdraw",
+    "forfeitConfirm": "Confirm Exit (-6 Affinity)",
     "opponentStats": "Rhetoric Tier {{rhetoric}} · INT {{intellect}} · Affinity {{affinity}}",
     "momentum": "Debate Momentum: {{value}}",
     "composureLabel": "Opponent's Composure",

@@ -80,6 +80,7 @@ export interface DuelFinisherOption {
   description: string;
   spiritCost: number;
   damage: number;
+  estimatedDamage: number;
   heal: number;
   isHeal: boolean;
   ready: boolean;
@@ -2558,16 +2559,33 @@ export function getSan9FinisherOptions(state: WorldState): DuelFinisherOption[] 
     picked.push(dmgCards[3]);
   }
 
+  const enemyUnit =
+    duel.units.find((u) => u.id === san9.activeEnemyUnitId && u.team === "enemy" && u.alive) ??
+    duel.units.find((u) => u.team === "enemy" && u.alive) ??
+    null;
+
   return picked.map((def) => {
     const spiritCost = computeFinisherSpiritCost(def);
     const isHeal = isHealCardDef(def);
+    const heal = isHeal
+      ? Math.max(24, getCardHealAmount(def) + Math.round(playerUnit.combatArt * 5) + 12)
+      : 0;
+    const finBase = isHeal
+      ? 0
+      : Math.round((def.damage ?? 22) * 1.4 + playerUnit.martial * 0.35 + playerUnit.combatArt * 5);
+    const estimatedDamage = isHeal
+      ? 0
+      : enemyUnit
+      ? computeSan9StrikeDamage(playerUnit, enemyUnit, 1.0, false, false, finBase)
+      : Math.max(6, finBase);
     return {
       cardId: def.id,
       name: def.name,
       description: def.description,
       spiritCost,
       damage: def.damage ?? 0,
-      heal: getCardHealAmount(def),
+      estimatedDamage,
+      heal,
       isHeal,
       ready: san9.playerSpirit >= spiritCost,
     };

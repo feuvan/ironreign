@@ -239,6 +239,8 @@
     "defaultOpponent": "對方",
     "intelLogPrefix": "探得底細：{{notes}}",
     "noOngoingDebate": "當前並無進行中的舌戰。",
+    "forfeitLog": "{{player}}拂袖起身，暫且罷論退席（與{{target}}交情 -6）。",
+    "forfeitSummary": "{{player}}暫且罷論退席，未能說動{{target}}。",
     "recruitStakeKeywords": "recruit,defect,登庸,招,降",
     "allianceStakeKeywords": "alliance,盟,和",
     "debateRecruited": "{{target}}為{{player}}言辭折服，慨然改投麾下效力！",

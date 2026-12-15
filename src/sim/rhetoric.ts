@@ -399,6 +399,60 @@ export function startDebate(
   return debate;
 }
 
+export function canForfeitDebate(state: WorldState): boolean {
+  const debate = state.pendingDebate;
+  if (!debate) return false;
+  if (debate.continuation || state.pendingContinuation) return false;
+  return debate.topicKey === "city_persuasion";
+}
+
+export function forfeitDebate(state: WorldState): DebateOutcomeResult | null {
+  if (!canForfeitDebate(state)) return null;
+  const debate = state.pendingDebate!;
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[debate.targetCharId];
+  const affinityDelta = -6;
+  if (target) {
+    target.affinityToPlayer = clamp(target.affinityToPlayer + affinityDelta, -100, 100);
+  }
+  const playerName = player?.name ?? t("sim:rhetoric.defaultSelf");
+  const targetName = target?.name ?? t("sim:rhetoric.defaultOpponent");
+  const forfeitLine = t("sim:rhetoric.forfeitLog", {
+    player: playerName,
+    target: targetName,
+  });
+  const summary = t("sim:rhetoric.forfeitSummary", {
+    player: playerName,
+    target: targetName,
+  });
+  const logs = Array.isArray(debate.logs) ? [...(debate.logs as string[]), forfeitLine] : [forfeitLine];
+  const finalComposure = debate.composure;
+  const finalMomentum = debate.playerMomentum;
+  const targetCharId = debate.targetCharId;
+  const spokenArr = Array.isArray(debate.spokenHistory)
+    ? (debate.spokenHistory as Array<{ round: number; playerLine: string; opponentLine: string }>)
+    : [];
+  const lastSpoken = spokenArr.length > 0 ? spokenArr[spokenArr.length - 1]! : null;
+
+  debate.outcome = "lose";
+  state.pendingDebate = null;
+  if (state.autoPauseReason === "debate") {
+    state.autoPauseReason = null;
+  }
+
+  return {
+    ok: true,
+    won: false,
+    targetCharId,
+    finalComposure,
+    finalMomentum,
+    affinityDelta,
+    logs,
+    summary,
+    lastSpoken,
+  };
+}
+
 export function resolveDebateOutcome(
   state: WorldState,
   hooks?: SimHooks,

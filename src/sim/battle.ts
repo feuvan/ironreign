@@ -135,6 +135,7 @@ export interface BattleState extends PendingBattleState {
   grid: BattleTile[][];
   logs: string[];
   outcome: "ongoing" | "attacker_win" | "defender_win";
+  stagingLocationId?: string;
   continuation?: EventContinuation | null;
 }
 
@@ -144,6 +145,7 @@ export interface StartBattleOptions {
   windDir?: WindDirection;
   playerTeam?: "attacker" | "defender";
   customGrid?: BattleTile[][];
+  stagingLocationId?: string;
 }
 
 export interface BattleAiActionEvent {
@@ -967,6 +969,7 @@ export function startBattle(
     grid,
     logs: [openingLine],
     outcome: "ongoing",
+    stagingLocationId: options.stagingLocationId,
     continuation: cont ?? null,
   };
 
@@ -1117,7 +1120,7 @@ export function moveBattleUnit(
 
   return {
     ok: true,
-    message: t("combat:battleSim.movedMsg", { name: unit.name, x: unit.x, y: unit.y }),
+    message: t("combat:battleSim.movedMsg", { name: unit.name, x: unit.x + 1, y: unit.y + 1 }),
     outcome,
   };
 }
@@ -2457,6 +2460,84 @@ export function syncBattleDuelCutIn(
   };
 }
 
+export function canRetreatBattle(state: WorldState): boolean {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return false;
+  if (battle.continuation || state.pendingContinuation) return false;
+  return true;
+}
+
+export function retreatBattle(
+  state: WorldState,
+  hooks?: SimHooks,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): BattleOutcome | null {
+  if (!canRetreatBattle(state)) return null;
+  const battle = getActiveBattle(state)!;
+  const playerUnits = battle.units.filter((u) => u.alive && u.isPlayerTeam && u.troops > 0);
+
+  let returnedTroops = 0;
+  const stagingLoc =
+    battle.playerTeam === "attacker" && battle.stagingLocationId
+      ? state.locations[battle.stagingLocationId]
+      : undefined;
+
+  for (const u of playerUnits) {
+    const saved = Math.max(0, Math.round(u.troops * 0.8));
+    returnedTroops += saved;
+    u.troops = saved;
+    if (stagingLoc && stagingLoc.ownerOrgId === battle.attackerOrgId) {
+      stagingLoc.garrisonTroops[u.troopType] = (stagingLoc.garrisonTroops[u.troopType] ?? 0) + saved;
+    }
+  }
+  if (stagingLoc && stagingLoc.ownerOrgId === battle.attackerOrgId && returnedTroops > 0) {
+    const cap = Math.max(200, Math.floor(stagingLoc.population * 0.25));
+    stagingLoc.totalGarrison = Math.min(cap, stagingLoc.totalGarrison + returnedTroops);
+  }
+
+  const playerChar = state.characters[state.playerCharId];
+  if (playerChar) {
+    playerChar.fame = clamp(playerChar.fame - 15, 0, 10_000);
+  }
+
+  if (battle.playerTeam === "attacker") {
+    battle.attackerMorale = clamp(battle.attackerMorale - 20, 10, 100);
+    battle.outcome = "defender_win";
+  } else {
+    battle.defenderMorale = clamp(battle.defenderMorale - 20, 10, 100);
+    battle.outcome = "attacker_win";
+  }
+
+  const playerOrg =
+    state.organizations[
+      battle.playerTeam === "attacker" ? battle.attackerOrgId : battle.defenderOrgId
+    ];
+  const loc = state.locations[battle.locationId];
+  const orgName = playerOrg?.name ?? t("combat:battleSim.fallbackAttackerShort");
+  const locName = loc?.name ?? t("combat:battleSim.fallbackBattlefield");
+
+  battle.logs.push(
+    t("combat:battleSim.retreatLog", {
+      org: orgName,
+      location: locName,
+      returned: returnedTroops,
+    })
+  );
+
+  const outcome = completeBattle(state, hooks, rng, narrative);
+  const retreatSummary = t("combat:battleSim.retreatSummary", {
+    org: orgName,
+    location: locName,
+    returned: returnedTroops,
+  });
+  outcome.summary = retreatSummary;
+  if (state.chronicleLog.length > 0) {
+    state.chronicleLog[state.chronicleLog.length - 1]!.text = retreatSummary;
+  }
+  return outcome;
+}
+
 export function completeBattle(
   state: WorldState,
   hooks?: SimHooks,
@@ -2925,7 +3006,13 @@ export function launchPlayerCampaign(
     null,
     undefined,
     narrative,
-    { attackerStacks }
+    {
+      attackerStacks,
+      stagingLocationId:
+        stagingLoc && stagingLoc.id !== target.id && stagingLoc.ownerOrgId === attackerOrgId
+          ? stagingLoc.id
+          : undefined,
+    }
   );
 
   // Silence unused hooks parameter cleanly if provided for forward-compatibility

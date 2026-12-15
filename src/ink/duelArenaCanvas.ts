@@ -200,12 +200,12 @@ export function triggerSan9ExchangeVfx(
       : undefined;
 
   anim.popups.push({
-    x: isPlayerActor ? rightX - 18 : leftX + 18,
-    y: cy - 48,
-    vy: -36,
+    x: isPlayerActor ? rightX - 14 : leftX + 14,
+    y: cy - 58,
+    vy: -34,
     text: ex.crit ? `${labels.critPrefix}-${ex.damage}` : `-${ex.damage}`,
     subtext,
-    color: ex.kind === "finisher" ? "#fde047" : ex.crit ? "#fb923c" : "#fca5a5",
+    color: ex.kind === "finisher" ? "#fde047" : ex.crit ? "#ffb35c" : "#ffc2b8",
     life: 0,
     maxLife: 1.05,
     scale: ex.kind === "finisher" ? 1.38 : ex.crit ? 1.2 : 1.0,
@@ -283,6 +283,8 @@ export interface RenderSan9ArenaOptions {
   enemyPolicy: DuelPolicy;
   playerPolicyLabel: string;
   enemyPolicyLabel: string;
+  momentumPlayerLabel?: string;
+  momentumEnemyLabel?: string;
   playerImg: HTMLImageElement | null;
   enemyImg: HTMLImageElement | null;
   momentum: number; // -100..+100
@@ -448,22 +450,42 @@ export function renderSan9DuelArena(
   ctx.lineTo(width - 28, floorY);
   ctx.stroke();
 
-  const barW = Math.min(340, width * 0.56);
+  const barW = Math.min(340, width * 0.52);
   const barX = (width - barW) / 2;
   const barY = floorY + 9;
   const ratio = (momentum + 100) / 200; // 0..1
-  ctx.fillStyle = "rgba(18, 14, 11, 0.78)";
+  ctx.fillStyle = "rgba(18, 14, 11, 0.82)";
   ctx.fillRect(barX, barY, barW, 6);
   ctx.fillStyle = "#d99b38";
   ctx.fillRect(barX, barY, barW * ratio, 6);
   ctx.fillStyle = "#b93832";
   ctx.fillRect(barX + barW * ratio, barY, barW * (1 - ratio), 6);
-  // Center clash marker
+  // Center midpoint tick
+  ctx.fillStyle = "rgba(255, 245, 219, 0.55)";
+  ctx.fillRect(barX + barW * 0.5 - 0.75, barY - 2, 1.5, 10);
+  // Active momentum marker
   const markerX = barX + barW * ratio;
   ctx.fillStyle = "#fff5db";
   ctx.beginPath();
   ctx.arc(markerX, barY + 3, 4.5, 0, Math.PI * 2);
   ctx.fill();
+
+  if (opts.momentumPlayerLabel || opts.momentumEnemyLabel) {
+    ctx.save();
+    ctx.font = '700 10.5px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+    ctx.textBaseline = "middle";
+    if (opts.momentumPlayerLabel) {
+      ctx.fillStyle = "#f2cf7a";
+      ctx.textAlign = "right";
+      ctx.fillText(opts.momentumPlayerLabel, barX - 8, barY + 3);
+    }
+    if (opts.momentumEnemyLabel) {
+      ctx.fillStyle = "#f8a69a";
+      ctx.textAlign = "left";
+      ctx.fillText(opts.momentumEnemyLabel, barX + barW + 8, barY + 3);
+    }
+    ctx.restore();
+  }
 
   // 3. Drifting ambient ink-ash particles
   ctx.fillStyle = opts.mode === "night_raid" ? "rgba(180,210,255,0.28)" : "rgba(242,208,136,0.24)";
@@ -616,13 +638,19 @@ export function renderSan9DuelArena(
     ctx.textBaseline = "middle";
     ctx.shadowColor = "rgba(0,0,0,0.92)";
     ctx.shadowBlur = 5;
-    ctx.fillStyle = pop.color;
+    ctx.lineJoin = "round";
     ctx.font = `900 ${Math.round(22 * pop.scale)}px "Noto Serif SC", "Noto Serif TC", serif`;
+    ctx.strokeStyle = "rgba(14, 10, 8, 0.96)";
+    ctx.lineWidth = 4.5;
+    ctx.strokeText(pop.text, pop.x, pop.y);
+    ctx.fillStyle = pop.color;
     ctx.fillText(pop.text, pop.x, pop.y);
     if (pop.subtext) {
-      ctx.fillStyle = "#f5e8cc";
       ctx.font = '700 12px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
-      ctx.fillText(pop.subtext, pop.x, pop.y - 20);
+      ctx.lineWidth = 3.2;
+      ctx.strokeText(pop.subtext, pop.x, pop.y - 21);
+      ctx.fillStyle = "#fff2d4";
+      ctx.fillText(pop.subtext, pop.x, pop.y - 21);
     }
     ctx.restore();
   }

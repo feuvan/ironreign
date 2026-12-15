@@ -487,6 +487,8 @@
     "sealLose": "折",
     "stakesBadge": "所爭：{{stakes}}",
     "closeBtn": "封卷退席",
+    "forfeitBtn": "罷論退席",
+    "forfeitConfirm": "確認退席(好感-6)",
     "opponentStats": "縱橫 {{rhetoric}} 階 · 智謀 {{intellect}} · 交情 {{affinity}}",
     "momentum": "辯勢淨值：{{value}}",
     "composureLabel": "對方心防定力",

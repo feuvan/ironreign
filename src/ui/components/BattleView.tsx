@@ -20,6 +20,7 @@ import {
   autoResolveBattle,
   BATTLE_GRID_HEIGHT,
   BATTLE_GRID_WIDTH,
+  canRetreatBattle,
   completeBattle,
   deployLadder,
   endBattlePlayerTurn,
@@ -32,6 +33,7 @@ import {
   previewBattleAttack,
   ramGate,
   resolveBattleRecognition,
+  retreatBattle,
   stepBattleAiTurn,
   triggerBattleDuelCutIn,
   type BattleOutcome,
@@ -136,9 +138,18 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [showGuide, setShowGuide] = useState<boolean>(false);
   const [actionHint, setActionHint] = useState<string | null>(null);
   const [confirmEndTurn, setConfirmEndTurn] = useState<boolean>(false);
+  const [confirmRetreat, setConfirmRetreat] = useState<boolean>(false);
+  const [isAiAnimating, setIsAiAnimating] = useState<boolean>(false);
+  const aiTimersRef = useRef<number[]>([]);
   const [touchPreviewCell, setTouchPreviewCell] = useState<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const [clashBanner, setClashBanner] = useState<{ id: number; text: string; tone?: "gold" | "crimson" } | null>(null);
+  const isTouchEnv = useMemo(
+    () =>
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(pointer: coarse)").matches),
+    []
+  );
 
   const showClashBanner = (text: string, tone: "gold" | "crimson" = "gold") => {
     if (bannerTimerRef.current !== null && typeof window !== "undefined") {
@@ -155,6 +166,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
       if (bannerTimerRef.current !== null && typeof window !== "undefined") {
         window.clearTimeout(bannerTimerRef.current);
       }
+      for (const tid of aiTimersRef.current) {
+        window.clearTimeout(tid);
+      }
+      aiTimersRef.current = [];
     };
   }, []);
 
@@ -413,14 +428,35 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const battleEndTurnRef = useRef<() => void>(() => {});
+  const battleCompleteRef = useRef<() => void>(() => {});
+  const battleOpenGateRef = useRef<() => void>(() => {});
   const cycleReadyUnitRef = useRef<(dir: 1 | -1) => void>(() => {});
   cycleReadyUnitRef.current = cycleReadyUnit;
 
   useEffect(() => {
-    if (!battle || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
+    if (!battle && !outcomeSummary) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (!battle && outcomeSummary) {
+        if (e.code === "Space" || e.key === "Enter") {
+          e.preventDefault();
+          playCue("wood_clack");
+          onDismissSummary();
+        }
+        return;
+      }
+      if (!battle || battle.awaitingDuelCutIn) return;
+      if (battle.outcome !== "ongoing") {
+        if (e.code === "Space" || e.key === "Enter") {
+          e.preventDefault();
+          battleCompleteRef.current();
+        }
+        return;
+      }
+      if (isAiAnimating) return;
+
       if (e.key === "1") {
         setActionMode("move");
       } else if (e.key === "2") {
@@ -431,6 +467,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
         setActionMode("ram");
       } else if (e.key === "5" && battle.isSiege) {
         setActionMode("ladder");
+      } else if (e.key === "6" && battle.isSiege && !battle.gateOpen) {
+        battleOpenGateRef.current();
       } else if (e.key === "Tab") {
         e.preventDefault();
         cycleReadyUnitRef.current(e.shiftKey ? -1 : 1);
@@ -441,7 +479,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [battle]);
+  }, [battle, outcomeSummary, isAiAnimating, onDismissSummary]);
 
   if (!battle && !outcomeSummary) return null;
 
@@ -493,9 +531,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
     );
     if (!cell) return;
     setConfirmEndTurn(false);
+    setConfirmRetreat(false);
     setSelectedCell(cell);
 
     if (battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
+    if (isAiAnimating) {
+      setActionHint(t("battleView.hints.aiTurnReplay"));
+      return;
+    }
     if (battle.activeTeam !== battle.playerTeam) {
       setActionHint(t("battleView.hints.enemyTurn"));
       return;
@@ -703,7 +746,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const handleOpenGateFromInside = () => {
-    if (!battle || !activeUnit) return;
+    if (!battle || !activeUnit || isAiAnimating) return;
+    if (activeUnit.troopType !== "dead_squad" || battle.gateOpen) return;
     onMutateState((draft) => {
       const res = openGateFromInside(draft, activeUnit.id);
       playCue(res.ok ? "war_drum" : "alert");
@@ -714,6 +758,26 @@ export const BattleView: React.FC<BattleViewProps> = ({
       }
       setActionHint(res.message);
       return {};
+    });
+  };
+  battleOpenGateRef.current = handleOpenGateFromInside;
+
+  const handleRetreatBattle = () => {
+    if (!battle || isAiAnimating || !canRetreatBattle(state)) return;
+    if (!confirmRetreat) {
+      playCue("wood_clack");
+      setConfirmRetreat(true);
+      setConfirmEndTurn(false);
+      return;
+    }
+    setConfirmRetreat(false);
+    onMutateState((draft) => {
+      const res = retreatBattle(draft, simHooks, undefined, defaultNarrativeProvider);
+      playCue("xiao_defeat");
+      return {
+        notice: res?.summary ?? null,
+        outcome: draft.pendingEvent || draft.endgameResult ? null : res,
+      };
     });
   };
 
@@ -742,23 +806,32 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const unactedCount = playerUnits.filter((u) => !u.acted || u.moveBudget > 0).length;
 
   const handleEndTurn = () => {
-    if (!battle || battle.outcome !== "ongoing") return;
+    if (!battle || battle.outcome !== "ongoing" || isAiAnimating) return;
     if (unactedCount > 0 && !confirmEndTurn) {
       playCue("wood_clack");
       setConfirmEndTurn(true);
+      setConfirmRetreat(false);
       setActionHint(t("battleView.hints.confirmEndTurnWarn", { count: unactedCount }));
       return;
     }
     setConfirmEndTurn(false);
+    setConfirmRetreat(false);
     setTouchPreviewCell(null);
+    for (const tid of aiTimersRef.current) {
+      window.clearTimeout(tid);
+    }
+    aiTimersRef.current = [];
+
     onMutateState((draft) => {
       const endRes = endBattlePlayerTurn(draft);
       if (endRes.outcome === "ongoing") {
         const aiRes = stepBattleAiTurn(draft);
         const actions = (aiRes.aiActions ?? []).filter((a) => a.kind === "attack" || a.kind === "ram");
         if (actions.length > 0) {
+          setIsAiAnimating(true);
+          setActionHint(t("battleView.hints.aiTurnReplay"));
           actions.forEach((act, idx) => {
-            window.setTimeout(() => {
+            const tid = window.setTimeout(() => {
               playCue(act.kind === "ram" ? "war_drum" : "blade_clash");
               triggerCombatStrike(juiceRef.current, {
                 attackerId: act.unitId,
@@ -780,11 +853,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 act.kind === "ram" ? "collapse" : "slash"
               );
             }, idx * 240);
+            aiTimersRef.current.push(tid);
           });
+          const endTid = window.setTimeout(() => {
+            setIsAiAnimating(false);
+            setActionHint(aiRes.message);
+          }, actions.length * 240 + 180);
+          aiTimersRef.current.push(endTid);
         } else {
           playCue(aiRes.outcome === "ongoing" ? "war_drum" : "seal_stamp");
+          setActionHint(aiRes.message);
         }
-        setActionHint(aiRes.message);
       } else {
         playCue("seal_stamp");
         setActionHint(endRes.message);
@@ -805,6 +884,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       };
     });
   };
+  battleCompleteRef.current = handleCompleteBattle;
 
   const isSummer = state.season === "summer";
   const enemyCmdStatus = battle
@@ -1289,41 +1369,67 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 </div>
               )}
 
-              {/* Enemy Summary */}
+              {/* Enemy Summary (Interactive: click/hover to focus on board & preview counters) */}
               <div style={{ borderTop: "1px solid rgba(43,37,31,0.2)", paddingTop: 8 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
                   {t("battleView.sidebar.enemiesTitle", { count: enemyUnits.length })}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  {enemyUnits.map((e) => (
-                    <div
-                      key={e.id}
-                      style={{
-                        padding: "5px 7px",
-                        backgroundColor: "#F3ECE0",
-                        border: "1px solid rgba(43,37,31,0.3)",
-                        fontSize: 11,
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
-                        <span>
-                          {e.hidden ? t("battleView.sidebar.hiddenEnemyName") : e.name}
-                        </span>
-                        <span>
-                          {e.hidden
-                            ? t("battleView.sidebar.hiddenEnemyTroops")
-                            : t("battleView.sidebar.troopCount", { count: e.troops })}
-                        </span>
-                      </div>
-                      {!e.hidden && (
-                        <div style={{ color: "#5B5146" }}>
-                          {t("battleView.sidebar.coords", { x: e.x + 1, y: e.y + 1 })}
-                          {e.confusedTurns > 0 ? t("battleView.sidebar.tagConfused") : ""}
-                          {e.onWall ? t("battleView.sidebar.tagOnWall") : ""}
+                  {enemyUnits.map((e) => {
+                    const eDef = state.troopTypes[e.troopType];
+                    const strongNames = (eDef?.strongAgainst ?? [])
+                      .map((tt) => state.troopTypes[tt]?.name ?? tt)
+                      .slice(0, 2)
+                      .join("/");
+                    const isFocused =
+                      !e.hidden && selectedCell?.x === e.x && selectedCell?.y === e.y;
+                    return (
+                      <button
+                        key={e.id}
+                        type="button"
+                        disabled={e.hidden}
+                        className={`ir-battle-enemy-btn ${isFocused ? "active" : ""}`}
+                        onMouseEnter={() => {
+                          if (!e.hidden) setHoveredCell({ x: e.x, y: e.y });
+                        }}
+                        onMouseLeave={() => {
+                          if (!e.hidden) setHoveredCell(null);
+                        }}
+                        onClick={() => {
+                          if (e.hidden) return;
+                          playCue("wood_clack");
+                          setSelectedCell({ x: e.x, y: e.y });
+                          setTouchPreviewCell({ x: e.x, y: e.y });
+                        }}
+                        data-testid={`battle-enemy-${e.id}`}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", width: "100%", fontWeight: 700 }}>
+                          <span>
+                            {e.hidden ? t("battleView.sidebar.hiddenEnemyName") : e.name}
+                          </span>
+                          <span>
+                            {e.hidden
+                              ? t("battleView.sidebar.hiddenEnemyTroops")
+                              : t("battleView.sidebar.troopCount", { count: e.troops })}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  ))}
+                        {!e.hidden && (
+                          <div style={{ display: "flex", justifyContent: "space-between", width: "100%", color: "#5B5146", gap: 4, flexWrap: "wrap" }}>
+                            <span>
+                              {t("battleView.sidebar.coords", { x: e.x + 1, y: e.y + 1 })}
+                              {e.confusedTurns > 0 ? t("battleView.sidebar.tagConfused") : ""}
+                              {e.onWall ? t("battleView.sidebar.tagOnWall") : ""}
+                            </span>
+                            {strongNames && (
+                              <span style={{ color: "#8F221D", fontWeight: 600 }}>
+                                {t("battleView.sidebar.countersShort", { targets: strongNames })}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </aside>
@@ -1355,26 +1461,41 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   <button
                     type="button"
                     className={`ir-ink-btn ${actionMode === "move" ? "active" : ""}`}
-                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn}
+                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
                     onClick={() => {
                       playCue("wood_clack");
                       setActionMode("move");
                     }}
                     data-testid="battle-mode-move"
                   >
+                    <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">1</span>
                     {t("battleView.toolbar.move")}
                   </button>
                   <button
                     type="button"
                     className={`ir-ink-btn ${actionMode === "attack" ? "active" : ""}`}
-                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn}
+                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
                     onClick={() => {
                       playCue("wood_clack");
                       setActionMode("attack");
                     }}
                     data-testid="battle-mode-attack"
                   >
+                    <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">2</span>
                     {t("battleView.toolbar.attack")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`ir-ink-btn ${actionMode === "fire" ? "active" : ""}`}
+                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
+                    onClick={() => {
+                      playCue("wood_clack");
+                      setActionMode("fire");
+                    }}
+                    data-testid="battle-mode-fire"
+                  >
+                    <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">3</span>
+                    {t("battleView.toolbar.fire")}
                   </button>
                   {battle.isSiege && (
                     <>
@@ -1385,6 +1506,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                           battle.outcome !== "ongoing" ||
                           battle.gateOpen ||
                           battle.awaitingDuelCutIn ||
+                          isAiAnimating ||
                           (activeUnit?.troopType !== "sword_shield" &&
                             activeUnit?.troopType !== "halberd")
                         }
@@ -1394,6 +1516,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         }}
                         data-testid="battle-mode-ram"
                       >
+                        <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">4</span>
                         {t("battleView.toolbar.ram")}
                       </button>
                       <button
@@ -1402,6 +1525,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         disabled={
                           battle.outcome !== "ongoing" ||
                           battle.awaitingDuelCutIn ||
+                          isAiAnimating ||
                           (activeUnit?.troopType !== "halberd" &&
                             activeUnit?.troopType !== "sword_shield")
                         }
@@ -1411,6 +1535,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         }}
                         data-testid="battle-mode-ladder"
                       >
+                        <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">5</span>
                         {t("battleView.toolbar.ladder")}
                       </button>
                       <button
@@ -1420,27 +1545,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
                           battle.outcome !== "ongoing" ||
                           battle.gateOpen ||
                           battle.awaitingDuelCutIn ||
+                          isAiAnimating ||
                           activeUnit?.troopType !== "dead_squad"
                         }
                         onClick={handleOpenGateFromInside}
                         data-testid="battle-open-gate-btn"
                       >
+                        <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">6</span>
                         {t("battleView.toolbar.openGate")}
                       </button>
                     </>
                   )}
-                  <button
-                    type="button"
-                    className={`ir-ink-btn ${actionMode === "fire" ? "active" : ""}`}
-                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn}
-                    onClick={() => {
-                      playCue("wood_clack");
-                      setActionMode("fire");
-                    }}
-                    data-testid="battle-mode-fire"
-                  >
-                    {t("battleView.toolbar.fire")}
-                  </button>
                 </div>
 
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -1451,6 +1566,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     disabled={
                       battle.outcome !== "ongoing" ||
                       battle.awaitingDuelCutIn ||
+                      isAiAnimating ||
                       enemyCmdStatus !== "active"
                     }
                     onClick={handleDuelCutIn}
@@ -1461,7 +1577,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   <button
                     type="button"
                     className={`ir-ink-btn ${showAdvisorPreview ? "active" : ""}`}
-                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn}
+                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
                     onClick={() => {
                       playCue("wood_clack");
                       setShowAdvisorPreview((v) => !v);
@@ -1473,7 +1589,34 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   <button
                     type="button"
                     className="ir-ink-btn"
-                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || unactedCount === 0}
+                    style={
+                      confirmRetreat
+                        ? { background: "#B8312A", color: "#fff8eb", borderColor: "#8F221D" }
+                        : { borderColor: "rgba(184,49,42,0.5)", color: "#8F221D" }
+                    }
+                    disabled={
+                      battle.outcome !== "ongoing" ||
+                      battle.awaitingDuelCutIn ||
+                      isAiAnimating ||
+                      !canRetreatBattle(state)
+                    }
+                    title={!canRetreatBattle(state) ? t("battleView.toolbar.retreatStoryLocked") : undefined}
+                    onClick={handleRetreatBattle}
+                    data-testid={confirmRetreat ? "battle-retreat-confirm-btn" : "battle-retreat-btn"}
+                  >
+                    {confirmRetreat
+                      ? t("battleView.toolbar.retreatConfirm")
+                      : t("battleView.toolbar.retreatBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    disabled={
+                      battle.outcome !== "ongoing" ||
+                      battle.awaitingDuelCutIn ||
+                      isAiAnimating ||
+                      unactedCount === 0
+                    }
                     onClick={() => cycleReadyUnit(1)}
                     data-testid="battle-next-unit-btn"
                   >
@@ -1487,7 +1630,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         ? t("battleView.toolbar.endTurnPending", { count: unactedCount })
                         : t("battleView.toolbar.endTurn")
                     }
-                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn}
+                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
                     onClick={handleEndTurn}
                     testId="battle-end-turn-btn"
                   />
@@ -1526,7 +1669,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 </div>
               )}
 
-              {/* Live 4-Step Tactical Command Strip */}
+              {/* Live 4-Step Tactical Command Strip + Inline Troop Counter Reference */}
               <div className="ir-tactical-stepper" data-testid="battle-tactical-stepper">
                 <span className={`ir-tactical-step-pill ${!activeUnit ? "active" : ""}`}>
                   {t("battleView.guide.step1Short")}
@@ -1560,6 +1703,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   }`}
                 >
                   {t("battleView.guide.step4Short")}
+                </span>
+                <span className="ir-battle-counter-inline" aria-hidden="true">
+                  {t("battleView.guide.counters")}
                 </span>
               </div>
 
@@ -1708,7 +1854,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 }}
               >
                 <span data-testid="battle-cell-inspect">
-                  {inspectedInfo ? inspectedInfo.summary : t("battleView.hints.hoverInspectDefault")}
+                  {inspectedInfo
+                    ? inspectedInfo.summary
+                    : isTouchEnv
+                    ? t("battleView.hints.hoverInspectTouch")
+                    : t("battleView.hints.hoverInspectDefault")}
                 </span>
                 {actionHint && <span style={{ color: "#8F221D", fontWeight: 600 }}>{actionHint}</span>}
               </div>

@@ -244,7 +244,9 @@
     "campaignNoAuthority": "身分が低いため出陣できません（階位1以上または緑林の身分が必要）。",
     "campaignLowGarrison": "隣接拠点{{location}}の守備兵が不足しています（現在{{garrison}}名、最低100名必要）。",
     "campaignNotAdjacent": "遠隔地へは即座に出陣できません。隣接する自勢力拠点から発進するか、現地へ進軍してください。",
-    "campaignLaunched": "{{staging}}より精兵{{troops}}名を動員し、{{target}}へ出陣！"
+    "campaignLaunched": "{{staging}}より精兵{{troops}}名を動員し、{{target}}へ出陣！",
+    "retreatLog": "{{org}}は退き鐘を鳴らし、{{location}}戦場より整然と撤退（残存 {{returned}} 名を保全）！",
+    "retreatSummary": "{{org}}は戦況不利と見て{{location}}より撤兵し、精鋭 {{returned}} 名を帰還させた。"
   },
   "duelView": {
     "modes": {
@@ -510,7 +512,10 @@
       "enemyLastPolicy": "敵前回：{{policy}}",
       "spiritDeficit": "{{cur}}/{{cost}}志",
       "finisherEstDmgTag": "予測 ~{{dmg}} 傷",
-      "finisherHealAmount": "回復 +{{heal}}"
+      "finisherHealAmount": "回復 +{{heal}}",
+      "momentumPlayer": "自軍の勢い",
+      "momentumEnemy": "敵軍の勢い",
+      "doubleClickHint": "方針ダブルクリック／Space で即交戦"
     }
   },
   "battleView": {
@@ -554,6 +559,8 @@
       "switchedUnit": "指揮部隊を「{{name}}」へ切り替えた。",
       "hoverInspectDefault": "盤面にカーソルを合わせると地形・城門耐久・部隊状態を確認できる",
       "confirmEndTurnWarn": "未行動の部隊が {{count}} 隊残っています。もう一度押すとターンを終了します。",
+      "aiTurnReplay": "敵軍が行動中…しばらくお待ちください",
+      "hoverInspectTouch": "マスをタップして予測表示、再タップで行動確定",
       "touchTapConfirm": "マスを選択・予測表示中。もう一度タップすると移動または攻撃を確定します。"
     },
     "floating": {
@@ -599,6 +606,8 @@
       "tagHidden": "・潜伏",
       "tagConfused": "・混乱",
       "tagOnWall": "・城壁上",
+      "enemyFocusHint": "クリックで注視",
+      "countersShort": "{{targets}}に有利",
       "recognitionTitle": "陣前旧恩説得（MemoryGraph）",
       "recStandDownBtn": "旧恩を説き撤退させる",
       "recDefectBtn": "寝返りを促す",
@@ -619,7 +628,10 @@
       "endTurn": "ターン終了",
       "endTurnPending": "ターン終了 (残{{count}}隊)",
       "confirmEndTurn": "終了を確定 (未行動{{count}})",
-      "nextUnitBtn": "次の部隊 [Tab]"
+      "nextUnitBtn": "次の部隊 [Tab]",
+      "retreatBtn": "撤兵する",
+      "retreatConfirm": "撤兵確定(残兵8割保全)",
+      "retreatStoryLocked": "物語上の決戦のため撤退できません。"
     },
     "advisor": {
       "estMorale": "予測士気：攻撃側 {{attacker}} / 守備側 {{defender}}",

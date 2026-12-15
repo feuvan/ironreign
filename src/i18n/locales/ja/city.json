@@ -487,6 +487,8 @@
     "sealLose": "敗",
     "stakesBadge": "議題：{{stakes}}",
     "closeBtn": "退席",
+    "forfeitBtn": "議論を打ち切る",
+    "forfeitConfirm": "退席確定(友好-6)",
     "opponentStats": "弁舌 {{rhetoric}} 階 · 知略 {{intellect}} · 友好 {{affinity}}",
     "momentum": "論勢差：{{value}}",
     "composureLabel": "相手の心防",
