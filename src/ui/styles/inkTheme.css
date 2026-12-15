@@ -1226,6 +1226,20 @@ input[type="checkbox"] {
   border: 1px solid rgba(216, 186, 124, 0.28);
 }
 
+.ir-ink-btn:not(.active) .ir-dock-kbd {
+  color: var(--ink-nong);
+  background: rgba(62, 48, 34, 0.1);
+  border-color: rgba(62, 48, 34, 0.34);
+}
+
+.ir-glass-panel .ir-ink-btn:not(.active) .ir-dock-kbd,
+.ir-hud-bar .ir-ink-btn:not(.active) .ir-dock-kbd,
+.ir-hud-dock .ir-ink-btn:not(.active) .ir-dock-kbd {
+  color: rgba(246, 220, 155, 0.78);
+  background: rgba(255, 240, 210, 0.08);
+  border-color: rgba(216, 186, 124, 0.28);
+}
+
 @media (max-width: 900px), (pointer: coarse) {
   .ir-dock-kbd {
     display: none;
