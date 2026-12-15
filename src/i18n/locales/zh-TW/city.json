@@ -247,6 +247,16 @@
       "npcCompanionLeave": "辭別同行",
       "npcCompanionBadge": "同行",
       "npcMasterBadge": "恩師",
+      "relationBadges": {
+        "master": "恩師",
+        "disciple": "高徒",
+        "parent": "尊親",
+        "child": "後嗣",
+        "sworn_older_m": "義兄",
+        "sworn_older_f": "義姐",
+        "sworn_younger_m": "義弟",
+        "sworn_younger_f": "義妹"
+      },
       "studyManualBtn": "研習「{{name}}」",
       "studyDoneToday": "今日已研習",
       "trainDoneToday": "今日已練武",

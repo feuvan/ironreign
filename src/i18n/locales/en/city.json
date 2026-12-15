@@ -247,6 +247,16 @@
       "npcCompanionLeave": "Dismiss Companion",
       "npcCompanionBadge": "Companion",
       "npcMasterBadge": "Master",
+      "relationBadges": {
+        "master": "Master",
+        "disciple": "Disciple",
+        "parent": "Parent",
+        "child": "Heir",
+        "sworn_older_m": "Sworn Bro",
+        "sworn_older_f": "Sworn Sis",
+        "sworn_younger_m": "Sworn Bro",
+        "sworn_younger_f": "Sworn Sis"
+      },
       "studyManualBtn": "Study \"{{name}}\"",
       "studyDoneToday": "Studied Today",
       "trainDoneToday": "Trained Today",

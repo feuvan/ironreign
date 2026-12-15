@@ -12,6 +12,11 @@ import {
   getTravelSpeedMultiplier,
   hasRankAuthority,
 } from "./characterStats";
+import {
+  hasVerticalKinOrMentorBond,
+  isSwornSiblingPair,
+  renderInterpersonalGreeting,
+} from "./honorifics";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { resolveSeasonForMonth } from "./packLoader";
@@ -1102,22 +1107,24 @@ export function talkToResident(
         e.type === "conquered_home")
   );
   const isCloseBond =
-    (player.swornSiblings ?? []).includes(target.id) ||
-    player.masterId === target.id ||
-    (player.discipleIds ?? []).includes(target.id) ||
+    isSwornSiblingPair(player, target) ||
+    hasVerticalKinOrMentorBond(player, target) !== null ||
     (state.playerCompanions ?? []).includes(target.id);
 
-  const greetingKey =
+  const mood =
     hasGrudge || target.affinityToPlayer <= -20
-      ? "talk.greeting.hostile"
+      ? "hostile"
       : isCloseBond || target.affinityToPlayer >= 35
-      ? "talk.greeting.friendly"
-      : "talk.greeting.neutral";
+      ? "friendly"
+      : "neutral";
 
-  const text = narrative.renderDialogue(
-    greetingKey,
-    { listener: player.name, topic: t("sim:time.talkDefaultTopic") },
-    { state, speaker: target, listener: player, location: loc }
+  const text = renderInterpersonalGreeting(
+    state,
+    target,
+    player,
+    loc,
+    mood,
+    narrative
   );
   recordCouncilMissionProgress(state, player.id, "talk", target.id);
   return {
@@ -1498,8 +1505,14 @@ export function canSwearBrotherhood(
   if (!player || !target || !target.alive || target.id === player.id) {
     return { ok: false, reason: t("sim:time.bondInvalidTarget") };
   }
-  if ((player.swornSiblings ?? []).includes(target.id)) {
+  if (isSwornSiblingPair(player, target)) {
     return { ok: false, reason: t("sim:time.bondAlreadySworn", { target: target.name }) };
+  }
+  if (hasVerticalKinOrMentorBond(player, target) !== null) {
+    return {
+      ok: false,
+      reason: t("sim:time.bondBlockedByGeneration", { target: target.name }),
+    };
   }
   if ((player.swornSiblings ?? []).length >= MAX_SWORN_SIBLINGS) {
     return { ok: false, reason: t("sim:time.bondSwornLimit", { max: MAX_SWORN_SIBLINGS }) };
@@ -1572,6 +1585,16 @@ export function canApprenticeToMaster(
   }
   if (player.masterId === master.id) {
     return { ok: false, reason: t("sim:time.bondAlreadyMaster", { target: master.name }) };
+  }
+  const existingVertical = hasVerticalKinOrMentorBond(player, master);
+  if (existingVertical === "disciple") {
+    return { ok: false, reason: t("sim:time.bondMasterIsDisciple", { target: master.name }) };
+  }
+  if (existingVertical === "parent" || existingVertical === "child") {
+    return { ok: false, reason: t("sim:time.bondMasterIsKin", { target: master.name }) };
+  }
+  if (isSwornSiblingPair(player, master)) {
+    return { ok: false, reason: t("sim:time.bondMasterIsSworn", { target: master.name }) };
   }
   const lastApprenticeDay = getActionDay(state, "last_apprentice_day");
   if (
@@ -1669,8 +1692,9 @@ export function canRecruitCompanion(
     return { ok: false, reason: t("sim:time.companionLimit", { max: MAX_COMPANIONS }) };
   }
   const isSwornOrDisciple =
-    (player.swornSiblings ?? []).includes(target.id) ||
-    (player.discipleIds ?? []).includes(target.id);
+    isSwornSiblingPair(player, target) ||
+    hasVerticalKinOrMentorBond(player, target) === "disciple" ||
+    hasVerticalKinOrMentorBond(player, target) === "child";
   if (!isSwornOrDisciple && target.affinityToPlayer < 65) {
     return {
       ok: false,

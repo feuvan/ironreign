@@ -174,11 +174,15 @@ describe("Phase 1: RPG Soul, Equipment/Manuals/Traits, Social Bonds & Core Loop 
   it("supports Swear Brotherhood, Become Disciple, Traveling Companions, and Companion Duel Assist", () => {
     const state = makeWorld(105);
     const player = state.characters[state.playerCharId]!;
-    const ally = state.characters["char_lu_canghai"]!;
+    const ally = state.characters["char_hua_bufan"]!;
+    const currentMaster = state.characters["char_lu_canghai"]!;
     const newMaster = state.characters["char_yue_yunfei"]!;
     ally.affinityToPlayer = 85;
+    currentMaster.affinityToPlayer = 85;
     newMaster.affinityToPlayer = 70;
 
+    // Cannot swear brotherhood across master-disciple generation
+    expect(swearBrotherhood(state, currentMaster.id).ok).toBe(false);
     expect(swearBrotherhood(state, ally.id).ok).toBe(true);
     expect(player.swornSiblings).toContain(ally.id);
     expect(apprenticeToMaster(state, newMaster.id).ok).toBe(true);

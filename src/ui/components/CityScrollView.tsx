@@ -28,6 +28,12 @@ import {
   initiateVoluntaryDuel,
   isFriendlySparringMatch,
 } from "../../sim/duel";
+import {
+  getPlayerRelationBadgeKind,
+  hasVerticalKinOrMentorBond,
+  isSwornSiblingPair,
+  type PlayerRelationBadgeKind,
+} from "../../sim/honorifics";
 import { getRelationshipScore } from "../../sim/memoryGraph";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
@@ -658,10 +664,28 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 "";
               const relScore =
                 !isSelf && player ? getRelationshipScore(state, npc.id, player.id) : 0;
-              const isSworn = Boolean(player?.swornSiblings?.includes(npc.id));
+              const relBadgeKind = !isSelf ? getPlayerRelationBadgeKind(player, npc) : null;
+              const relBadgeLabel =
+                relBadgeKind === "master"
+                  ? t("cityScroll.phase1.relationBadges.master")
+                  : relBadgeKind === "disciple"
+                  ? t("cityScroll.phase1.relationBadges.disciple")
+                  : relBadgeKind === "parent"
+                  ? t("cityScroll.phase1.relationBadges.parent")
+                  : relBadgeKind === "child"
+                  ? t("cityScroll.phase1.relationBadges.child")
+                  : relBadgeKind === "sworn_older_m"
+                  ? t("cityScroll.phase1.relationBadges.sworn_older_m")
+                  : relBadgeKind === "sworn_older_f"
+                  ? t("cityScroll.phase1.relationBadges.sworn_older_f")
+                  : relBadgeKind === "sworn_younger_m"
+                  ? t("cityScroll.phase1.relationBadges.sworn_younger_m")
+                  : relBadgeKind === "sworn_younger_f"
+                  ? t("cityScroll.phase1.relationBadges.sworn_younger_f")
+                  : null;
               const isSameOrg = Boolean(!isSelf && player?.orgId && npc.orgId === player.orgId);
-              const bondTag = isSworn
-                ? { text: t("cityScroll.residents.bondSworn"), color: "#8F221D", bg: "#f9e3d8" }
+              const bondTag = relBadgeLabel
+                ? { text: relBadgeLabel, color: "#8F221D", bg: "#f9e3d8" }
                 : relScore <= -15
                 ? { text: t("cityScroll.residents.bondFeud"), color: "#9e1c16", bg: "#f9dad7" }
                 : relScore >= 15
@@ -846,11 +870,52 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 <PortraitCanvas character={selectedNpc} width={110} height={132} />
                 <div style={{ flex: 1, fontSize: 13, lineHeight: 1.6 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <strong style={{ fontSize: 17 }}>
-                      {selectedNpc.name}
-                      {selectedNpc.courtesyName
-                        ? t("cityScroll.npc.courtesyName", { name: selectedNpc.courtesyName })
-                        : ""}
+                    <strong style={{ fontSize: 17, display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span>
+                        {selectedNpc.name}
+                        {selectedNpc.courtesyName
+                          ? t("cityScroll.npc.courtesyName", { name: selectedNpc.courtesyName })
+                          : ""}
+                      </span>
+                      {(() => {
+                        const kind: PlayerRelationBadgeKind | null = getPlayerRelationBadgeKind(
+                          player,
+                          selectedNpc
+                        );
+                        if (!kind) return null;
+                        const label =
+                          kind === "master"
+                            ? t("cityScroll.phase1.relationBadges.master")
+                            : kind === "disciple"
+                            ? t("cityScroll.phase1.relationBadges.disciple")
+                            : kind === "parent"
+                            ? t("cityScroll.phase1.relationBadges.parent")
+                            : kind === "child"
+                            ? t("cityScroll.phase1.relationBadges.child")
+                            : kind === "sworn_older_m"
+                            ? t("cityScroll.phase1.relationBadges.sworn_older_m")
+                            : kind === "sworn_older_f"
+                            ? t("cityScroll.phase1.relationBadges.sworn_older_f")
+                            : kind === "sworn_younger_m"
+                            ? t("cityScroll.phase1.relationBadges.sworn_younger_m")
+                            : t("cityScroll.phase1.relationBadges.sworn_younger_f");
+                        return (
+                          <span
+                            style={{
+                              fontSize: 11,
+                              padding: "1px 6px",
+                              borderRadius: 3,
+                              fontWeight: 700,
+                              color: "#8F221D",
+                              backgroundColor: "#f9e3d8",
+                              border: "1px solid #8F221D",
+                            }}
+                            data-testid="npc-relation-badge"
+                          >
+                            {label}
+                          </span>
+                        );
+                      })()}
                     </strong>
                     <button
                       type="button"
@@ -1020,15 +1085,17 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
 
                   {/* Phase 1 Social Milestones: Swear Brotherhood / Become Disciple / Invite Companion */}
                   {(() => {
-                    const isSworn = Boolean((player?.swornSiblings ?? []).includes(selectedNpc.id));
-                    const isMaster = player?.masterId === selectedNpc.id;
+                    const isSworn = Boolean(player && isSwornSiblingPair(player, selectedNpc));
+                    const verticalBond = player
+                      ? hasVerticalKinOrMentorBond(player, selectedNpc)
+                      : null;
                     const isComp = Boolean((state.playerCompanions ?? []).includes(selectedNpc.id));
                     const swearCheck = canSwearBrotherhood(state, selectedNpc.id);
                     const masterCheck = canApprenticeToMaster(state, selectedNpc.id);
                     const compCheck = canRecruitCompanion(state, selectedNpc.id);
                     return (
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", width: "100%", paddingTop: 4, borderTop: "1px dashed rgba(43,37,31,0.18)" }}>
-                        {!isSworn && selectedNpc.affinityToPlayer >= 40 && (
+                        {!isSworn && verticalBond === null && selectedNpc.affinityToPlayer >= 40 && (
                           <button
                             type="button"
                             className="ir-ink-btn"
@@ -1048,7 +1115,12 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                             {t("cityScroll.phase1.npcSwearBtn")}
                           </button>
                         )}
-                        {!isMaster && selectedNpc.affinityToPlayer >= 40 && (
+                        {!isSworn &&
+                          player?.masterId !== selectedNpc.id &&
+                          verticalBond !== "disciple" &&
+                          verticalBond !== "parent" &&
+                          verticalBond !== "child" &&
+                          selectedNpc.affinityToPlayer >= 40 && (
                           <button
                             type="button"
                             className="ir-ink-btn"

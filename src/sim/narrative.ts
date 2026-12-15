@@ -2,6 +2,7 @@
 // Zero external network/LLM calls, zero hardcoded character/city/sect names or IDs.
 
 import { t } from "../i18n/core";
+import { resolveInterpersonalAddress } from "./honorifics";
 import type { NarrativeContext, NarrativeProvider, Season } from "./types";
 
 export type { NarrativeContext, NarrativeProvider } from "./types";
@@ -23,6 +24,11 @@ function interpolate(
     merged.season = getSeasonLabel(ctx.state.season);
     if (ctx.speaker) merged.speaker = ctx.speaker.name;
     if (ctx.listener) merged.listener = ctx.listener.name;
+    if (ctx.speaker && ctx.listener) {
+      const resolved = resolveInterpersonalAddress(ctx.state, ctx.speaker, ctx.listener);
+      merged.listener_address = resolved.address;
+      merged.self_pronoun = resolved.selfPronoun;
+    }
     if (ctx.location) merged.location = ctx.location.name;
     if (ctx.org) merged.org = ctx.org.name;
   }
