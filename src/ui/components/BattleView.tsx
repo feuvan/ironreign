@@ -42,6 +42,7 @@ import {
 } from "../../sim/battle";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import { DeterministicRNG } from "../../sim/rng";
+import { shallowPatchWorldState } from "../../sim/stateStore";
 import type { SimHooks, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
@@ -199,7 +200,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   // Read-only safe recognition check using cloned RNG state
   const recognitionOffers = useMemo(() => {
     if (!battle || battle.outcome !== "ongoing") return [];
-    const safeClone: WorldState = { ...state };
+    const safeClone = shallowPatchWorldState(state);
     return inspectBattleRecognition(
       safeClone,
       state.playerCharId,
@@ -311,10 +312,34 @@ export const BattleView: React.FC<BattleViewProps> = ({
     activeUnitId: activeUnit?.id ?? null,
   };
 
+  const canvasBoundsRef = useRef<{ width: number; height: number }>({ width: 880, height: 560 });
+
   // Canvas animation loop (stable single RAF — never restarts on cell hover)
   const battleActive = Boolean(battle);
   useEffect(() => {
     if (!battleActive) return;
+    const canvasEl = canvasRef.current;
+    const syncBounds = () => {
+      if (!canvasEl) return;
+      const rect = canvasEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvasBoundsRef.current = { width: rect.width, height: rect.height };
+      }
+    };
+    syncBounds();
+    let ro: ResizeObserver | null = null;
+    if (canvasEl && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver((entries) => {
+        const cr = entries[0]?.contentRect;
+        if (cr && cr.width > 0 && cr.height > 0) {
+          canvasBoundsRef.current = { width: cr.width, height: cr.height };
+        } else {
+          syncBounds();
+        }
+      });
+      ro.observe(canvasEl);
+    }
+
     let rafId = 0;
     let lastTs = performance.now();
 
@@ -322,9 +347,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
       const snap = battleRenderRef.current;
       const canvas = canvasRef.current;
       if (canvas && snap.battle) {
-        const rect = canvas.getBoundingClientRect();
-        const w = Math.max(240, Math.floor(rect.width));
-        const h = Math.max(180, Math.floor(rect.height));
+        if (!ro) syncBounds();
+        const bounds = canvasBoundsRef.current;
+        const w = Math.max(240, Math.floor(bounds.width));
+        const h = Math.max(180, Math.floor(bounds.height));
         const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
         const targetW = Math.floor(w * dpr);
         const targetH = Math.floor(h * dpr);
@@ -355,7 +381,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
       rafId = requestAnimationFrame(draw);
     };
     rafId = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+    };
   }, [battleActive]);
 
   const inspectedInfo = useMemo(() => {

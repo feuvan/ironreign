@@ -12,6 +12,7 @@ import {
   estimateCouncilMission,
   getActiveCouncilMission,
   getCharacterMerit,
+  getCurrentCouncilSession,
   getPromotionThreshold,
   getRankTitle,
   getTotalStipend,
@@ -73,18 +74,8 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
   // Ensure current month's CouncilSession is generated when opened via Day-1 auto-pause
   const session: CouncilSession | null = useMemo(() => {
     if (!playerOrg) return null;
-    const raw = state.vars[`council_session_${playerOrg.id}`];
-    if (typeof raw !== "string") return null;
-    try {
-      const parsed = JSON.parse(raw) as CouncilSession;
-      if (parsed.year === state.year && parsed.month === state.month) {
-        return parsed;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }, [state.vars, state.year, state.month, playerOrg]);
+    return getCurrentCouncilSession(state, playerOrg.id);
+  }, [state, playerOrg]);
 
   useEffect(() => {
     if (!player || !playerOrg) return;

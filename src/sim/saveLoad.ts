@@ -3,9 +3,19 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../i18n/core";
+import {
+  attachPackCatalog,
+  extractPackCatalogFromState,
+  getRegisteredPackCatalog,
+  migrateLegacyVarsIntoTypedFields,
+  PACK_CATALOG_KEYS,
+  registerPackCatalog,
+} from "./stateStore";
 import type {
   AutosaveFrequency,
   AutosaveReasonKey,
+  PackBundle,
+  PackRuntimeCatalog,
   PackSourceInfo,
   SaveData,
   SaveKind,
@@ -14,7 +24,8 @@ import type {
   WorldState,
 } from "./types";
 
-export const SAVE_SCHEMA_VERSION = 1;
+export const SAVE_SCHEMA_VERSION = 2;
+export const LEGACY_SAVE_SCHEMA_VERSION = 1;
 
 export const AUTOSAVE_SLOT_IDS = ["autosave_1", "autosave_2", "autosave_3"] as const;
 export const QUICKSAVE_SLOT_ID = "quicksave" as const;
@@ -67,37 +78,26 @@ function fnv1aHex(str: string): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
-function computeSaveChecksum(
+export function computeSaveChecksum(
   packId: string,
   packVersion: string,
   scenarioId: string,
   rngState: number,
-  worldStateJson: string
+  worldStateJson: string,
+  schemaVersion = SAVE_SCHEMA_VERSION
 ): string {
   return fnv1aHex(
-    `${SAVE_SCHEMA_VERSION}|${packId}|${packVersion}|${scenarioId}|${rngState >>> 0}|${worldStateJson}`
+    `${schemaVersion}|${packId}|${packVersion}|${scenarioId}|${rngState >>> 0}|${worldStateJson}`
   );
 }
 
-export function buildSaveData(
+function buildSaveSnapshotMeta(
   state: WorldState,
-  savedAtIso = new Date(0).toISOString(),
   options?: BuildSaveOptions
-): SaveData {
+): { playerName: string; meta: SaveSnapshotMeta } {
   const player = state.characters[state.playerCharId];
   const playerLoc = player ? state.locations[player.locationId] : undefined;
   const playerOrg = player?.orgId ? state.organizations[player.orgId] : undefined;
-  const clonedState = JSON.parse(JSON.stringify(state)) as WorldState;
-  const worldJson = JSON.stringify(clonedState);
-  const rngState = clonedState.rngState >>> 0;
-  const checksum = computeSaveChecksum(
-    clonedState.packId,
-    clonedState.packVersion,
-    clonedState.scenarioId,
-    rngState,
-    worldJson
-  );
-
   const cleanNote = options?.note?.trim();
   const meta: SaveSnapshotMeta = {
     kind: options?.kind ?? "manual",
@@ -109,23 +109,96 @@ export function buildSaveData(
     orgName: playerOrg?.name,
     wealth: player?.wealth,
     age: player?.age,
-    totalDays: clonedState.totalDays,
+    totalDays: state.totalDays,
     playerCharId: player?.id,
     gender: player?.gender,
     portraitPreset: player?.portraitGene?.portraitPreset,
     outfitStyle: player?.portraitGene?.outfitStyle,
   };
+  return {
+    playerName: player?.name ?? t("sim:saveLoad.nameless"),
+    meta,
+  };
+}
+
+function stringifyWorldStateWithCatalogOverrides(state: WorldState): string {
+  const registered = getRegisteredPackCatalog(state.packId, state.packVersion);
+  if (!registered) {
+    return JSON.stringify(state);
+  }
+  const overriddenKeys: Array<keyof PackRuntimeCatalog> = [];
+  for (const key of PACK_CATALOG_KEYS) {
+    const val = state[key];
+    if (val !== undefined && val !== registered[key]) {
+      overriddenKeys.push(key);
+    }
+  }
+  if (overriddenKeys.length === 0) {
+    return JSON.stringify(state);
+  }
+  const prevDescs = overriddenKeys.map(
+    (k) => [k, Object.getOwnPropertyDescriptor(state, k)] as const
+  );
+  try {
+    for (const [k] of prevDescs) {
+      Object.defineProperty(state, k, {
+        value: state[k],
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    }
+    return JSON.stringify(state);
+  } finally {
+    for (const [k, desc] of prevDescs) {
+      Object.defineProperty(
+        state,
+        k,
+        desc ?? {
+          value: state[k],
+          writable: true,
+          enumerable: false,
+          configurable: true,
+        }
+      );
+    }
+  }
+}
+
+export function buildSaveData(
+  state: WorldState,
+  savedAtIso = new Date(0).toISOString(),
+  options?: BuildSaveOptions
+): SaveData {
+  const worldJson = stringifyWorldStateWithCatalogOverrides(state);
+  const clonedState = JSON.parse(worldJson) as WorldState;
+  const catalog =
+    extractPackCatalogFromState(state) ??
+    getRegisteredPackCatalog(state.packId, state.packVersion);
+  if (catalog) {
+    attachPackCatalog(clonedState, catalog);
+  }
+  const rngState = state.rngState >>> 0;
+  const checksum = computeSaveChecksum(
+    state.packId,
+    state.packVersion,
+    state.scenarioId,
+    rngState,
+    worldJson,
+    SAVE_SCHEMA_VERSION
+  );
+  const { playerName, meta } = buildSaveSnapshotMeta(state, options);
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
-    packId: clonedState.packId,
-    packVersion: clonedState.packVersion,
-    scenarioId: clonedState.scenarioId,
+    packId: state.packId,
+    packVersion: state.packVersion,
+    scenarioId: state.scenarioId,
     savedAtIso,
-    playerName: player?.name ?? t("sim:saveLoad.nameless"),
-    year: clonedState.year,
-    month: clonedState.month,
-    day: clonedState.day,
+    playerName,
+    year: state.year,
+    month: state.month,
+    day: state.day,
     rngState,
     worldState: clonedState,
     checksum,
@@ -138,7 +211,74 @@ export function serializeSave(
   savedAtIso = new Date().toISOString(),
   options?: BuildSaveOptions
 ): string {
-  return JSON.stringify(buildSaveData(state, savedAtIso, options));
+  const worldJson = stringifyWorldStateWithCatalogOverrides(state);
+  const rngState = state.rngState >>> 0;
+  const checksum = computeSaveChecksum(
+    state.packId,
+    state.packVersion,
+    state.scenarioId,
+    rngState,
+    worldJson,
+    SAVE_SCHEMA_VERSION
+  );
+  const { playerName, meta } = buildSaveSnapshotMeta(state, options);
+  const headerJson = JSON.stringify({
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    packId: state.packId,
+    packVersion: state.packVersion,
+    scenarioId: state.scenarioId,
+    savedAtIso,
+    playerName,
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    rngState,
+  });
+  const footerJson = JSON.stringify({
+    checksum,
+    meta,
+  });
+  return `${headerJson.slice(0, -1)},"worldState":${worldJson},${footerJson.slice(1)}`;
+}
+
+/**
+ * Migrates a validated v1 SaveData payload to v2 in-place:
+ * extracts and registers any inline static PackRuntimeCatalog, strips static tables
+ * from enumerable worldState fields, and promotes stringly-typed `state.vars` entries.
+ */
+export function migrateSaveDataToLatest(saveData: SaveData): SaveData {
+  const ws = saveData.worldState;
+  const inlineCatalog = extractPackCatalogFromState(ws);
+  if (inlineCatalog) {
+    if (!getRegisteredPackCatalog(saveData.packId, saveData.packVersion)) {
+      registerPackCatalog(saveData.packId, saveData.packVersion, "migrated", inlineCatalog);
+    }
+    for (const key of PACK_CATALOG_KEYS) {
+      delete (ws as unknown as Record<string, unknown>)[key];
+    }
+  }
+
+  migrateLegacyVarsIntoTypedFields(ws);
+
+  const resolvedCatalog =
+    getRegisteredPackCatalog(saveData.packId, saveData.packVersion) ?? inlineCatalog;
+  if (resolvedCatalog) {
+    attachPackCatalog(ws, resolvedCatalog);
+  }
+
+  if (saveData.schemaVersion !== SAVE_SCHEMA_VERSION) {
+    const worldJson = JSON.stringify(ws);
+    saveData.schemaVersion = SAVE_SCHEMA_VERSION;
+    saveData.checksum = computeSaveChecksum(
+      saveData.packId,
+      saveData.packVersion,
+      saveData.scenarioId,
+      saveData.rngState >>> 0,
+      worldJson,
+      SAVE_SCHEMA_VERSION
+    );
+  }
+  return saveData;
 }
 
 export function deserializeSave(rawJson: string): SaveData {
@@ -155,8 +295,11 @@ export function deserializeSave(rawJson: string): SaveData {
     throw new SaveCorruptedError("Save root is not an object");
   }
   const data = parsed as Partial<SaveData>;
+  const isSupportedVersion =
+    data.schemaVersion === SAVE_SCHEMA_VERSION ||
+    data.schemaVersion === LEGACY_SAVE_SCHEMA_VERSION;
   if (
-    data.schemaVersion !== SAVE_SCHEMA_VERSION ||
+    !isSupportedVersion ||
     typeof data.packId !== "string" ||
     typeof data.packVersion !== "string" ||
     typeof data.scenarioId !== "string" ||
@@ -174,13 +317,35 @@ export function deserializeSave(rawJson: string): SaveData {
     data.packVersion,
     data.scenarioId,
     data.rngState,
-    worldJson
+    worldJson,
+    data.schemaVersion
   );
   if (expected !== data.checksum) {
     throw new SaveCorruptedError("Save checksum verification failed");
   }
 
-  return data as SaveData;
+  const validData = data as SaveData;
+  if (validData.schemaVersion === LEGACY_SAVE_SCHEMA_VERSION) {
+    return migrateSaveDataToLatest(validData);
+  }
+  const catalog =
+    getRegisteredPackCatalog(validData.packId, validData.packVersion) ??
+    extractPackCatalogFromState(validData.worldState);
+  if (catalog) {
+    const inlineOverrides: Partial<PackRuntimeCatalog> = {};
+    const wsRec = validData.worldState as unknown as Record<string, unknown>;
+    for (const key of PACK_CATALOG_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(wsRec, key) && wsRec[key] !== undefined) {
+        (inlineOverrides as Record<string, unknown>)[key] = wsRec[key];
+      }
+      delete wsRec[key];
+    }
+    attachPackCatalog(
+      validData.worldState,
+      Object.keys(inlineOverrides).length > 0 ? { ...catalog, ...inlineOverrides } : catalog
+    );
+  }
+  return validData;
 }
 
 export function extractSaveSlotMeta(
@@ -327,9 +492,7 @@ export function extractAutosaveSnapshot(state: WorldState): AutosaveTransitionSn
     day: state.day,
     totalDays: state.totalDays,
     hasBattle: Boolean(state.pendingBattle),
-    hasLethalDuel: Boolean(
-      state.pendingDuel && !(state.pendingDuel as { isSparring?: boolean }).isSparring
-    ),
+    hasLethalDuel: Boolean(state.pendingDuel && !state.pendingDuel.isSparring),
     hasInheritance: Boolean(state.pendingInheritance),
     playerCharId: state.playerCharId,
   };
@@ -404,13 +567,79 @@ export function validateSaveCompatibility(
 
 export function restoreWorldFromSave(
   saveData: SaveData,
-  availablePacks?: ReadonlyArray<Pick<PackSourceInfo, "id" | "version">>
+  availablePacks?: ReadonlyArray<Pick<PackSourceInfo, "id" | "version">>,
+  fallbackCatalogOrBundle?: PackRuntimeCatalog | PackBundle
 ): WorldState {
   if (availablePacks) {
     validateSaveCompatibility(saveData, availablePacks);
   }
   const restored = JSON.parse(JSON.stringify(saveData.worldState)) as WorldState;
   restored.rngState = saveData.rngState >>> 0;
+  migrateLegacyVarsIntoTypedFields(restored);
+
+  const inlineOverrides: Partial<PackRuntimeCatalog> = {};
+  const restoredRecord = restored as unknown as Record<string, unknown>;
+  for (const key of PACK_CATALOG_KEYS) {
+    if (
+      Object.prototype.hasOwnProperty.call(restoredRecord, key) &&
+      restoredRecord[key] !== undefined
+    ) {
+      (inlineOverrides as Record<string, unknown>)[key] = restoredRecord[key];
+      delete restoredRecord[key];
+    }
+  }
+
+  let catalog: PackRuntimeCatalog | null =
+    extractPackCatalogFromState(saveData.worldState) ??
+    getRegisteredPackCatalog(saveData.packId, saveData.packVersion);
+  if (!catalog && fallbackCatalogOrBundle) {
+    if ("manifest" in fallbackCatalogOrBundle) {
+      // Lazy fallback if caller passed raw PackBundle
+      const b = fallbackCatalogOrBundle;
+      const regions: WorldState["regions"] = {};
+      for (const r of b.geography.regions) regions[r.id] = r;
+      const tracks = {} as WorldState["tracks"];
+      for (const tr of b.organizations.tracks) tracks[tr.id] = tr;
+      const items: WorldState["items"] = {};
+      for (const it of b.martialWar.items) items[it.id] = it;
+      const innerArts: WorldState["innerArts"] = {};
+      for (const ia of b.martialWar.innerArts) innerArts[ia.id] = ia;
+      const martialCards: WorldState["martialCards"] = {};
+      for (const mc of b.martialWar.martialCards) martialCards[mc.id] = mc;
+      const troopTypes = {} as WorldState["troopTypes"];
+      for (const tt of b.martialWar.troopTypes) troopTypes[tt.id] = tt;
+      const stratagems: WorldState["stratagems"] = {};
+      for (const st of b.martialWar.stratagems) stratagems[st.id] = st;
+      const traits: WorldState["traits"] = {};
+      for (const tr of b.martialWar.traits) traits[tr.id] = tr;
+      const events = b.manifest.eventFiles.flatMap((ef) => b.eventFiles[ef]?.events ?? []);
+      catalog = {
+        regions,
+        roads: b.geography.roads,
+        trails: b.geography.trails,
+        tracks,
+        crossTrackRules: b.organizations.crossTrackRules,
+        items,
+        innerArts,
+        martialCards,
+        troopTypes,
+        stratagems,
+        traits,
+        events,
+        narrativeTemplates: { ...b.narrative.templates },
+        ...(b.roster.compoundSurnames ? { compoundSurnames: b.roster.compoundSurnames } : {}),
+      };
+    } else {
+      catalog = fallbackCatalogOrBundle;
+    }
+  }
+  if (catalog) {
+    const merged =
+      Object.keys(inlineOverrides).length > 0
+        ? { ...catalog, ...inlineOverrides }
+        : catalog;
+    attachPackCatalog(restored, merged);
+  }
   return restored;
 }
 
@@ -418,7 +647,7 @@ export function exportChronicleMarkdown(state: WorldState): string {
   const player = state.characters[state.playerCharId];
   const playerOrg = player?.orgId ? state.organizations[player.orgId] : undefined;
   const playerLoc = player ? state.locations[player.locationId] : undefined;
-  const trackDef = player ? state.tracks[player.track] : undefined;
+  const trackDef = player ? state.tracks?.[player.track] : undefined;
   const rankTitle =
     player && trackDef
       ? trackDef.ranks.find((r) => r.rank === player.rank)?.title ??

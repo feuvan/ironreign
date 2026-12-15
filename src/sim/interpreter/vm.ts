@@ -5,6 +5,7 @@
 import { t } from "../../i18n/core";
 import { defaultNarrativeProvider } from "../narrative";
 import { DeterministicRNG } from "../rng";
+import { nextMonotonicMemoryId } from "../stateStore";
 import type {
   BattleSpec,
   DebateSpec,
@@ -280,7 +281,7 @@ function runStepQueue(
         const toId = resolveCharId(state, stmt.to, ctx);
         if (fromId && toId && fromId !== toId) {
           state.memoryGraph.push({
-            id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+            id: nextMonotonicMemoryId(state),
             fromCharId: fromId,
             toCharId: toId,
             type: stmt.type,

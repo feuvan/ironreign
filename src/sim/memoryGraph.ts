@@ -6,6 +6,13 @@
 import { extractSurname, t } from "../i18n/core";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
+import {
+  addCharacterIntimidationBonus,
+  ensurePlayerCareerStats,
+  incrementCharacterJailbreakBonus,
+  nextMonotonicMemoryId,
+  setCharacterImprisoned,
+} from "./stateStore";
 import type {
   BiographyScroll,
   Character,
@@ -99,6 +106,8 @@ export function isGrudgeEdge(type: MemoryEdgeType): boolean {
   return GRUDGE_EDGE_TYPES.includes(type);
 }
 
+export const MAX_MEMORY_GRAPH_EDGES = 480;
+
 export function recordMemoryEdge(
   state: WorldState,
   fromCharId: string,
@@ -111,12 +120,31 @@ export function recordMemoryEdge(
   if (!fromCharId || !toCharId || fromCharId === toCharId) return null;
   if (!state.characters[fromCharId] || !state.characters[toCharId]) return null;
 
+  const cleanWeight = Math.max(1, Math.round(weight));
+  // Merge repeated routine NPC-to-NPC edges of the exact same pair & type to prevent O(E) bloat
+  const isRoutineNpcPair =
+    fromCharId !== state.playerCharId &&
+    toCharId !== state.playerCharId &&
+    type !== "slain_kin_or_master";
+  if (isRoutineNpcPair) {
+    const existing = state.memoryGraph.find(
+      (e) => e.fromCharId === fromCharId && e.toCharId === toCharId && e.type === type
+    );
+    if (existing) {
+      existing.weight = clamp(Math.round(existing.weight + cleanWeight * 0.6), 1, 160);
+      existing.createdYear = state.year;
+      existing.createdMonth = state.month;
+      existing.createdDay = state.day;
+      return existing;
+    }
+  }
+
   const edge: MemoryEdge = {
-    id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+    id: nextMonotonicMemoryId(state),
     fromCharId,
     toCharId,
     type,
-    weight: Math.max(1, Math.round(weight)),
+    weight: cleanWeight,
     noteKey,
     params: params ? { ...params } : undefined,
     createdYear: state.year,
@@ -126,6 +154,51 @@ export function recordMemoryEdge(
   state.memoryGraph.push(edge);
   state.statsCounters.memoryEdgesCreated += 1;
   return edge;
+}
+
+/**
+ * Bounds MemoryGraph size over multi-decade campaigns:
+ * 1. Prunes edges where both endpoints are deceased non-player characters.
+ * 2. Preserves all player-involved edges and high-severity historical blood feuds,
+ *    evicting oldest low-weight routine NPC sparring edges when exceeding maxEdges.
+ */
+export function compactMemoryGraph(
+  state: WorldState,
+  maxEdges = MAX_MEMORY_GRAPH_EDGES
+): void {
+  const playerId = state.playerCharId;
+  const aliveFiltered = state.memoryGraph.filter((edge) => {
+    if (edge.fromCharId === playerId || edge.toCharId === playerId) return true;
+    const fAlive = state.characters[edge.fromCharId]?.alive ?? false;
+    const tAlive = state.characters[edge.toCharId]?.alive ?? false;
+    return fAlive || tAlive;
+  });
+
+  if (aliveFiltered.length <= maxEdges) {
+    state.memoryGraph = aliveFiltered;
+    return;
+  }
+
+  const scored = aliveFiltered.map((edge, idx) => {
+    const involvesPlayer = edge.fromCharId === playerId || edge.toCharId === playerId;
+    const isMajorFeud =
+      edge.type === "slain_kin_or_master" ||
+      edge.type === "conquered_home" ||
+      edge.type === "crippled";
+    const priority =
+      (involvesPlayer ? 100_000 : 0) +
+      (isMajorFeud ? 10_000 : 0) +
+      edge.weight * 20 +
+      idx;
+    return { edge, idx, priority };
+  });
+
+  scored.sort((a, b) => b.priority - a.priority);
+  const kept = scored
+    .slice(0, maxEdges)
+    .sort((a, b) => a.idx - b.idx)
+    .map((x) => x.edge);
+  state.memoryGraph = kept;
 }
 
 export function getOutgoingEdges(
@@ -584,8 +657,7 @@ export function resolveDefeatAdventure(
     if (!char.traits.includes(traitAdded)) {
       char.traits.push(traitAdded);
     }
-    const prevBonus = Number(state.vars[`intimidation_bonus_${char.id}`] ?? 0);
-    state.vars[`intimidation_bonus_${char.id}`] = prevBonus + 12;
+    addCharacterIntimidationBonus(state, char.id, 12);
     char.infamy = clamp(char.infamy + 15, 0, 10_000);
     char.fame = clamp(char.fame + 10, 0, 10_000);
     char.health = clamp(Math.max(char.health, 42), 25, char.maxHealth);
@@ -640,9 +712,8 @@ export function resolveDefeatAdventure(
       char.locationId = captorLocId;
       newLocationId = captorLocId;
     }
-    state.vars[`imprisoned_${char.id}`] = 1;
-    state.vars[`jailbreak_bonus_${char.id}`] =
-      Number(state.vars[`jailbreak_bonus_${char.id}`] ?? 0) + 1;
+    setCharacterImprisoned(state, char.id, true);
+    incrementCharacterJailbreakBonus(state, char.id);
 
     // Prison mentor / escape growth
     char.arts.stealth = clamp(char.arts.stealth + 1, 1, 5);
@@ -757,10 +828,20 @@ function previewLegacyTransfer(
   inheritedItems: string[];
   inheritedCards: string[];
 } {
+  const items = deceased.treasures.slice();
+  for (const eqId of [
+    deceased.equippedWeaponId,
+    deceased.equippedArmorId,
+    deceased.equippedSteedId,
+  ]) {
+    if (eqId && !items.includes(eqId)) {
+      items.push(eqId);
+    }
+  }
   return {
     inheritedWealth: Math.round(deceased.wealth * 0.7),
-    inheritedItems: deceased.treasures.slice(),
-    inheritedCards: deceased.martialCards.slice(0, 6),
+    inheritedItems: items,
+    inheritedCards: deceased.martialCards.slice(),
   };
 }
 
@@ -1065,6 +1146,26 @@ export function applyLegacyInheritance(
         );
         inheritedGrudges += 1;
       }
+    } else if (
+      edge.toCharId === deceased.id &&
+      edge.type === "slain_kin_or_master" &&
+      edge.fromCharId !== successor.id
+    ) {
+      const culpritId = edge.fromCharId;
+      const key = `${culpritId}|slain_kin_or_master`;
+      if (!existingGrudgeTargets.has(key)) {
+        existingGrudgeTargets.add(key);
+        recordMemoryEdge(
+          state,
+          successor.id,
+          culpritId,
+          "slain_kin_or_master",
+          Math.max(55, Math.round(edge.weight * 0.9)),
+          "memory.inherited_feud",
+          { predecessor: deceased.name }
+        );
+        inheritedGrudges += 1;
+      }
     }
   }
 
@@ -1263,22 +1364,22 @@ export function generateBiographyScroll(
       ? char.title
       : fallbackCombinedTitle || endingTitle;
 
+  const pStats = ensurePlayerCareerStats(state);
   const elapsedYears = Math.max(0, Math.floor(state.totalDays / 360));
   const startYear =
     typeof state.vars.start_year === "number"
       ? state.vars.start_year
-      : Math.max(1, state.year - elapsedYears);
+      : pStats.startYear || Math.max(1, state.year - elapsedYears);
   const endYear = state.year;
   const yearsLived = Math.max(1, char?.age ?? Math.max(20, elapsedYears + 20));
 
-  const majorBattles = Math.max(
-    state.statsCounters.battlesFought,
-    Number(state.vars.major_battles ?? 0)
-  );
-  const duelsWon = Math.max(
-    Number(state.vars.duels_won ?? 0),
-    state.statsCounters.duelsFought > 0 ? state.statsCounters.duelsFought : 0
-  );
+  const isPlayerChampion = resolvedCharId === state.playerCharId;
+  const majorBattles = isPlayerChampion
+    ? Math.max(pStats.battlesParticipated, Number(state.vars.major_battles ?? 0))
+    : Number(state.vars.major_battles ?? 0);
+  const duelsWon = isPlayerChampion
+    ? Math.max(pStats.duelsWon, Number(state.vars.duels_won ?? 0))
+    : Number(state.vars.duels_won ?? 0);
 
   const memSummary = getMemorySummaryForCharacter(state, resolvedCharId);
 

@@ -29,6 +29,7 @@ import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
   canInitiateVoluntaryDebate,
   canScoutDebateTarget,
+  getScoutedDebateLeverage,
   initiateVoluntaryDebate,
   scoutDebateTarget,
 } from "../../sim/rhetoric";
@@ -39,10 +40,12 @@ import {
   getLocationGazette,
   getResidentsAtLocation,
   giftResident,
+  hasAttemptedJailbreakToday,
   hasDrunkInTavernToday,
   hasGiftedToday,
   hasTalkedWithToday,
   hasTrainedToday,
+  isCharacterImprisoned,
   playerConscriptTroops,
   recruitCompanion,
   resolveImprisonment,
@@ -151,6 +154,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     selectedHotspot,
     isDusk,
     season,
+    keyboardLocked,
   });
   cityRenderRef.current = {
     location,
@@ -159,7 +163,9 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     selectedHotspot,
     isDusk,
     season,
+    keyboardLocked,
   };
+  const canvasBoundsRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
 
   // Sync city dusk atmosphere & active hotspot ensemble coloring with Adaptive Music Director
   useEffect(() => {
@@ -186,18 +192,39 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     };
   }, []);
 
-  // Render animation loop for City Horizontal Scroll (stable single RAF)
+  // Render animation loop for City Horizontal Scroll (stable single RAF, paused behind full-screen modals)
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
+    let drewAtLeastOnce = false;
+    const canvasEl = canvasRef.current;
+    let ro: ResizeObserver | null = null;
+    if (canvasEl && typeof ResizeObserver !== "undefined") {
+      const rect = canvasEl.getBoundingClientRect();
+      canvasBoundsRef.current = { width: rect.width, height: rect.height };
+      ro = new ResizeObserver((entries) => {
+        const cr = entries[0]?.contentRect;
+        if (cr) {
+          canvasBoundsRef.current = { width: cr.width, height: cr.height };
+        }
+      });
+      ro.observe(canvasEl);
+    }
 
     const draw = (ts: number) => {
       const canvas = canvasRef.current;
-      if (canvas) {
-        const snap = cityRenderRef.current;
-        const rect = canvas.getBoundingClientRect();
-        const w = Math.max(300, Math.floor(rect.width));
-        const h = Math.max(200, Math.floor(rect.height));
+      const snap = cityRenderRef.current;
+      if (canvas && (!snap.keyboardLocked || !drewAtLeastOnce)) {
+        let bw = canvasBoundsRef.current.width;
+        let bh = canvasBoundsRef.current.height;
+        if (bw <= 0 || bh <= 0) {
+          const rect = canvas.getBoundingClientRect();
+          bw = rect.width;
+          bh = rect.height;
+          canvasBoundsRef.current = { width: bw, height: bh };
+        }
+        const w = Math.max(300, Math.floor(bw));
+        const h = Math.max(200, Math.floor(bh));
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const targetW = Math.floor(w * dpr);
         const targetH = Math.floor(h * dpr);
@@ -220,12 +247,18 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             dtSec,
             particles: particlesRef.current,
           });
+          drewAtLeastOnce = true;
         }
+      } else {
+        lastTs = ts;
       }
       rafId = requestAnimationFrame(draw);
     };
     rafId = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+    };
   }, []);
 
   const clampScroll = (next: number) => {
@@ -438,14 +471,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   }, [battleTargetLocId, hostileLocationTargets]);
 
   const getCachedLeverage = (charId: string): string[] => {
-    const raw = state.vars[`debate_scout_${charId}`];
-    if (typeof raw !== "string") return [];
-    try {
-      const arr = JSON.parse(raw) as unknown;
-      return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : [];
-    } catch {
-      return [];
-    }
+    return getScoutedDebateLeverage(state, charId);
   };
 
   const getHotspotLabel = (id: CityHotspotId): string => {
@@ -746,7 +772,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             </div>
           )}
 
-          {player && state.vars[`imprisoned_${player.id}`] === 1 && (
+          {player && isCharacterImprisoned(state, player.id) && (
             <div
               className="ir-aged-card"
               style={{
@@ -782,11 +808,11 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 <SealStampButton
                   label={t("cityScroll.phase1.imprisonJailbreakBtn")}
                   disabled={
-                    state.vars[`jailbreak_day_${player.id}`] === state.totalDays ||
+                    hasAttemptedJailbreakToday(state, player.id) ||
                     player.health < 20
                   }
                   title={
-                    state.vars[`jailbreak_day_${player.id}`] === state.totalDays
+                    hasAttemptedJailbreakToday(state, player.id)
                       ? t("sim:time.imprisonJailbreakCooldown")
                       : undefined
                   }

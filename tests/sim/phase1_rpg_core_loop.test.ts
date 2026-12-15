@@ -22,6 +22,11 @@ import { buildPackBundleFromRawFiles, createWorldFromPack } from "../../src/sim/
 import { playDebateCard, startDebate } from "../../src/sim/rhetoric";
 import { DeterministicRNG } from "../../src/sim/rng";
 import {
+  addCharacterIntimidationBonus,
+  isCharacterImprisoned,
+  setCharacterImprisoned,
+} from "../../src/sim/stateStore";
+import {
   apprenticeToMaster,
   dismissCompanion,
   playerConscriptTroops,
@@ -221,17 +226,17 @@ describe("Phase 1: RPG Soul, Equipment/Manuals/Traits, Social Bonds & Core Loop 
     expect(completeCouncilMission(state, player.id, mission.id).ok).toBe(true);
 
     // Imprisonment resolution
-    state.vars[`imprisoned_${player.id}`] = 1;
+    setCharacterImprisoned(state, player.id, true);
     player.wealth = 500;
     const ransom = resolveImprisonment(state, "ransom");
     expect(ransom.ok && ransom.escaped).toBe(true);
-    expect(state.vars[`imprisoned_${player.id}`]).toBeUndefined();
+    expect(isCharacterImprisoned(state, player.id)).toBe(false);
 
     // Scar intimidation multiplier in rhetoric debate
     const target = state.characters["char_zhou_jin"]!;
     const sNoScar = makeWorld(107);
     const sScar = makeWorld(107);
-    sScar.vars[`intimidation_bonus_${sScar.playerCharId}`] = 1;
+    addCharacterIntimidationBonus(sScar, sScar.playerCharId, 1);
     startDebate(sNoScar, { targetCharId: target.id, stakes: "discourse", topicKey: "debate.opening" });
     startDebate(sScar, { targetCharId: target.id, stakes: "discourse", topicKey: "debate.opening" });
     const dNo = playDebateCard(sNoScar, "intimidate", undefined, undefined, new DeterministicRNG(99));

@@ -34,6 +34,25 @@ export interface SaveSlotMeta {
   year?: number;
   month?: number;
   day?: number;
+  meta?: SaveSnapshotMeta;
+}
+
+/** SaveSnapshotMeta mirrors rich display metadata embedded inside SaveData.meta. */
+export interface SaveSnapshotMeta {
+  kind?: string;
+  note?: string;
+  reasonKey?: string;
+  track?: string;
+  locationId?: string;
+  locationName?: string;
+  orgName?: string;
+  wealth?: number;
+  age?: number;
+  totalDays?: number;
+  playerCharId?: string;
+  gender?: string;
+  portraitPreset?: string;
+  outfitStyle?: string;
 }
 
 // ---- Services ----
@@ -44,6 +63,8 @@ export const SaveService = {
   deleteSlot: bind<[string], void>("SaveService.DeleteSlot", (slotId: string) => [slotId]),
   /** ExportChronicle opens a native save dialog and writes the life-biography scroll. */
   exportChronicle: bind<[string, string], string>("SaveService.ExportChronicle", (defaultName: string, content: string) => [defaultName, content]),
+  /** ExportSaveFile opens a native save dialog and writes a JSON save backup file. */
+  exportSaveFile: bind<[string, string], string>("SaveService.ExportSaveFile", (defaultName: string, content: string) => [defaultName, content]),
   /** ListSlots returns metadata for all valid save slots in <UserData>/saves. */
   listSlots: bind<[], SaveSlotMeta[]>("SaveService.ListSlots", () => []),
   /** LoadSlot reads raw JSON from <UserData>/saves/<slotId>.json. */

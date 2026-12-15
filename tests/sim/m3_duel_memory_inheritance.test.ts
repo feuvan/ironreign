@@ -37,6 +37,7 @@ import {
 } from "../../src/sim/memoryGraph";
 import { buildPackBundleFromRawFiles, createWorldFromPack } from "../../src/sim/packLoader";
 import { DeterministicRNG } from "../../src/sim/rng";
+import { doesCharacterFear, isCharacterImprisoned } from "../../src/sim/stateStore";
 import type { EventContinuation, SimHooks, WorldState } from "../../src/sim/types";
 
 const DAYIN_PACK_DIR = path.resolve(__dirname, "../../packs/dayin-core");
@@ -612,7 +613,7 @@ describe("M3 7x5 Combat, Props, Inner Energy, Stances, MemoryGraph, Defeat Adven
       crippleEnemy.traits.some((t) => crippleState.traits[t]?.category === "impairment")
     ).toBe(true);
     expect(crippleEnemy.stats.martial).toBeLessThan(martialBefore);
-    expect(crippleState.vars[`feared_${crippleEnemy.id}_${cripplePlayer.id}`]).toBe(1);
+    expect(doesCharacterFear(crippleState, crippleEnemy.id, cripplePlayer.id)).toBe(true);
     expect(
       getIncomingGrudges(crippleState, cripplePlayer.id).some(
         (m) => m.fromCharId === crippleEnemy.id && m.type === "crippled"
@@ -849,7 +850,7 @@ describe("M3 7x5 Combat, Props, Inner Energy, Stances, MemoryGraph, Defeat Adven
     });
     expect(jailRes.outcome).toBe("captured_jailbreak");
     expect(jailRes.imprisoned).toBe(true);
-    expect(wJail.vars[`imprisoned_${jailPlayer.id}`]).toBe(1);
+    expect(isCharacterImprisoned(wJail, jailPlayer.id)).toBe(true);
     expect(jailPlayer.arts.stealth).toBe(Math.min(5, stealthBefore + 1));
 
     // 2d. exiled -> relocates to refuge, loses 20% wealth, betrayal edge

@@ -9,6 +9,11 @@ import {
   validatePackBundle,
 } from "./interpreter/schema";
 import { DeterministicRNG } from "./rng";
+import {
+  attachPackCatalog,
+  cloneWorldState,
+  registerPackCatalog,
+} from "./stateStore";
 import type {
   Character,
   CustomCharacterInput,
@@ -17,6 +22,7 @@ import type {
   Organization,
   PackBundle,
   PackLocaleOverlay,
+  PackRuntimeCatalog,
   Season,
   Squad,
   TrackDefinition,
@@ -25,6 +31,8 @@ import type {
   TroopTypeDef,
   WorldState,
 } from "./types";
+
+export { cloneWorldState };
 
 export interface NewWorldOptions {
   scenarioId?: string;
@@ -140,6 +148,12 @@ function localizeStatementsInPlace(
     }
     if (Array.isArray(stmt.else)) {
       localizeStatementsInPlace(stmt.else, eventPrompts, eventStakes);
+    }
+    if (Array.isArray(stmt.onWin)) {
+      localizeStatementsInPlace(stmt.onWin, eventPrompts, eventStakes);
+    }
+    if (Array.isArray(stmt.onLose)) {
+      localizeStatementsInPlace(stmt.onLose, eventPrompts, eventStakes);
     }
     if (Array.isArray(stmt.options)) {
       for (const opt of stmt.options) {
@@ -341,6 +355,70 @@ export function localizePackBundle(
   return localized;
 }
 
+export function buildPackCatalogFromBundle(localized: PackBundle): PackRuntimeCatalog {
+  const regions: WorldState["regions"] = {};
+  for (const r of localized.geography.regions) regions[r.id] = deepClone(r);
+
+  const tracks = {} as Record<TrackId, TrackDefinition>;
+  for (const tr of localized.organizations.tracks) tracks[tr.id] = deepClone(tr);
+
+  const items: WorldState["items"] = {};
+  for (const it of localized.martialWar.items) items[it.id] = deepClone(it);
+
+  const innerArts: WorldState["innerArts"] = {};
+  for (const ia of localized.martialWar.innerArts) innerArts[ia.id] = deepClone(ia);
+
+  const martialCards: WorldState["martialCards"] = {};
+  for (const mc of localized.martialWar.martialCards) martialCards[mc.id] = deepClone(mc);
+
+  const troopTypes = {} as Record<TroopType, TroopTypeDef>;
+  for (const tt of localized.martialWar.troopTypes) troopTypes[tt.id] = deepClone(tt);
+
+  const stratagems: WorldState["stratagems"] = {};
+  for (const st of localized.martialWar.stratagems) stratagems[st.id] = deepClone(st);
+
+  const traits: WorldState["traits"] = {};
+  for (const tr of localized.martialWar.traits) traits[tr.id] = deepClone(tr);
+
+  const events: EventScript[] = [];
+  for (const filePath of localized.manifest.eventFiles) {
+    const fileData = localized.eventFiles[filePath];
+    if (fileData) {
+      events.push(...deepClone(fileData.events));
+    }
+  }
+
+  return {
+    regions,
+    roads: deepClone(localized.geography.roads),
+    trails: deepClone(localized.geography.trails),
+    tracks,
+    crossTrackRules: deepClone(localized.organizations.crossTrackRules),
+    items,
+    innerArts,
+    martialCards,
+    troopTypes,
+    stratagems,
+    traits,
+    events,
+    narrativeTemplates: { ...localized.narrative.templates },
+    ...(localized.roster.compoundSurnames && localized.roster.compoundSurnames.length > 0
+      ? { compoundSurnames: localized.roster.compoundSurnames.slice() }
+      : {}),
+  };
+}
+
+export function registerPackBundle(
+  baseBundle: PackBundle,
+  localeInput: string | AppLocale = getLocale()
+): PackRuntimeCatalog {
+  const locale = normalizeLocale(localeInput);
+  const localized = localizePackBundle(baseBundle, locale);
+  const catalog = buildPackCatalogFromBundle(localized);
+  registerPackCatalog(localized.manifest.id, localized.manifest.version, locale, catalog);
+  return catalog;
+}
+
 /**
  * Updates all pack-defined text fields inside an active WorldState when switching languages live,
  * while preserving dynamic campaign progress and player-created custom character names/bios.
@@ -350,15 +428,11 @@ export function applyPackLocaleToWorldState(
   baseBundle: PackBundle,
   localeInput: string | AppLocale = getLocale()
 ): void {
-  const localized = localizePackBundle(baseBundle, localeInput);
-
-  for (const r of localized.geography.regions) {
-    const target = state.regions[r.id];
-    if (target) {
-      target.name = r.name;
-      target.description = r.description;
-    }
-  }
+  const targetLocale = normalizeLocale(localeInput);
+  const localized = localizePackBundle(baseBundle, targetLocale);
+  const catalog = buildPackCatalogFromBundle(localized);
+  registerPackCatalog(localized.manifest.id, localized.manifest.version, targetLocale, catalog);
+  attachPackCatalog(state, catalog);
 
   for (const l of localized.geography.locations) {
     const target = state.locations[l.id];
@@ -367,20 +441,6 @@ export function applyPackLocaleToWorldState(
       target.description = l.description;
     }
   }
-
-  for (const tr of localized.organizations.tracks) {
-    const target = state.tracks[tr.id];
-    if (target) {
-      target.name = tr.name;
-      target.description = tr.description;
-      target.ranks = target.ranks.map((rk, i) => ({
-        ...rk,
-        title: tr.ranks[i]?.title ?? rk.title,
-      }));
-    }
-  }
-
-  state.crossTrackRules = deepClone(localized.organizations.crossTrackRules);
 
   // Build reverse maps across all known locales so mid-game switching works bidirectionally
   const crossTitleToTarget = new Map<string, string>();
@@ -397,7 +457,6 @@ export function applyPackLocaleToWorldState(
   }
 
   const memDetailToTarget = new Map<string, string>();
-  const targetLocale = normalizeLocale(localeInput);
   const targetOverlay = baseBundle.locales?.[targetLocale];
   if (Array.isArray(baseBundle.roster.initialMemoryEdges)) {
     for (const edge of baseBundle.roster.initialMemoryEdges) {
@@ -453,67 +512,6 @@ export function applyPackLocaleToWorldState(
       }
     }
   }
-
-  for (const it of localized.martialWar.items) {
-    const target = state.items[it.id];
-    if (target) {
-      target.name = it.name;
-      target.description = it.description;
-    }
-  }
-
-  for (const ia of localized.martialWar.innerArts) {
-    const target = state.innerArts[ia.id];
-    if (target) {
-      target.name = ia.name;
-      target.description = ia.description;
-    }
-  }
-
-  for (const mc of localized.martialWar.martialCards) {
-    const target = state.martialCards[mc.id];
-    if (target) {
-      target.name = mc.name;
-      target.description = mc.description;
-    }
-  }
-
-  for (const tt of localized.martialWar.troopTypes) {
-    const target = state.troopTypes[tt.id];
-    if (target) {
-      target.name = tt.name;
-      target.description = tt.description;
-    }
-  }
-
-  for (const st of localized.martialWar.stratagems) {
-    const target = state.stratagems[st.id];
-    if (target) {
-      target.name = st.name;
-      target.description = st.description;
-    }
-  }
-
-  for (const tr of localized.martialWar.traits) {
-    const target = state.traits[tr.id];
-    if (target) {
-      target.name = tr.name;
-      target.description = tr.description;
-    }
-  }
-
-  const localizedEventMap = new Map<string, EventScript>();
-  for (const file of Object.values(localized.eventFiles)) {
-    for (const ev of file.events) {
-      localizedEventMap.set(ev.id, ev);
-    }
-  }
-  state.events = state.events.map((ev) => {
-    const locEv = localizedEventMap.get(ev.id);
-    return locEv ? deepClone(locEv) : ev;
-  });
-
-  state.narrativeTemplates = { ...localized.narrative.templates };
 }
 
 export function injectCustomCharacter(
@@ -820,6 +818,7 @@ function spawnInitialAmbientSquads(state: WorldState, rng: DeterministicRNG): vo
           ? [{ type: "sword_shield", count: 300, morale: 85 }]
           : undefined,
       intent,
+      loopPatrol: true,
     };
   };
 
@@ -837,10 +836,11 @@ export function createWorldFromPack(
   if (!validation.ok || !validation.data) {
     throw new SchemaValidationException("Invalid PackBundle", validation.errors);
   }
-  const bundle = deepClone(
-    localizePackBundle(validation.data, options.locale ?? getLocale())
-  );
+  const resolvedLocale = normalizeLocale(options.locale ?? getLocale());
+  const bundle = deepClone(localizePackBundle(validation.data, resolvedLocale));
   const manifest = bundle.manifest;
+  const catalog = buildPackCatalogFromBundle(bundle);
+  registerPackCatalog(manifest.id, manifest.version, resolvedLocale, catalog);
 
   const scenario =
     (options.scenarioId
@@ -850,50 +850,23 @@ export function createWorldFromPack(
   const seed = (options.seed ?? 20261213) >>> 0;
   const rng = new DeterministicRNG(seed);
 
-  const regions: WorldState["regions"] = {};
-  for (const r of bundle.geography.regions) regions[r.id] = r;
-
   const locations: WorldState["locations"] = {};
   for (const l of bundle.geography.locations) locations[l.id] = l;
-
-  const tracks = {} as Record<TrackId, TrackDefinition>;
-  for (const t of bundle.organizations.tracks) tracks[t.id] = t;
 
   const organizations: Record<string, Organization> = {};
   for (const o of bundle.organizations.organizations) organizations[o.id] = o;
 
   const characters: Record<string, Character> = {};
-  for (const c of bundle.roster.characters) characters[c.id] = c;
-
-  const items: WorldState["items"] = {};
-  for (const it of bundle.martialWar.items) items[it.id] = it;
-
-  const innerArts: WorldState["innerArts"] = {};
-  for (const ia of bundle.martialWar.innerArts) innerArts[ia.id] = ia;
-
-  const martialCards: WorldState["martialCards"] = {};
-  for (const mc of bundle.martialWar.martialCards) martialCards[mc.id] = mc;
-
-  const troopTypes = {} as Record<TroopType, TroopTypeDef>;
-  for (const tt of bundle.martialWar.troopTypes) troopTypes[tt.id] = tt;
-
-  const stratagems: WorldState["stratagems"] = {};
-  for (const st of bundle.martialWar.stratagems) stratagems[st.id] = st;
-
-  const traits: WorldState["traits"] = {};
-  for (const tr of bundle.martialWar.traits) traits[tr.id] = tr;
-
-  const events: EventScript[] = [];
-  for (const filePath of manifest.eventFiles) {
-    const fileData = bundle.eventFiles[filePath];
-    if (fileData) {
-      events.push(...fileData.events);
+  for (const c of bundle.roster.characters) {
+    if (typeof c.merit !== "number") {
+      c.merit = c.rank * 40;
     }
+    characters[c.id] = c;
   }
 
   const season = resolveSeasonForMonth(manifest.startMonth, manifest.seasonalParams);
 
-  const state: WorldState = {
+  const state = {
     packId: manifest.id,
     packVersion: manifest.version,
     scenarioId: scenario.id,
@@ -911,28 +884,12 @@ export function createWorldFromPack(
     autoPauseReason: null,
     playerCharId: "",
     playerSquadId: "player_squad",
-    regions,
     locations,
-    roads: bundle.geography.roads,
-    trails: bundle.geography.trails,
-    tracks,
-    crossTrackRules: bundle.organizations.crossTrackRules,
     organizations,
     characters,
-    ...(bundle.roster.compoundSurnames && bundle.roster.compoundSurnames.length > 0
-      ? { compoundSurnames: bundle.roster.compoundSurnames.slice() }
-      : {}),
     squads: {},
     memoryGraph: [],
     gazette: [],
-    items,
-    innerArts,
-    martialCards,
-    troopTypes,
-    stratagems,
-    traits,
-    events,
-    narrativeTemplates: { ...bundle.narrative.templates },
     flags: { ...(scenario.initialFlags ?? {}) },
     vars: { ...(scenario.initialVars ?? {}) },
     firedEvents: {},
@@ -949,6 +906,25 @@ export function createWorldFromPack(
     springConscriptionByRegion: {},
     autumnHarvestModByRegion: {},
     chronicleLog: [],
+    councilSessions: {},
+    activeMissions: {},
+    debateScoutCache: {},
+    cooldowns: {
+      dailyFlags: {},
+      dailyCounters: {},
+      actionDays: {},
+    },
+    playerCareerStats: {
+      startYear: manifest.startYear,
+      battlesParticipated: 0,
+      battlesWon: 0,
+      duelsFought: 0,
+      duelsWon: 0,
+      debatesWon: 0,
+      caravansSettled: 0,
+    },
+    nextMemoryId: 0,
+    recentNotices: [],
     statsCounters: {
       warsDeclared: 0,
       caravansCompleted: 0,
@@ -957,9 +933,12 @@ export function createWorldFromPack(
       battlesFought: 0,
       duelsFought: 0,
     },
-  };
+  } as unknown as WorldState;
+
+  attachPackCatalog(state, catalog);
 
   initializeLocationsAndMarkets(state, bundle);
+  state.nextMemoryId = state.memoryGraph.length;
 
   if (scenario.mode === "shuffled") {
     applyShuffledChaos(state, rng);

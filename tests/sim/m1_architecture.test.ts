@@ -6,6 +6,7 @@ import { buildPackBundleFromRawFiles, createWorldFromPack } from "../../src/sim/
 
 const ROOT_DIR = path.resolve(__dirname, "../..");
 const SIM_DIR = path.join(ROOT_DIR, "src/sim");
+const UI_DIR = path.join(ROOT_DIR, "src/ui");
 const DAYIN_PACK_DIR = path.join(ROOT_DIR, "packs/dayin-core");
 
 function collectFiles(dir: string, exts = [".ts", ".tsx"]): string[] {
@@ -203,6 +204,18 @@ describe("M1 Architecture, Decoupling & Zero-Hardcode Verification", () => {
       const fallback = provider.renderDispatch(kind, "nonexistent_key", {}, ctx);
       expect(fallback.length).toBeGreaterThan(0);
       expect(fallback).not.toMatch(/\{[a-zA-Z0-9_]+\}/);
+    }
+  });
+
+  it("forbids direct state.vars reads or mutations anywhere in src/ui/** (UI must use typed WorldState/sim accessors)", () => {
+    const uiFiles = collectFiles(UI_DIR);
+    expect(uiFiles.length).toBeGreaterThanOrEqual(8);
+    for (const file of uiFiles) {
+      const codeOnly = stripComments(fs.readFileSync(file, "utf8"));
+      expect(
+        codeOnly,
+        `Direct .vars access forbidden in ${path.relative(ROOT_DIR, file)}`
+      ).not.toMatch(/\.\s*vars\b/);
     }
   });
 });

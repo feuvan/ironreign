@@ -14,6 +14,7 @@ import { getEffectiveArts, getEffectiveStats } from "./characterStats";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
+import { ensurePlayerCareerStats, pushSimNotice } from "./stateStore";
 import {
   getArmyUpkeepMultiplier,
   getCharacterPassAccessOrgIds,
@@ -385,11 +386,11 @@ export function dispatchCaravanSquad(
       grain: Math.max(0, Math.round(options.grain ?? 40)),
       goods: cleanGoods,
       silver: silverReserve,
+      purchaseCost: totalCost,
     },
     intent: "trade",
   };
   state.squads[squadId] = squad;
-  state.vars[`sq_target_${squadId}`] = toLocId;
 
   state.chronicleLog.push({
     year: state.year,
@@ -430,15 +431,11 @@ export function settleCaravan(
     };
   }
 
-  const trackedTarget = state.vars[`sq_target_${squadId}`];
-  const targetLocId =
-    options.destinationIdOverride ??
-    (typeof trackedTarget === "string" ? trackedTarget : squad.destinationId);
+  const targetLocId = options.destinationIdOverride ?? squad.destinationId;
   const destLoc = state.locations[targetLocId];
   const owner = state.characters[squad.ownerCharId];
   if (!destLoc) {
     delete state.squads[squadId];
-    delete state.vars[`sq_target_${squadId}`];
     return {
       ok: false,
       squadId,
@@ -524,7 +521,17 @@ export function settleCaravan(
   }
 
   delete state.squads[squadId];
-  delete state.vars[`sq_target_${squadId}`];
+
+  const settlementMsg = t("sim:economy.caravanSettled", {
+    dest: destLoc.name,
+    gross: grossRevenue,
+    net: netProfit,
+  });
+
+  if (squad.ownerCharId === state.playerCharId) {
+    ensurePlayerCareerStats(state).caravansSettled += 1;
+    pushSimNotice(state, settlementMsg, "abacus");
+  }
 
   return {
     ok: true,
@@ -532,11 +539,7 @@ export function settleCaravan(
     destinationId: destLoc.id,
     grossRevenue,
     netProfit,
-    message: t("sim:economy.caravanSettled", {
-      dest: destLoc.name,
-      gross: grossRevenue,
-      net: netProfit,
-    }),
+    message: settlementMsg,
   };
 }
 

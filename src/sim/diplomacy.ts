@@ -6,6 +6,7 @@
 import { t } from "../i18n/core";
 import { appendChronicle, getEffectiveStats, hasRankAuthority } from "./characterStats";
 import { DeterministicRNG } from "./rng";
+import { getActionDay, setActionDay } from "./stateStore";
 import type { Organization, WorldState } from "./types";
 
 export type DiplomacyActionKind =
@@ -82,7 +83,7 @@ export function canExecuteDiplomacy(
   // Prevent same-day / rapid treaty ping-pong exploits (e.g. free ally <-> break alliance fame farming)
   if (actorCharId === state.playerCharId) {
     const cooldownKey = `dip_${action}_day_${targetOrg.id}`;
-    const lastDay = state.vars[cooldownKey];
+    const lastDay = getActionDay(state, cooldownKey);
     const isTreatyAction =
       action === "declare_war" ||
       action === "propose_peace" ||
@@ -221,7 +222,7 @@ export function declareWar(
 
   const relAfter = syncRelation(myOrg, targetOrg, Math.min(-60, (myOrg.relations[targetOrg.id] ?? 0) - 45));
   state.statsCounters.warsDeclared += 1;
-  state.vars[`dip_declare_war_day_${targetOrg.id}`] = state.totalDays;
+  setActionDay(state, `dip_declare_war_day_${targetOrg.id}`, state.totalDays);
 
   const msg = t("sim:diplomacy.warDeclared", { org: myOrg.name, target: targetOrg.name });
   appendChronicle(state, msg);
@@ -260,7 +261,7 @@ export function proposePeace(
   removeFromList(myOrg.atWarWith, targetOrg.id);
   removeFromList(targetOrg.atWarWith, myOrg.id);
   const relAfter = syncRelation(myOrg, targetOrg, Math.max(-15, (myOrg.relations[targetOrg.id] ?? -50) + 35));
-  state.vars[`dip_propose_peace_day_${targetOrg.id}`] = state.totalDays;
+  setActionDay(state, `dip_propose_peace_day_${targetOrg.id}`, state.totalDays);
 
   const msg = t("sim:diplomacy.peaceSigned", { org: myOrg.name, target: targetOrg.name });
   appendChronicle(state, msg);
@@ -300,7 +301,7 @@ export function proposeAlliance(
   addUnique(targetOrg.allies, myOrg.id);
   const relAfter = syncRelation(myOrg, targetOrg, Math.max(65, (myOrg.relations[targetOrg.id] ?? 0) + 25));
   actor.fame = clamp(actor.fame + 25, 0, 100_000);
-  state.vars[`dip_propose_alliance_day_${targetOrg.id}`] = state.totalDays;
+  setActionDay(state, `dip_propose_alliance_day_${targetOrg.id}`, state.totalDays);
 
   const msg = t("sim:diplomacy.allianceFormed", { org: myOrg.name, target: targetOrg.name });
   appendChronicle(state, msg);
@@ -335,7 +336,7 @@ export function breakAlliance(
   removeFromList(targetOrg.allies, myOrg.id);
   const relAfter = syncRelation(myOrg, targetOrg, (myOrg.relations[targetOrg.id] ?? 40) - 45);
   actor.fame = Math.max(0, actor.fame - 15);
-  state.vars[`dip_break_alliance_day_${targetOrg.id}`] = state.totalDays;
+  setActionDay(state, `dip_break_alliance_day_${targetOrg.id}`, state.totalDays);
 
   const msg = t("sim:diplomacy.allianceBroken", { org: myOrg.name, target: targetOrg.name });
   appendChronicle(state, msg);
@@ -359,7 +360,7 @@ export function fundOrganization(
   targetOrg.treasury = clamp(targetOrg.treasury + check.costSilver, 0, 2_000_000);
   const relAfter = syncRelation(myOrg, targetOrg, (myOrg.relations[targetOrg.id] ?? 0) + 22);
   actor.fame = clamp(actor.fame + 15, 0, 100_000);
-  state.vars[`dip_fund_org_day_${targetOrg.id}`] = state.totalDays;
+  setActionDay(state, `dip_fund_org_day_${targetOrg.id}`, state.totalDays);
 
   const msg = t("sim:diplomacy.orgFunded", {
     actor: actor.name,
@@ -387,7 +388,7 @@ export function embargoOrganization(
   const loss = Math.min(targetOrg.treasury, 220);
   targetOrg.treasury = Math.max(0, targetOrg.treasury - loss);
   const relAfter = syncRelation(myOrg, targetOrg, (myOrg.relations[targetOrg.id] ?? 0) - 20);
-  state.vars[`dip_embargo_org_day_${targetOrg.id}`] = state.totalDays;
+  setActionDay(state, `dip_embargo_org_day_${targetOrg.id}`, state.totalDays);
 
   const msg = t("sim:diplomacy.orgEmbargoed", {
     org: myOrg.name,

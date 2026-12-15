@@ -99,6 +99,11 @@ export interface Character {
   affinityToPlayer: number; // -100..100
   fame: number;
   infamy: number;
+  merit?: number;
+  imprisoned?: boolean;
+  jailbreakBonus?: number;
+  intimidationBonus?: number;
+  fearedCharIds?: string[];
   swornSiblings?: string[];
   heirIds?: string[];
   discipleIds?: string[];
@@ -368,10 +373,12 @@ export interface Squad {
     grain: number;
     goods: Record<string, number>;
     silver: number;
+    purchaseCost?: number;
   };
   troops?: TroopStack[];
   intent: "patrol" | "trade" | "raid" | "reinforce" | "assassinate" | "travel";
   speedMultiplier?: number;
+  loopPatrol?: boolean;
 }
 
 export type InterceptionKind =
@@ -678,7 +685,23 @@ export interface PendingEventState {
   branchStepIndex?: number;
 }
 
-// Forward-compatible typed slots for M2-M4 subsystems
+// --- Strict Typed Subsystem States (Debate, Duel, Battle, Council) ---
+
+export type DebateLeverage =
+  | "greed"
+  | "old_favor"
+  | "rival_fear"
+  | "manual_lust";
+
+export type DebateCardType = "favor" | "bribe" | "intimidate" | "righteous";
+
+export interface DebateScoutEntry {
+  leverages: DebateLeverage[];
+  updatedDay: number;
+  affinitySnapshot: number;
+  memoryEdgeCount: number;
+}
+
 export interface PendingDebateState {
   targetCharId: string;
   topicKey: string;
@@ -687,44 +710,362 @@ export interface PendingDebateState {
   maxRounds: number;
   composure: number;
   maxComposure: number;
+  playerComposure?: number;
+  maxPlayerComposure?: number;
   playerMomentum: number;
   discoveredLeverage: string[];
   hand: string[];
-  history: Array<{ round: number; card: string; delta: number; matched: boolean }>;
+  history: Array<{
+    round: number;
+    card: string;
+    opponentCard?: string;
+    delta: number;
+    counterDelta?: number;
+    matched: boolean;
+  }>;
   spokenHistory?: Array<{ round: number; playerLine: string; opponentLine: string; matched?: boolean }>;
+  intelNotes?: string[];
+  logs?: string[];
+  opponentCardHistory?: string[];
+  outcome?: "ongoing" | "win" | "lose";
   continuation?: EventContinuation | null;
-  [key: string]: unknown;
+}
+
+export type DuelMode = "duel" | "brawl" | "escort_vip" | "night_raid";
+export type DuelStance = "pojun" | "lingshe" | "xuanwu";
+export type DuelPolicy = "aggressive" | "defensive" | "focus" | "feint";
+export type DuelPropKind = "table" | "pillar" | "cliff" | "parapet" | "brazier";
+export type DuelFateChoice = "spare" | "cripple" | "execute";
+
+export interface DuelBoutExchange {
+  step: number;
+  actor: "player" | "enemy";
+  kind: "clash" | "strike" | "counter" | "parry" | "finisher" | "heal" | "guard_break" | "ko";
+  skillName?: string;
+  damage: number;
+  heal?: number;
+  crit?: boolean;
+  playerHpAfter: number;
+  enemyHpAfter: number;
+  playerSpiritAfter: number;
+  enemySpiritAfter: number;
+  callout: string;
+}
+
+export interface DuelBoutResult {
+  bout: number;
+  playerPolicy: DuelPolicy;
+  enemyPolicy: DuelPolicy;
+  advantage: "player" | "enemy" | "even";
+  playerFinisherCardId: string | null;
+  enemyFinisherCardId: string | null;
+  playerDamageDealt: number;
+  enemyDamageDealt: number;
+  exchanges: DuelBoutExchange[];
+  summary: string;
+  enemyDefeatedName?: string;
+  nextEnemyName?: string;
+  outcome: "ongoing" | "win" | "lose" | "draw";
+}
+
+export interface DuelSan9State {
+  bout: number;
+  maxBouts: number;
+  playerPolicy: DuelPolicy;
+  enemyPolicy: DuelPolicy;
+  playerSpirit: number;
+  enemySpirit: number;
+  maxPlayerSpirit?: number;
+  maxEnemySpirit?: number;
+  momentum: number;
+  activeEnemyUnitId: string;
+  defeatedEnemyCount: number;
+  totalEnemyCount: number;
+  lastBout: DuelBoutResult | null;
+  boutHistory: DuelBoutResult[];
+  queuedFinisherCardId: string | null;
+  companionAssistUsed?: boolean;
+  playerFocusCharge?: boolean;
+  enemyFocusCharge?: boolean;
+  playerShield?: number;
+  enemyShield?: number;
+}
+
+export interface DuelUnit {
+  id: string;
+  charId: string | null;
+  name: string;
+  team: "player" | "enemy";
+  isPlayer: boolean;
+  isVip?: boolean;
+  isTarget?: boolean;
+  isGuard?: boolean;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  ap: number;
+  maxAp: number;
+  qi: number;
+  maxQi: number;
+  qiRegen: number;
+  guard: number;
+  martial: number;
+  command?: number;
+  intellect: number;
+  combatArt: number;
+  stealthArt: number;
+  innerArts: string[];
+  passives: string[];
+  drawPile: string[];
+  hand: string[];
+  discardPile: string[];
+  stunnedTurns: number;
+  bleedTurns: number;
+  frostSlowTurns: number;
+  alive: boolean;
+  koReason?: "hp" | "cliff_fall";
+}
+
+export interface DuelProp {
+  id: string;
+  kind: DuelPropKind;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  collapsed: boolean;
+  flipped: boolean;
+  lit: boolean;
+  coverDir?: "N" | "E" | "S" | "W";
+}
+
+export interface DuelBurnTile {
+  x: number;
+  y: number;
+  turnsRemaining: number;
+  damage: number;
+}
+
+export interface DuelRubbleTile {
+  x: number;
+  y: number;
+}
+
+export interface StanceResolution {
+  turn: number;
+  playerStance: DuelStance;
+  aiStance: DuelStance;
+  winner: "player" | "enemy" | "tie";
+  damageMultiplierPlayer: number;
+  damageMultiplierEnemy: number;
+  guardBrokenSide: "player" | "enemy" | null;
+  qiGained: number;
+  clashDamageDealt: number;
+  summary: string;
 }
 
 export interface PendingDuelState {
-  mode: "duel" | "brawl" | "escort_vip" | "night_raid";
+  mode: DuelMode;
+  isSparring?: boolean;
   turn: number;
+  activeTeam?: "player" | "enemy";
   alertLevel?: number;
   alertThreshold?: number;
+  reinforcementsSpawned?: number;
   locationId?: string;
-  units: unknown[];
-  props: unknown[];
+  units: DuelUnit[];
+  props: DuelProp[];
+  burnTiles?: DuelBurnTile[];
+  rubbleTiles?: DuelRubbleTile[];
+  exitTiles?: Array<{ x: number; y: number }>;
+  playerStance?: DuelStance | null;
+  aiStance?: DuelStance | null;
+  roundStanceWinner?: "player" | "enemy" | "tie" | null;
+  lastStanceResolution?: StanceResolution | null;
+  deckReshuffles?: number;
+  logs?: string[];
   outcome?: "ongoing" | "win" | "lose" | "draw";
+  chosenFate?: DuelFateChoice;
   continuation?: EventContinuation | null;
-  [key: string]: unknown;
+  san9?: DuelSan9State;
+}
+
+export type BattleMode = "field" | "siege";
+export type WindDirection = "N" | "E" | "S" | "W";
+export type CommanderStatus = "active" | "captured" | "crippled" | "dead";
+export type BattleTerrain =
+  | "plain"
+  | "forest"
+  | "river"
+  | "ford"
+  | "high_ground"
+  | "wall"
+  | "gate"
+  | "camp"
+  | "scorched";
+
+export interface BattleTile {
+  x: number;
+  y: number;
+  terrain: BattleTerrain;
+  elevation: number;
+  fireTurnsRemaining: number;
+  scorched: boolean;
+  ladderDeployed?: boolean;
+  gateHp?: number;
+  gateOpen?: boolean;
+  campTeam?: "attacker" | "defender";
+  campCut?: boolean;
+}
+
+export interface BattleUnit {
+  id: string;
+  team: "attacker" | "defender";
+  isPlayerTeam: boolean;
+  charId: string | null;
+  name: string;
+  troopType: TroopType;
+  troops: number;
+  maxTroops: number;
+  x: number;
+  y: number;
+  moveBudget: number;
+  maxMove: number;
+  acted: boolean;
+  hidden: boolean;
+  confusedTurns: number;
+  scalingWall: boolean;
+  onWall: boolean;
+  morale: number;
+  alive: boolean;
+  fireCooldownTurns?: number;
 }
 
 export interface PendingBattleState {
+  battleType?: BattleMode;
   locationId: string;
   isSiege: boolean;
   attackerOrgId: string;
   defenderOrgId: string;
+  playerTeam?: "attacker" | "defender";
+  activeTeam?: "attacker" | "defender";
   turn: number;
-  windDir: "N" | "E" | "S" | "W";
+  maxTurns?: number;
+  windDir: WindDirection;
   gateHp: number;
   gateOpen: boolean;
   attackerMorale: number;
   defenderMorale: number;
-  units: unknown[];
-  grid: unknown;
+  attackerCommanderId?: string | null;
+  defenderCommanderId?: string | null;
+  attackerCommanderStatus?: CommanderStatus;
+  defenderCommanderStatus?: CommanderStatus;
+  enemyCommanderStatus?: CommanderStatus;
+  deputyCharId?: string | null;
+  attackerSupplyCut?: boolean;
+  defenderSupplyCut?: boolean;
+  awaitingDuelCutIn?: boolean;
+  duelCutInUsed?: boolean;
+  duelCutInContext?: {
+    challengerTeam: "attacker" | "defender";
+    challengerCharId: string;
+    targetCharId: string;
+  } | null;
+  stratagemPoints?: {
+    attacker: number;
+    defender: number;
+  };
+  units: BattleUnit[];
+  grid: BattleTile[][];
+  logs?: string[];
   outcome?: "ongoing" | "attacker_win" | "defender_win";
+  stagingLocationId?: string;
+  deferredPlayerDefeatTarget?: string | null;
   continuation?: EventContinuation | null;
-  [key: string]: unknown;
+}
+
+export type CouncilMissionCategory =
+  | "trade"
+  | "bandit_hunt"
+  | "persuade"
+  | "domestic"
+  | "sect_trial"
+  | "espionage"
+  | "expedition";
+
+export interface CouncilMission {
+  id: string;
+  orgId: string;
+  category: CouncilMissionCategory;
+  title: string;
+  description: string;
+  targetLocationId?: string;
+  targetCharId?: string;
+  targetOrgId?: string;
+  rewardMerit: number;
+  rewardSilver: number;
+  deadlineDays: number;
+  acceptedDay?: number;
+  progressDone?: boolean;
+  progressNote?: string;
+  status: "available" | "accepted" | "completed" | "failed";
+  issuedYear: number;
+  issuedMonth: number;
+}
+
+export interface CouncilSession {
+  orgId: string;
+  orgName: string;
+  track: TrackId;
+  year: number;
+  month: number;
+  participants: string[];
+  missions: CouncilMission[];
+  activeMission: CouncilMission | null;
+  canDelegate: boolean;
+  ownedLocationIds: string[];
+  availablePolicies: DelegationPolicy[];
+}
+
+export interface WorldCooldownStore {
+  dailyFlags: Record<string, number>;
+  dailyCounters: Record<string, { day: number; count: number }>;
+  actionDays: Record<string, number>;
+}
+
+export interface PlayerCareerStats {
+  startYear: number;
+  battlesParticipated: number;
+  battlesWon: number;
+  duelsFought: number;
+  duelsWon: number;
+  debatesWon: number;
+  caravansSettled: number;
+}
+
+export interface SimNotice {
+  id: string;
+  day: number;
+  cue?: "abacus" | "seal_stamp" | "alert" | "blade_clash" | "war_drum" | "wood_clack";
+  text: string;
+}
+
+export interface PackRuntimeCatalog {
+  regions: Record<string, Region>;
+  roads: RoadEdge[];
+  trails: TrailEdge[];
+  tracks: Record<TrackId, TrackDefinition>;
+  crossTrackRules: CrossTrackRule[];
+  items: Record<string, ItemDef>;
+  innerArts: Record<string, InnerArtDef>;
+  martialCards: Record<string, MartialCardDef>;
+  troopTypes: Record<TroopType, TroopTypeDef>;
+  stratagems: Record<string, StratagemDef>;
+  traits: Record<string, TraitDef>;
+  events: EventScript[];
+  narrativeTemplates: Record<string, string>;
+  compoundSurnames?: string[];
 }
 
 export interface PendingInheritanceState {
@@ -905,6 +1246,13 @@ export interface WorldState {
   springConscriptionByRegion: Record<string, number>;
   autumnHarvestModByRegion: Record<string, number>;
   chronicleLog: Array<{ year: number; month: number; day: number; text: string }>;
+  councilSessions?: Record<string, CouncilSession>;
+  activeMissions?: Record<string, CouncilMission>;
+  debateScoutCache?: Record<string, DebateScoutEntry>;
+  cooldowns?: WorldCooldownStore;
+  playerCareerStats?: PlayerCareerStats;
+  nextMemoryId?: number;
+  recentNotices?: SimNotice[];
   statsCounters: {
     warsDeclared: number;
     caravansCompleted: number;

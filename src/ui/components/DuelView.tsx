@@ -111,8 +111,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
   const isBattleCutIn = Boolean(
     state.pendingBattle &&
       state.pendingBattle.awaitingDuelCutIn === true &&
-      (state.pendingBattle.outcome === "ongoing" ||
-        state.pendingBattle["status"] === "ongoing")
+      state.pendingBattle.outcome === "ongoing"
   );
 
   // Re-render canvas cleanly once portraits / arena art finish decoding
@@ -174,9 +173,33 @@ export const DuelView: React.FC<DuelViewProps> = ({
     };
   }
 
+  const canvasBoundsRef = useRef<{ width: number; height: number }>({ width: 680, height: 260 });
+
   // Continuous 60fps Ink-Wash San9 Arena Canvas Loop
   useEffect(() => {
     if (!duel) return;
+    const canvasEl = canvasRef.current;
+    const syncBounds = () => {
+      if (!canvasEl) return;
+      const rect = canvasEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvasBoundsRef.current = { width: rect.width, height: rect.height };
+      }
+    };
+    syncBounds();
+    let ro: ResizeObserver | null = null;
+    if (canvasEl && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver((entries) => {
+        const cr = entries[0]?.contentRect;
+        if (cr && cr.width > 0 && cr.height > 0) {
+          canvasBoundsRef.current = { width: cr.width, height: cr.height };
+        } else {
+          syncBounds();
+        }
+      });
+      ro.observe(canvasEl);
+    }
+
     let rafId = 0;
     let prevTs = performance.now();
 
@@ -186,9 +209,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
       const canvas = canvasRef.current;
       const data = renderDataRef.current;
       if (canvas && data) {
-        const rect = canvas.getBoundingClientRect();
-        const cssW = Math.max(300, Math.round(rect.width));
-        const cssH = Math.max(190, Math.round(rect.height));
+        if (!ro) syncBounds();
+        const bounds = canvasBoundsRef.current;
+        const cssW = Math.max(300, Math.round(bounds.width));
+        const cssH = Math.max(190, Math.round(bounds.height));
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
           canvas.width = Math.round(cssW * dpr);
@@ -213,7 +237,10 @@ export const DuelView: React.FC<DuelViewProps> = ({
     };
 
     rafId = window.requestAnimationFrame(frame);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+    };
   }, [Boolean(duel)]);
 
   const playBoutExchangesVfx = (boutRes: DuelBoutResult) => {

@@ -7,7 +7,11 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
-import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
+import {
+  addCharacterMerit,
+  evaluateCareerEndgame,
+  recordCouncilMissionProgress,
+} from "./career";
 import { getEffectiveArts, getEffectiveStats, hasRankAuthority } from "./characterStats";
 import {
   completeDuel,
@@ -27,17 +31,33 @@ import {
 } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
+import { ensurePlayerCareerStats } from "./stateStore";
 import type {
+  BattleMode,
   BattleSpec,
+  BattleTerrain,
+  BattleTile,
+  BattleUnit,
   Character,
+  CommanderStatus,
   EventContinuation,
   NarrativeProvider,
   PendingBattleState,
   SimHooks,
   TroopStack,
   TroopType,
+  WindDirection,
   WorldState,
 } from "./types";
+
+export type {
+  BattleMode,
+  BattleTerrain,
+  BattleTile,
+  BattleUnit,
+  CommanderStatus,
+  WindDirection,
+};
 
 export const BATTLE_GRID_WIDTH = 14;
 export const BATTLE_GRID_HEIGHT = 10;
@@ -48,56 +68,6 @@ export const BATTLE_SUMMER_IGNITE_CHANCE = 0.25;
 export const BATTLE_FIRE_TROOP_ATTRITION_RATE = 0.1;
 export const BATTLE_FIRE_MORALE_LOSS = 8;
 export const BATTLE_SUPPLY_CUT_MORALE_LOSS = 12;
-
-export type BattleMode = "field" | "siege";
-export type WindDirection = "N" | "E" | "S" | "W";
-export type CommanderStatus = "active" | "captured" | "crippled" | "dead";
-export type BattleTerrain =
-  | "plain"
-  | "forest"
-  | "river"
-  | "ford"
-  | "high_ground"
-  | "wall"
-  | "gate"
-  | "camp"
-  | "scorched";
-
-export interface BattleTile {
-  x: number;
-  y: number;
-  terrain: BattleTerrain;
-  elevation: number;
-  fireTurnsRemaining: number;
-  scorched: boolean;
-  ladderDeployed?: boolean;
-  gateHp?: number;
-  gateOpen?: boolean;
-  campTeam?: "attacker" | "defender";
-  campCut?: boolean;
-}
-
-export interface BattleUnit {
-  id: string;
-  team: "attacker" | "defender";
-  isPlayerTeam: boolean;
-  charId: string | null;
-  name: string;
-  troopType: TroopType;
-  troops: number;
-  maxTroops: number;
-  x: number;
-  y: number;
-  moveBudget: number;
-  maxMove: number;
-  acted: boolean;
-  hidden: boolean;
-  confusedTurns: number;
-  scalingWall: boolean;
-  onWall: boolean;
-  morale: number;
-  alive: boolean;
-}
 
 export interface BattleState extends PendingBattleState {
   battleType: BattleMode;
@@ -2653,6 +2623,11 @@ export function completeBattle(
   }
 
   state.statsCounters.battlesFought += 1;
+  const pStats = ensurePlayerCareerStats(state);
+  pStats.battlesParticipated += 1;
+  if (playerWon) {
+    pStats.battlesWon += 1;
+  }
 
   // Wire Battle <-> RPG progression rewards (Merit, Fame, Tactics Art XP, Silver Spoils, Mission progress)
   const playerChar = state.characters[state.playerCharId];
@@ -2759,6 +2734,17 @@ export function completeBattle(
       narrative,
       activeRng
     );
+  }
+
+  if (!state.endgameResult) {
+    const evalRes = evaluateCareerEndgame(state);
+    if (evalRes.achieved && evalRes.bestTrack && hooks?.onTriggerEndgame) {
+      hooks.onTriggerEndgame(state, {
+        track: evalRes.bestTrack,
+        endingKey: evalRes.endingKey ?? `ending_${evalRes.bestTrack}`,
+        championCharId: evalRes.championCharId,
+      });
+    }
   }
 
   return {

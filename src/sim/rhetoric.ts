@@ -8,8 +8,20 @@ import { getEffectiveArts, getEffectiveStats } from "./characterStats";
 import { resumeContinuation } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
+import {
+  doesCharacterFear,
+  ensurePlayerCareerStats,
+  getCharacterIntimidationBonus,
+  getDailyCounter,
+  hasDailyFlag,
+  incrementDailyCounter,
+  nextMonotonicMemoryId,
+  setDailyFlag,
+} from "./stateStore";
 import type {
   Character,
+  DebateCardType,
+  DebateLeverage,
   DebateSpec,
   EventContinuation,
   NarrativeProvider,
@@ -18,13 +30,7 @@ import type {
   WorldState,
 } from "./types";
 
-export type DebateLeverage =
-  | "greed"
-  | "old_favor"
-  | "rival_fear"
-  | "manual_lust";
-
-export type DebateCardType = "favor" | "bribe" | "intimidate" | "righteous";
+export type { DebateCardType, DebateLeverage };
 
 export interface ScoutTargetResult {
   ok: boolean;
@@ -94,8 +100,8 @@ export function previewDebateCard(
   let multiplier = matched ? 2.0 : 0.5;
   let hasScarFearBoost = false;
   if (card === "intimidate") {
-    const scarIntim = Number(state.vars[`intimidation_bonus_${player.id}`] ?? 0);
-    const feared = state.vars[`feared_${target.id}_${player.id}`] === 1;
+    const scarIntim = getCharacterIntimidationBonus(state, player.id);
+    const feared = doesCharacterFear(state, target.id, player.id);
     if (scarIntim > 0 || feared) {
       hasScarFearBoost = true;
       multiplier = Number((multiplier * (feared ? 1.35 : 1.2)).toFixed(2));
@@ -147,6 +153,37 @@ function scoutCacheKey(targetCharId: string): string {
   return `debate_scout_${targetCharId}`;
 }
 
+export function getScoutedDebateLeverage(
+  state: WorldState,
+  targetCharId: string
+): DebateLeverage[] {
+  const entry = state.debateScoutCache?.[targetCharId];
+  if (entry && Array.isArray(entry.leverages) && entry.leverages.length > 0) {
+    return entry.leverages.slice();
+  }
+  const legacyRaw = state.vars[scoutCacheKey(targetCharId)];
+  if (typeof legacyRaw === "string") {
+    try {
+      const parsed = JSON.parse(legacyRaw) as DebateLeverage[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const target = state.characters[targetCharId];
+        state.debateScoutCache = state.debateScoutCache ?? {};
+        state.debateScoutCache[targetCharId] = {
+          leverages: parsed,
+          updatedDay: state.totalDays,
+          affinitySnapshot: target?.affinityToPlayer ?? 0,
+          memoryEdgeCount: state.memoryGraph.length,
+        };
+        delete state.vars[scoutCacheKey(targetCharId)];
+        return parsed.slice();
+      }
+    } catch {
+      delete state.vars[scoutCacheKey(targetCharId)];
+    }
+  }
+  return [];
+}
+
 export const DEBATE_STAMINA_COST = 14;
 export const DEBATE_MIN_HEALTH = 16;
 export const DAILY_VOLUNTARY_DEBATE_LIMIT = 2;
@@ -154,17 +191,20 @@ export const SCOUT_STAMINA_COST = 5;
 export const SCOUT_MIN_HEALTH = 8;
 
 export function hasScoutedTargetToday(state: WorldState, targetCharId: string): boolean {
-  return state.vars[`scout_day_${targetCharId}`] === state.totalDays;
+  return hasDailyFlag(state, `scout_day_${targetCharId}`);
 }
 
 export function hasDebatedTargetToday(state: WorldState, targetCharId: string): boolean {
-  return state.vars[`debate_target_day_${targetCharId}`] === state.totalDays;
+  return hasDailyFlag(state, `debate_target_day_${targetCharId}`);
 }
 
 export function getVoluntaryDebatesToday(state: WorldState): number {
-  if (state.vars["debates_started_day"] !== state.totalDays) return 0;
-  const count = Number(state.vars["debates_started_count"] ?? 0);
-  return Number.isFinite(count) ? Math.max(0, count) : 0;
+  return getDailyCounter(
+    state,
+    "voluntary_debates",
+    "debates_started_day",
+    "debates_started_count"
+  );
 }
 
 export function canScoutDebateTarget(
@@ -247,10 +287,13 @@ export function initiateVoluntaryDebate(
 
   const player = state.characters[state.playerCharId]!;
   player.health = clamp(player.health - DEBATE_STAMINA_COST, 1, player.maxHealth);
-  const usedToday = getVoluntaryDebatesToday(state);
-  state.vars["debates_started_day"] = state.totalDays;
-  state.vars["debates_started_count"] = usedToday + 1;
-  state.vars[`debate_target_day_${spec.targetCharId}`] = state.totalDays;
+  incrementDailyCounter(
+    state,
+    "voluntary_debates",
+    "debates_started_day",
+    "debates_started_count"
+  );
+  setDailyFlag(state, `debate_target_day_${spec.targetCharId}`);
 
   const debate = startDebate(state, spec, null, rng, narrative);
   return {
@@ -291,7 +334,7 @@ export function scoutDebateTarget(
     if (player) {
       player.health = clamp(player.health - SCOUT_STAMINA_COST, 1, player.maxHealth);
     }
-    state.vars[`scout_day_${targetCharId}`] = state.totalDays;
+    setDailyFlag(state, `scout_day_${targetCharId}`);
   }
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
@@ -373,7 +416,14 @@ export function scoutDebateTarget(
   const discoveredLeverage = chosen.map((c) => c.key);
   const notes = chosen.map((c) => c.note);
 
-  state.vars[scoutCacheKey(targetCharId)] = JSON.stringify(discoveredLeverage);
+  state.debateScoutCache = state.debateScoutCache ?? {};
+  state.debateScoutCache[targetCharId] = {
+    leverages: discoveredLeverage.slice(),
+    updatedDay: state.totalDays,
+    affinitySnapshot: target.affinityToPlayer,
+    memoryEdgeCount: state.memoryGraph.length,
+  };
+  delete state.vars[scoutCacheKey(targetCharId)];
   state.rngState = activeRng.getState();
 
   return {
@@ -440,19 +490,8 @@ export function startDebate(
   const target = state.characters[spec.targetCharId];
 
   // Use pre-scouted intel if available, otherwise run scouting automatically
-  let discoveredLeverage: DebateLeverage[] = [];
+  let discoveredLeverage: DebateLeverage[] = getScoutedDebateLeverage(state, spec.targetCharId);
   let intelNotes: string[] = [];
-  const cached = state.vars[scoutCacheKey(spec.targetCharId)];
-  if (typeof cached === "string") {
-    try {
-      const parsed = JSON.parse(cached) as DebateLeverage[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        discoveredLeverage = parsed;
-      }
-    } catch {
-      discoveredLeverage = [];
-    }
-  }
   if (discoveredLeverage.length === 0) {
     const scouted = scoutDebateTarget(state, spec.targetCharId, activeRng);
     discoveredLeverage = scouted.discoveredLeverage;
@@ -636,6 +675,7 @@ export function resolveDebateOutcome(
     }
     player.artXp.rhetoric = nextXp;
     if (won) {
+      ensurePlayerCareerStats(state).debatesWon += 1;
       player.fame = clamp(player.fame + 20, 0, 10_000);
       addCharacterMerit(state, player.id, 45);
     }
@@ -645,7 +685,7 @@ export function resolveDebateOutcome(
   const stakes = debate.stakes ?? "";
   if (won && player && target) {
     state.memoryGraph.push({
-      id: `mem_debate_${state.totalDays}_${state.memoryGraph.length + 1}`,
+      id: nextMonotonicMemoryId(state),
       fromCharId: target.id,
       toCharId: player.id,
       type: "mentored",
@@ -811,8 +851,8 @@ export function playDebateCard(
   );
   let multiplier = matched ? 2.0 : 0.5;
   if (cardType === "intimidate") {
-    const scarIntim = Number(state.vars[`intimidation_bonus_${player.id}`] ?? 0);
-    const feared = state.vars[`feared_${target.id}_${player.id}`] === 1;
+    const scarIntim = getCharacterIntimidationBonus(state, player.id);
+    const feared = doesCharacterFear(state, target.id, player.id);
     if (scarIntim > 0 || feared) {
       multiplier = Number((multiplier * (feared ? 1.35 : 1.2)).toFixed(2));
     }

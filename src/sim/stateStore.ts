@@ -1,0 +1,571 @@
+// Pure deterministic runtime PackRuntimeCatalog registry, fast dynamic WorldState cloner,
+// typed cooldown/notice/career-stats helpers, and v1->v2 state.vars migration utilities.
+// Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
+
+import type {
+  CouncilMission,
+  CouncilSession,
+  DebateLeverage,
+  PackRuntimeCatalog,
+  PlayerCareerStats,
+  SimNotice,
+  WorldCooldownStore,
+  WorldState,
+} from "./types";
+
+export const PACK_CATALOG_KEYS: ReadonlyArray<keyof PackRuntimeCatalog> = [
+  "regions",
+  "roads",
+  "trails",
+  "tracks",
+  "crossTrackRules",
+  "items",
+  "innerArts",
+  "martialCards",
+  "troopTypes",
+  "stratagems",
+  "traits",
+  "events",
+  "narrativeTemplates",
+  "compoundSurnames",
+];
+
+const catalogRegistry = new Map<string, PackRuntimeCatalog>();
+const latestCatalogByPackId = new Map<string, PackRuntimeCatalog>();
+
+function makeCatalogKey(packId: string, packVersion: string, locale = "default"): string {
+  return `${packId}@${packVersion}:${locale}`;
+}
+
+export function registerPackCatalog(
+  packId: string,
+  packVersion: string,
+  locale: string,
+  catalog: PackRuntimeCatalog
+): void {
+  catalogRegistry.set(makeCatalogKey(packId, packVersion, locale), catalog);
+  catalogRegistry.set(makeCatalogKey(packId, packVersion, "default"), catalog);
+  latestCatalogByPackId.set(`${packId}:${locale}`, catalog);
+  latestCatalogByPackId.set(packId, catalog);
+}
+
+export function getRegisteredPackCatalog(
+  packId: string,
+  packVersion?: string,
+  locale?: string
+): PackRuntimeCatalog | null {
+  if (packVersion && locale) {
+    const exact = catalogRegistry.get(makeCatalogKey(packId, packVersion, locale));
+    if (exact) return exact;
+  }
+  if (packVersion) {
+    const verDefault = catalogRegistry.get(makeCatalogKey(packId, packVersion, "default"));
+    if (verDefault) return verDefault;
+  }
+  if (locale) {
+    const locLatest = latestCatalogByPackId.get(`${packId}:${locale}`);
+    if (locLatest) return locLatest;
+  }
+  return latestCatalogByPackId.get(packId) ?? null;
+}
+
+export function extractPackCatalogFromState(
+  state: Partial<WorldState>
+): PackRuntimeCatalog | null {
+  if (
+    !state.regions ||
+    !Array.isArray(state.roads) ||
+    !Array.isArray(state.trails) ||
+    !state.tracks ||
+    !state.items ||
+    !state.innerArts ||
+    !state.martialCards ||
+    !state.troopTypes ||
+    !state.stratagems ||
+    !state.traits ||
+    !Array.isArray(state.events) ||
+    !state.narrativeTemplates
+  ) {
+    return null;
+  }
+  return {
+    regions: state.regions,
+    roads: state.roads,
+    trails: state.trails,
+    tracks: state.tracks,
+    crossTrackRules: state.crossTrackRules ?? [],
+    items: state.items,
+    innerArts: state.innerArts,
+    martialCards: state.martialCards,
+    troopTypes: state.troopTypes,
+    stratagems: state.stratagems,
+    traits: state.traits,
+    events: state.events,
+    narrativeTemplates: state.narrativeTemplates,
+    ...(state.compoundSurnames ? { compoundSurnames: state.compoundSurnames } : {}),
+  };
+}
+
+/**
+ * Attaches static PackRuntimeCatalog tables as non-enumerable properties on WorldState.
+ * All runtime code reads `state.items`, `state.events`, `state.roads`, etc. normally,
+ * while `JSON.stringify(state)` skips ~620 KB of static pack assets automatically.
+ */
+export function attachPackCatalog<T extends Partial<WorldState>>(
+  state: T,
+  catalog: PackRuntimeCatalog
+): T {
+  for (const key of PACK_CATALOG_KEYS) {
+    const val = catalog[key];
+    if (val === undefined) {
+      delete (state as Record<string, unknown>)[key];
+      continue;
+    }
+    Object.defineProperty(state, key, {
+      value: val,
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return state;
+}
+
+/**
+ * Shallow-patches top-level WorldState fields (e.g. speed / autoPauseReason)
+ * while preserving non-enumerable PackRuntimeCatalog properties.
+ */
+export function shallowPatchWorldState(
+  state: WorldState,
+  patch?: Partial<WorldState>
+): WorldState {
+  const catalog =
+    extractPackCatalogFromState(state) ??
+    getRegisteredPackCatalog(state.packId, state.packVersion);
+  const next = (patch ? { ...state, ...patch } : { ...state }) as WorldState;
+  if (catalog) {
+    attachPackCatalog(next, catalog);
+  }
+  return next;
+}
+
+export function ensurePackCatalogAttached(state: WorldState): WorldState {
+  if (!state.items || !state.events || !state.roads || !state.tracks) {
+    const catalog = getRegisteredPackCatalog(state.packId, state.packVersion);
+    if (catalog) {
+      attachPackCatalog(state, catalog);
+    }
+  }
+  return state;
+}
+
+/**
+ * Fast WorldState cloner: deep-clones only enumerable dynamic campaign fields
+ * and re-attaches the non-enumerable PackRuntimeCatalog references in O(1).
+ */
+export function cloneWorldState(state: WorldState): WorldState {
+  const catalog =
+    extractPackCatalogFromState(state) ??
+    getRegisteredPackCatalog(state.packId, state.packVersion);
+  const cloned = JSON.parse(JSON.stringify(state)) as WorldState;
+  if (catalog) {
+    attachPackCatalog(cloned, catalog);
+  }
+  return cloned;
+}
+
+export function getCooldownStore(state: WorldState): WorldCooldownStore {
+  if (!state.cooldowns) {
+    state.cooldowns = {
+      dailyFlags: {},
+      dailyCounters: {},
+      actionDays: {},
+    };
+  }
+  return state.cooldowns;
+}
+
+export function hasDailyFlag(state: WorldState, key: string): boolean {
+  const store = state.cooldowns;
+  if (store?.dailyFlags[key] === state.totalDays) return true;
+  if (state.vars[key] === state.totalDays) return true;
+  return false;
+}
+
+export function setDailyFlag(state: WorldState, key: string): void {
+  const store = getCooldownStore(state);
+  store.dailyFlags[key] = state.totalDays;
+  if (key in state.vars) {
+    delete state.vars[key];
+  }
+}
+
+export function getDailyCounter(
+  state: WorldState,
+  key: string,
+  legacyDayVarKey?: string,
+  legacyCountVarKey?: string
+): number {
+  const entry = state.cooldowns?.dailyCounters[key];
+  if (entry && entry.day === state.totalDays) {
+    return Math.max(0, entry.count);
+  }
+  if (
+    legacyDayVarKey &&
+    legacyCountVarKey &&
+    state.vars[legacyDayVarKey] === state.totalDays
+  ) {
+    const c = Number(state.vars[legacyCountVarKey] ?? 0);
+    return Number.isFinite(c) ? Math.max(0, Math.floor(c)) : 0;
+  }
+  return 0;
+}
+
+export function incrementDailyCounter(
+  state: WorldState,
+  key: string,
+  legacyDayVarKey?: string,
+  legacyCountVarKey?: string
+): number {
+  const cur = getDailyCounter(state, key, legacyDayVarKey, legacyCountVarKey);
+  const next = cur + 1;
+  const store = getCooldownStore(state);
+  store.dailyCounters[key] = { day: state.totalDays, count: next };
+  if (legacyDayVarKey && legacyDayVarKey in state.vars) delete state.vars[legacyDayVarKey];
+  if (legacyCountVarKey && legacyCountVarKey in state.vars) delete state.vars[legacyCountVarKey];
+  return next;
+}
+
+export function getActionDay(state: WorldState, key: string): number | undefined {
+  const typed = state.cooldowns?.actionDays[key];
+  if (typeof typed === "number" && Number.isFinite(typed)) return typed;
+  const legacy = state.vars[key];
+  if (typeof legacy === "number" && Number.isFinite(legacy)) return legacy;
+  return undefined;
+}
+
+export function setActionDay(state: WorldState, key: string, day = state.totalDays): void {
+  const store = getCooldownStore(state);
+  store.actionDays[key] = day;
+  if (key in state.vars) {
+    delete state.vars[key];
+  }
+}
+
+export function pruneExpiredCooldowns(state: WorldState): void {
+  const store = state.cooldowns;
+  if (store) {
+    for (const [k, d] of Object.entries(store.dailyFlags)) {
+      if (d < state.totalDays) {
+        delete store.dailyFlags[k];
+      }
+    }
+    for (const [k, entry] of Object.entries(store.dailyCounters)) {
+      if (!entry || entry.day < state.totalDays) {
+        delete store.dailyCounters[k];
+      }
+    }
+    for (const [k, d] of Object.entries(store.actionDays)) {
+      if (k.startsWith("intercept_cd_")) {
+        const sqId = k.slice("intercept_cd_".length);
+        if (!state.squads[sqId] || state.totalDays - d >= 30) {
+          delete store.actionDays[k];
+        }
+      } else if (k.startsWith("dip_") && state.totalDays - d >= 14) {
+        delete store.actionDays[k];
+      }
+    }
+  }
+
+  // Garbage-collect any legacy ephemeral vars left from old sessions or scripts
+  for (const k of Object.keys(state.vars)) {
+    if (k.startsWith("sq_target_")) {
+      const sqId = k.slice("sq_target_".length);
+      if (!state.squads[sqId]) delete state.vars[k];
+    } else if (k.startsWith("intercept_cd_")) {
+      const sqId = k.slice("intercept_cd_".length);
+      const val = state.vars[k];
+      if (!state.squads[sqId] || (typeof val === "number" && state.totalDays - val >= 30)) {
+        delete state.vars[k];
+      }
+    } else if (
+      (k.startsWith("talked_day_") ||
+        k.startsWith("gifted_day_") ||
+        k.startsWith("duel_target_day_") ||
+        k.startsWith("debate_target_day_") ||
+        k.startsWith("scout_day_") ||
+        k.startsWith("jailbreak_day_") ||
+        k === "trained_day" ||
+        k === "tavern_drink_day") &&
+      typeof state.vars[k] === "number" &&
+      (state.vars[k] as number) < state.totalDays
+    ) {
+      delete state.vars[k];
+    }
+  }
+}
+
+export function ensurePlayerCareerStats(state: WorldState): PlayerCareerStats {
+  if (!state.playerCareerStats) {
+    const elapsedYears = Math.max(0, Math.floor(state.totalDays / 360));
+    const startYear =
+      typeof state.vars.start_year === "number"
+        ? state.vars.start_year
+        : Math.max(1, state.year - elapsedYears);
+    state.playerCareerStats = {
+      startYear,
+      battlesParticipated: Number(state.vars.major_battles ?? 0) || 0,
+      battlesWon: Number(state.vars.battle_win_count ?? 0) || 0,
+      duelsFought: 0,
+      duelsWon: Number(state.vars.duels_won ?? 0) || 0,
+      debatesWon: 0,
+      caravansSettled: 0,
+    };
+  }
+  return state.playerCareerStats;
+}
+
+export function pushSimNotice(
+  state: WorldState,
+  text: string,
+  cue?: SimNotice["cue"]
+): void {
+  const trimmed = text.trim();
+  if (!trimmed) return;
+  if (!state.recentNotices) {
+    state.recentNotices = [];
+  }
+  state.recentNotices.push({
+    id: `ntc_${state.totalDays}_${state.recentNotices.length + 1}`,
+    day: state.totalDays,
+    ...(cue ? { cue } : {}),
+    text: trimmed,
+  });
+  if (state.recentNotices.length > 12) {
+    state.recentNotices = state.recentNotices.slice(-12);
+  }
+}
+
+export function drainSimNotices(state: WorldState): SimNotice[] {
+  if (!state.recentNotices || state.recentNotices.length === 0) return [];
+  const out = state.recentNotices.slice();
+  state.recentNotices = [];
+  return out;
+}
+
+export function isCharacterImprisoned(state: WorldState, charId: string): boolean {
+  const ch = state.characters[charId];
+  if (ch?.imprisoned) return true;
+  if (state.vars[`imprisoned_${charId}`] === 1) return true;
+  return false;
+}
+
+export function setCharacterImprisoned(
+  state: WorldState,
+  charId: string,
+  imprisoned: boolean
+): void {
+  const ch = state.characters[charId];
+  if (ch) {
+    if (imprisoned) {
+      ch.imprisoned = true;
+    } else {
+      delete ch.imprisoned;
+    }
+  }
+  delete state.vars[`imprisoned_${charId}`];
+}
+
+export function getCharacterJailbreakBonus(state: WorldState, charId: string): number {
+  const ch = state.characters[charId];
+  if (typeof ch?.jailbreakBonus === "number") return ch.jailbreakBonus;
+  const legacy = Number(state.vars[`jailbreak_bonus_${charId}`] ?? 0);
+  return Number.isFinite(legacy) ? legacy : 0;
+}
+
+export function incrementCharacterJailbreakBonus(state: WorldState, charId: string): number {
+  const next = getCharacterJailbreakBonus(state, charId) + 1;
+  const ch = state.characters[charId];
+  if (ch) {
+    ch.jailbreakBonus = next;
+  }
+  delete state.vars[`jailbreak_bonus_${charId}`];
+  return next;
+}
+
+export function getCharacterIntimidationBonus(state: WorldState, charId: string): number {
+  const ch = state.characters[charId];
+  if (typeof ch?.intimidationBonus === "number" && ch.intimidationBonus > 0) {
+    return ch.intimidationBonus;
+  }
+  const legacy = Number(state.vars[`intimidation_bonus_${charId}`] ?? 0);
+  return Number.isFinite(legacy) ? Math.max(0, legacy) : 0;
+}
+
+export function addCharacterIntimidationBonus(
+  state: WorldState,
+  charId: string,
+  delta: number
+): number {
+  const next = Math.max(0, getCharacterIntimidationBonus(state, charId) + delta);
+  const ch = state.characters[charId];
+  if (ch) {
+    ch.intimidationBonus = next;
+  }
+  delete state.vars[`intimidation_bonus_${charId}`];
+  return next;
+}
+
+export function doesCharacterFear(
+  state: WorldState,
+  targetCharId: string,
+  fearedCharId: string
+): boolean {
+  const target = state.characters[targetCharId];
+  if (target?.fearedCharIds?.includes(fearedCharId)) return true;
+  if (state.vars[`feared_${targetCharId}_${fearedCharId}`] === 1) return true;
+  return false;
+}
+
+export function markCharacterFeared(
+  state: WorldState,
+  targetCharId: string,
+  fearedCharId: string
+): void {
+  const target = state.characters[targetCharId];
+  if (target) {
+    target.fearedCharIds = target.fearedCharIds ?? [];
+    if (!target.fearedCharIds.includes(fearedCharId)) {
+      target.fearedCharIds.push(fearedCharId);
+    }
+  }
+  delete state.vars[`feared_${targetCharId}_${fearedCharId}`];
+}
+
+export function nextMonotonicMemoryId(state: WorldState): string {
+  const currentMax = state.nextMemoryId ?? state.memoryGraph.length;
+  const next = currentMax + 1;
+  state.nextMemoryId = next;
+  return `mem_${state.totalDays}_${next}`;
+}
+
+/**
+ * Migrates v1 stringly-typed `state.vars` entries into v2 typed WorldState & Character fields.
+ */
+export function migrateLegacyVarsIntoTypedFields(state: WorldState): void {
+  state.councilSessions = state.councilSessions ?? {};
+  state.activeMissions = state.activeMissions ?? {};
+  state.debateScoutCache = state.debateScoutCache ?? {};
+  getCooldownStore(state);
+  ensurePlayerCareerStats(state);
+  state.recentNotices = state.recentNotices ?? [];
+  if (typeof state.nextMemoryId !== "number") {
+    state.nextMemoryId = state.memoryGraph.length;
+  }
+
+  for (const [key, val] of Object.entries(state.vars)) {
+    if (key.startsWith("merit_")) {
+      const charId = key.slice("merit_".length);
+      const ch = state.characters[charId];
+      if (ch && typeof val === "number" && Number.isFinite(val)) {
+        ch.merit = Math.max(0, Math.round(val));
+      }
+      delete state.vars[key];
+    } else if (key.startsWith("council_session_") && typeof val === "string") {
+      const orgId = key.slice("council_session_".length);
+      try {
+        const parsed = JSON.parse(val) as CouncilSession;
+        if (parsed && typeof parsed === "object" && parsed.orgId) {
+          state.councilSessions[orgId] = parsed;
+        }
+      } catch {
+        // Ignore malformed legacy session string
+      }
+      delete state.vars[key];
+    } else if (key.startsWith("active_mission_") && typeof val === "string") {
+      const charId = key.slice("active_mission_".length);
+      try {
+        const parsed = JSON.parse(val) as CouncilMission;
+        if (parsed && typeof parsed === "object" && parsed.id) {
+          state.activeMissions[charId] = parsed;
+        }
+      } catch {
+        // Ignore malformed legacy mission string
+      }
+      delete state.vars[key];
+    } else if (key.startsWith("debate_scout_") && typeof val === "string") {
+      const charId = key.slice("debate_scout_".length);
+      try {
+        const parsed = JSON.parse(val) as DebateLeverage[];
+        if (Array.isArray(parsed)) {
+          const ch = state.characters[charId];
+          state.debateScoutCache[charId] = {
+            leverages: parsed,
+            updatedDay: state.totalDays,
+            affinitySnapshot: ch?.affinityToPlayer ?? 0,
+            memoryEdgeCount: state.memoryGraph.length,
+          };
+        }
+      } catch {
+        // Ignore malformed legacy scout cache
+      }
+      delete state.vars[key];
+    } else if (key.startsWith("imprisoned_")) {
+      const charId = key.slice("imprisoned_".length);
+      if (val === 1) {
+        setCharacterImprisoned(state, charId, true);
+      } else {
+        delete state.vars[key];
+      }
+    } else if (key.startsWith("jailbreak_bonus_")) {
+      const charId = key.slice("jailbreak_bonus_".length);
+      const ch = state.characters[charId];
+      if (ch && typeof val === "number" && Number.isFinite(val)) {
+        ch.jailbreakBonus = Math.max(0, Math.round(val));
+      }
+      delete state.vars[key];
+    } else if (key.startsWith("intimidation_bonus_")) {
+      const charId = key.slice("intimidation_bonus_".length);
+      const ch = state.characters[charId];
+      if (ch && typeof val === "number" && Number.isFinite(val)) {
+        ch.intimidationBonus = Math.max(0, Math.round(val));
+      }
+      delete state.vars[key];
+    } else if (key.startsWith("feared_")) {
+      const rest = key.slice("feared_".length);
+      for (const chId of Object.keys(state.characters)) {
+        if (rest.startsWith(`${chId}_`)) {
+          const fearedId = rest.slice(chId.length + 1);
+          if (val === 1 && fearedId) {
+            markCharacterFeared(state, chId, fearedId);
+          }
+          break;
+        }
+      }
+      delete state.vars[key];
+    } else if (
+      (key.startsWith("dip_") || key.startsWith("intercept_cd_") || key === "last_apprentice_day") &&
+      typeof val === "number"
+    ) {
+      setActionDay(state, key, val);
+    } else if (
+      (key.startsWith("talked_day_") ||
+        key.startsWith("gifted_day_") ||
+        key.startsWith("duel_target_day_") ||
+        key.startsWith("debate_target_day_") ||
+        key.startsWith("scout_day_") ||
+        key.startsWith("jailbreak_day_") ||
+        key === "trained_day" ||
+        key === "tavern_drink_day") &&
+      typeof val === "number"
+    ) {
+      if (val === state.totalDays) {
+        setDailyFlag(state, key);
+      } else {
+        delete state.vars[key];
+      }
+    }
+  }
+
+  pruneExpiredCooldowns(state);
+}

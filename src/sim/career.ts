@@ -8,6 +8,7 @@ import { getTravelSpeedMultiplier } from "./characterStats";
 import { generateBiographyScroll } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
+import { pushSimNotice } from "./stateStore";
 import {
   getCharacterPassAccessOrgIds,
   getMovementSpeedMultiplier,
@@ -16,6 +17,9 @@ import {
 import type {
   Character,
   ConcurrentTitle,
+  CouncilMission,
+  CouncilMissionCategory,
+  CouncilSession,
   DelegationPolicy,
   EndgameResult,
   Location,
@@ -24,6 +28,8 @@ import type {
   TrackId,
   WorldState,
 } from "./types";
+
+export type { CouncilMission, CouncilMissionCategory, CouncilSession };
 
 const MERIT_THRESHOLDS = [100, 250, 500, 900] as const;
 
@@ -67,35 +73,6 @@ export interface TrackTransitionResult {
   message: string;
 }
 
-export type CouncilMissionCategory =
-  | "trade"
-  | "bandit_hunt"
-  | "persuade"
-  | "domestic"
-  | "sect_trial"
-  | "espionage"
-  | "expedition";
-
-export interface CouncilMission {
-  id: string;
-  orgId: string;
-  category: CouncilMissionCategory;
-  title: string;
-  description: string;
-  targetLocationId?: string;
-  targetCharId?: string;
-  targetOrgId?: string;
-  rewardMerit: number;
-  rewardSilver: number;
-  deadlineDays: number;
-  acceptedDay?: number;
-  progressDone?: boolean;
-  progressNote?: string;
-  status: "available" | "accepted" | "completed" | "failed";
-  issuedYear: number;
-  issuedMonth: number;
-}
-
 export interface CouncilMissionEstimate {
   targetLocationId?: string;
   targetLocationName?: string;
@@ -107,20 +84,6 @@ export interface CouncilMissionEstimate {
   estimatedSilverCost: number;
   estimatedStaminaCost: number;
   deadlineDays: number;
-}
-
-export interface CouncilSession {
-  orgId: string;
-  orgName: string;
-  track: TrackId;
-  year: number;
-  month: number;
-  participants: string[];
-  missions: CouncilMission[];
-  activeMission: CouncilMission | null;
-  canDelegate: boolean;
-  ownedLocationIds: string[];
-  availablePolicies: DelegationPolicy[];
 }
 
 export interface DelegationResult {
@@ -147,13 +110,18 @@ function activeMissionVarKey(charId: string): string {
 }
 
 export function getCharacterMerit(state: WorldState, charId: string): number {
-  const raw = state.vars[meritVarKey(charId)];
-  if (typeof raw === "number" && Number.isFinite(raw)) {
-    return Math.max(0, raw);
-  }
   const ch = state.characters[charId];
+  const legacyRaw = state.vars[meritVarKey(charId)];
+  if (typeof legacyRaw === "number" && Number.isFinite(legacyRaw)) {
+    const migrated = Math.max(0, Math.round(legacyRaw));
+    if (ch) ch.merit = migrated;
+    delete state.vars[meritVarKey(charId)];
+    return migrated;
+  }
+  if (ch && typeof ch.merit === "number" && Number.isFinite(ch.merit)) {
+    return Math.max(0, ch.merit);
+  }
   if (!ch) return 0;
-  // Seed baseline merit proportionally for mid/high-rank characters if uninitialized
   return ch.rank * 40;
 }
 
@@ -164,7 +132,11 @@ export function addCharacterMerit(
 ): number {
   const current = getCharacterMerit(state, charId);
   const next = clamp(Math.round(current + delta), 0, 100_000);
-  state.vars[meritVarKey(charId)] = next;
+  const ch = state.characters[charId];
+  if (ch) {
+    ch.merit = next;
+  }
+  delete state.vars[meritVarKey(charId)];
   return next;
 }
 
@@ -345,10 +317,8 @@ export function promoteCharacter(
 
   const nextRank = clamp(ch.rank + 1, 0, 4);
   if (!options.force) {
-    state.vars[meritVarKey(charId)] = Math.max(
-      0,
-      check.currentMerit - check.requiredMerit
-    );
+    ch.merit = Math.max(0, check.currentMerit - check.requiredMerit);
+    delete state.vars[meritVarKey(charId)];
   }
   ch.rank = nextRank;
   const newTitle = getRankTitle(state, ch.track, nextRank);
@@ -1164,6 +1134,37 @@ function generateCouncilMissions(
   return missions;
 }
 
+export function getCurrentCouncilSession(
+  state: WorldState,
+  orgId: string
+): CouncilSession | null {
+  const typed = state.councilSessions?.[orgId];
+  if (typed && typed.year === state.year && typed.month === state.month) {
+    return typed;
+  }
+  const legacyRaw = state.vars[councilVarKey(orgId)];
+  if (typeof legacyRaw === "string") {
+    try {
+      const parsed = JSON.parse(legacyRaw) as CouncilSession;
+      state.councilSessions = state.councilSessions ?? {};
+      state.councilSessions[orgId] = parsed;
+      delete state.vars[councilVarKey(orgId)];
+      if (parsed.year === state.year && parsed.month === state.month) {
+        return parsed;
+      }
+    } catch {
+      delete state.vars[councilVarKey(orgId)];
+    }
+  }
+  return null;
+}
+
+function saveCouncilSession(state: WorldState, session: CouncilSession): void {
+  state.councilSessions = state.councilSessions ?? {};
+  state.councilSessions[session.orgId] = session;
+  delete state.vars[councilVarKey(session.orgId)];
+}
+
 export function openCouncil(
   state: WorldState,
   charId: string = state.playerCharId,
@@ -1195,19 +1196,7 @@ export function openCouncil(
   }
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
-  const key = councilVarKey(org.id);
-  let session: CouncilSession | null = null;
-  const cachedRaw = state.vars[key];
-  if (typeof cachedRaw === "string") {
-    try {
-      const parsed = JSON.parse(cachedRaw) as CouncilSession;
-      if (parsed.year === state.year && parsed.month === state.month) {
-        session = parsed;
-      }
-    } catch {
-      session = null;
-    }
-  }
+  let session = getCurrentCouncilSession(state, org.id);
 
   const participants = Object.values(state.characters)
     .filter((c) => c.alive && c.orgId === org.id)
@@ -1242,12 +1231,15 @@ export function openCouncil(
         "maintain_order",
       ],
     };
-    state.vars[key] = JSON.stringify(session);
+    saveCouncilSession(state, session);
+    if (charId === state.playerCharId) {
+      pushSimNotice(state, "", "seal_stamp");
+    }
   } else {
     session.activeMission = activeMission;
     session.canDelegate = ch.rank >= 2 || isLeader;
     session.ownedLocationIds = ownedLocationIds;
-    state.vars[key] = JSON.stringify(session);
+    saveCouncilSession(state, session);
   }
 
   state.rngState = activeRng.getState();
@@ -1281,13 +1273,34 @@ export function getActiveCouncilMission(
   state: WorldState,
   charId: string = state.playerCharId
 ): CouncilMission | null {
-  const raw = state.vars[activeMissionVarKey(charId)];
-  if (typeof raw !== "string") return null;
-  try {
-    return JSON.parse(raw) as CouncilMission;
-  } catch {
-    return null;
+  const legacyRaw = state.vars[activeMissionVarKey(charId)];
+  if (typeof legacyRaw === "string") {
+    try {
+      const parsed = JSON.parse(legacyRaw) as CouncilMission;
+      state.activeMissions = state.activeMissions ?? {};
+      state.activeMissions[charId] = parsed;
+      delete state.vars[activeMissionVarKey(charId)];
+      return parsed;
+    } catch {
+      delete state.vars[activeMissionVarKey(charId)];
+      return null;
+    }
   }
+  return state.activeMissions?.[charId] ?? null;
+}
+
+function setActiveCouncilMission(
+  state: WorldState,
+  charId: string,
+  mission: CouncilMission | null
+): void {
+  state.activeMissions = state.activeMissions ?? {};
+  if (mission) {
+    state.activeMissions[charId] = mission;
+  } else {
+    delete state.activeMissions[charId];
+  }
+  delete state.vars[activeMissionVarKey(charId)];
 }
 
 export function acceptCouncilMission(
@@ -1299,17 +1312,10 @@ export function acceptCouncilMission(
   if (!ch || !ch.orgId) {
     return { ok: false, mission: null, message: t("sim:career.missionNoOrg") };
   }
-  const key = councilVarKey(ch.orgId);
-  const raw = state.vars[key];
-  if (typeof raw !== "string") {
+  const session =
+    state.councilSessions?.[ch.orgId] ?? getCurrentCouncilSession(state, ch.orgId);
+  if (!session) {
     return { ok: false, mission: null, message: t("sim:career.missionNoSession") };
-  }
-
-  let session: CouncilSession;
-  try {
-    session = JSON.parse(raw) as CouncilSession;
-  } catch {
-    return { ok: false, mission: null, message: t("sim:career.missionCorruptSession") };
   }
 
   const mission = session.missions.find((m) => m.id === missionId);
@@ -1324,8 +1330,8 @@ export function acceptCouncilMission(
   mission.acceptedDay = state.totalDays;
   mission.progressDone = false;
   session.activeMission = mission;
-  state.vars[key] = JSON.stringify(session);
-  state.vars[activeMissionVarKey(charId)] = JSON.stringify(mission);
+  saveCouncilSession(state, session);
+  setActiveCouncilMission(state, charId, { ...mission });
 
   state.chronicleLog.push({
     year: state.year,
@@ -1383,21 +1389,15 @@ export function recordCouncilMissionProgress(
 
   if (!matched) return false;
   active.progressDone = true;
-  state.vars[activeMissionVarKey(charId)] = JSON.stringify(active);
+  setActiveCouncilMission(state, charId, active);
   const ch = state.characters[charId];
   if (ch?.orgId) {
-    const key = councilVarKey(ch.orgId);
-    const raw = state.vars[key];
-    if (typeof raw === "string") {
-      try {
-        const session = JSON.parse(raw) as CouncilSession;
-        const m = session.missions.find((item) => item.id === active.id);
-        if (m) m.progressDone = true;
-        if (session.activeMission?.id === active.id) session.activeMission.progressDone = true;
-        state.vars[key] = JSON.stringify(session);
-      } catch {
-        // ignore parse failure
-      }
+    const session = state.councilSessions?.[ch.orgId];
+    if (session) {
+      const m = session.missions.find((item) => item.id === active.id);
+      if (m) m.progressDone = true;
+      if (session.activeMission?.id === active.id) session.activeMission.progressDone = true;
+      saveCouncilSession(state, session);
     }
   }
   return true;
@@ -1464,23 +1464,17 @@ export function abandonCouncilMission(
     addCharacterMerit(state, charId, -meritPenalty);
   }
 
-  delete state.vars[activeMissionVarKey(charId)];
+  setActiveCouncilMission(state, charId, null);
 
   if (ch.orgId) {
-    const key = councilVarKey(ch.orgId);
-    const raw = state.vars[key];
-    if (typeof raw === "string") {
-      try {
-        const session = JSON.parse(raw) as CouncilSession;
-        const m = session.missions.find((item) => item.id === active.id);
-        if (m) m.status = "failed";
-        if (session.activeMission?.id === active.id) {
-          session.activeMission = null;
-        }
-        state.vars[key] = JSON.stringify(session);
-      } catch {
-        // ignore malformed cache
+    const session = state.councilSessions?.[ch.orgId];
+    if (session) {
+      const m = session.missions.find((item) => item.id === active.id);
+      if (m) m.status = "failed";
+      if (session.activeMission?.id === active.id) {
+        session.activeMission = null;
       }
+      saveCouncilSession(state, session);
     }
   }
 
@@ -1538,7 +1532,7 @@ export function completeCouncilMission(
   const statusCheck = checkCouncilMissionStatus(state, charId);
   if (statusCheck.expired && !options.force) {
     active.status = "failed";
-    delete state.vars[activeMissionVarKey(charId)];
+    setActiveCouncilMission(state, charId, null);
     return {
       ok: false,
       meritGained: 0,
@@ -1612,21 +1606,15 @@ export function completeCouncilMission(
 
   // Update cached session status
   if (ch.orgId) {
-    const key = councilVarKey(ch.orgId);
-    const raw = state.vars[key];
-    if (typeof raw === "string") {
-      try {
-        const session = JSON.parse(raw) as CouncilSession;
-        const m = session.missions.find((item) => item.id === active.id);
-        if (m) m.status = "completed";
-        session.activeMission = null;
-        state.vars[key] = JSON.stringify(session);
-      } catch {
-        // ignore parse failure
-      }
+    const session = state.councilSessions?.[ch.orgId];
+    if (session) {
+      const m = session.missions.find((item) => item.id === active.id);
+      if (m) m.status = "completed";
+      session.activeMission = null;
+      saveCouncilSession(state, session);
     }
   }
-  delete state.vars[activeMissionVarKey(charId)];
+  setActiveCouncilMission(state, charId, null);
 
   let promoted = false;
   const promoCheck = canPromote(state, charId);

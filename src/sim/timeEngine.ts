@@ -3,7 +3,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../i18n/core";
-import { recordCouncilMissionProgress } from "./career";
+import { openCouncil, recordCouncilMissionProgress } from "./career";
 import {
   appendChronicle,
   getActiveCompanions,
@@ -15,6 +15,18 @@ import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { resolveSeasonForMonth } from "./packLoader";
 import { DeterministicRNG } from "./rng";
+import {
+  getActionDay,
+  getCharacterJailbreakBonus,
+  hasDailyFlag,
+  isCharacterImprisoned,
+  nextMonotonicMemoryId,
+  setActionDay,
+  setCharacterImprisoned,
+  setDailyFlag,
+} from "./stateStore";
+
+export { isCharacterImprisoned };
 import type {
   Character,
   GazetteEntry,
@@ -468,7 +480,7 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
         sq.edgeProgress = 0;
         state.speed = "paused";
         state.autoPauseReason = "arrived_location";
-      } else {
+      } else if (sq.loopPatrol) {
         if (sq.kind === "caravan") {
           state.statsCounters.caravansCompleted += 1;
         }
@@ -484,6 +496,11 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
           sq.edgeIndex = 0;
           sq.edgeProgress = 0;
         }
+      } else {
+        // One-way dispatched caravan / army / vendetta squad: hold at destination for daily settlement
+        sq.path = [sq.destinationId];
+        sq.edgeIndex = 0;
+        sq.edgeProgress = 0;
       }
     }
   }
@@ -511,7 +528,7 @@ export function checkSquadProximity(
     const target = state.squads[id]!;
     if (target.path.length < 2) continue;
     // Skip squads that recently intercepted or were avoided by the player
-    const lastInterceptDay = state.vars[`intercept_cd_${id}`];
+    const lastInterceptDay = getActionDay(state, `intercept_cd_${id}`);
     if (
       typeof lastInterceptDay === "number" &&
       state.totalDays - lastInterceptDay < INTERCEPTION_SQUAD_COOLDOWN_DAYS
@@ -583,7 +600,7 @@ export function resolveInterception(
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
 
   // Record per-squad cooldown so the same passing squad never re-interrupts day after day
-  state.vars[`intercept_cd_${pending.targetSquadId}`] = state.totalDays;
+  setActionDay(state, `intercept_cd_${pending.targetSquadId}`, state.totalDays);
 
   if (action === "avoid") {
     state.pendingInterception = null;
@@ -595,7 +612,7 @@ export function resolveInterception(
     if (player && targetChar && player.id !== targetChar.id) {
       targetChar.affinityToPlayer = clamp(targetChar.affinityToPlayer + 15, -100, 100);
       state.memoryGraph.push({
-        id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+        id: nextMonotonicMemoryId(state),
         fromCharId: targetChar.id,
         toCharId: player.id,
         type: "saved_life",
@@ -654,7 +671,7 @@ export function resolveInterception(
     if (player && targetChar) {
       targetChar.affinityToPlayer = clamp(targetChar.affinityToPlayer - 25, -100, 100);
       state.memoryGraph.push({
-        id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+        id: nextMonotonicMemoryId(state),
         fromCharId: targetChar.id,
         toCharId: player.id,
         type: "betrayal",
@@ -806,10 +823,10 @@ function handleMonthBoundary(
   const isLeader =
     player &&
     Object.values(state.organizations).some((o) => o.leaderId === player.id);
-  if (player && (player.rank >= 1 || isLeader)) {
-    state.pendingCouncil = true;
-    state.speed = "paused";
-    state.autoPauseReason = "council";
+  if (player && player.orgId && (player.rank >= 1 || isLeader)) {
+    state.rngState = rng.getState();
+    openCouncil(state, player.id, rng, narrative);
+    rng.setState(state.rngState);
   }
 
   state.rngState = rng.getState();
@@ -960,7 +977,7 @@ export const TALK_STAMINA_COST = 8;
 export const TALK_MIN_HEALTH = 10;
 
 export function hasTalkedWithToday(state: WorldState, targetCharId: string): boolean {
-  return state.vars[`talked_day_${targetCharId}`] === state.totalDays;
+  return hasDailyFlag(state, `talked_day_${targetCharId}`);
 }
 
 export function talkToResident(
@@ -980,7 +997,7 @@ export function talkToResident(
     return { ok: false, text: t("sim:time.talkNotInCity"), affinity: 0, staminaCost: 0 };
   }
   const talkedKey = `talked_day_${targetCharId}`;
-  if (state.vars[talkedKey] === state.totalDays) {
+  if (hasDailyFlag(state, talkedKey)) {
     return {
       ok: false,
       alreadyTalkedToday: true,
@@ -1003,7 +1020,7 @@ export function talkToResident(
   }
   const loc = state.locations[target.locationId];
   player.health = clamp(player.health - TALK_STAMINA_COST, 1, player.maxHealth);
-  state.vars[talkedKey] = state.totalDays;
+  setDailyFlag(state, talkedKey);
   target.affinityToPlayer = clamp(target.affinityToPlayer + 2, -100, 100);
 
   const hasGrudge = state.memoryGraph.some(
@@ -1043,7 +1060,7 @@ export function talkToResident(
 }
 
 export function hasGiftedToday(state: WorldState, targetCharId: string): boolean {
-  return state.vars[`gifted_day_${targetCharId}`] === state.totalDays;
+  return hasDailyFlag(state, `gifted_day_${targetCharId}`);
 }
 
 export function giftResident(
@@ -1090,9 +1107,9 @@ export function giftResident(
   }
 
   target.affinityToPlayer = clamp(target.affinityToPlayer + affinityDelta, -100, 100);
-  state.vars[`gifted_day_${target.id}`] = state.totalDays;
+  setDailyFlag(state, `gifted_day_${target.id}`);
   state.memoryGraph.push({
-    id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
+    id: nextMonotonicMemoryId(state),
     fromCharId: target.id,
     toCharId: player.id,
     type: "generous_gift",
@@ -1123,7 +1140,7 @@ export const TRAIN_STAMINA_COST = 15;
 export const TRAIN_MIN_HEALTH = 20;
 
 export function hasTrainedToday(state: WorldState): boolean {
-  return state.vars["trained_day"] === state.totalDays;
+  return hasDailyFlag(state, "trained_day");
 }
 
 export function trainCombat(state: WorldState): {
@@ -1163,7 +1180,7 @@ export function trainCombat(state: WorldState): {
   }
 
   player.health = clamp(player.health - TRAIN_STAMINA_COST, 1, player.maxHealth);
-  state.vars["trained_day"] = state.totalDays;
+  setDailyFlag(state, "trained_day");
 
   player.artXp = player.artXp ?? {};
   const prevXp = player.artXp.combat ?? 0;
@@ -1194,7 +1211,7 @@ export const TAVERN_DRINK_COST = 15;
 export const TAVERN_DRINK_STAMINA_GAIN = 12;
 
 export function hasDrunkInTavernToday(state: WorldState): boolean {
-  return state.vars["tavern_drink_day"] === state.totalDays;
+  return hasDailyFlag(state, "tavern_drink_day");
 }
 
 /**
@@ -1245,7 +1262,7 @@ export function tavernDrink(
   const before = player.health;
   player.health = clamp(player.health + TAVERN_DRINK_STAMINA_GAIN, 1, player.maxHealth);
   const restored = player.health - before;
-  state.vars["tavern_drink_day"] = state.totalDays;
+  setDailyFlag(state, "tavern_drink_day");
 
   // Surface a helpful local rumor: either a profitable specialty price or a nearby notable figure
   let rumor: string | null = null;
@@ -1430,7 +1447,7 @@ export function swearBrotherhood(
   }
   target.affinityToPlayer = clamp(target.affinityToPlayer + 10, -100, 100);
   state.memoryGraph.push({
-    id: `mem_sworn_${state.totalDays}_${state.memoryGraph.length + 1}`,
+    id: nextMonotonicMemoryId(state),
     fromCharId: target.id,
     toCharId: player.id,
     type: "saved_life",
@@ -1462,7 +1479,7 @@ export function apprenticeToMaster(
   if (player.masterId === master.id) {
     return { ok: false, message: t("sim:time.bondAlreadyMaster", { target: master.name }) };
   }
-  const lastApprenticeDay = state.vars["last_apprentice_day"];
+  const lastApprenticeDay = getActionDay(state, "last_apprentice_day");
   if (
     typeof lastApprenticeDay === "number" &&
     state.totalDays - lastApprenticeDay < MASTER_CHANGE_COOLDOWN_DAYS
@@ -1488,7 +1505,7 @@ export function apprenticeToMaster(
   master.discipleIds = master.discipleIds ?? [];
   const wasFormerDisciple = master.discipleIds.includes(player.id);
   player.masterId = master.id;
-  state.vars["last_apprentice_day"] = state.totalDays;
+  setActionDay(state, "last_apprentice_day", state.totalDays);
   if (!wasFormerDisciple) {
     master.discipleIds.push(player.id);
     master.affinityToPlayer = clamp(master.affinityToPlayer + 8, -100, 100);
@@ -1503,7 +1520,7 @@ export function apprenticeToMaster(
 
   if (!wasFormerDisciple) {
     state.memoryGraph.push({
-      id: `mem_mentor_${state.totalDays}_${state.memoryGraph.length + 1}`,
+      id: nextMonotonicMemoryId(state),
       fromCharId: master.id,
       toCharId: player.id,
       type: "mentored",
@@ -1647,6 +1664,13 @@ export function playerConscriptTroops(
   };
 }
 
+export function hasAttemptedJailbreakToday(
+  state: WorldState,
+  charId = state.playerCharId
+): boolean {
+  return hasDailyFlag(state, `jailbreak_day_${charId}`);
+}
+
 /**
  * Resolves an active defeat-adventure imprisonment via ransom or stealth/martial jailbreak.
  */
@@ -1657,8 +1681,7 @@ export function resolveImprisonment(
 ): { ok: boolean; escaped: boolean; message: string } {
   const player = state.characters[state.playerCharId];
   if (!player) return { ok: false, escaped: false, message: t("sim:time.bondInvalidTarget") };
-  const flagKey = `imprisoned_${player.id}`;
-  if (state.vars[flagKey] !== 1) {
+  if (!isCharacterImprisoned(state, player.id)) {
     return { ok: false, escaped: true, message: t("sim:time.notImprisoned") };
   }
 
@@ -1668,13 +1691,13 @@ export function resolveImprisonment(
       return { ok: false, escaped: false, message: t("sim:time.imprisonRansomPoor", { cost: ransomCost }) };
     }
     player.wealth -= ransomCost;
-    delete state.vars[flagKey];
+    setCharacterImprisoned(state, player.id, false);
     const msg = t("sim:time.imprisonRansomOk", { player: player.name, cost: ransomCost });
     appendChronicle(state, msg);
     return { ok: true, escaped: true, message: msg };
   }
 
-  if (state.vars[`jailbreak_day_${player.id}`] === state.totalDays) {
+  if (hasAttemptedJailbreakToday(state, player.id)) {
     return {
       ok: false,
       escaped: false,
@@ -1693,17 +1716,17 @@ export function resolveImprisonment(
     };
   }
 
-  state.vars[`jailbreak_day_${player.id}`] = state.totalDays;
+  setDailyFlag(state, `jailbreak_day_${player.id}`);
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
   const effArts = getEffectiveArts(state, player);
   const effStats = getEffectiveStats(state, player);
-  const jbBonus = Number(state.vars[`jailbreak_bonus_${player.id}`] ?? 0);
+  const jbBonus = getCharacterJailbreakBonus(state, player.id);
   const chance = clamp(0.45 + effArts.stealth * 0.08 + effStats.martial * 0.003 + jbBonus * 0.1, 0.35, 0.92);
   const escaped = activeRng.next() < chance;
   state.rngState = activeRng.getState();
 
   if (escaped) {
-    delete state.vars[flagKey];
+    setCharacterImprisoned(state, player.id, false);
     player.fame = clamp(player.fame + 25, 0, 10_000);
     const msg = t("sim:time.imprisonJailbreakOk", { player: player.name });
     appendChronicle(state, msg);

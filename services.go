@@ -140,9 +140,16 @@ type saveHeaderProbe struct {
 	} `json:"worldState"`
 }
 
+type cachedDiskSlotMeta struct {
+	modTimeUnixNano int64
+	sizeBytes       int64
+	meta            SaveSlotMeta
+}
+
 // SaveService persists multi-slot campaign saves and chronicles under PathUserData.
 type SaveService struct {
-	mu sync.Mutex
+	mu        sync.Mutex
+	metaCache map[string]cachedDiskSlotMeta
 }
 
 // ListSlots returns metadata for all valid save slots in <UserData>/saves.
@@ -180,10 +187,18 @@ func (s *SaveService) ListSlots() ([]SaveSlotMeta, error) {
 		if err != nil {
 			continue
 		}
+		modNano := info.ModTime().UnixNano()
+		sizeBytes := info.Size()
+		if s.metaCache != nil {
+			if cached, ok := s.metaCache[slotID]; ok && cached.modTimeUnixNano == modNano && cached.sizeBytes == sizeBytes {
+				slots = append(slots, cached.meta)
+				continue
+			}
+		}
 		meta := SaveSlotMeta{
 			SlotID:    slotID,
 			UpdatedAt: info.ModTime().UTC().Format(time.RFC3339),
-			SizeBytes: info.Size(),
+			SizeBytes: sizeBytes,
 		}
 		if raw, err := os.ReadFile(fullPath); err == nil {
 			var probe saveHeaderProbe
@@ -220,6 +235,14 @@ func (s *SaveService) ListSlots() ([]SaveSlotMeta, error) {
 				}
 			}
 		}
+		if s.metaCache == nil {
+			s.metaCache = make(map[string]cachedDiskSlotMeta)
+		}
+		s.metaCache[slotID] = cachedDiskSlotMeta{
+			modTimeUnixNano: modNano,
+			sizeBytes:       sizeBytes,
+			meta:            meta,
+		}
 		slots = append(slots, meta)
 	}
 
@@ -247,6 +270,9 @@ func (s *SaveService) SaveSlot(slotId string, payload string) error {
 	savesDir, err := userDataSubdir("saves")
 	if err != nil {
 		return err
+	}
+	if s.metaCache != nil {
+		delete(s.metaCache, slotId)
 	}
 	return atomicWriteFile(filepath.Join(savesDir, slotId+".json"), []byte(payload))
 }
@@ -284,6 +310,9 @@ func (s *SaveService) DeleteSlot(slotId string) error {
 	if err != nil {
 		return err
 	}
+	if s.metaCache != nil {
+		delete(s.metaCache, slotId)
+	}
 	err = os.Remove(filepath.Join(savesDir, slotId+".json"))
 	if os.IsNotExist(err) {
 		return nil
@@ -291,12 +320,45 @@ func (s *SaveService) DeleteSlot(slotId string) error {
 	return err
 }
 
+// ExportSaveFile opens a native save dialog and writes a JSON save backup file.
+func (s *SaveService) ExportSaveFile(ctx context.Context, defaultName string, content string) (string, error) {
+	safeName := sanitizeExportDefaultName(defaultName, "ironreign-save.json", ".json")
+
+	chosen, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+		Parent:      mygo.CallerWindow(ctx),
+		Title:       "导出存档卷宗 · Export Save File",
+		DefaultPath: safeName,
+		Filters: []mygo.FileFilter{
+			{Name: "Iron Reign Save", Extensions: []string{"json"}},
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	if chosen == "" {
+		return "", nil
+	}
+	if err := atomicWriteFile(chosen, []byte(content)); err != nil {
+		return "", err
+	}
+	return chosen, nil
+}
+
+func sanitizeExportDefaultName(defaultName string, fallback string, requiredExt string) string {
+	trimmed := strings.TrimSpace(defaultName)
+	safeName := filepath.Base(trimmed)
+	if safeName == "" || safeName == "." || safeName == ".." || safeName == string(filepath.Separator) {
+		return fallback
+	}
+	if requiredExt != "" && !strings.HasSuffix(strings.ToLower(safeName), strings.ToLower(requiredExt)) {
+		safeName += requiredExt
+	}
+	return safeName
+}
+
 // ExportChronicle opens a native save dialog and writes the life-biography scroll.
 func (s *SaveService) ExportChronicle(ctx context.Context, defaultName string, content string) (string, error) {
-	safeName := filepath.Base(strings.TrimSpace(defaultName))
-	if safeName == "" || safeName == "." || safeName == ".." || safeName == string(filepath.Separator) {
-		safeName = "ironreign-chronicle.md"
-	}
+	safeName := sanitizeExportDefaultName(defaultName, "ironreign-chronicle.md", "")
 
 	chosen, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 		Parent:      mygo.CallerWindow(ctx),

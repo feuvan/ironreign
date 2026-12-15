@@ -20,7 +20,7 @@ import {
   validateSaveImportJson,
 } from "../../sim/saveLoad";
 import type { AutosaveFrequency, Character, TrackId, WorldState } from "../../sim/types";
-import type { AutosaveSettings } from "../autosave";
+import { invalidateAutosaveSlotCache, type AutosaveSettings } from "../autosave";
 import { SealStampButton } from "./SealStampButton";
 
 export interface SaveLoadModalProps {
@@ -29,6 +29,7 @@ export interface SaveLoadModalProps {
   autosaveSettings: AutosaveSettings;
   onChangeAutosaveSettings: (next: AutosaveSettings) => void;
   onSaveMutated?: () => void;
+  onEnsurePackLoaded?: (packId: string) => Promise<void>;
   onLoadWorld: (restored: WorldState, warningMsg?: string) => void;
   onClose: () => void;
 }
@@ -73,6 +74,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
   autosaveSettings,
   onChangeAutosaveSettings,
   onSaveMutated,
+  onEnsurePackLoaded,
   onLoadWorld,
   onClose,
 }) => {
@@ -197,6 +199,9 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       const saveData = deserializeSave(raw);
       const packs = availablePacks.length > 0 ? availablePacks : await platformBridge.listPacks();
       const compat = validateSaveCompatibility(saveData, packs);
+      if (onEnsurePackLoaded) {
+        await onEnsurePackLoaded(saveData.packId);
+      }
       const restored = restoreWorldFromSave(saveData, packs);
       playCue("seal_stamp");
       const warn = compat.versionMismatch
@@ -229,6 +234,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
     setConfirmDeleteSlot(null);
     try {
       await platformBridge.deleteSlot(slotId);
+      invalidateAutosaveSlotCache();
       playCue("wood_clack");
       setStatusMsg(
         t("city:saveLoad.deleteSuccess", { slotId: formatSlotDisplayName(slotId) })

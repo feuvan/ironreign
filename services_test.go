@@ -160,6 +160,32 @@ func TestSaveServiceLifecycleAndValidation(t *testing.T) {
 	if got := byID["slot_real_fallback"]; got.ProtagonistName != "苏婉" || got.Year != 3 || got.Month != 11 || got.Day != 5 || got.ScenarioID != "shuffled_chaos" {
 		t.Fatalf("unexpected metadata for slot_real_fallback: %+v", got)
 	}
+
+	// Verify metadata cache hit and invalidation upon overwrite.
+	slotsCached, err := svc.ListSlots()
+	if err != nil || len(slotsCached) != 2 {
+		t.Fatalf("cached ListSlots failed: len=%d err=%v", len(slotsCached), err)
+	}
+	updatedPayload := strings.Replace(realTopPayload, `"year": 2`, `"year": 9`, -1)
+	if err := svc.SaveSlot("slot_real_top", updatedPayload); err != nil {
+		t.Fatalf("SaveSlot overwrite failed: %v", err)
+	}
+	slotsAfterUpdate, err := svc.ListSlots()
+	if err != nil {
+		t.Fatalf("ListSlots after overwrite failed: %v", err)
+	}
+	for _, s := range slotsAfterUpdate {
+		if s.SlotID == "slot_real_top" && s.Year != 9 {
+			t.Fatalf("expected cache invalidation to reflect Year=9, got %+v", s)
+		}
+	}
+
+	if gotName := sanitizeExportDefaultName("ironreign-slot_1", "ironreign-save.json", ".json"); gotName != "ironreign-slot_1.json" {
+		t.Fatalf("unexpected sanitizeExportDefaultName result: %q", gotName)
+	}
+	if gotName := sanitizeExportDefaultName("  ", "ironreign-save.json", ".json"); gotName != "ironreign-save.json" {
+		t.Fatalf("unexpected empty sanitizeExportDefaultName fallback: %q", gotName)
+	}
 }
 
 func writeTestMod(t *testing.T, baseDir, packID, name string, files map[string]string) string {

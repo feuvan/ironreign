@@ -25,7 +25,6 @@ import {
   openCouncil,
   triggerCareerEndgame,
 } from "../sim/career";
-import { settleCaravan } from "../sim/economy";
 import {
   initiateVoluntaryDuel,
   selectQuickSparOpponent,
@@ -37,10 +36,18 @@ import { defaultNarrativeProvider } from "../sim/narrative";
 import {
   applyPackLocaleToWorldState,
   buildPackBundleFromRawFiles,
+  cloneWorldState,
   createWorldFromPack,
   localizePackBundle,
+  registerPackBundle,
 } from "../sim/packLoader";
 import { startDebate, type DebateOutcomeResult } from "../sim/rhetoric";
+import {
+  drainSimNotices,
+  ensurePackCatalogAttached,
+  getRegisteredPackCatalog,
+  shallowPatchWorldState,
+} from "../sim/stateStore";
 import {
   deserializeSave,
   evaluateAutosaveTransition,
@@ -94,9 +101,7 @@ import { RhetoricModal } from "./components/RhetoricModal";
 import { SaveLoadModal } from "./components/SaveLoadModal";
 import { TitleWorkshop } from "./components/TitleWorkshop";
 
-function cloneWorld(state: WorldState): WorldState {
-  return JSON.parse(JSON.stringify(state)) as WorldState;
-}
+const cloneWorld = cloneWorldState;
 
 export const App: React.FC = () => {
   const { t, i18n } = useTranslation(["map", "common", "city"]);
@@ -111,6 +116,9 @@ export const App: React.FC = () => {
   const [worldState, setWorldState] = useState<WorldState | null>(null);
   const worldStateRef = useRef<WorldState | null>(null);
   const commitWorldState = useCallback((next: WorldState | null) => {
+    if (next) {
+      ensurePackCatalogAttached(next);
+    }
     worldStateRef.current = next;
     setWorldState(next);
   }, []);
@@ -257,13 +265,11 @@ export const App: React.FC = () => {
 
     let intensity = 0.38;
     if (audioScene === "duel" && worldState.pendingDuel) {
-      const san9Raw = worldState.pendingDuel["san9"] as
-        | { momentum?: number; queuedFinisherId?: string | null }
-        | undefined;
+      const san9Raw = worldState.pendingDuel.san9;
       const mom = Math.abs(san9Raw?.momentum ?? 0);
       intensity = Math.min(
         1,
-        0.4 + Math.min(0.42, mom / 180) + (san9Raw?.queuedFinisherId ? 0.18 : 0)
+        0.4 + Math.min(0.42, mom / 180) + (san9Raw?.queuedFinisherCardId ? 0.18 : 0)
       );
     } else if (audioScene === "battle" && worldState.pendingBattle) {
       const pb = worldState.pendingBattle;
@@ -397,8 +403,20 @@ export const App: React.FC = () => {
     }
   }, [flashSaveToast, t]);
 
+  const lastDailyAutosaveTsRef = useRef<number>(0);
+
   const queueAutosave = useCallback(
     (snapshot: WorldState, reasonKey: AutosaveReasonKey, showToast = true) => {
+      if (
+        reasonKey === "daily_tick" &&
+        (snapshot.speed === "2x" || snapshot.speed === "4x")
+      ) {
+        const now = Date.now();
+        if (now - lastDailyAutosaveTsRef.current < 2200) {
+          return;
+        }
+        lastDailyAutosaveTsRef.current = now;
+      }
       const dedupKey = `${snapshot.packId}:${snapshot.seed}:${snapshot.totalDays}:${reasonKey}`;
       if (lastAutosaveDedupRef.current === dedupKey) return;
       lastAutosaveDedupRef.current = dedupKey;
@@ -471,48 +489,33 @@ export const App: React.FC = () => {
     []
   );
 
+  const consumeWorldNotices = useCallback((next: WorldState): string | null => {
+    const notices = drainSimNotices(next);
+    let latestText: string | null = null;
+    for (const n of notices) {
+      if (n.cue) {
+        playCue(n.cue);
+      }
+      if (n.text) {
+        latestText = n.text;
+      }
+    }
+    return latestText;
+  }, []);
+
   const runTickDayWithM2Hooks = useCallback(
     (next: WorldState, prevPendingCouncil: boolean): { ticked: boolean; caravanMsg: string | null } => {
-      const caravanTargets = new Map<string, { destId: string; ownerCharId: string }>();
-      for (const [sqId, sq] of Object.entries(next.squads)) {
-        if (
-          sq.kind === "caravan" &&
-          !sqId.startsWith("sq_init_") &&
-          sq.cargo &&
-          Object.keys(sq.cargo.goods).length > 0
-        ) {
-          caravanTargets.set(sqId, { destId: sq.destinationId, ownerCharId: sq.ownerCharId });
-        }
-      }
-
       const ticked = tickDay(next, simHooks, defaultNarrativeProvider);
       if (!ticked) return { ticked: false, caravanMsg: null };
 
-      let caravanMsg: string | null = null;
-      for (const [sqId, info] of caravanTargets.entries()) {
-        const sq = next.squads[sqId];
-        if (sq && sq.destinationId !== info.destId) {
-          sq.destinationId = info.destId;
-          next.statsCounters.caravansCompleted = Math.max(
-            0,
-            next.statsCounters.caravansCompleted - 1
-          );
-          const settled = settleCaravan(next, sqId, defaultNarrativeProvider);
-          if (settled.ok && info.ownerCharId === next.playerCharId) {
-            playCue("abacus");
-            caravanMsg = settled.message;
-          }
-        }
-      }
-
+      const caravanMsg = consumeWorldNotices(next);
       if (next.pendingCouncil && !prevPendingCouncil) {
-        openCouncil(next, next.playerCharId, undefined, defaultNarrativeProvider);
         playCue("seal_stamp");
       }
 
       return { ticked: true, caravanMsg };
     },
-    [simHooks]
+    [consumeWorldNotices, simHooks]
   );
 
   const loadPackList = useCallback(async () => {
@@ -521,37 +524,54 @@ export const App: React.FC = () => {
     return discovered;
   }, []);
 
-  const loadPackContent = useCallback(async (packId: string) => {
-    setLoadingPack(true);
-    setPackError(null);
-    try {
-      const files = await platformBridge.listPackFiles(packId);
-      const rawFiles: Record<string, string> = {};
-      await Promise.all(
-        files.map(async (relPath) => {
-          rawFiles[relPath] = await platformBridge.readPackFile(packId, relPath);
-        })
-      );
-      const parsedBundle = buildPackBundleFromRawFiles(rawFiles);
-      const customRaw = await platformBridge.loadCustomCharacters(packId);
-      let parsedCustom: CustomCharacterInput[] = [];
+  const loadPackContent = useCallback(
+    async (packId: string): Promise<PackBundle | null> => {
+      setLoadingPack(true);
+      setPackError(null);
       try {
-        const arr = JSON.parse(customRaw) as unknown;
-        if (Array.isArray(arr)) {
-          parsedCustom = arr as CustomCharacterInput[];
+        const files = await platformBridge.listPackFiles(packId);
+        const rawFiles: Record<string, string> = {};
+        await Promise.all(
+          files.map(async (relPath) => {
+            rawFiles[relPath] = await platformBridge.readPackFile(packId, relPath);
+          })
+        );
+        const parsedBundle = buildPackBundleFromRawFiles(rawFiles);
+        registerPackBundle(parsedBundle, activeLocale);
+        const customRaw = await platformBridge.loadCustomCharacters(packId);
+        let parsedCustom: CustomCharacterInput[] = [];
+        try {
+          const arr = JSON.parse(customRaw) as unknown;
+          if (Array.isArray(arr)) {
+            parsedCustom = arr as CustomCharacterInput[];
+          }
+        } catch {
+          parsedCustom = [];
         }
-      } catch {
-        parsedCustom = [];
+        setBundle(parsedBundle);
+        setCustomCharacters(parsedCustom);
+        return parsedBundle;
+      } catch (err) {
+        setBundle(null);
+        setPackError(err instanceof Error ? err.message : String(err));
+        return null;
+      } finally {
+        setLoadingPack(false);
       }
-      setBundle(parsedBundle);
-      setCustomCharacters(parsedCustom);
-    } catch (err) {
-      setBundle(null);
-      setPackError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoadingPack(false);
-    }
-  }, []);
+    },
+    [activeLocale]
+  );
+
+  const ensurePackBundleLoaded = useCallback(
+    async (packId: string) => {
+      if (bundle?.manifest.id === packId || getRegisteredPackCatalog(packId)) {
+        return;
+      }
+      setSelectedPackId(packId);
+      await loadPackContent(packId);
+    },
+    [bundle, loadPackContent]
+  );
 
   // Initial bootstrap: discover packs and load default pack
   useEffect(() => {
@@ -671,7 +691,7 @@ export const App: React.FC = () => {
       setTravelMode(player?.track === "sect" || player?.track === "outlaw" ? "martial" : "regular");
       prevWorldMetaRef.current = {
         ...extractAutosaveSnapshot(ws),
-        snapshot: cloneWorld(ws),
+        snapshot: ws,
       };
       lastAutosaveDedupRef.current = "";
       commitWorldState(ws);
@@ -742,7 +762,7 @@ export const App: React.FC = () => {
       }
       prevWorldMetaRef.current = {
         ...extractAutosaveSnapshot(next),
-        snapshot: cloneWorld(next),
+        snapshot: next,
       };
       commitWorldState(next);
       const player = next.characters[next.playerCharId];
@@ -771,6 +791,7 @@ export const App: React.FC = () => {
         const saveData = deserializeSave(raw);
         const availPacks = packs.length > 0 ? packs : await platformBridge.listPacks();
         const compat = validateSaveCompatibility(saveData, availPacks);
+        await ensurePackBundleLoaded(saveData.packId);
         const restored = restoreWorldFromSave(saveData, availPacks);
         playCue("seal_stamp");
         handleLoadWorld(restored);
@@ -815,7 +836,7 @@ export const App: React.FC = () => {
 
     prevWorldMetaRef.current = {
       ...extractAutosaveSnapshot(worldState),
-      snapshot: cloneWorld(worldState),
+      snapshot: worldState,
     };
   }, [autosaveSettings, queueAutosave, screenMode, worldState]);
 
@@ -844,6 +865,7 @@ export const App: React.FC = () => {
       const saveData = deserializeSave(raw);
       const avail = packs.length > 0 ? packs : await platformBridge.listPacks();
       validateSaveCompatibility(saveData, avail);
+      await ensurePackBundleLoaded(saveData.packId);
       const restored = restoreWorldFromSave(saveData, avail);
       playCue("seal_stamp");
       handleLoadWorld(restored);
@@ -972,17 +994,18 @@ export const App: React.FC = () => {
         }
       }
 
-      if (!worldState || screenMode === "title") return;
+      const curWorld = worldStateRef.current;
+      if (!curWorld || screenMode === "title") return;
 
       // F5 Quick Save / F9 Quick Load across map & city screens (when no mandatory combat/modal active)
       if (e.key === "F5" || e.key === "F9") {
         const inCombatOrMandatory = Boolean(
-          worldState.pendingDuel ||
-            worldState.pendingBattle ||
-            worldState.pendingDebate ||
-            worldState.pendingEvent ||
-            worldState.pendingInterception ||
-            worldState.pendingInheritance
+          curWorld.pendingDuel ||
+            curWorld.pendingBattle ||
+            curWorld.pendingDebate ||
+            curWorld.pendingEvent ||
+            curWorld.pendingInterception ||
+            curWorld.pendingInheritance
         );
         if (!inCombatOrMandatory && !showSaveLoad) {
           e.preventDefault();
@@ -1013,7 +1036,7 @@ export const App: React.FC = () => {
           setMarketModalTab(null);
           return;
         }
-        if (manualCouncilOpen && !worldState.pendingCouncil) {
+        if (manualCouncilOpen && !curWorld.pendingCouncil) {
           setManualCouncilOpen(false);
           return;
         }
@@ -1038,13 +1061,13 @@ export const App: React.FC = () => {
           return;
         }
         if (
-          worldState.pendingCouncil ||
-          worldState.pendingDebate ||
-          worldState.pendingDuel ||
-          worldState.pendingBattle ||
-          worldState.pendingInheritance ||
-          worldState.pendingEvent ||
-          worldState.pendingInterception
+          curWorld.pendingCouncil ||
+          curWorld.pendingDebate ||
+          curWorld.pendingDuel ||
+          curWorld.pendingBattle ||
+          curWorld.pendingInheritance ||
+          curWorld.pendingEvent ||
+          curWorld.pendingInterception
         ) {
           return;
         }
@@ -1075,13 +1098,13 @@ export const App: React.FC = () => {
         battleSummary !== null ||
         showEndgameModal ||
         memoryGraphCharId !== undefined ||
-        worldState.pendingCouncil ||
-        worldState.pendingDebate ||
-        worldState.pendingDuel ||
-        worldState.pendingBattle ||
-        worldState.pendingInheritance ||
-        worldState.pendingEvent ||
-        worldState.pendingInterception
+        curWorld.pendingCouncil ||
+        curWorld.pendingDebate ||
+        curWorld.pendingDuel ||
+        curWorld.pendingBattle ||
+        curWorld.pendingInheritance ||
+        curWorld.pendingEvent ||
+        curWorld.pendingInterception
       ) {
         return;
       }
@@ -1133,28 +1156,32 @@ export const App: React.FC = () => {
         if (!cur) return;
         const nextSpeed: GameSpeed = cur.speed === "paused" ? "1x" : "paused";
         playCue("wood_clack");
-        commitWorldState({ ...cur, speed: nextSpeed, autoPauseReason: null });
+        commitWorldState(shallowPatchWorldState(cur, { speed: nextSpeed, autoPauseReason: null }));
       } else if (e.key === "1") {
         const cur = worldStateRef.current;
         if (!cur) return;
         playCue("wood_clack");
-        commitWorldState({ ...cur, speed: "1x", autoPauseReason: null });
+        commitWorldState(shallowPatchWorldState(cur, { speed: "1x", autoPauseReason: null }));
       } else if (e.key === "2") {
         const cur = worldStateRef.current;
         if (!cur) return;
         playCue("wood_clack");
-        commitWorldState({ ...cur, speed: "2x", autoPauseReason: null });
+        commitWorldState(shallowPatchWorldState(cur, { speed: "2x", autoPauseReason: null }));
       } else if (e.key === "3" || e.key === "4") {
         const cur = worldStateRef.current;
         if (!cur) return;
         playCue("wood_clack");
-        commitWorldState({ ...cur, speed: "4x", autoPauseReason: null });
+        commitWorldState(shallowPatchWorldState(cur, { speed: "4x", autoPauseReason: null }));
       } else if (e.key === "e" || e.key === "E") {
         const pLoc = worldStateRef.current?.characters[worldStateRef.current.playerCharId]?.locationId;
         if (pLoc) {
           playCue("seal_stamp");
           const cur = worldStateRef.current;
-          if (cur) commitWorldState({ ...cur, speed: "paused", autoPauseReason: "entered_location" });
+          if (cur) {
+            commitWorldState(
+              shallowPatchWorldState(cur, { speed: "paused", autoPauseReason: "entered_location" })
+            );
+          }
           setActiveCityId(pLoc);
           triggerInkScreenSwap("city");
         }
@@ -1215,7 +1242,6 @@ export const App: React.FC = () => {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
-    worldState,
     screenMode,
     selectedLocationId,
     showGazette,
@@ -1234,6 +1260,7 @@ export const App: React.FC = () => {
     commitWorldState,
     handleQuickSave,
     handleQuickLoad,
+    triggerInkScreenSwap,
   ]);
 
   const activeMissionTargetLocId = useMemo(() => {
@@ -1302,10 +1329,37 @@ export const App: React.FC = () => {
     hasBlockingMapModal,
   };
 
+  const mapCanvasBoundsRef = useRef<{ width: number; height: number }>({
+    width: 1280,
+    height: 800,
+  });
+
   // World Map 2D Canvas render loop (stable single RAF — never restarts on hover/state change)
   const mapLoopActive = Boolean(worldState) && screenMode === "map";
   useEffect(() => {
     if (!mapLoopActive) return;
+    const canvasEl = mapCanvasRef.current;
+    const syncBounds = () => {
+      if (!canvasEl) return;
+      const rect = canvasEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        mapCanvasBoundsRef.current = { width: rect.width, height: rect.height };
+      }
+    };
+    syncBounds();
+    let ro: ResizeObserver | null = null;
+    if (canvasEl && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver((entries) => {
+        const cr = entries[0]?.contentRect;
+        if (cr && cr.width > 0 && cr.height > 0) {
+          mapCanvasBoundsRef.current = { width: cr.width, height: cr.height };
+        } else {
+          syncBounds();
+        }
+      });
+      ro.observe(canvasEl);
+    }
+
     let rafId = 0;
     let lastTs = performance.now();
     let drewAtLeastOnce = false;
@@ -1315,9 +1369,10 @@ export const App: React.FC = () => {
       const ws = snap.worldState;
       const canvas = mapCanvasRef.current;
       if (canvas && ws && (!snap.hasBlockingMapModal || !drewAtLeastOnce)) {
-        const rect = canvas.getBoundingClientRect();
-        const w = Math.max(320, Math.floor(rect.width));
-        const h = Math.max(240, Math.floor(rect.height));
+        if (!ro) syncBounds();
+        const bounds = mapCanvasBoundsRef.current;
+        const w = Math.max(320, Math.floor(bounds.width));
+        const h = Math.max(240, Math.floor(bounds.height));
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const targetW = Math.floor(w * dpr);
         const targetH = Math.floor(h * dpr);
@@ -1369,7 +1424,10 @@ export const App: React.FC = () => {
     };
 
     rafId = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+    };
   }, [mapLoopActive]);
 
   const handleMapPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1601,7 +1659,9 @@ export const App: React.FC = () => {
       playCue("seal_stamp");
       const cur = worldStateRef.current;
       if (cur) {
-        commitWorldState({ ...cur, speed: "paused", autoPauseReason: "entered_location" });
+        commitWorldState(
+          shallowPatchWorldState(cur, { speed: "paused", autoPauseReason: "entered_location" })
+        );
       }
       setActiveCityId(locationId);
       triggerInkScreenSwap("city");
@@ -1908,7 +1968,11 @@ export const App: React.FC = () => {
             onDismissTravelNotice={() => setTravelNotice(null)}
             onSetSpeed={(sp) => {
               const cur = worldStateRef.current;
-              if (cur) commitWorldState({ ...cur, speed: sp, autoPauseReason: null });
+              if (cur) {
+                commitWorldState(
+                  shallowPatchWorldState(cur, { speed: sp, autoPauseReason: null })
+                );
+              }
             }}
             onStepDay={() => {
               const cur = worldStateRef.current;
@@ -2099,16 +2163,6 @@ export const App: React.FC = () => {
             if (!cur) return;
             const next = cloneWorld(cur);
             const { notice, outcome } = updater(next);
-            if (!next.pendingBattle && !next.endgameResult) {
-              const evalRes = evaluateCareerEndgame(next);
-              if (evalRes.achieved && evalRes.bestTrack) {
-                triggerCareerEndgame(next, evalRes.bestTrack, defaultNarrativeProvider, {
-                  actorId: evalRes.championCharId,
-                  endingKey: evalRes.endingKey ?? undefined,
-                  endingTitle: evalRes.endingTitle ?? undefined,
-                });
-              }
-            }
             commitWorldState(next);
             if (notice) setTravelNotice(notice);
             if (outcome !== undefined) setBattleSummary(outcome);
@@ -2227,6 +2281,7 @@ export const App: React.FC = () => {
           autosaveSettings={autosaveSettings}
           onChangeAutosaveSettings={handleUpdateAutosaveSettings}
           onSaveMutated={() => setSaveListVersion((v) => v + 1)}
+          onEnsurePackLoaded={ensurePackBundleLoaded}
           onLoadWorld={(restored, warningMsg) => {
             handleLoadWorld(restored);
             if (warningMsg) pushGlobalToast(warningMsg, "warning");

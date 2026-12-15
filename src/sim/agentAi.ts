@@ -17,8 +17,10 @@ import {
 } from "./economy";
 import { executeMonthlyDelegations } from "./career";
 import { resolveAiPeaceTreaties } from "./diplomacy";
+import { compactMemoryGraph, recordMemoryEdge } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
+import { pruneExpiredCooldowns } from "./stateStore";
 import { getAiExpeditionWeight, pathfind } from "./timeEngine";
 import type {
   Character,
@@ -155,21 +157,7 @@ function pushMemoryEdge(
   noteKey: string,
   params?: Record<string, string | number>
 ): void {
-  if (!fromCharId || !toCharId || fromCharId === toCharId) return;
-  if (!state.characters[fromCharId] || !state.characters[toCharId]) return;
-  state.memoryGraph.push({
-    id: `mem_ai_${state.totalDays}_${state.memoryGraph.length + 1}`,
-    fromCharId,
-    toCharId,
-    type,
-    weight: Math.max(1, Math.round(weight)),
-    noteKey,
-    params,
-    createdYear: state.year,
-    createdMonth: state.month,
-    createdDay: state.day,
-  });
-  state.statsCounters.memoryEdgesCreated += 1;
+  recordMemoryEdge(state, fromCharId, toCharId, type, weight, noteKey, params);
 }
 
 function resolveAiArmyAssault(
@@ -301,7 +289,6 @@ function resolveAiArmyAssault(
   }
 
   delete state.squads[squad.id];
-  delete state.vars[`sq_target_${squad.id}`];
 }
 
 function resolveAiAssassinOrDuelSquad(
@@ -340,7 +327,6 @@ function resolveAiAssassinOrDuelSquad(
     }
   }
   delete state.squads[squad.id];
-  delete state.vars[`sq_target_${squad.id}`];
 }
 
 export function runDailyAiTick(
@@ -357,45 +343,20 @@ export function runDailyAiTick(
     if (id === state.playerSquadId) continue;
     const sq = state.squads[id];
     if (!sq) continue;
-    if (id.startsWith("sq_init_")) continue;
+    if (sq.loopPatrol || id.startsWith("sq_init_")) continue;
 
-    const trackedDest = state.vars[`sq_target_${id}`];
-    let intendedDestId =
-      typeof trackedDest === "string" ? trackedDest : sq.destinationId;
-    let reversedByTimeEngine =
-      typeof trackedDest === "string" && sq.destinationId !== trackedDest;
-
-    // Fallback if a non-tracked caravan/squad was reversed at turnaround by timeEngine
-    if (
-      typeof trackedDest !== "string" &&
-      sq.path.length === 2 &&
-      sq.edgeIndex === 0 &&
-      sq.edgeProgress > 0 &&
-      sq.edgeProgress <= 0.055 &&
-      sq.path[0] &&
-      sq.path[0] !== sq.destinationId
-    ) {
-      const originLoc = state.locations[sq.path[0]];
-      if (originLoc && Math.hypot(sq.pos.x - originLoc.x, sq.pos.y - originLoc.y) <= 12) {
-        intendedDestId = sq.path[0];
-        reversedByTimeEngine = true;
-      }
-    }
-
-    const destLoc = state.locations[intendedDestId];
+    const destLoc = state.locations[sq.destinationId];
     if (!destLoc) {
       delete state.squads[id];
-      delete state.vars[`sq_target_${id}`];
       continue;
     }
 
     const distToDest = Math.hypot(sq.pos.x - destLoc.x, sq.pos.y - destLoc.y);
     const arrivedAtDest =
-      reversedByTimeEngine ||
-      (distToDest <= 8 &&
-        (sq.edgeIndex >= sq.path.length - 1 ||
-          sq.path.length <= 1 ||
-          sq.edgeProgress >= 0.999));
+      distToDest <= 8 &&
+      (sq.edgeIndex >= sq.path.length - 1 ||
+        sq.path.length <= 1 ||
+        sq.edgeProgress >= 0.999);
 
     if (!arrivedAtDest) continue;
 
@@ -405,8 +366,8 @@ export function runDailyAiTick(
       (Object.keys(sq.cargo.goods).length > 0 || sq.cargo.silver > 0)
     ) {
       settleCaravan(state, sq.id, narrative, {
-        destinationIdOverride: intendedDestId,
-        countStat: !reversedByTimeEngine,
+        destinationIdOverride: sq.destinationId,
+        countStat: true,
       });
     } else if (sq.kind === "army" && (sq.intent === "raid" || sq.intent === "reinforce")) {
       resolveAiArmyAssault(state, sq, destLoc, activeRng, narrative);
@@ -617,6 +578,7 @@ export function generateArchetypeNpc(
     affinityToPlayer: rng.int(-10, 15),
     fame: rng.int(40, 160),
     infamy: track === "outlaw" ? rng.int(20, 120) : 0,
+    merit: 0,
     swornSiblings: [],
     heirIds: [],
     discipleIds: [],
@@ -729,9 +691,9 @@ function evaluateMemoryDrivenDiplomacyAndGrudges(
   );
   if (orgList.length < 2) return;
 
-  // Aggregate recent/active MemoryGraph sentiment between organizations
+  // Aggregate active MemoryGraph sentiment between organizations (full bounded graph so feuds never drop out)
   const orgSentiment = new Map<string, number>();
-  for (const edge of state.memoryGraph.slice(-160)) {
+  for (const edge of state.memoryGraph) {
     const fromChar = state.characters[edge.fromCharId];
     const toChar = state.characters[edge.toCharId];
     if (!fromChar?.alive || !toChar?.alive) continue;
@@ -920,7 +882,6 @@ function handleUprisingsAndUnrest(
           troops: [{ type: "sword_shield", count: 550, morale: 85 }],
           intent: "raid",
         };
-        state.vars[`sq_target_${sqId}`] = destId;
       }
     }
 
@@ -1092,7 +1053,6 @@ function runFactionMilitaryAndTradeAi(
               troops: sentStacks,
               intent: "raid",
             };
-            state.vars[`sq_target_${sqId}`] = targetLoc.id;
           }
         }
       }
@@ -1244,7 +1204,6 @@ function runFactionMilitaryAndTradeAi(
             destinationId: target.locationId,
             intent: avenger.track === "outlaw" ? "assassinate" : "raid",
           };
-          state.vars[`sq_target_${sqId}`] = target.locationId;
         }
       }
     }
@@ -1281,6 +1240,35 @@ function sanitizeBoundedWorld(state: WorldState): void {
   if (state.chronicleLog.length > 300) {
     state.chronicleLog = state.chronicleLog.slice(-300);
   }
+
+  // Bound MemoryGraph, prune unreferenced dead procedural NPCs, and GC expired cooldowns
+  compactMemoryGraph(state);
+  const player = state.characters[state.playerCharId];
+  const protectedIds = new Set<string>([state.playerCharId]);
+  if (player) {
+    if (player.masterId) protectedIds.add(player.masterId);
+    for (const id of player.swornSiblings ?? []) protectedIds.add(id);
+    for (const id of player.heirIds ?? []) protectedIds.add(id);
+    for (const id of player.discipleIds ?? []) protectedIds.add(id);
+  }
+  for (const id of state.playerCompanions ?? []) protectedIds.add(id);
+  for (const edge of state.memoryGraph) {
+    protectedIds.add(edge.fromCharId);
+    protectedIds.add(edge.toCharId);
+  }
+  for (const sq of Object.values(state.squads)) {
+    protectedIds.add(sq.ownerCharId);
+  }
+  for (const chId of Object.keys(state.characters)) {
+    if (!chId.startsWith("char_gen_") || protectedIds.has(chId)) continue;
+    const ch = state.characters[chId];
+    if (ch && !ch.alive && !ch.isCore) {
+      delete state.characters[chId];
+      if (state.activeMissions) delete state.activeMissions[chId];
+      if (state.debateScoutCache) delete state.debateScoutCache[chId];
+    }
+  }
+  pruneExpiredCooldowns(state);
 }
 
 export function runMonthlyAiTick(

@@ -1,5 +1,6 @@
 import { platformBridge } from "../platform/bridge";
 import {
+  AUTOSAVE_SLOT_IDS,
   pickNextAutosaveSlot,
   QUICKSAVE_SLOT_ID,
   serializeSave,
@@ -51,8 +52,16 @@ export function saveAutosaveSettings(settings: AutosaveSettings): void {
   }
 }
 
+let cachedAutosaveSlots: Map<string, string> | null = null;
+
+export function invalidateAutosaveSlotCache(): void {
+  cachedAutosaveSlots = null;
+}
+
 /**
  * Writes a rotating autosave (autosave_1..3) using the oldest/empty slot.
+ * Maintains an in-memory timestamp index so tick-driven autosaves never pay
+ * full-database listSlots() deserialization overhead.
  * Never throws so gameplay is never interrupted.
  */
 export async function performRotatingAutosave(
@@ -60,15 +69,31 @@ export async function performRotatingAutosave(
   reasonKey: AutosaveReasonKey
 ): Promise<{ ok: boolean; slotId?: string; error?: string }> {
   try {
-    const existing = await platformBridge.listSlots();
-    const slotId = pickNextAutosaveSlot(existing);
-    const payload = serializeSave(state, new Date().toISOString(), {
+    if (cachedAutosaveSlots === null) {
+      const existing = await platformBridge.listSlots();
+      const map = new Map<string, string>();
+      for (const s of existing) {
+        if ((AUTOSAVE_SLOT_IDS as readonly string[]).includes(s.slotId)) {
+          map.set(s.slotId, s.updatedAt || "");
+        }
+      }
+      cachedAutosaveSlots = map;
+    }
+    const existingAutos = Array.from(cachedAutosaveSlots.entries()).map(([slotId, updatedAt]) => ({
+      slotId,
+      updatedAt,
+    }));
+    const slotId = pickNextAutosaveSlot(existingAutos);
+    const nowIso = new Date().toISOString();
+    const payload = serializeSave(state, nowIso, {
       kind: "auto",
       reasonKey,
     });
     await platformBridge.saveSlot(slotId, payload);
+    cachedAutosaveSlots.set(slotId, nowIso);
     return { ok: true, slotId };
   } catch (err) {
+    cachedAutosaveSlots = null;
     return {
       ok: false,
       error: err instanceof Error ? err.message : String(err),

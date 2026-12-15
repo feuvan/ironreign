@@ -19,16 +19,53 @@ import {
 } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
+import {
+  ensurePlayerCareerStats,
+  getDailyCounter,
+  hasDailyFlag,
+  incrementDailyCounter,
+  markCharacterFeared,
+  setDailyFlag,
+} from "./stateStore";
 import type {
   Character,
+  DuelBoutExchange,
+  DuelBoutResult,
+  DuelBurnTile,
+  DuelFateChoice,
+  DuelMode,
+  DuelPolicy,
+  DuelProp,
+  DuelPropKind,
+  DuelRubbleTile,
+  DuelSan9State,
   DuelSpec,
+  DuelStance,
+  DuelUnit,
   EventContinuation,
   MartialCardDef,
   NarrativeProvider,
   PendingDuelState,
   SimHooks,
+  StanceResolution,
   WorldState,
 } from "./types";
+
+export type {
+  DuelBoutExchange,
+  DuelBoutResult,
+  DuelBurnTile,
+  DuelFateChoice,
+  DuelMode,
+  DuelPolicy,
+  DuelProp,
+  DuelPropKind,
+  DuelRubbleTile,
+  DuelSan9State,
+  DuelStance,
+  DuelUnit,
+  StanceResolution,
+};
 
 export const DUEL_GRID_WIDTH = 7;
 export const DUEL_GRID_HEIGHT = 5;
@@ -41,43 +78,6 @@ export const DUEL_STAMINA_COST = 18;
 export const DUEL_MIN_HEALTH = 20;
 export const DAILY_VOLUNTARY_DUEL_LIMIT = 2;
 
-export type DuelMode = "duel" | "brawl" | "escort_vip" | "night_raid";
-export type DuelStance = "pojun" | "lingshe" | "xuanwu";
-export type DuelPolicy = "aggressive" | "defensive" | "focus" | "feint";
-export type DuelPropKind = "table" | "pillar" | "cliff" | "parapet" | "brazier";
-export type DuelFateChoice = "spare" | "cripple" | "execute";
-
-export interface DuelBoutExchange {
-  step: number;
-  actor: "player" | "enemy";
-  kind: "clash" | "strike" | "counter" | "parry" | "finisher" | "heal" | "guard_break" | "ko";
-  skillName?: string;
-  damage: number;
-  heal?: number;
-  crit?: boolean;
-  playerHpAfter: number;
-  enemyHpAfter: number;
-  playerSpiritAfter: number;
-  enemySpiritAfter: number;
-  callout: string;
-}
-
-export interface DuelBoutResult {
-  bout: number;
-  playerPolicy: DuelPolicy;
-  enemyPolicy: DuelPolicy;
-  advantage: "player" | "enemy" | "even";
-  playerFinisherCardId: string | null;
-  enemyFinisherCardId: string | null;
-  playerDamageDealt: number;
-  enemyDamageDealt: number;
-  exchanges: DuelBoutExchange[];
-  summary: string;
-  enemyDefeatedName?: string;
-  nextEnemyName?: string;
-  outcome: "ongoing" | "win" | "lose" | "draw";
-}
-
 export interface DuelFinisherOption {
   cardId: string;
   name: string;
@@ -88,95 +88,6 @@ export interface DuelFinisherOption {
   heal: number;
   isHeal: boolean;
   ready: boolean;
-}
-
-export interface DuelSan9State {
-  bout: number;
-  maxBouts: number;
-  playerPolicy: DuelPolicy;
-  enemyPolicy: DuelPolicy;
-  playerSpirit: number;
-  enemySpirit: number;
-  momentum: number;
-  activeEnemyUnitId: string;
-  defeatedEnemyCount: number;
-  totalEnemyCount: number;
-  lastBout: DuelBoutResult | null;
-  boutHistory: DuelBoutResult[];
-  queuedFinisherCardId: string | null;
-}
-
-export interface DuelUnit {
-  id: string;
-  charId: string | null;
-  name: string;
-  team: "player" | "enemy";
-  isPlayer: boolean;
-  isVip?: boolean;
-  isTarget?: boolean;
-  isGuard?: boolean;
-  x: number;
-  y: number;
-  hp: number;
-  maxHp: number;
-  ap: number;
-  maxAp: number;
-  qi: number;
-  maxQi: number;
-  qiRegen: number;
-  guard: number;
-  martial: number;
-  intellect: number;
-  combatArt: number;
-  stealthArt: number;
-  innerArts: string[];
-  passives: string[];
-  drawPile: string[];
-  hand: string[];
-  discardPile: string[];
-  stunnedTurns: number;
-  bleedTurns: number;
-  frostSlowTurns: number;
-  alive: boolean;
-  koReason?: "hp" | "cliff_fall";
-}
-
-export interface DuelProp {
-  id: string;
-  kind: DuelPropKind;
-  x: number;
-  y: number;
-  hp: number;
-  maxHp: number;
-  collapsed: boolean;
-  flipped: boolean;
-  lit: boolean;
-  coverDir?: "N" | "E" | "S" | "W";
-}
-
-export interface DuelBurnTile {
-  x: number;
-  y: number;
-  turnsRemaining: number;
-  damage: number;
-}
-
-export interface DuelRubbleTile {
-  x: number;
-  y: number;
-}
-
-export interface StanceResolution {
-  turn: number;
-  playerStance: DuelStance;
-  aiStance: DuelStance;
-  winner: "player" | "enemy" | "tie";
-  damageMultiplierPlayer: number;
-  damageMultiplierEnemy: number;
-  guardBrokenSide: "player" | "enemy" | null;
-  qiGained: number;
-  clashDamageDealt: number;
-  summary: string;
 }
 
 export interface DuelState extends PendingDuelState {
@@ -792,13 +703,16 @@ export function isFriendlySparringMatch(
 }
 
 export function hasDueledTargetToday(state: WorldState, targetCharId: string): boolean {
-  return state.vars[`duel_target_day_${targetCharId}`] === state.totalDays;
+  return hasDailyFlag(state, `duel_target_day_${targetCharId}`);
 }
 
 export function getVoluntaryDuelsToday(state: WorldState): number {
-  if (state.vars["duels_started_day"] !== state.totalDays) return 0;
-  const count = Number(state.vars["duels_started_count"] ?? 0);
-  return Number.isFinite(count) ? Math.max(0, count) : 0;
+  return getDailyCounter(
+    state,
+    "voluntary_duels",
+    "duels_started_day",
+    "duels_started_count"
+  );
 }
 
 export function canInitiateVoluntaryDuel(
@@ -869,12 +783,15 @@ export function initiateVoluntaryDuel(
   const player = state.characters[state.playerCharId]!;
   player.health = clamp(player.health - DUEL_STAMINA_COST, 1, player.maxHealth);
 
-  const usedToday = getVoluntaryDuelsToday(state);
-  state.vars["duels_started_day"] = state.totalDays;
-  state.vars["duels_started_count"] = usedToday + 1;
+  incrementDailyCounter(
+    state,
+    "voluntary_duels",
+    "duels_started_day",
+    "duels_started_count"
+  );
   for (const eid of spec.enemyCharIds) {
     if (eid) {
-      state.vars[`duel_target_day_${eid}`] = state.totalDays;
+      setDailyFlag(state, `duel_target_day_${eid}`);
     }
   }
 
@@ -1097,6 +1014,7 @@ export function startDuel(
   state.speed = "paused";
   state.autoPauseReason = "duel";
   state.statsCounters.duelsFought += 1;
+  ensurePlayerCareerStats(state).duelsFought += 1;
   state.rngState = activeRng.getState();
 
   return duelState;
@@ -2143,7 +2061,7 @@ export function applyDuelFateChoice(
         100
       );
       player.infamy = clamp(player.infamy + 18, 0, 10_000);
-      state.vars[`feared_${primaryEnemy.id}_${player.id}`] = 1;
+      markCharacterFeared(state, primaryEnemy.id, player.id);
       recordMemoryEdge(
         state,
         primaryEnemy.id,
@@ -2231,8 +2149,7 @@ export function applyDuelFateChoice(
   const isBattleCutIn = Boolean(
     state.pendingBattle &&
       state.pendingBattle.awaitingDuelCutIn === true &&
-      (state.pendingBattle.outcome === "ongoing" ||
-        state.pendingBattle["status"] === "ongoing")
+      state.pendingBattle.outcome === "ongoing"
   );
   const cont = duel.continuation ?? (isBattleCutIn ? null : state.pendingContinuation) ?? null;
   const mode = duel.mode;
@@ -2241,6 +2158,7 @@ export function applyDuelFateChoice(
     mode !== "escort_vip" ||
     Boolean(duel.units.find((u) => u.isVip && u.alive));
 
+  ensurePlayerCareerStats(state).duelsWon += 1;
   duel.outcome = "win";
   state.pendingDuel = null;
   if (state.autoPauseReason === "duel") {
@@ -2327,8 +2245,7 @@ export function completeDuel(
   const isBattleCutIn = Boolean(
     state.pendingBattle &&
       state.pendingBattle.awaitingDuelCutIn === true &&
-      (state.pendingBattle.outcome === "ongoing" ||
-        state.pendingBattle["status"] === "ongoing")
+      state.pendingBattle.outcome === "ongoing"
   );
   const cont = duel.continuation ?? (isBattleCutIn ? null : state.pendingContinuation) ?? null;
 

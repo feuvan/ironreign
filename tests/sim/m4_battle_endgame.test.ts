@@ -39,6 +39,7 @@ import { evaluateEligibleEvents, startEvent, submitChoice } from "../../src/sim/
 import { generateBiographyScroll, recordMemoryEdge } from "../../src/sim/memoryGraph";
 import { buildPackBundleFromRawFiles, createWorldFromPack } from "../../src/sim/packLoader";
 import { DeterministicRNG } from "../../src/sim/rng";
+import { ensurePlayerCareerStats } from "../../src/sim/stateStore";
 import type { EndgameSpec, SimHooks, TrackId, WorldState } from "../../src/sim/types";
 
 const DAYIN_PACK_DIR = path.resolve(__dirname, "../../packs/dayin-core");
@@ -891,9 +892,10 @@ describe("M4 14x10 Battlefield, Siege Breaching, Fire/Wind, Duel Cut-In, Endgame
       expect(hookedEndgame).not.toBeNull();
       expect(hookedEndgame!.track).toBe(track);
 
-      // Trigger career endgame & generate BiographyScroll
-      state.statsCounters.battlesFought = 7;
-      state.vars.duels_won = 5;
+      // Trigger career endgame & generate BiographyScroll (AI statsCounters must not pollute player's bio)
+      state.statsCounters.battlesFought = 99;
+      ensurePlayerCareerStats(state).battlesParticipated = 7;
+      ensurePlayerCareerStats(state).duelsWon = 5;
       const buddy = Object.values(state.characters).find(
         (c) => c.id !== player.id && c.alive
       )!;
