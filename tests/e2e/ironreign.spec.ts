@@ -50,15 +50,33 @@ async function playDuelUntilDone(
 ): Promise<void> {
   const policies = ["aggressive", "focus", "defensive", "feint"] as const;
   for (let bout = 0; bout < 12; bout++) {
-    const hasFate = await page
-      .locator('[data-testid="duel-fate-overlay"]')
-      .isVisible()
-      .catch(() => false);
-    const hasLoss = await page
-      .locator('[data-testid="duel-loss-overlay"]')
-      .isVisible()
-      .catch(() => false);
-    if (hasFate || hasLoss) break;
+    const boutBtn = page.locator('[data-testid="duel-bout-btn"]');
+    const checkBoutState = async (): Promise<"fate" | "loss" | "ready" | "animating"> => {
+      if (
+        await page
+          .locator('[data-testid="duel-fate-overlay"]')
+          .isVisible()
+          .catch(() => false)
+      ) {
+        return "fate";
+      }
+      if (
+        await page
+          .locator('[data-testid="duel-loss-overlay"]')
+          .isVisible()
+          .catch(() => false)
+      ) {
+        return "loss";
+      }
+      if (await boutBtn.isEnabled().catch(() => false)) {
+        return "ready";
+      }
+      return "animating";
+    };
+    await expect.poll(checkBoutState, { timeout: 5000 }).not.toBe("animating");
+
+    const state = await checkBoutState();
+    if (state === "fate" || state === "loss") break;
 
     const pol = policies[bout % policies.length]!;
     const polBtn = page.locator(`[data-testid="duel-policy-${pol}"]`);
@@ -72,8 +90,6 @@ async function playDuelUntilDone(
       await readyFinisher.click();
     }
 
-    const boutBtn = page.locator('[data-testid="duel-bout-btn"]');
-    await expect(boutBtn).toBeEnabled({ timeout: 5000 });
     await boutBtn.click();
 
     if (captureScreenshotPath && bout === 0) {
@@ -84,12 +100,26 @@ async function playDuelUntilDone(
       await page.screenshot({ path: captureScreenshotPath });
     }
 
-    // Wait briefly for bout VFX animation to settle before next bout
-    await page.waitForTimeout(760);
+    await page.waitForTimeout(180);
   }
 
-  // Fallback instant resolve if still ongoing
+  // Wait for final bout animation to reveal fate/loss overlay if duel already concluded on bout 12
   const skipBtn = page.locator('[data-testid="duel-skip-btn"]');
+  await expect
+    .poll(
+      async () => {
+        if (await page.locator('[data-testid="duel-fate-overlay"]').isVisible().catch(() => false))
+          return "done";
+        if (await page.locator('[data-testid="duel-loss-overlay"]').isVisible().catch(() => false))
+          return "done";
+        if (await skipBtn.isEnabled().catch(() => false)) return "ongoing";
+        return "animating";
+      },
+      { timeout: 5000 }
+    )
+    .not.toBe("animating");
+
+  // Fallback instant resolve if still ongoing
   if (
     !(await page.locator('[data-testid="duel-fate-overlay"]').isVisible().catch(() => false)) &&
     !(await page.locator('[data-testid="duel-loss-overlay"]').isVisible().catch(() => false)) &&
@@ -373,7 +403,11 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="npc-drawer"]')).toBeVisible();
 
     await page.locator('[data-testid="npc-talk-btn"]').click();
+    await expect(page.locator('[data-testid="city-feedback-msg"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="city-feedback-msg"]')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "06b_city_npc_talk.png") });
     await page.locator('[data-testid="npc-gift-silver-btn"]').click();
+    await expect(page.locator('[data-testid="city-feedback-msg"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="city-feedback-msg"]')).toBeVisible();
 
     await page.locator('[data-testid="npc-scout-btn"]').click();
@@ -408,6 +442,9 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="duel-outcome-summary"]')).toBeVisible();
     await page.locator('[data-testid="duel-dismiss-summary-btn"]').click();
     await expect(page.locator('[data-testid="duel-view-modal"]')).toHaveCount(0);
+    if (await page.locator('[data-testid="npc-duel-btn"]').isVisible().catch(() => false)) {
+      await expect(page.locator('[data-testid="npc-duel-btn"]')).toBeDisabled();
+    }
 
     // Launch 14x10 Siege/Field Battle from Gov Hotspot (verifying outnumbered confirmation guard)
     await page.locator('[data-testid="hotspot-btn-gov"]').click();
@@ -435,6 +472,7 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
 
     // Verify synced back to 14x10 battle & complete via Advisor Auto-Resolve
     await expect(page.locator('[data-testid="battle-view-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="battle-duel-cutin-btn"]')).toBeDisabled();
     if (await page.locator('[data-testid="battle-complete-overlay"]').isVisible().catch(() => false)) {
       await page.locator('[data-testid="battle-complete-btn"]').click();
     } else {

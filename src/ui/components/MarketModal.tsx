@@ -221,6 +221,24 @@ export const MarketModal: React.FC<MarketModalProps> = ({
           </button>
         </div>
 
+        {feedback && (
+          <div
+            className={`ir-modal-feedback-bar ${feedbackError ? "ir-modal-feedback-bar--error" : ""}`}
+            data-testid="market-feedback"
+          >
+            <span style={{ flex: 1 }}>{feedback}</span>
+            <button
+              type="button"
+              className="ir-toast-close"
+              style={{ color: feedbackError ? "#7a1c16" : "#4E463D" }}
+              aria-label={t("market.closeBtn")}
+              onClick={() => setFeedback(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         <div
           className="ir-modal-body"
           style={{ display: "flex", flexDirection: "column", gap: 12 }}
@@ -250,30 +268,6 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               {t("market.tabDomestic")}
             </button>
           </div>
-
-          {feedback && (
-            <div
-              className={feedbackError ? "ir-error-banner" : "ir-aged-card"}
-              style={{
-                position: "sticky",
-                top: 0,
-                zIndex: 6,
-                ...(feedbackError
-                  ? { boxShadow: "0 4px 12px rgba(0,0,0,0.22)" }
-                  : {
-                      padding: "8px 12px",
-                      borderColor: "#4B6D5B",
-                      color: "#2D4C3E",
-                      fontSize: 13,
-                      fontWeight: 600,
-                      boxShadow: "0 4px 12px rgba(0,0,0,0.16)",
-                    }),
-              }}
-              data-testid="market-feedback"
-            >
-              {feedback}
-            </div>
-          )}
 
           {activeTab === "trade" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -634,84 +628,6 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 })}
               </div>
 
-              {/* Sticky Dispatch Caravan Footer (stays reachable immediately after picking arbitrage route) */}
-              <div
-                className={`ir-aged-card ir-market-sticky-footer ${
-                  caravanSummary.totalUnits > 0 ? "ready" : ""
-                }`}
-                data-testid="market-dispatch-footer"
-              >
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <div style={{ fontSize: 13 }}>
-                    {t("market.caravanUnitsLabel")}
-                    <strong>{caravanSummary.totalUnits}</strong>
-                    {t("market.caravanUnitsUnit")}
-                    <strong>{caravanSummary.totalCost}</strong>
-                    {t("market.caravanCostUnit")}
-                    <strong
-                      style={{
-                        color: caravanSummary.totalProfit >= 0 ? "#4B6D5B" : "#B8312A",
-                      }}
-                    >
-                      {caravanSummary.totalProfit >= 0
-                        ? `+${caravanSummary.totalProfit}`
-                        : caravanSummary.totalProfit}
-                      {t("market.caravanProfitUnit")}
-                    </strong>
-                  </div>
-                  <div style={{ fontSize: 11.5, color: "#5B5146", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                    <span style={{ color: remainingSilver < 0 ? "#B8312A" : "#4E463D", fontWeight: 600 }}>
-                      {t("market.remainingSilver", { silver: Math.max(0, remainingSilver) })}
-                    </span>
-                    {caravanSummary.totalUnits > 0 && caravanSummary.routeExists && (
-                      <span>
-                        {t("market.estDaysFooter", { days: estTravelDays(caravanSummary.distance) })}
-                      </span>
-                    )}
-                    {caravanSummary.totalCost > player.wealth && (
-                      <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
-                        {t("market.shortageWarn", { diff: caravanSummary.totalCost - player.wealth })}
-                      </span>
-                    )}
-                    {caravanSummary.totalUnits > 0 && !caravanSummary.routeExists && (
-                      <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
-                        {t("market.routeBlockedWarn")}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <SealStampButton
-                  label={t("market.dispatchBtn")}
-                  disabled={
-                    caravanSummary.totalUnits <= 0 ||
-                    caravanSummary.totalCost > player.wealth ||
-                    !caravanSummary.routeExists
-                  }
-                  onClick={() => {
-                    onMutateState((draft) => {
-                      const res = dispatchCaravanSquad(
-                        draft,
-                        draft.playerCharId,
-                        originLoc.id,
-                        destLocId,
-                        caravanQtys,
-                        { usePlayerWealth: true }
-                      );
-                      setFeedbackError(!res.ok);
-                      setFeedback(res.message);
-                      if (res.ok) {
-                        playCue("abacus");
-                        setCaravanQtys({});
-                      } else {
-                        playCue("alert");
-                      }
-                      return res.ok ? res.message : null;
-                    });
-                  }}
-                  testId="market-dispatch-caravan-btn"
-                />
-              </div>
-
               {/* Active Caravans in Transit */}
               {activeCaravans.length > 0 && (
                 <div className="ir-aged-card" style={{ padding: "10px 12px" }}>
@@ -918,6 +834,85 @@ export const MarketModal: React.FC<MarketModalProps> = ({
             </div>
           )}
         </div>
+
+        {activeTab === "trade" && (
+          <div
+            className={`ir-market-docked-footer ${
+              caravanSummary.totalUnits > 0 ? "ready" : ""
+            }`}
+            data-testid="market-dispatch-footer"
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ fontSize: 13 }}>
+                {t("market.caravanUnitsLabel")}
+                <strong>{caravanSummary.totalUnits}</strong>
+                {t("market.caravanUnitsUnit")}
+                <strong>{caravanSummary.totalCost}</strong>
+                {t("market.caravanCostUnit")}
+                <strong
+                  style={{
+                    color: caravanSummary.totalProfit >= 0 ? "#4B6D5B" : "#B8312A",
+                  }}
+                >
+                  {caravanSummary.totalProfit >= 0
+                    ? `+${caravanSummary.totalProfit}`
+                    : caravanSummary.totalProfit}
+                  {t("market.caravanProfitUnit")}
+                </strong>
+              </div>
+              <div style={{ fontSize: 11.5, color: "#5B5146", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                <span style={{ color: remainingSilver < 0 ? "#B8312A" : "#4E463D", fontWeight: 600 }}>
+                  {t("market.remainingSilver", { silver: Math.max(0, remainingSilver) })}
+                </span>
+                {caravanSummary.totalUnits > 0 && caravanSummary.routeExists && (
+                  <span>
+                    {t("market.estDaysFooter", { days: estTravelDays(caravanSummary.distance) })}
+                  </span>
+                )}
+                {caravanSummary.totalCost > player.wealth && (
+                  <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
+                    {t("market.shortageWarn", { diff: caravanSummary.totalCost - player.wealth })}
+                  </span>
+                )}
+                {caravanSummary.totalUnits > 0 && !caravanSummary.routeExists && (
+                  <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
+                    {t("market.routeBlockedWarn")}
+                  </span>
+                )}
+              </div>
+            </div>
+            <SealStampButton
+              label={t("market.dispatchBtn")}
+              disabled={
+                caravanSummary.totalUnits <= 0 ||
+                caravanSummary.totalCost > player.wealth ||
+                !caravanSummary.routeExists
+              }
+              onClick={() => {
+                onMutateState((draft) => {
+                  const res = dispatchCaravanSquad(
+                    draft,
+                    draft.playerCharId,
+                    originLoc.id,
+                    destLocId,
+                    caravanQtys,
+                    { usePlayerWealth: true }
+                  );
+                  setFeedbackError(!res.ok);
+                  setFeedback(res.message);
+                  if (res.ok) {
+                    playCue("abacus");
+                    setCaravanQtys({});
+                  } else {
+                    playCue("alert");
+                  }
+                  return res.ok ? res.message : null;
+                });
+              }}
+              testId="market-dispatch-caravan-btn"
+            />
+          </div>
+        )}
       </div>
     </div>
   );

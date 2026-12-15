@@ -26,7 +26,12 @@ import {
   triggerCareerEndgame,
 } from "../sim/career";
 import { settleCaravan } from "../sim/economy";
-import { selectQuickSparOpponent, startDuel, type DuelOutcome } from "../sim/duel";
+import {
+  initiateVoluntaryDuel,
+  selectQuickSparOpponent,
+  startDuel,
+  type DuelOutcome,
+} from "../sim/duel";
 import { submitChoice } from "../sim/interpreter/vm";
 import { defaultNarrativeProvider } from "../sim/narrative";
 import {
@@ -339,10 +344,22 @@ export const App: React.FC = () => {
 
   const triggerInkScreenSwap = useCallback((nextMode: "map" | "city") => {
     playCue("paper_unfurl");
+    if (nextMode === "city") {
+      setTravelNotice(null);
+    }
     setInkTransitionActive(true);
     setScreenMode(nextMode);
     window.setTimeout(() => setInkTransitionActive(false), 260);
   }, []);
+
+  // Auto-expire transient map notices so they never linger permanently or collide with banners
+  useEffect(() => {
+    if (!travelNotice) return undefined;
+    const tid = window.setTimeout(() => {
+      setTravelNotice((cur) => (cur === travelNotice ? null : cur));
+    }, 5200);
+    return () => window.clearTimeout(tid);
+  }, [travelNotice]);
 
   const handleUpdateAutosaveSettings = useCallback((next: AutosaveSettings) => {
     setAutosaveSettings(next);
@@ -1711,18 +1728,28 @@ export const App: React.FC = () => {
     const cur = worldStateRef.current;
     if (!cur) return;
     const p = cur.characters[cur.playerCharId];
+    if (!p) return;
     const opponent = selectQuickSparOpponent(cur);
-    if (!p || !opponent) return;
     const next = cloneWorld(cur);
-    startDuel(next, {
-      mode: "duel",
-      locationId: p.locationId,
-      enemyCharIds: [opponent.id],
-      isSparring: true,
-    });
+    const res = initiateVoluntaryDuel(
+      next,
+      {
+        mode: "duel",
+        locationId: p.locationId,
+        enemyCharIds: opponent ? [opponent.id] : [],
+        isSparring: true,
+      },
+      undefined,
+      defaultNarrativeProvider
+    );
+    if (!res.ok) {
+      playCue("alert");
+      pushGlobalToast(res.message, "warning");
+      return;
+    }
     playCue("blade_clash");
     commitWorldState(next);
-  }, [commitWorldState]);
+  }, [commitWorldState, pushGlobalToast]);
 
   const handleOpenEndgameScroll = useCallback(() => {
     const cur = worldStateRef.current;
@@ -1878,6 +1905,7 @@ export const App: React.FC = () => {
             travelMode={travelMode}
             seasonPreview={seasonPreview}
             travelNotice={travelNotice}
+            onDismissTravelNotice={() => setTravelNotice(null)}
             onSetSpeed={(sp) => {
               const cur = worldStateRef.current;
               if (cur) commitWorldState({ ...cur, speed: sp, autoPauseReason: null });

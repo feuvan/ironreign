@@ -123,6 +123,9 @@
     "sparWinLearned": "{{player}}は{{enemy}}との稽古試合を寸止めで制し、互いに一礼して武芸を称え合った（武芸経験 +{{xp}}・技「{{card}}」を会得）！",
     "sparWin": "{{player}}は{{enemy}}との稽古試合に勝利し、寸止めで剣を収めて互いの健闘を称えた（武芸経験 +{{xp}}）！",
     "sparLose": "{{player}}は稽古試合で{{enemy}}に惜敗したものの、相手が寸止めで技の隙を指南してくれ、傷を負うことなく大きく学んだ（武芸経験 +{{xp}}）！",
+    "invalidDuelTarget": "この地には立ち合える相手が見当たらない。",
+    "alreadyDueledTargetToday": "本日すでに{{name}}とは手合わせを終えた。また明日立ち合おう。",
+    "dailyDuelLimitReached": "本日はすでに一騎討ちを {{max}} 番戦い気血が昂ぶっている。休養して明日また挑め。",
     "san9": {
       "finisherHeal": "{{actor}}は奥義【{{skill}}】を発動し、気血を +{{heal}} 回復！",
       "finisherHit": "{{actor}}の必殺奥義【{{skill}}】が炸裂！{{target}}に {{damage}} の大ダメージ！",
@@ -213,6 +216,7 @@
     "recStandDownMsg": "{{name}}が部隊を率いて戦線から撤退した。",
     "noBattleForDuel": "進行中の合戦がなく、一騎討ちを挑めない。",
     "duelAlreadyActive": "すでに一騎討ちが進行中である。",
+    "duelAlreadyIssued": "この合戦ではすでに陣前の一騎討ちを挑んだ。両軍の警戒が固く、再度の呼びかけには応じぬ。",
     "enemyCommanderUnavailable": "敵総大将はすでに戦線離脱しており、再度挑む必要はない。",
     "noEnemyOfficerToDuel": "一騎討ちに応じる敵将がいない。",
     "fallbackPlayerCommander": "自軍主将",

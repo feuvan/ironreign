@@ -1042,6 +1042,10 @@ export function talkToResident(
   };
 }
 
+export function hasGiftedToday(state: WorldState, targetCharId: string): boolean {
+  return state.vars[`gifted_day_${targetCharId}`] === state.totalDays;
+}
+
 export function giftResident(
   state: WorldState,
   targetCharId: string,
@@ -1051,6 +1055,13 @@ export function giftResident(
   const target = state.characters[targetCharId];
   if (!player || !target || !target.alive) {
     return { ok: false, affinityDelta: 0, message: t("sim:time.giftInvalidTarget") };
+  }
+  if (hasGiftedToday(state, target.id)) {
+    return {
+      ok: false,
+      affinityDelta: 0,
+      message: t("sim:time.giftAlreadyToday", { name: target.name }),
+    };
   }
 
   let affinityDelta = 0;
@@ -1079,6 +1090,7 @@ export function giftResident(
   }
 
   target.affinityToPlayer = clamp(target.affinityToPlayer + affinityDelta, -100, 100);
+  state.vars[`gifted_day_${target.id}`] = state.totalDays;
   state.memoryGraph.push({
     id: `mem_${state.totalDays}_${state.memoryGraph.length + 1}`,
     fromCharId: target.id,
@@ -1436,6 +1448,8 @@ export function swearBrotherhood(
   return { ok: true, message: msg };
 }
 
+export const MASTER_CHANGE_COOLDOWN_DAYS = 30;
+
 export function apprenticeToMaster(
   state: WorldState,
   masterCharId: string
@@ -1447,6 +1461,17 @@ export function apprenticeToMaster(
   }
   if (player.masterId === master.id) {
     return { ok: false, message: t("sim:time.bondAlreadyMaster", { target: master.name }) };
+  }
+  const lastApprenticeDay = state.vars["last_apprentice_day"];
+  if (
+    typeof lastApprenticeDay === "number" &&
+    state.totalDays - lastApprenticeDay < MASTER_CHANGE_COOLDOWN_DAYS
+  ) {
+    const remaining = MASTER_CHANGE_COOLDOWN_DAYS - (state.totalDays - lastApprenticeDay);
+    return {
+      ok: false,
+      message: t("sim:time.bondMasterCooldown", { days: remaining }),
+    };
   }
   if (master.affinityToPlayer < 60) {
     return {
@@ -1460,12 +1485,14 @@ export function apprenticeToMaster(
     return { ok: false, message: t("sim:time.bondMasterNotStronger", { target: master.name }) };
   }
 
-  player.masterId = master.id;
   master.discipleIds = master.discipleIds ?? [];
-  if (!master.discipleIds.includes(player.id)) {
+  const wasFormerDisciple = master.discipleIds.includes(player.id);
+  player.masterId = master.id;
+  state.vars["last_apprentice_day"] = state.totalDays;
+  if (!wasFormerDisciple) {
     master.discipleIds.push(player.id);
+    master.affinityToPlayer = clamp(master.affinityToPlayer + 8, -100, 100);
   }
-  master.affinityToPlayer = clamp(master.affinityToPlayer + 8, -100, 100);
 
   let learnedCardId: string | undefined;
   const teachable = master.martialCards.find((cid) => !player.martialCards.includes(cid));
@@ -1474,19 +1501,21 @@ export function apprenticeToMaster(
     learnedCardId = teachable;
   }
 
-  state.memoryGraph.push({
-    id: `mem_mentor_${state.totalDays}_${state.memoryGraph.length + 1}`,
-    fromCharId: master.id,
-    toCharId: player.id,
-    type: "mentored",
-    weight: 35,
-    noteKey: "mem.mentored_by_master",
-    params: { detail: state.locations[player.locationId]?.name ?? "" },
-    createdYear: state.year,
-    createdMonth: state.month,
-    createdDay: state.day,
-  });
-  state.statsCounters.memoryEdgesCreated += 1;
+  if (!wasFormerDisciple) {
+    state.memoryGraph.push({
+      id: `mem_mentor_${state.totalDays}_${state.memoryGraph.length + 1}`,
+      fromCharId: master.id,
+      toCharId: player.id,
+      type: "mentored",
+      weight: 35,
+      noteKey: "mem.mentored_by_master",
+      params: { detail: state.locations[player.locationId]?.name ?? "" },
+      createdYear: state.year,
+      createdMonth: state.month,
+      createdDay: state.day,
+    });
+    state.statsCounters.memoryEdgesCreated += 1;
+  }
 
   const msg = learnedCardId
     ? t("sim:time.bondMasterSuccessWithCard", {
@@ -1645,6 +1674,26 @@ export function resolveImprisonment(
     return { ok: true, escaped: true, message: msg };
   }
 
+  if (state.vars[`jailbreak_day_${player.id}`] === state.totalDays) {
+    return {
+      ok: false,
+      escaped: false,
+      message: t("sim:time.imprisonJailbreakCooldown"),
+    };
+  }
+  if (player.health < 20) {
+    return {
+      ok: false,
+      escaped: false,
+      message: t("sim:time.trainLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth: 20,
+      }),
+    };
+  }
+
+  state.vars[`jailbreak_day_${player.id}`] = state.totalDays;
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
   const effArts = getEffectiveArts(state, player);
   const effStats = getEffectiveStats(state, player);

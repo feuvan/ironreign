@@ -394,7 +394,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                     <span>{meta.meta.locationName}</span>
                   </>
                 )}
-                {meta.meta?.orgName && (
+                {meta.meta?.orgName && meta.meta.orgName !== meta.meta?.locationName && (
                   <>
                     <span>·</span>
                     <span>{meta.meta.orgName}</span>

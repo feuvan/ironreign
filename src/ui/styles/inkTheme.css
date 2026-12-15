@@ -931,6 +931,18 @@ body,
   padding: 14px;
 }
 
+.ir-city-pane--action {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ir-city-pane-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+}
+
 .ir-plaque-list {
   display: grid;
   grid-template-columns: 1fr;
@@ -1161,7 +1173,7 @@ input[type="checkbox"] {
 .ir-map-zoom-cluster {
   position: absolute;
   right: 16px;
-  bottom: 148px;
+  bottom: 160px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -2701,6 +2713,14 @@ html[lang="zh-TW"] .ir-title-brush {
     overflow: visible;
     padding: 11px;
   }
+  .ir-city-pane--action {
+    padding: 0;
+    overflow: visible;
+  }
+  .ir-city-pane-scroll {
+    overflow: visible;
+    padding: 11px;
+  }
   .ir-plaque-list {
     display: flex;
     overflow-x: auto;
@@ -3745,7 +3765,7 @@ html[lang="en"] .ir-outcome-chop {
 .ir-save-toast {
   position: fixed;
   right: 18px;
-  bottom: 72px;
+  bottom: 20px;
   z-index: 80;
   pointer-events: none;
   display: inline-flex;
@@ -3760,6 +3780,13 @@ html[lang="en"] .ir-outcome-chop {
   font-size: 12.5px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
   animation: ir-save-toast-in 0.2s ease-out;
+}
+
+@media (min-width: 721px) {
+  .ir-app-shell[data-screen="map"] .ir-save-toast {
+    right: 154px;
+    bottom: 78px;
+  }
 }
 
 .ir-save-toast--error {
@@ -3794,7 +3821,7 @@ html[lang="en"] .ir-outcome-chop {
 /* ================= WAVE 1: GLOBAL STACKED TOASTS & STICKY FEEDBACK ================= */
 .ir-toast-stack {
   position: fixed;
-  top: calc(74px + env(safe-area-inset-top));
+  top: calc(114px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 88;
@@ -3808,7 +3835,11 @@ html[lang="en"] .ir-outcome-chop {
 
 .ir-toast-stack--combat {
   top: auto;
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: auto;
+  right: 22px;
+  transform: none;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  width: min(350px, calc(100vw - 36px));
 }
 
 .ir-toast-item {
@@ -3861,33 +3892,80 @@ html[lang="en"] .ir-outcome-chop {
   background: rgba(255, 255, 255, 0.12);
 }
 
-.ir-city-feedback-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 6;
+.ir-city-feedback-docked {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  margin-bottom: 10px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #faf2e2 0%, #f1e3c8 100%);
-  border: 1px solid #4B6D5B;
+  padding: 9px 14px;
+  background: linear-gradient(180deg, #faf2e2 0%, #efe1c4 100%);
+  border-bottom: 1.5px solid rgba(75, 109, 91, 0.55);
   border-left: 4px solid #4B6D5B;
   color: #264234;
   font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+.ir-modal-feedback-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 18px;
+  background: linear-gradient(180deg, #faf2e2 0%, #efe1c4 100%);
+  border-bottom: 1.5px solid rgba(75, 109, 91, 0.55);
+  border-left: 4px solid #4B6D5B;
+  color: #264234;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ir-modal-feedback-bar--error {
+  background: linear-gradient(180deg, #fcebe7 0%, #f5d8d0 100%);
+  border-bottom-color: rgba(184, 49, 42, 0.55);
+  border-left-color: #B8312A;
+  color: #7a1c16;
+}
+
+.ir-market-docked-footer {
+  flex-shrink: 0;
+  padding: 11px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(180deg, #f5ecdb 0%, #e9dcc4 100%);
+  border-top: 1.5px solid rgba(110, 88, 58, 0.42);
+  box-shadow: 0 -4px 14px rgba(24, 18, 12, 0.12);
+}
+
+.ir-market-docked-footer.ready {
+  border-top: 2px solid #b8312a;
+  background: linear-gradient(180deg, #fbf3e2 0%, #f0e0be 100%);
+  box-shadow: 0 -6px 18px rgba(143, 34, 29, 0.18);
 }
 
 @media (max-width: 768px) {
   .ir-toast-stack {
-    top: calc(108px + env(safe-area-inset-top));
+    top: calc(144px + env(safe-area-inset-top));
     width: calc(100vw - 16px);
   }
   .ir-toast-stack--combat {
     top: auto;
-    bottom: calc(14px + env(safe-area-inset-bottom));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: calc(100vw - 16px);
+    bottom: calc(62px + env(safe-area-inset-bottom));
+  }
+  .ir-modal-feedback-bar {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+  .ir-market-docked-footer {
+    padding: 9px 12px;
   }
 }
 

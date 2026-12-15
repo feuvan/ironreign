@@ -123,6 +123,9 @@
     "sparWinLearned": "{{player}} bests {{enemy}} in a clean point-to-stop spar! Both bow in respect (+{{xp}} Combat XP, and you grasp '{{card}}'!).",
     "sparWin": "{{player}} prevails over {{enemy}} in a friendly spar! Both sheathe their blades in camaraderie (+{{xp}} Combat XP).",
     "sparLose": "{{player}} yields to {{enemy}} in a friendly spar. Your partner stays their blade and points out openings—leaving no scars and granting +{{xp}} Combat XP!",
+    "invalidDuelTarget": "No eligible opponent is present here to spar or duel.",
+    "alreadyDueledTargetToday": "You have already crossed blades with {{name}} today—wait until tomorrow for another bout.",
+    "dailyDuelLimitReached": "You have already fought {{max}} personal duels today—rest and recover before fighting again tomorrow.",
     "san9": {
       "finisherHeal": "{{actor}} channels Secret Art [{{skill}}], restoring +{{heal}} HP!",
       "finisherHit": "{{actor}} unleashes Finisher [{{skill}}] on {{target}} for {{damage}} damage!",
@@ -213,6 +216,7 @@
     "recStandDownMsg": "{{name}} withdraws their troops from the line.",
     "noBattleForDuel": "No active battle in which to issue a duel challenge.",
     "duelAlreadyActive": "A commander duel is already underway.",
+    "duelAlreadyIssued": "A commander duel challenge has already been issued in this battle—enemy lines will not answer another.",
     "enemyCommanderUnavailable": "The enemy commander is already out of action—no need to challenge again.",
     "noEnemyOfficerToDuel": "No enemy officer available to duel.",
     "fallbackPlayerCommander": "Allied Commander",

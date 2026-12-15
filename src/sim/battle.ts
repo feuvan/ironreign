@@ -122,6 +122,7 @@ export interface BattleState extends PendingBattleState {
   attackerSupplyCut: boolean;
   defenderSupplyCut: boolean;
   awaitingDuelCutIn: boolean;
+  duelCutInUsed?: boolean;
   duelCutInContext: {
     challengerTeam: "attacker" | "defender";
     challengerCharId: string;
@@ -2177,6 +2178,15 @@ export function triggerBattleDuelCutIn(
       message: t("combat:battleSim.duelAlreadyActive"),
     };
   }
+  if (battle.duelCutInUsed) {
+    return {
+      ok: false,
+      duel: null,
+      challengerCharId: "",
+      targetCharId: "",
+      message: t("combat:battleSim.duelAlreadyIssued"),
+    };
+  }
 
   const enemyTeam = battle.playerTeam === "attacker" ? "defender" : "attacker";
   const enemyStatus =
@@ -2223,6 +2233,7 @@ export function triggerBattleDuelCutIn(
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
   battle.awaitingDuelCutIn = true;
+  battle.duelCutInUsed = true;
   battle.duelCutInContext = {
     challengerTeam: battle.playerTeam,
     challengerCharId,

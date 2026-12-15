@@ -11,6 +11,7 @@ import {
 import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
 import type { MapHitResult } from "../../ink/worldMapCanvas";
 import { canLaunchCampaign } from "../../sim/battle";
+import { canInitiateVoluntaryDuel, selectQuickSparOpponent } from "../../sim/duel";
 import {
   checkCouncilMissionStatus,
   evaluateCareerEndgame,
@@ -41,6 +42,7 @@ export interface MapHUDProps {
   travelMode: MovementMode;
   seasonPreview: Season | null;
   travelNotice: string | null;
+  onDismissTravelNotice?: () => void;
   onSetSpeed: (speed: GameSpeed) => void;
   onStepDay: () => void;
   onSetTravelMode: (mode: MovementMode) => void;
@@ -77,6 +79,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   travelMode,
   seasonPreview,
   travelNotice,
+  onDismissTravelNotice,
   onSetSpeed,
   onStepDay,
   onSetTravelMode,
@@ -104,7 +107,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onOpenCredits,
   onReturnTitle,
 }) => {
-  const { t } = useTranslation(["map", "common"]);
+  const { t } = useTranslation(["map", "common", "combat"]);
   const [muted, setMuted] = useState(() => pentatonicSynth.isMuted());
   const [rosterSearch, setRosterSearch] = useState("");
   const [rosterTab, setRosterTab] = useState<"roster" | "chronicle">("roster");
@@ -898,6 +901,16 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           {travelNotice && isTraveling && (
             <span style={{ color: "#f2cf84" }}>{travelNotice}</span>
           )}
+          {travelNotice && onDismissTravelNotice && (
+            <button
+              type="button"
+              className="ir-toast-close"
+              aria-label={t("common:actions.close")}
+              onClick={onDismissTravelNotice}
+            >
+              ×
+            </button>
+          )}
         </div>
       )}
 
@@ -1079,9 +1092,19 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 {selectedLoc.name}
               </strong>
               <div style={{ fontSize: 12, color: "#f2cf84", marginTop: 1 }}>
-                {selectedLoc.ownerOrgId
-                  ? state.organizations[selectedLoc.ownerOrgId]?.name ?? selectedLoc.ownerOrgId
-                  : t("map:inspector.unownedCity")}
+                {(() => {
+                  if (!selectedLoc.ownerOrgId) return t("map:inspector.unownedCity");
+                  const ownerOrg = state.organizations[selectedLoc.ownerOrgId];
+                  const orgLabel = ownerOrg?.name ?? selectedLoc.ownerOrgId;
+                  if (orgLabel !== selectedLoc.name) return orgLabel;
+                  const ruler = selectedLoc.rulerCharId
+                    ? state.characters[selectedLoc.rulerCharId]
+                    : ownerOrg?.leaderId
+                    ? state.characters[ownerOrg.leaderId]
+                    : undefined;
+                  const trackLabel = ownerOrg ? t(`common:tracks.${ownerOrg.track}`) : "";
+                  return [trackLabel, ruler?.name].filter(Boolean).join(" · ") || orgLabel;
+                })()}
               </div>
             </div>
           </div>
@@ -1395,17 +1418,33 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 </button>
               )}
 
-              {onQuickSpar && (
-                <button
-                  type="button"
-                  className="ir-compass-step"
-                  onClick={onQuickSpar}
-                  data-testid="compass-quick-spar-btn"
-                >
-                  <span>{t("map:compass.quickSpar")}</span>
-                  <span style={{ color: "#ff9a88", fontWeight: 700 }}>{t("map:compass.fightAction")}</span>
-                </button>
-              )}
+              {onQuickSpar &&
+                (() => {
+                  const sparOpponent = selectQuickSparOpponent(state);
+                  const sparCheck = sparOpponent
+                    ? canInitiateVoluntaryDuel(state, sparOpponent.id)
+                    : { ok: false, reason: t("combat:duelSim.invalidDuelTarget") };
+                  return (
+                    <button
+                      type="button"
+                      className="ir-compass-step"
+                      disabled={!sparCheck.ok}
+                      title={sparCheck.reason}
+                      onClick={onQuickSpar}
+                      data-testid="compass-quick-spar-btn"
+                    >
+                      <span>{t("map:compass.quickSpar")}</span>
+                      <span
+                        style={{
+                          color: sparCheck.ok ? "#ff9a88" : "rgba(235, 222, 198, 0.45)",
+                          fontWeight: 700,
+                        }}
+                      >
+                        {t("map:compass.fightAction")}
+                      </span>
+                    </button>
+                  );
+                })()}
 
               {(() => {
                 const rivalLoc = Object.values(state.locations)

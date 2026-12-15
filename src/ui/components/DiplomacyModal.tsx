@@ -106,6 +106,24 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
           </button>
         </div>
 
+        {feedback && (
+          <div
+            className={`ir-modal-feedback-bar ${feedbackError ? "ir-modal-feedback-bar--error" : ""}`}
+            data-testid="diplomacy-feedback"
+          >
+            <span style={{ flex: 1 }}>{feedback}</span>
+            <button
+              type="button"
+              className="ir-toast-close"
+              style={{ color: feedbackError ? "#7a1c16" : "#4E463D" }}
+              aria-label={t("diplomacy.closeBtn")}
+              onClick={() => setFeedback(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         <div
           className="ir-modal-body"
           style={{ display: "flex", flexDirection: "column", gap: 12 }}
@@ -145,30 +163,6 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                   {t("diplomacy.playerSilver", { wealth: player.wealth, treasury: myOrg.treasury })}
                 </span>
               </div>
-
-              {feedback && (
-                <div
-                  className={feedbackError ? "ir-error-banner" : "ir-aged-card"}
-                  style={{
-                    position: "sticky",
-                    top: 0,
-                    zIndex: 6,
-                    ...(feedbackError
-                      ? { boxShadow: "0 4px 12px rgba(0,0,0,0.22)" }
-                      : {
-                          padding: "8px 12px",
-                          borderColor: "#4B6D5B",
-                          color: "#2D4C3E",
-                          fontSize: 13,
-                          fontWeight: 600,
-                          boxShadow: "0 4px 12px rgba(0,0,0,0.16)",
-                        }),
-                  }}
-                  data-testid="diplomacy-feedback"
-                >
-                  {feedback}
-                </div>
-              )}
 
               <div
                 style={{

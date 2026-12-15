@@ -70,7 +70,10 @@
     "imprisonRansomOk": "{{player}}散银 {{cost}} 两打点上下，得以脱出牢笼重获自由。",
     "imprisonJailbreakOk": "{{player}}趁夜施展身法破狱脱逃，江湖传为奇谈（名望 +25）！",
     "imprisonJailbreakFail": "越狱失利遭狱卒围殴负伤（体力 -15），只得另寻良机。",
-    "talkInvalidTarget": "未寻得可交谈之人物。"
+    "talkInvalidTarget": "未寻得可交谈之人物。",
+    "giftAlreadyToday": "今日已向{{name}}奉上厚礼，礼多必诈，改日再表心意吧。",
+    "bondMasterCooldown": "新近方才行过拜师大礼，须沉淀修习 {{days}} 日后方可改投名师。",
+    "imprisonJailbreakCooldown": "今日越狱已惊动狱卒严加看守，请待明日再寻良机或破财赎身。"
   },
   "career": {
     "invalidOrDead": "角色无效或已故。",
@@ -249,7 +252,10 @@
     "debateLoseSummary": "{{target}}言锋犀利寸步不让，{{player}}只得暂退另议。",
     "debateMissingActors": "舌战双方人物缺失。",
     "debateRoundMatched": "第{{round}}合：{{player}}出【{{card}}】直击要害（2.0倍破防），{{target}}心神动摇 {{damage}} 点（余 {{remaining}}）；对方以【{{oppCard}}】反辩，压制 {{counter}} 点。",
-    "debateRoundMismatched": "第{{round}}合：{{player}}出【{{card}}】未中肯綮（0.5倍受阻），仅动摇 {{target}} {{damage}} 点（余 {{remaining}}）；对方趁势以【{{oppCard}}】反诘 {{counter}} 点。"
+    "debateRoundMismatched": "第{{round}}合：{{player}}出【{{card}}】未中肯綮（0.5倍受阻），仅动摇 {{target}} {{damage}} 点（余 {{remaining}}）；对方趁势以【{{oppCard}}】反诘 {{counter}} 点。",
+    "alreadyScoutedToday": "今日已打探过{{name}}的底细。",
+    "alreadyDebatedTargetToday": "今日已与{{name}}交锋论辩，对方闭门谢客，请待明日再议。",
+    "dailyDebateLimitReached": "今日已舌战群儒 {{max}} 场，唇焦舌敝，请先休整待明日再辩。"
   },
   "memory": {
     "battleRecDefect": "{{officer}}阵前认出昔日恩公{{opponent}}，当即倒戈卸甲，愿效前驱！",
@@ -399,6 +405,8 @@
     "allianceBroken": "{{org}}宣布与{{target}}割席绝交，同盟就此瓦解。",
     "orgFunded": "{{actor}}豪掷 {{silver}} 两资助{{target}}，双方邦交大为亲善！",
     "orgEmbargoed": "{{org}}截断商道禁运{{target}}，致其府库损银 {{loss}} 两，双方交恶！",
-    "aiPeaceTreaty": "【九州邸报 · 停战和约】{{orgA}}与{{orgB}}连年苦战耗竭，终遣使签订停战和约。"
+    "aiPeaceTreaty": "【九州邸报 · 停战和约】{{orgA}}与{{orgB}}连年苦战耗竭，终遣使签订停战和约。",
+    "actionCooldownToday": "今日已对该势力行过此策，请待明日再遣使节。",
+    "treatyCooldownDays": "邦交盟约岂同儿戏，尚需 {{days}} 日方可再度变更此约。"
   }
 }

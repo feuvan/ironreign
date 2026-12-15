@@ -123,6 +123,9 @@
     "sparWinLearned": "{{player}}與{{enemy}}點到為止，技高一籌獲勝！雙方抱拳印證武學，武藝心得 +{{xp}}，更從中領悟「{{card}}」！",
     "sparWin": "{{player}}與{{enemy}}切磋得勝、點到為止，雙方抱拳稱善，武藝心得 +{{xp}}！",
     "sparLose": "{{player}}在切磋中惜敗於{{enemy}}，對方收招點撥破綻，未傷筋骨反倒獲益匪淺（武藝心得 +{{xp}}）！",
+    "invalidDuelTarget": "此地暫無可交鋒切磋之對手。",
+    "alreadyDueledTargetToday": "今日已與{{name}}交手過招，請待明日再行切磋。",
+    "dailyDuelLimitReached": "今日已連戰 {{max}} 場一騎討，氣血翻湧，請先休整待明日再戰。",
     "san9": {
       "finisherHeal": "{{actor}}催動絕學【{{skill}}】，調息回血 +{{heal}}！",
       "finisherHit": "{{actor}}施展必殺絕學【{{skill}}】重創{{target}}，造成 {{damage}} 點傷害！",
@@ -213,6 +216,7 @@
     "recStandDownMsg": "{{name}}已率部退避陣前。",
     "noBattleForDuel": "當前無進行中的沙盤戰局，無法陣前叫陣。",
     "duelAlreadyActive": "已有單挑決勝正在進行。",
+    "duelAlreadyIssued": "本陣已發起過陣前鬥將，兩軍戒備森嚴，不可再度叫陣。",
     "enemyCommanderUnavailable": "敵軍主將已失陣前戰力，無需再度叫陣。",
     "noEnemyOfficerToDuel": "敵陣無將可戰。",
     "fallbackPlayerCommander": "己方主將",

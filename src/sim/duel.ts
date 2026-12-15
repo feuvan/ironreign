@@ -37,6 +37,10 @@ export const DUEL_MAX_HAND_SIZE = 8;
 export const DUEL_BASE_AP = 2;
 export const DUEL_BASE_MAX_QI = 6;
 
+export const DUEL_STAMINA_COST = 18;
+export const DUEL_MIN_HEALTH = 20;
+export const DAILY_VOLUNTARY_DUEL_LIMIT = 2;
+
 export type DuelMode = "duel" | "brawl" | "escort_vip" | "night_raid";
 export type DuelStance = "pojun" | "lingshe" | "xuanwu";
 export type DuelPolicy = "aggressive" | "defensive" | "focus" | "feint";
@@ -787,6 +791,102 @@ export function isFriendlySparringMatch(
   return false;
 }
 
+export function hasDueledTargetToday(state: WorldState, targetCharId: string): boolean {
+  return state.vars[`duel_target_day_${targetCharId}`] === state.totalDays;
+}
+
+export function getVoluntaryDuelsToday(state: WorldState): number {
+  if (state.vars["duels_started_day"] !== state.totalDays) return 0;
+  const count = Number(state.vars["duels_started_count"] ?? 0);
+  return Number.isFinite(count) ? Math.max(0, count) : 0;
+}
+
+export function canInitiateVoluntaryDuel(
+  state: WorldState,
+  targetCharId?: string
+): { ok: boolean; reason?: string } {
+  const player = state.characters[state.playerCharId];
+  if (!player || !player.alive || state.pendingDuel) {
+    return { ok: false, reason: t("combat:duelSim.invalidUnit") };
+  }
+  if (targetCharId) {
+    const target = state.characters[targetCharId];
+    if (!target || !target.alive || target.id === player.id) {
+      return { ok: false, reason: t("combat:duelSim.invalidDuelTarget") };
+    }
+    if (hasDueledTargetToday(state, target.id)) {
+      return {
+        ok: false,
+        reason: t("combat:duelSim.alreadyDueledTargetToday", { name: target.name }),
+      };
+    }
+  }
+  if (getVoluntaryDuelsToday(state) >= DAILY_VOLUNTARY_DUEL_LIMIT) {
+    return {
+      ok: false,
+      reason: t("combat:duelSim.dailyDuelLimitReached", { max: DAILY_VOLUNTARY_DUEL_LIMIT }),
+    };
+  }
+  if (player.health < DUEL_MIN_HEALTH) {
+    return {
+      ok: false,
+      reason: t("sim:time.trainLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth: DUEL_MIN_HEALTH,
+      }),
+    };
+  }
+  return { ok: true };
+}
+
+export function initiateVoluntaryDuel(
+  state: WorldState,
+  spec: DuelSpec,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider,
+  options: StartDuelOptions = {}
+): { ok: boolean; duel: DuelState | null; staminaCost: number; message: string } {
+  const primaryTargetId = spec.enemyCharIds[0];
+  if (!primaryTargetId) {
+    return {
+      ok: false,
+      duel: null,
+      staminaCost: 0,
+      message: t("combat:duelSim.invalidDuelTarget"),
+    };
+  }
+  const check = canInitiateVoluntaryDuel(state, primaryTargetId);
+  if (!check.ok) {
+    return {
+      ok: false,
+      duel: null,
+      staminaCost: 0,
+      message: check.reason ?? t("combat:duelSim.invalidDuelTarget"),
+    };
+  }
+
+  const player = state.characters[state.playerCharId]!;
+  player.health = clamp(player.health - DUEL_STAMINA_COST, 1, player.maxHealth);
+
+  const usedToday = getVoluntaryDuelsToday(state);
+  state.vars["duels_started_day"] = state.totalDays;
+  state.vars["duels_started_count"] = usedToday + 1;
+  for (const eid of spec.enemyCharIds) {
+    if (eid) {
+      state.vars[`duel_target_day_${eid}`] = state.totalDays;
+    }
+  }
+
+  const duel = startDuel(state, spec, null, rng, narrative, options);
+  return {
+    ok: true,
+    duel,
+    staminaCost: DUEL_STAMINA_COST,
+    message: "",
+  };
+}
+
 export function selectQuickSparOpponent(state: WorldState): Character | null {
   const player = state.characters[state.playerCharId];
   if (!player) return null;
@@ -796,14 +896,19 @@ export function selectQuickSparOpponent(state: WorldState): Character | null {
       Math.abs(b.stats.martial - player.stats.martial);
     return diff !== 0 ? diff : a.id.localeCompare(b.id);
   };
+  const companionSet = new Set(state.playerCompanions ?? []);
   const sameLoc = Object.values(state.characters)
-    .filter((c) => c.alive && c.id !== player.id && c.locationId === player.locationId)
+    .filter(
+      (c) =>
+        c.alive &&
+        c.id !== player.id &&
+        (c.locationId === player.locationId || companionSet.has(c.id))
+    )
     .sort(compareClosest);
+  const freshSameLoc = sameLoc.filter((c) => !hasDueledTargetToday(state, c.id));
+  if (freshSameLoc.length > 0) return freshSameLoc[0]!;
   if (sameLoc.length > 0) return sameLoc[0]!;
-  const fallback = Object.values(state.characters)
-    .filter((c) => c.alive && c.id !== player.id)
-    .sort(compareClosest);
-  return fallback[0] ?? null;
+  return null;
 }
 
 export function startDuel(
@@ -2233,11 +2338,11 @@ export function completeDuel(
   const primaryEnemy = enemyCharIds[0] ? state.characters[enemyCharIds[0]] : undefined;
 
   if (outcome === "lose" && isSparring) {
-    // Friendly dojo / martial spar: NEVER scars, cripples, imprisons, or exiles!
+    // Friendly dojo / martial spar: NEVER scars, cripples, imprisons, or exiles (nor free-heals stamina)!
     const xpGain = 20;
     sparringXpGained = xpGain;
     if (player) {
-      player.health = Math.max(player.health, 65);
+      player.health = Math.max(1, player.health);
       player.artXp = player.artXp ?? {};
       const nextXp = (player.artXp.combat ?? 0) + xpGain;
       if (nextXp >= 100 && player.arts.combat < 5) {

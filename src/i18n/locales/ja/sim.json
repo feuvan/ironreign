@@ -70,7 +70,10 @@
     "imprisonRansomOk": "{{player}}は銀 {{cost}} 両で獄吏に手を回し、釈放された。",
     "imprisonJailbreakOk": "{{player}}は闇夜に乗じて鮮やかに脱獄し、江湖に名を轟かせた（名声 +25）！",
     "imprisonJailbreakFail": "脱獄に失敗し負傷した（体力 -15）。次の好機を待て。",
-    "talkInvalidTarget": "会話できる人物が見つかりません。"
+    "talkInvalidTarget": "会話できる人物が見つかりません。",
+    "giftAlreadyToday": "本日すでに{{name}}へ進物を贈った。重ねての贈答は控え、日を改めよう。",
+    "bondMasterCooldown": "先の入門より日が浅い。新たな師に就くにはあと {{days}} 日の修養が必要である。",
+    "imprisonJailbreakCooldown": "本日の脱獄騒ぎで獄卒の警戒が厳重になっている。明日再び機を窺うか保釈金を払え。"
   },
   "career": {
     "invalidOrDead": "人物が無効、あるいはすでに故人である。",
@@ -249,7 +252,10 @@
     "debateLoseSummary": "{{target}}の鋭い反論に一歩も譲られず、{{player}}はひとまず引き下がるほかはなかった。",
     "debateMissingActors": "舌戦の当事者が欠けている。",
     "debateRoundMatched": "第{{round}}合：{{player}}の【{{card}}】が急所を突く（2.0倍破防）！{{target}}の心神を {{damage}} 揺るがせた（残 {{remaining}}）。相手は【{{oppCard}}】で反駁し、{{counter}} 押し返す。",
-    "debateRoundMismatched": "第{{round}}合：{{player}}の【{{card}}】は的を外した（0.5倍減衰）。{{target}}への動揺は {{damage}} に留まり（残 {{remaining}}）、相手は機に乗じて【{{oppCard}}】で {{counter}} 切り返した。"
+    "debateRoundMismatched": "第{{round}}合：{{player}}の【{{card}}】は的を外した（0.5倍減衰）。{{target}}への動揺は {{damage}} に留まり（残 {{remaining}}）、相手は機に乗じて【{{oppCard}}】で {{counter}} 切り返した。",
+    "alreadyScoutedToday": "本日すでに{{name}}の内情を探り終えている。",
+    "alreadyDebatedTargetToday": "本日すでに{{name}}とは舌戦を交えた。相手は門を閉ざしており、明日改めて論じよう。",
+    "dailyDebateLimitReached": "本日はすでに舌戦を {{max}} 度交え喉も枯れ果てた。休養して明日また論じよ。"
   },
   "memory": {
     "battleRecDefect": "{{officer}}は陣前にてかつての恩人{{opponent}}を認め、即座に戈を返して帰順を誓った！",
@@ -399,6 +405,8 @@
     "allianceBroken": "{{org}}が{{target}}との同盟を破棄した。",
     "orgFunded": "{{actor}}が{{target}}へ銀{{silver}}両を援助し、友好が大きく深まった！",
     "orgEmbargoed": "{{org}}が{{target}}へ商路禁輸を発動し、敵庫に{{loss}}両の打撃を与えた！",
-    "aiPeaceTreaty": "【九州邸報・停戦和議】長引く戦乱に疲弊した{{orgA}}と{{orgB}}が、ついに講和を結んだ。"
+    "aiPeaceTreaty": "【九州邸報・停戦和議】長引く戦乱に疲弊した{{orgA}}と{{orgB}}が、ついに講和を結んだ。",
+    "actionCooldownToday": "本日すでにこの勢力へ同策を講じた。明日改めて使者を遣わされたし。",
+    "treatyCooldownDays": "邦交盟約は児戯にあらず。再度の約定変更にはあと {{days}} 日を要する。"
   }
 }

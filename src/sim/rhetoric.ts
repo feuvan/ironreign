@@ -147,10 +147,125 @@ function scoutCacheKey(targetCharId: string): string {
   return `debate_scout_${targetCharId}`;
 }
 
+export const DEBATE_STAMINA_COST = 14;
+export const DEBATE_MIN_HEALTH = 16;
+export const DAILY_VOLUNTARY_DEBATE_LIMIT = 2;
+export const SCOUT_STAMINA_COST = 5;
+export const SCOUT_MIN_HEALTH = 8;
+
+export function hasScoutedTargetToday(state: WorldState, targetCharId: string): boolean {
+  return state.vars[`scout_day_${targetCharId}`] === state.totalDays;
+}
+
+export function hasDebatedTargetToday(state: WorldState, targetCharId: string): boolean {
+  return state.vars[`debate_target_day_${targetCharId}`] === state.totalDays;
+}
+
+export function getVoluntaryDebatesToday(state: WorldState): number {
+  if (state.vars["debates_started_day"] !== state.totalDays) return 0;
+  const count = Number(state.vars["debates_started_count"] ?? 0);
+  return Number.isFinite(count) ? Math.max(0, count) : 0;
+}
+
+export function canScoutDebateTarget(
+  state: WorldState,
+  targetCharId: string
+): { ok: boolean; reason?: string } {
+  const target = state.characters[targetCharId];
+  const player = state.characters[state.playerCharId];
+  if (!player || !player.alive || !target || !target.alive || target.id === player.id) {
+    return { ok: false, reason: t("sim:rhetoric.scoutInvalidTarget") };
+  }
+  if (hasScoutedTargetToday(state, targetCharId)) {
+    return {
+      ok: false,
+      reason: t("sim:rhetoric.alreadyScoutedToday", { name: target.name }),
+    };
+  }
+  if (player.health < SCOUT_MIN_HEALTH) {
+    return {
+      ok: false,
+      reason: t("sim:time.trainLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth: SCOUT_MIN_HEALTH,
+      }),
+    };
+  }
+  return { ok: true };
+}
+
+export function canInitiateVoluntaryDebate(
+  state: WorldState,
+  targetCharId: string
+): { ok: boolean; reason?: string } {
+  const player = state.characters[state.playerCharId];
+  const target = state.characters[targetCharId];
+  if (!player || !player.alive || !target || !target.alive || target.id === player.id || state.pendingDebate) {
+    return { ok: false, reason: t("sim:rhetoric.scoutInvalidTarget") };
+  }
+  if (hasDebatedTargetToday(state, target.id)) {
+    return {
+      ok: false,
+      reason: t("sim:rhetoric.alreadyDebatedTargetToday", { name: target.name }),
+    };
+  }
+  if (getVoluntaryDebatesToday(state) >= DAILY_VOLUNTARY_DEBATE_LIMIT) {
+    return {
+      ok: false,
+      reason: t("sim:rhetoric.dailyDebateLimitReached", { max: DAILY_VOLUNTARY_DEBATE_LIMIT }),
+    };
+  }
+  if (player.health < DEBATE_MIN_HEALTH) {
+    return {
+      ok: false,
+      reason: t("sim:time.trainLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth: DEBATE_MIN_HEALTH,
+      }),
+    };
+  }
+  return { ok: true };
+}
+
+export function initiateVoluntaryDebate(
+  state: WorldState,
+  spec: DebateSpec,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): { ok: boolean; debate: PendingDebateState | null; staminaCost: number; message: string } {
+  const check = canInitiateVoluntaryDebate(state, spec.targetCharId);
+  if (!check.ok) {
+    return {
+      ok: false,
+      debate: null,
+      staminaCost: 0,
+      message: check.reason ?? t("sim:rhetoric.scoutInvalidTarget"),
+    };
+  }
+
+  const player = state.characters[state.playerCharId]!;
+  player.health = clamp(player.health - DEBATE_STAMINA_COST, 1, player.maxHealth);
+  const usedToday = getVoluntaryDebatesToday(state);
+  state.vars["debates_started_day"] = state.totalDays;
+  state.vars["debates_started_count"] = usedToday + 1;
+  state.vars[`debate_target_day_${spec.targetCharId}`] = state.totalDays;
+
+  const debate = startDebate(state, spec, null, rng, narrative);
+  return {
+    ok: true,
+    debate,
+    staminaCost: DEBATE_STAMINA_COST,
+    message: "",
+  };
+}
+
 export function scoutDebateTarget(
   state: WorldState,
   targetCharId: string,
-  rng?: DeterministicRNG
+  rng?: DeterministicRNG,
+  options?: { voluntary?: boolean }
 ): ScoutTargetResult {
   const target = state.characters[targetCharId];
   const player = state.characters[state.playerCharId];
@@ -161,6 +276,22 @@ export function scoutDebateTarget(
       discoveredLeverage: [],
       notes: [t("sim:rhetoric.scoutInvalidTarget")],
     };
+  }
+
+  if (options?.voluntary) {
+    const check = canScoutDebateTarget(state, targetCharId);
+    if (!check.ok) {
+      return {
+        ok: false,
+        targetCharId,
+        discoveredLeverage: [],
+        notes: [check.reason ?? t("sim:rhetoric.scoutInvalidTarget")],
+      };
+    }
+    if (player) {
+      player.health = clamp(player.health - SCOUT_STAMINA_COST, 1, player.maxHealth);
+    }
+    state.vars[`scout_day_${targetCharId}`] = state.totalDays;
   }
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);

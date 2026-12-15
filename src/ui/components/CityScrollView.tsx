@@ -18,10 +18,20 @@ import {
   getEquipmentPreviewDelta,
 } from "../../sim/characterStats";
 import { executeDomesticAction, type DomesticActionKind } from "../../sim/economy";
-import { isFriendlySparringMatch, startDuel } from "../../sim/duel";
+import {
+  canInitiateVoluntaryDuel,
+  hasDueledTargetToday,
+  initiateVoluntaryDuel,
+  isFriendlySparringMatch,
+} from "../../sim/duel";
 import { getRelationshipScore } from "../../sim/memoryGraph";
 import { defaultNarrativeProvider } from "../../sim/narrative";
-import { scoutDebateTarget, startDebate } from "../../sim/rhetoric";
+import {
+  canInitiateVoluntaryDebate,
+  canScoutDebateTarget,
+  initiateVoluntaryDebate,
+  scoutDebateTarget,
+} from "../../sim/rhetoric";
 import {
   apprenticeToMaster,
   buyMarketItem,
@@ -30,6 +40,7 @@ import {
   getResidentsAtLocation,
   giftResident,
   hasDrunkInTavernToday,
+  hasGiftedToday,
   hasTalkedWithToday,
   hasTrainedToday,
   playerConscriptTroops,
@@ -93,7 +104,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   onOpenFullGazette,
   onExitCity,
 }) => {
-  const { t } = useTranslation("city");
+  const { t } = useTranslation(["city", "common", "sim", "combat"]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(55, 1400, 320, 912));
   const [scrollX, setScrollX] = useState(0);
@@ -391,9 +402,14 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     }
     const martialSort = localSparringCandidates
       .slice()
-      .sort((a, b) => b.stats.martial - a.stats.martial);
+      .sort((a, b) => {
+        const aDueled = hasDueledTargetToday(state, a.id) ? 1 : 0;
+        const bDueled = hasDueledTargetToday(state, b.id) ? 1 : 0;
+        if (aDueled !== bDueled) return aDueled - bDueled;
+        return b.stats.martial - a.stats.martial;
+      });
     return martialSort[0]?.id ?? "";
-  }, [dojoOpponentId, localSparringCandidates]);
+  }, [dojoOpponentId, localSparringCandidates, state]);
 
   const hostileLocationTargets = useMemo(() => {
     const pOrg = player?.orgId;
@@ -563,6 +579,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 setSelectedHotspot(spot.id);
                 setSelectedNpcId(null);
                 setFeedbackMsg(null);
+                setNpcSpeech(null);
                 // Smoothly center the selected building on the upper panorama scroll
                 const canvas = canvasRef.current;
                 if (canvas) {
@@ -623,6 +640,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   onClick={() => {
                     playCue("bamboo_tick");
                     setFeedbackMsg(null);
+                    setNpcSpeech(null);
                     setSelectedNpcId((prev) => (prev === npc.id ? null : npc.id));
                   }}
                   data-testid={`resident-plaque-${npc.id}`}
@@ -669,9 +687,12 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           </div>
         </section>
 
-        <section className="ir-woodblock-panel ir-city-pane" data-testid="city-action-pane">
-          {feedbackMsg && (
-            <div className="ir-city-feedback-sticky" data-testid="city-feedback-msg">
+        <section
+          className="ir-woodblock-panel ir-city-pane ir-city-pane--action"
+          data-testid="city-action-pane"
+        >
+          {feedbackMsg && !selectedNpc && (
+            <div className="ir-city-feedback-docked" data-testid="city-feedback-msg">
               <span style={{ flex: 1 }}>{feedbackMsg}</span>
               <button
                 type="button"
@@ -684,6 +705,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               </button>
             </div>
           )}
+          <div className="ir-city-pane-scroll">
           {activeMission && activeMission.status === "accepted" && (
             <div
               className="ir-aged-card"
@@ -759,6 +781,15 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 </button>
                 <SealStampButton
                   label={t("cityScroll.phase1.imprisonJailbreakBtn")}
+                  disabled={
+                    state.vars[`jailbreak_day_${player.id}`] === state.totalDays ||
+                    player.health < 20
+                  }
+                  title={
+                    state.vars[`jailbreak_day_${player.id}`] === state.totalDays
+                      ? t("sim:time.imprisonJailbreakCooldown")
+                      : undefined
+                  }
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = resolveImprisonment(draft, "jailbreak");
@@ -787,7 +818,11 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     <button
                       type="button"
                       className="ir-ink-btn"
-                      onClick={() => setSelectedNpcId(null)}
+                      onClick={() => {
+                        setSelectedNpcId(null);
+                        setNpcSpeech(null);
+                        setFeedbackMsg(null);
+                      }}
                     >
                       ← {t("cityScroll.npc.backToSpecificBuilding", { building: getHotspotLabel(selectedHotspot) })}
                     </button>
@@ -817,23 +852,45 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 </div>
               </div>
 
-              {/* Inline Ink-Bordered NPC Speech Bubble right beside their portrait */}
-              {npcSpeech && npcSpeech.charId === selectedNpc.id && (
-                <div
-                  className="ir-aged-card"
-                  style={{
-                    padding: "9px 12px",
-                    borderLeft: `3.5px solid ${npcSpeech.tone === "warn" ? "#B8312A" : "#2D4C3E"}`,
-                    background: "linear-gradient(180deg, #fcf7ec 0%, #f1e5ce 100%)",
-                    fontSize: 13,
-                    lineHeight: 1.55,
-                    color: "#2B231B",
-                  }}
-                  data-testid="npc-speech-bubble"
-                >
-                  {npcSpeech.text}
-                </div>
-              )}
+              {/* Single Unified Contextual NPC Speech & Action Feedback Card */}
+              {(() => {
+                const activeSpeech =
+                  npcSpeech && npcSpeech.charId === selectedNpc.id ? npcSpeech : null;
+                const displayLine = activeSpeech?.text ?? feedbackMsg;
+                if (!displayLine) return null;
+                const isWarn = activeSpeech?.tone === "warn";
+                return (
+                  <div
+                    className="ir-aged-card"
+                    style={{
+                      padding: "9px 12px",
+                      borderLeft: `3.5px solid ${isWarn ? "#B8312A" : "#2D4C3E"}`,
+                      background: "linear-gradient(180deg, #fcf7ec 0%, #f1e5ce 100%)",
+                      fontSize: 13,
+                      lineHeight: 1.55,
+                      color: "#2B231B",
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 8,
+                    }}
+                    data-testid="city-feedback-msg"
+                  >
+                    <span style={{ flex: 1 }}>{displayLine}</span>
+                    <button
+                      type="button"
+                      className="ir-toast-close"
+                      style={{ color: "#4E463D" }}
+                      aria-label={t("common:actions.close")}
+                      onClick={() => {
+                        setNpcSpeech(null);
+                        setFeedbackMsg(null);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                );
+              })()}
 
               {selectedNpc.id !== state.playerCharId && (
                 <div
@@ -868,8 +925,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                               text: line,
                               tone: res.ok ? "good" : "warn",
                             });
-                            setFeedbackMsg(line);
-                            return res.ok ? res.text : null;
+                            setFeedbackMsg(null);
+                            return null;
                           });
                         }}
                         testId="npc-talk-btn"
@@ -897,6 +954,12 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     <button
                       type="button"
                       className="ir-plaque-btn"
+                      disabled={hasGiftedToday(state, selectedNpc.id)}
+                      title={
+                        hasGiftedToday(state, selectedNpc.id)
+                          ? t("sim:time.giftAlreadyToday", { name: selectedNpc.name })
+                          : undefined
+                      }
                       onClick={() => {
                         onMutateState((draft) => {
                           const res = giftResident(draft, selectedNpc.id, {
@@ -908,7 +971,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                             text: res.message,
                             tone: res.ok ? "good" : "warn",
                           });
-                          setFeedbackMsg(res.message);
+                          setFeedbackMsg(null);
                           return null;
                         });
                       }}
@@ -934,8 +997,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                                 const res = swearBrotherhood(draft, selectedNpc.id);
                                 playCue(res.ok ? "seal_stamp" : "alert");
                                 setNpcSpeech({ charId: selectedNpc.id, text: res.message, tone: res.ok ? "good" : "warn" });
-                                setFeedbackMsg(res.message);
-                                return res.ok ? res.message : null;
+                                setFeedbackMsg(null);
+                                return null;
                               });
                             }}
                             data-testid="npc-swear-btn"
@@ -952,8 +1015,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                                 const res = apprenticeToMaster(draft, selectedNpc.id);
                                 playCue(res.ok ? "seal_stamp" : "alert");
                                 setNpcSpeech({ charId: selectedNpc.id, text: res.message, tone: res.ok ? "good" : "warn" });
-                                setFeedbackMsg(res.message);
-                                return res.ok ? res.message : null;
+                                setFeedbackMsg(null);
+                                return null;
                               });
                             }}
                             data-testid="npc-master-btn"
@@ -970,7 +1033,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                                 const res = dismissCompanion(draft, selectedNpc.id);
                                 playCue("wood_clack");
                                 setNpcSpeech({ charId: selectedNpc.id, text: res.message, tone: "good" });
-                                setFeedbackMsg(res.message);
+                                setFeedbackMsg(null);
                                 return null;
                               });
                             }}
@@ -988,8 +1051,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                                   const res = recruitCompanion(draft, selectedNpc.id);
                                   playCue(res.ok ? "seal_stamp" : "alert");
                                   setNpcSpeech({ charId: selectedNpc.id, text: res.message, tone: res.ok ? "good" : "warn" });
-                                  setFeedbackMsg(res.message);
-                                  return res.ok ? res.message : null;
+                                  setFeedbackMsg(null);
+                                  return null;
                                 });
                               }}
                               data-testid="npc-companion-join-btn"
@@ -1002,24 +1065,38 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     );
                   })()}
 
-                  {giftableItems.map((gi) => (
-                    <button
-                      key={gi.id}
-                      type="button"
-                      className="ir-ink-btn"
-                      onClick={() => {
-                        onMutateState((draft) => {
-                          const res = giftResident(draft, selectedNpc.id, { itemId: gi.id });
-                          playCue(res.ok ? "seal_stamp" : "alert");
-                          setFeedbackMsg(res.message);
-                          return null;
-                        });
-                      }}
-                      data-testid={`npc-gift-item-${gi.id}`}
-                    >
-                      {t("cityScroll.npc.giftItemBtn", { name: gi.name, count: gi.count })}
-                    </button>
-                  ))}
+                  {giftableItems.map((gi) => {
+                    const giftedToday = hasGiftedToday(state, selectedNpc.id);
+                    return (
+                      <button
+                        key={gi.id}
+                        type="button"
+                        className="ir-ink-btn"
+                        disabled={giftedToday}
+                        title={
+                          giftedToday
+                            ? t("sim:time.giftAlreadyToday", { name: selectedNpc.name })
+                            : undefined
+                        }
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const res = giftResident(draft, selectedNpc.id, { itemId: gi.id });
+                            playCue(res.ok ? "seal_stamp" : "alert");
+                            setNpcSpeech({
+                              charId: selectedNpc.id,
+                              text: res.message,
+                              tone: res.ok ? "good" : "warn",
+                            });
+                            setFeedbackMsg(null);
+                            return null;
+                          });
+                        }}
+                        data-testid={`npc-gift-item-${gi.id}`}
+                      >
+                        {t("cityScroll.npc.giftItemBtn", { name: gi.name, count: gi.count })}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -1028,25 +1105,39 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   className="ir-aged-card"
                   style={{ padding: 10, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}
                 >
-                  <button
-                    type="button"
-                    className="ir-ink-btn"
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        const res = scoutDebateTarget(draft, selectedNpc.id);
-                        playCue(res.ok ? "wood_clack" : "alert");
-                        setFeedbackMsg(
-                          res.notes.length > 0
-                            ? t("cityScroll.npc.scoutFound", { notes: res.notes.join(" ") })
-                            : t("cityScroll.npc.scoutNone")
-                        );
-                        return null;
-                      });
-                    }}
-                    data-testid="npc-scout-btn"
-                  >
-                    {t("cityScroll.npc.scoutBtn")}
-                  </button>
+                  {(() => {
+                    const npcScoutCheck = canScoutDebateTarget(state, selectedNpc.id);
+                    return (
+                      <button
+                        type="button"
+                        className="ir-ink-btn"
+                        disabled={!npcScoutCheck.ok}
+                        title={npcScoutCheck.reason}
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const res = scoutDebateTarget(draft, selectedNpc.id, undefined, {
+                              voluntary: true,
+                            });
+                            playCue(res.ok ? "wood_clack" : "alert");
+                            setNpcSpeech({
+                              charId: selectedNpc.id,
+                              text: !res.ok
+                                ? res.notes[0] ?? t("cityScroll.npc.scoutNone")
+                                : res.notes.length > 0
+                                ? t("cityScroll.npc.scoutFound", { notes: res.notes.join(" ") })
+                                : t("cityScroll.npc.scoutNone"),
+                              tone: res.ok && res.notes.length > 0 ? "good" : "warn",
+                            });
+                            setFeedbackMsg(null);
+                            return null;
+                          });
+                        }}
+                        data-testid="npc-scout-btn"
+                      >
+                        {t("cityScroll.npc.scoutBtn")}
+                      </button>
+                    );
+                  })()}
 
                   <div
                     style={{ display: "flex", gap: 4, flexWrap: "wrap" }}
@@ -1068,26 +1159,41 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     ))}
                   </div>
 
-                  <SealStampButton
-                    label={t("cityScroll.npc.debateBtn")}
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        startDebate(
-                          draft,
-                          {
-                            targetCharId: selectedNpc.id,
-                            topicKey: "city_persuasion",
-                            stakes: debateStakes,
-                          },
-                          null,
-                          undefined,
-                          defaultNarrativeProvider
-                        );
-                        return null;
-                      });
-                    }}
-                    testId="npc-debate-btn"
-                  />
+                  {(() => {
+                    const npcDebateCheck = canInitiateVoluntaryDebate(state, selectedNpc.id);
+                    return (
+                      <SealStampButton
+                        label={t("cityScroll.npc.debateBtn")}
+                        disabled={!npcDebateCheck.ok}
+                        title={npcDebateCheck.reason}
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const res = initiateVoluntaryDebate(
+                              draft,
+                              {
+                                targetCharId: selectedNpc.id,
+                                topicKey: "city_persuasion",
+                                stakes: debateStakes,
+                              },
+                              undefined,
+                              defaultNarrativeProvider
+                            );
+                            if (!res.ok) {
+                              playCue("alert");
+                              setNpcSpeech({
+                                charId: selectedNpc.id,
+                                text: res.message,
+                                tone: "warn",
+                              });
+                              setFeedbackMsg(null);
+                            }
+                            return null;
+                          });
+                        }}
+                        testId="npc-debate-btn"
+                      />
+                    );
+                  })()}
 
                   {getCachedLeverage(selectedNpc.id).map((lev) => (
                     <span
@@ -1108,57 +1214,86 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   className="ir-aged-card"
                   style={{ padding: 10, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}
                 >
-                  <SealStampButton
-                    label={t("cityScroll.npc.duelBtn")}
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        const isFriendlySpar = isFriendlySparringMatch(
-                          draft.characters[draft.playerCharId],
-                          selectedNpc
-                        );
-                        startDuel(
-                          draft,
-                          {
-                            enemyCharIds: [selectedNpc.id],
-                            mode: "duel",
-                            locationId: location.id,
-                            isSparring: isFriendlySpar,
-                          },
-                          null,
-                          undefined,
-                          defaultNarrativeProvider
-                        );
-                        playCue("blade_clash");
-                        return null;
-                      });
-                    }}
-                    testId="npc-duel-btn"
-                  />
-                  <button
-                    type="button"
-                    className="ir-plaque-btn"
-                    style={{ borderColor: "#B8312A" }}
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        startDuel(
-                          draft,
-                          {
-                            enemyCharIds: [selectedNpc.id],
-                            mode: "night_raid",
-                            locationId: location.id,
-                          },
-                          null,
-                          undefined,
-                          defaultNarrativeProvider
-                        );
-                        playCue("blade_clash");
-                        return null;
-                      });
-                    }}
-                    data-testid="npc-assassinate-btn"
-                  >
-                    {t("cityScroll.npc.assassinateBtn")}
-                  </button>
+                  {(() => {
+                    const npcDuelCheck = canInitiateVoluntaryDuel(state, selectedNpc.id);
+                    return (
+                      <>
+                        <SealStampButton
+                          label={t("cityScroll.npc.duelBtn")}
+                          disabled={!npcDuelCheck.ok}
+                          title={npcDuelCheck.reason}
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const isFriendlySpar = isFriendlySparringMatch(
+                                draft.characters[draft.playerCharId],
+                                selectedNpc
+                              );
+                              const res = initiateVoluntaryDuel(
+                                draft,
+                                {
+                                  enemyCharIds: [selectedNpc.id],
+                                  mode: "duel",
+                                  locationId: location.id,
+                                  isSparring: isFriendlySpar,
+                                },
+                                undefined,
+                                defaultNarrativeProvider
+                              );
+                              if (!res.ok) {
+                                playCue("alert");
+                                setNpcSpeech({
+                                  charId: selectedNpc.id,
+                                  text: res.message,
+                                  tone: "warn",
+                                });
+                                setFeedbackMsg(null);
+                                return null;
+                              }
+                              playCue("blade_clash");
+                              return null;
+                            });
+                          }}
+                          testId="npc-duel-btn"
+                        />
+                        <button
+                          type="button"
+                          className="ir-plaque-btn"
+                          style={{ borderColor: "#B8312A" }}
+                          disabled={!npcDuelCheck.ok}
+                          title={npcDuelCheck.reason}
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = initiateVoluntaryDuel(
+                                draft,
+                                {
+                                  enemyCharIds: [selectedNpc.id],
+                                  mode: "night_raid",
+                                  locationId: location.id,
+                                },
+                                undefined,
+                                defaultNarrativeProvider
+                              );
+                              if (!res.ok) {
+                                playCue("alert");
+                                setNpcSpeech({
+                                  charId: selectedNpc.id,
+                                  text: res.message,
+                                  tone: "warn",
+                                });
+                                setFeedbackMsg(null);
+                                return null;
+                              }
+                              playCue("blade_clash");
+                              return null;
+                            });
+                          }}
+                          data-testid="npc-assassinate-btn"
+                        >
+                          {t("cityScroll.npc.assassinateBtn")}
+                        </button>
+                      </>
+                    );
+                  })()}
                   {onOpenMemoryGraph && (
                     <button
                       type="button"
@@ -1437,9 +1572,13 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       onMutateState((draft) => {
                         const res = tavernDrink(draft);
                         playCue(res.ok ? "wine_cup" : "alert");
-                        setTavernRumor(res.rumor);
-                        setFeedbackMsg(res.message);
-                        return res.ok ? res.message : null;
+                        if (res.ok && res.rumor) {
+                          setTavernRumor(res.message);
+                          setFeedbackMsg(null);
+                        } else {
+                          setFeedbackMsg(res.message);
+                        }
+                        return null;
                       });
                     }}
                     data-testid="tavern-drink-btn"
@@ -1507,29 +1646,44 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                         }),
                       }))}
                     />
-                    <button
-                      type="button"
-                      className="ir-plaque-btn"
-                      disabled={!effectiveScoutTargetId}
-                      onClick={() => {
-                        onMutateState((draft) => {
-                          const res = scoutDebateTarget(draft, effectiveScoutTargetId);
-                          playCue(res.ok ? "wine_cup" : "alert");
-                          setTavernIntelNotes(res.notes);
-                          setFeedbackMsg(
-                            res.notes.length > 0
-                              ? t("cityScroll.tavern.scoutFound", { notes: res.notes.join(" ") })
-                              : t("cityScroll.tavern.scoutNone")
-                          );
-                          return null;
-                        });
-                      }}
-                      data-testid="tavern-scout-btn"
-                    >
-                      {cachedLeverages.length > 0
-                        ? t("cityScroll.tavern.reScoutBtn")
-                        : t("cityScroll.tavern.scoutBtn")}
-                    </button>
+                    {(() => {
+                      const tavernScoutCheck = effectiveScoutTargetId
+                        ? canScoutDebateTarget(state, effectiveScoutTargetId)
+                        : { ok: false, reason: undefined };
+                      return (
+                        <button
+                          type="button"
+                          className="ir-plaque-btn"
+                          disabled={!effectiveScoutTargetId || !tavernScoutCheck.ok}
+                          title={tavernScoutCheck.reason}
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = scoutDebateTarget(
+                                draft,
+                                effectiveScoutTargetId,
+                                undefined,
+                                { voluntary: true }
+                              );
+                              playCue(res.ok ? "wine_cup" : "alert");
+                              if (!res.ok) {
+                                setFeedbackMsg(res.notes[0] ?? t("cityScroll.tavern.scoutNone"));
+                                return null;
+                              }
+                              setTavernIntelNotes(res.notes);
+                              setFeedbackMsg(
+                                res.notes.length > 0 ? null : t("cityScroll.tavern.scoutNone")
+                              );
+                              return null;
+                            });
+                          }}
+                          data-testid="tavern-scout-btn"
+                        >
+                          {cachedLeverages.length > 0
+                            ? t("cityScroll.tavern.reScoutBtn")
+                            : t("cityScroll.tavern.scoutBtn")}
+                        </button>
+                      );
+                    })()}
                   </div>
                   {cachedLeverages.length > 0 && (
                     <div
@@ -1725,7 +1879,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                               const res = studyManual(draft, mid);
                               playCue(res.ok ? "guqin_pluck" : "alert");
                               setFeedbackMsg(res.message);
-                              return res.ok ? res.message : null;
+                              return null;
                             });
                           }}
                           data-testid={`dojo-study-${mid}`}
@@ -1798,30 +1952,43 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                         }),
                       }))}
                     />
-                    <SealStampButton
-                      label={t("cityScroll.dojo.sparringBtn")}
-                      disabled={!effectiveDojoOpponentId}
-                      onClick={() => {
-                        if (!effectiveDojoOpponentId) return;
-                        onMutateState((draft) => {
-                          startDuel(
-                            draft,
-                            {
-                              enemyCharIds: [effectiveDojoOpponentId],
-                              mode: "duel",
-                              locationId: location.id,
-                              isSparring: true,
-                            },
-                            null,
-                            undefined,
-                            defaultNarrativeProvider
-                          );
-                          playCue("blade_clash");
-                          return null;
-                        });
-                      }}
-                      testId="dojo-sparring-btn"
-                    />
+                    {(() => {
+                      const dojoDuelCheck = effectiveDojoOpponentId
+                        ? canInitiateVoluntaryDuel(state, effectiveDojoOpponentId)
+                        : { ok: false, reason: undefined };
+                      return (
+                        <SealStampButton
+                          label={t("cityScroll.dojo.sparringBtn")}
+                          disabled={!effectiveDojoOpponentId || !dojoDuelCheck.ok}
+                          title={dojoDuelCheck.reason}
+                          onClick={() => {
+                            if (!effectiveDojoOpponentId) return;
+                            onMutateState((draft) => {
+                              const res = initiateVoluntaryDuel(
+                                draft,
+                                {
+                                  enemyCharIds: [effectiveDojoOpponentId],
+                                  mode: "duel",
+                                  locationId: location.id,
+                                  isSparring: true,
+                                },
+                                undefined,
+                                defaultNarrativeProvider
+                              );
+                              if (!res.ok) {
+                                playCue("alert");
+                                setFeedbackMsg(res.message);
+                                return null;
+                              }
+                              setDojoOpponentId("");
+                              playCue("blade_clash");
+                              return null;
+                            });
+                          }}
+                          testId="dojo-sparring-btn"
+                        />
+                      );
+                    })()}
                   </div>
                 ) : (
                   <div
@@ -2093,6 +2260,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               </div>
             </div>
           )}
+          </div>
         </section>
       </div>
     </div>

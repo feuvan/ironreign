@@ -70,7 +70,10 @@
     "imprisonRansomOk": "{{player}} paid {{cost}} silver in ransom and walked free.",
     "imprisonJailbreakOk": "{{player}} slipped out of prison under cover of darkness (+25 Fame)!",
     "imprisonJailbreakFail": "The jailbreak failed and the guards battered you (-15 Stamina).",
-    "talkInvalidTarget": "No valid character found to talk with."
+    "talkInvalidTarget": "No valid character found to talk with.",
+    "giftAlreadyToday": "You have already presented a gift to {{name}} today; offer another token some other day.",
+    "bondMasterCooldown": "You recently took a master—dedicate {{days}} more day(s) to training before seeking a new mentor.",
+    "imprisonJailbreakCooldown": "Today's escape attempt put the wardens on high alert—wait until tomorrow or pay ransom."
   },
   "career": {
     "invalidOrDead": "Character is invalid or deceased.",
@@ -249,7 +252,10 @@
     "debateLoseSummary": "{{target}}'s sharp rebuttals held firm; {{player}} had to withdraw and reconsider.",
     "debateMissingActors": "Debate participants are missing.",
     "debateRoundMatched": "Round {{round}}: {{player}} played [{{card}}] hitting a nerve (2.0x break), shaking {{target}}'s composure by {{damage}} ({{remaining}} left); opponent countered with [{{oppCard}}] for {{counter}}.",
-    "debateRoundMismatched": "Round {{round}}: {{player}} played [{{card}}] missing the mark (0.5x resisted), dealing only {{damage}} to {{target}} ({{remaining}} left); opponent seized the opening with [{{oppCard}}] for {{counter}}."
+    "debateRoundMismatched": "Round {{round}}: {{player}} played [{{card}}] missing the mark (0.5x resisted), dealing only {{damage}} to {{target}} ({{remaining}} left); opponent seized the opening with [{{oppCard}}] for {{counter}}.",
+    "alreadyScoutedToday": "You have already scouted {{name}}'s background today.",
+    "alreadyDebatedTargetToday": "You have already debated {{name}} today; they decline further audience until tomorrow.",
+    "dailyDebateLimitReached": "You have already waged {{max}} debates today—rest your voice and resume tomorrow."
   },
   "memory": {
     "battleRecDefect": "Recognizing former benefactor {{opponent}} on the field, {{officer}} switched sides on the spot!",
@@ -399,6 +405,8 @@
     "allianceBroken": "{{org}} dissolved its alliance with {{target}}.",
     "orgFunded": "{{actor}} funded {{target}} with {{silver}} silver, greatly warming relations!",
     "orgEmbargoed": "{{org}} imposed a trade embargo on {{target}}, draining {{loss}} silver from their coffers!",
-    "aiPeaceTreaty": "[Kyushu Gazette · Peace Treaty] Exhausted by prolonged conflict, {{orgA}} and {{orgB}} signed a peace accord."
+    "aiPeaceTreaty": "[Kyushu Gazette · Peace Treaty] Exhausted by prolonged conflict, {{orgA}} and {{orgB}} signed a peace accord.",
+    "actionCooldownToday": "You have already executed this diplomatic measure toward this faction today.",
+    "treatyCooldownDays": "Treaties are no trifling matter—wait {{days}} more day(s) before altering this pact again."
   }
 }

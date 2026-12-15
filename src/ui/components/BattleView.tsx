@@ -1566,8 +1566,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     disabled={
                       battle.outcome !== "ongoing" ||
                       battle.awaitingDuelCutIn ||
+                      Boolean(battle.duelCutInUsed) ||
                       isAiAnimating ||
                       enemyCmdStatus !== "active"
+                    }
+                    title={
+                      battle.duelCutInUsed ? t("battleSim.duelAlreadyIssued") : undefined
                     }
                     onClick={handleDuelCutIn}
                     data-testid="battle-duel-cutin-btn"
