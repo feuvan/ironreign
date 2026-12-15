@@ -2,7 +2,7 @@ export default {
   name: "IronReign",
   slug: "ironreign",
   identifier: "com.ironreign.desktop",
-  version: "0.14.0",
+  version: "0.14.1",
   devUrl: "http://localhost:5173",
   devCommand: "npm run dev:web",
   buildCommand: "npm run build:web",
