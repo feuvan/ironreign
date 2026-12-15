@@ -76,7 +76,7 @@ export function InkSelect<T extends string = string>({
 
   const handleToggle = () => {
     if (disabled) return;
-    playCue("wood_clack");
+    playCue("bamboo_tick");
     if (!open) {
       if (direction === "auto" && rootRef.current && typeof window !== "undefined") {
         const rect = rootRef.current.getBoundingClientRect();
@@ -104,7 +104,7 @@ export function InkSelect<T extends string = string>({
           : (idx - 1 + options.length) % options.length;
       const nextOpt = options[nextIdx];
       if (nextOpt) {
-        playCue("wood_clack");
+        playCue("bamboo_tick");
         onChange(nextOpt.value);
       }
     } else if (e.key === "Enter" || e.key === " ") {
@@ -159,7 +159,7 @@ export function InkSelect<T extends string = string>({
                 aria-selected={isSelected}
                 className={`ir-ink-select-option ${isSelected ? "selected" : ""}`}
                 onClick={() => {
-                  playCue("wood_clack");
+                  playCue("bamboo_tick");
                   onChange(opt.value);
                   setOpen(false);
                 }}

@@ -198,25 +198,112 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Adaptive Pentatonic Audio Scene & Season Sync + Season-Change Calligraphic Banner
+  // Register ambient score intent on mount; first user gesture unlocks Web Audio automatically
   useEffect(() => {
-    const inCombat = Boolean(worldState?.pendingDuel || worldState?.pendingBattle);
-    const audioScene =
-      screenMode === "title"
-        ? "title"
-        : inCombat
-        ? "combat"
-        : screenMode === "city"
-        ? "city"
-        : "map";
+    pentatonicSynth.startAmbient();
+  }, []);
+
+  // Adaptive Song-Dynasty Eight-Tone Music Director Sync + Season-Change Leitmotif Banner
+  useEffect(() => {
     const curSeason = seasonPreview ?? worldState?.season ?? "spring";
-    pentatonicSynth.setScene(audioScene, curSeason);
+    if (screenMode === "title" || !worldState) {
+      pentatonicSynth.setAdaptiveContext({
+        scene: "title",
+        season: curSeason,
+        isDusk: false,
+        hotspot: undefined,
+        intensity: 0.35,
+        focusDampened: false,
+      });
+      return;
+    }
+
+    const hasInheritance = Boolean(worldState.pendingInheritance);
+    const hasEndgame = Boolean(showEndgameModal && worldState.endgameResult);
+    const hasDuel = Boolean(worldState.pendingDuel || duelSummary);
+    const hasBattle = Boolean(worldState.pendingBattle || battleSummary);
+    const hasDebate = Boolean(worldState.pendingDebate || debateSummary);
+
+    const audioScene = hasInheritance
+      ? "inheritance"
+      : hasEndgame
+      ? "endgame"
+      : hasDuel
+      ? "duel"
+      : hasBattle
+      ? "battle"
+      : hasDebate
+      ? "rhetoric"
+      : screenMode === "city"
+      ? "city"
+      : "map";
+
+    const player = worldState.characters[worldState.playerCharId];
+    const focalLocId =
+      screenMode === "city" && activeCityId
+        ? activeCityId
+        : worldState.pendingBattle?.locationId ??
+          worldState.pendingDuel?.locationId ??
+          selectedLocationId ??
+          player?.locationId ??
+          null;
+    const focalLoc = focalLocId ? worldState.locations[focalLocId] : undefined;
+    const focalRegion = focalLoc ? worldState.regions[focalLoc.regionId] : undefined;
+
+    let intensity = 0.38;
+    if (audioScene === "duel" && worldState.pendingDuel) {
+      const san9Raw = worldState.pendingDuel["san9"] as
+        | { momentum?: number; queuedFinisherId?: string | null }
+        | undefined;
+      const mom = Math.abs(san9Raw?.momentum ?? 0);
+      intensity = Math.min(
+        1,
+        0.4 + Math.min(0.42, mom / 180) + (san9Raw?.queuedFinisherId ? 0.18 : 0)
+      );
+    } else if (audioScene === "battle" && worldState.pendingBattle) {
+      const pb = worldState.pendingBattle;
+      const lowMorale = Math.min(pb.attackerMorale, pb.defenderMorale) < 48;
+      intensity = Math.min(
+        1,
+        0.38 + (pb.gateOpen ? 0.26 : 0) + (lowMorale ? 0.22 : 0) + (pb.turn >= 5 ? 0.14 : 0)
+      );
+    } else if (audioScene === "rhetoric" && worldState.pendingDebate) {
+      const pd = worldState.pendingDebate;
+      const compRatio = pd.composure / Math.max(1, pd.maxComposure);
+      intensity = Math.min(0.96, Math.max(0.32, 0.32 + (1 - compRatio) * 0.64));
+    }
+
+    const focusDampened =
+      (audioScene === "map" || audioScene === "city") &&
+      Boolean(worldState.pendingCouncil || manualCouncilOpen || showDiplomacyModal);
+
+    const prevCtx = pentatonicSynth.getAdaptiveContext();
+    pentatonicSynth.setAdaptiveContext({
+      scene: audioScene,
+      season: curSeason,
+      climateZone: focalRegion?.climateZone,
+      locationType: focalLoc?.type,
+      hotspot: audioScene === "city" ? prevCtx.hotspot : undefined,
+      isDusk: audioScene === "city" ? prevCtx.isDusk : false,
+      track:
+        audioScene === "endgame" && worldState.endgameResult
+          ? worldState.endgameResult.track
+          : player?.track,
+      intensity,
+      focusDampened,
+    });
   }, [
     screenMode,
     seasonPreview,
-    worldState?.season,
-    Boolean(worldState?.pendingDuel),
-    Boolean(worldState?.pendingBattle),
+    worldState,
+    activeCityId,
+    selectedLocationId,
+    showEndgameModal,
+    manualCouncilOpen,
+    showDiplomacyModal,
+    Boolean(duelSummary),
+    Boolean(battleSummary),
+    Boolean(debateSummary),
   ]);
 
   useEffect(() => {
@@ -226,7 +313,15 @@ export const App: React.FC = () => {
       return;
     }
     if (prevSeasonRef.current && prevSeasonRef.current !== worldState.season) {
-      playCue("paper_unfurl");
+      const seasonCue =
+        worldState.season === "spring"
+          ? "season_spring"
+          : worldState.season === "summer"
+          ? "season_summer"
+          : worldState.season === "autumn"
+          ? "season_autumn"
+          : "season_winter";
+      playCue(seasonCue);
       const nextBanner = { id: Date.now(), season: worldState.season };
       setSeasonBanner(nextBanner);
       const tid = window.setTimeout(() => {
@@ -1833,7 +1928,7 @@ export const App: React.FC = () => {
             onOpenChangelog={() => setShowChangelog(true)}
             onOpenCredits={() => setShowCredits(true)}
             onReturnTitle={() => {
-              pentatonicSynth.stopAmbient();
+              pentatonicSynth.startAmbient();
               setShowRosterModal(false);
               setOpeningCurtain(null);
               setScreenMode("title");
@@ -2041,7 +2136,7 @@ export const App: React.FC = () => {
           onClose={() => setShowEndgameModal(false)}
           onReturnTitle={() => {
             setShowEndgameModal(false);
-            pentatonicSynth.stopAmbient();
+            pentatonicSynth.startAmbient();
             setScreenMode("title");
           }}
         />

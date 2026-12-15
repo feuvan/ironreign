@@ -335,6 +335,46 @@
       "autumn": "Autumn · Harvest & Campaigns",
       "winter": "Winter · Frozen Rivers"
     },
+    "activeScoreLabel": "Active Score",
+    "score": {
+      "mode_gong": "Gong Mode (C)",
+      "mode_shang": "Shang Mode (D)",
+      "mode_jue": "Jue Mode (E)",
+      "mode_zhi": "Zhi Mode (G)",
+      "mode_yu": "Yu Mode (A)",
+      "piece": {
+        "title": "Scroll of the Firmament",
+        "map_spring": "Spring Dawn Journey",
+        "map_summer": "Monsoon Expedition",
+        "map_autumn": "Autumn Frontier Wind",
+        "map_winter": "Snow on the Cold River",
+        "city_court": "Imperial Court Yayue",
+        "city_sect": "Pines in the Hermit Valley",
+        "city_port": "Bustling Harbor Strings",
+        "city_frontier": "Fortress Watchfires",
+        "city_dusk": "Dusk Bell & Night Xiao",
+        "duel": "Clash of Naked Blades",
+        "battle": "Song of Breaking Ranks",
+        "rhetoric": "Guqin Duel in the Pavilion",
+        "inheritance": "Elegy of the Torch",
+        "endgame_court": "Grand Unification Hymnal",
+        "endgame_sect": "Summit of the Martial Way",
+        "endgame_merchant": "Four Seas Prosperity",
+        "endgame_outlaw": "Banner of the Righteous"
+      },
+      "ensemble": {
+        "qin_xiao": "Silk & Bamboo · Guqin & Dongxiao",
+        "pipa_bangu": "Martial Chamber · Pipa Tremolo & Bangu",
+        "drum_bianzhong": "Bronze & Hide · Bianzhong Bells & War Drums",
+        "solo_guqin": "Literati Zither · Solo Seven-String Guqin",
+        "elegy_xiao": "Requiem · Mournful Dongxiao & Ritual Bell",
+        "grand_yayue": "Eight-Tone Ensemble · Bells, Gong & Strings",
+        "frontier_xiao": "Northern Steppe · Frontier Xiao & Garrison Drum",
+        "jiangnan_silk": "River South · Flowing Pipa & Silk Strings",
+        "valley_harmonics": "Misty Gorge · Guqin Harmonics & Bamboo Flute",
+        "imperial_bells": "Royal Capital · Guqin & Dasheng Bianzhong"
+      }
+    },
     "confirmReturnTitle": "Return to Title? (Save first)"
   },
   "missionChip": {

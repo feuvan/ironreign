@@ -52,7 +52,7 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
         defaultNarrativeProvider
       );
       if (res.ok) {
-        playCue("war_drum");
+        playCue("requiem_bell");
       } else {
         playCue("alert");
       }
@@ -161,7 +161,7 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
                     type="button"
                     className={`ir-char-card ${isSelected ? "selected" : ""}`}
                     onClick={() => {
-                      playCue("wood_clack");
+                      playCue("bamboo_tick");
                       setSelectedCharId(cand.charId);
                     }}
                     data-testid={`inheritance-candidate-${cand.charId}`}

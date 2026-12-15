@@ -718,6 +718,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   };
 
   const handleToggleTrait = (traitId: string) => {
+    playCue("bamboo_tick");
     setCustomTraits((prev) =>
       prev.includes(traitId) ? prev.filter((t) => t !== traitId) : [...prev, traitId]
     );
@@ -825,6 +826,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       className="ir-game-menu-btn"
                       onClick={() => {
                         playCue("wood_clack");
+                        pentatonicSynth.startAmbient();
                         onOpenSaveLoad();
                       }}
                       data-testid="title-open-saveload-btn"
@@ -865,6 +867,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     disabled={!bundle || loadingPack}
                     onClick={() => {
                       playCue("wood_clack");
+                      pentatonicSynth.startAmbient();
                       setSetupMode("workshop");
                       setStage("setup");
                     }}
@@ -879,6 +882,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     className="ir-game-menu-btn"
                     onClick={() => {
                       playCue("wood_clack");
+                      pentatonicSynth.startAmbient();
                       setShowModsModal(true);
                     }}
                     data-testid="title-open-mods-btn"
@@ -895,6 +899,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   className="ir-landing-dedication"
                   onClick={() => {
                     playCue("wood_clack");
+                    pentatonicSynth.startAmbient();
                     onOpenCredits();
                   }}
                   data-testid="title-landing-dedication"
@@ -949,7 +954,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         className={`ir-locale-pill ${active ? "active" : ""}`}
                         aria-pressed={active}
                         onClick={() => {
-                          playCue("wood_clack");
+                          playCue("bamboo_tick");
+                          pentatonicSynth.startAmbient();
                           setAppLanguage(loc);
                         }}
                         data-testid={`locale-btn-${loc}`}
@@ -964,6 +970,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                   className="ir-whisper-btn"
                   onClick={() => {
                     playCue("wood_clack");
+                    pentatonicSynth.startAmbient();
                     onOpenCredits();
                   }}
                   data-testid="title-open-credits-btn"

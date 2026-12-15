@@ -259,7 +259,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
   const handleSelectPolicy = (policy: DuelPolicy) => {
     if (!duel || duel.outcome !== "ongoing") return;
-    playCue("wood_clack");
+    playCue("bamboo_tick");
     onMutateState((draft) => {
       setDuelPolicy(draft, policy);
       return {};
@@ -268,7 +268,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
   const handleToggleFinisher = (cardId: string) => {
     if (!duel || duel.outcome !== "ongoing") return;
-    playCue("wood_clack");
+    playCue("guqin_pluck");
     onMutateState((draft) => {
       queueDuelFinisher(draft, cardId);
       return {};

@@ -1272,7 +1272,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                           textAlign: "left",
                         }}
                         onClick={() => {
-                          playCue("wood_clack");
+                          playCue("bamboo_tick");
                           setSelectedUnitId(u.id);
                         }}
                         data-testid={`battle-unit-${u.id}`}
@@ -1397,7 +1397,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         }}
                         onClick={() => {
                           if (e.hidden) return;
-                          playCue("wood_clack");
+                          playCue("bamboo_tick");
                           setSelectedCell({ x: e.x, y: e.y });
                           setTouchPreviewCell({ x: e.x, y: e.y });
                         }}
@@ -1463,7 +1463,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     className={`ir-ink-btn ${actionMode === "move" ? "active" : ""}`}
                     disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
                     onClick={() => {
-                      playCue("wood_clack");
+                      playCue("bamboo_tick");
                       setActionMode("move");
                     }}
                     data-testid="battle-mode-move"
@@ -1476,7 +1476,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     className={`ir-ink-btn ${actionMode === "attack" ? "active" : ""}`}
                     disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
                     onClick={() => {
-                      playCue("wood_clack");
+                      playCue("bamboo_tick");
                       setActionMode("attack");
                     }}
                     data-testid="battle-mode-attack"
@@ -1489,7 +1489,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     className={`ir-ink-btn ${actionMode === "fire" ? "active" : ""}`}
                     disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
                     onClick={() => {
-                      playCue("wood_clack");
+                      playCue("bamboo_tick");
                       setActionMode("fire");
                     }}
                     data-testid="battle-mode-fire"

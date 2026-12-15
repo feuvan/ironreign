@@ -120,6 +120,12 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   }, [selectedLocationId]);
   const [musicVol, setMusicVol] = useState(() => pentatonicSynth.getMusicVolume());
   const [sfxVol, setSfxVol] = useState(() => pentatonicSynth.getSfxVolume());
+  const [scoreDesc, setScoreDesc] = useState(() => pentatonicSynth.getActiveScoreDescriptor());
+
+  useEffect(() => {
+    setScoreDesc(pentatonicSynth.getActiveScoreDescriptor());
+    return pentatonicSynth.subscribeScore((next) => setScoreDesc(next));
+  }, []);
   const settingsDrawerRef = useRef<HTMLDivElement | null>(null);
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
   const helpPopoverRef = useRef<HTMLElement | null>(null);
@@ -557,6 +563,31 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             >
               {muted ? t("common:audio.muted") : t("common:audio.music")}
             </button>
+            <div
+              style={{
+                marginTop: 2,
+                padding: "5px 8px",
+                borderRadius: 4,
+                background: "rgba(18, 14, 10, 0.55)",
+                border: "1px solid rgba(214, 178, 104, 0.28)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 2,
+              }}
+              data-testid="settings-active-score"
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                <span style={{ color: "#cbbba0", fontSize: 11 }}>
+                  {t("map:settings.activeScoreLabel")}
+                </span>
+                <span style={{ color: "#f6dfaa", fontWeight: 700, fontSize: 11.5 }}>
+                  {t(`map:settings.score.${scoreDesc.pieceKey}`)} · {t(`map:settings.score.mode_${scoreDesc.mode}`)}
+                </span>
+              </div>
+              <div style={{ color: "rgba(230, 216, 192, 0.75)", fontSize: 10.5, textAlign: "right" }}>
+                {t(`map:settings.score.${scoreDesc.ensembleKey}`)}
+              </div>
+            </div>
           </div>
 
           {/* Season Preview (View Mode) */}

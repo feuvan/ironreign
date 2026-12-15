@@ -291,6 +291,8 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     // Cycle & capture all 4 seasons on Kyushu Map via Settings Drawer
     await page.locator('[data-testid="settings-drawer-btn"]').click();
     await expect(page.locator('[data-testid="settings-drawer"]')).toBeVisible();
+    await expect(page.locator('[data-testid="settings-active-score"]')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "02a_settings_active_score.png") });
     const seasonShots: Array<{ season: string; badge: string; file: string }> = [
       { season: "spring", badge: "春", file: "02_map_spring.png" },
       { season: "summer", badge: "夏", file: "03_map_summer.png" },
@@ -555,10 +557,22 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
         };
       }).__ironReignAudio;
 
-      const cues = ["seal_stamp", "blade_clash", "war_drum", "wood_clack"];
+      const cues = [
+        "seal_stamp",
+        "blade_clash",
+        "war_drum",
+        "wood_clack",
+        "bamboo_tick",
+        "guqin_pluck",
+        "gong_victory",
+        "xiao_defeat",
+        "requiem_bell",
+        "season_spring",
+        "season_autumn",
+      ];
       const results = [];
       for (const c of cues) {
-        results.push(await api.renderCueOffline(c, 0.5));
+        results.push(await api.renderCueOffline(c, 0.55));
       }
       return {
         results,

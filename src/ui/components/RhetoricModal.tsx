@@ -97,16 +97,14 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
     onMutateState((draft) => {
       const res = playDebateCard(draft, card, simHooks, defaultNarrativeProvider);
       if (res.matched) {
-        playCue("seal_stamp");
+        playCue("guqin_pluck");
       } else {
-        playCue("wood_clack");
+        playCue("bamboo_tick");
       }
 
       if (res.finished) {
         const won = Boolean(res.won);
-        if (!res.matched) {
-          playCue(won ? "seal_stamp" : "alert");
-        }
+        playCue(won ? "seal_stamp" : "xiao_defeat");
         const summaryObj: DebateOutcomeResult = {
           ok: true,
           won,

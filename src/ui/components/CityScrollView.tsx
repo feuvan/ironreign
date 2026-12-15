@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { playCue } from "../../audio/pentatonicSynth";
+import { pentatonicSynth, playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
 import {
   getCityHotspots,
@@ -149,6 +149,31 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     isDusk,
     season,
   };
+
+  // Sync city dusk atmosphere & active hotspot ensemble coloring with Adaptive Music Director
+  useEffect(() => {
+    const cur = pentatonicSynth.getAdaptiveContext();
+    if (cur.scene === "city") {
+      pentatonicSynth.setAdaptiveContext({
+        ...cur,
+        isDusk,
+        hotspot: selectedHotspot,
+      });
+    }
+  }, [isDusk, selectedHotspot]);
+
+  useEffect(() => {
+    return () => {
+      const cur = pentatonicSynth.getAdaptiveContext();
+      if (cur.isDusk || cur.hotspot) {
+        pentatonicSynth.setAdaptiveContext({
+          ...cur,
+          isDusk: false,
+          hotspot: undefined,
+        });
+      }
+    };
+  }, []);
 
   // Render animation loop for City Horizontal Scroll (stable single RAF)
   useEffect(() => {
@@ -469,7 +494,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             type="button"
             className={`ir-ink-btn ${isDusk ? "active" : ""}`}
             onClick={() => {
-              playCue("wood_clack");
+              playCue(!isDusk ? "night_watch" : "bamboo_tick");
               setIsDusk((v) => !v);
             }}
             data-testid="city-dusk-toggle"
@@ -596,7 +621,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   type="button"
                   className={`ir-resident-card ${isSel ? "active" : ""}`}
                   onClick={() => {
-                    playCue("wood_clack");
+                    playCue("bamboo_tick");
                     setFeedbackMsg(null);
                     setSelectedNpcId((prev) => (prev === npc.id ? null : npc.id));
                   }}
@@ -861,7 +886,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           className={`ir-ink-btn ${giftSilverAmount === amt ? "active" : ""}`}
                           style={{ padding: "3px 8px", fontSize: 12 }}
                           onClick={() => {
-                            playCue("wood_clack");
+                            playCue("bamboo_tick");
                             setGiftSilverAmount(amt);
                           }}
                         >
@@ -1698,7 +1723,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           onClick={() => {
                             onMutateState((draft) => {
                               const res = studyManual(draft, mid);
-                              playCue(res.ok ? "seal_stamp" : "alert");
+                              playCue(res.ok ? "guqin_pluck" : "alert");
                               setFeedbackMsg(res.message);
                               return res.ok ? res.message : null;
                             });

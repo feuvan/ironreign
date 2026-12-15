@@ -335,6 +335,46 @@
       "autumn": "深秋 · 铁马金风",
       "winter": "隆冬 · 冰封大河"
     },
+    "activeScoreLabel": "当值雅乐",
+    "score": {
+      "mode_gong": "黄钟宫调",
+      "mode_shang": "清商调",
+      "mode_jue": "姑洗角调",
+      "mode_zhi": "林钟徵调",
+      "mode_yu": "南吕羽调",
+      "piece": {
+        "title": "苍穹长卷",
+        "map_spring": "春晓行旅",
+        "map_summer": "夏云远征",
+        "map_autumn": "金风秋塞",
+        "map_winter": "寒江独钓",
+        "city_court": "王畿礼乐",
+        "city_sect": "幽谷松风",
+        "city_port": "市舶繁弦",
+        "city_frontier": "雄关烽烟",
+        "city_dusk": "暮鼓疏箫",
+        "duel": "白刃争锋",
+        "battle": "破阵乐",
+        "rhetoric": "棋亭抚琴",
+        "inheritance": "薪火挽歌",
+        "endgame_court": "大晟一统",
+        "endgame_sect": "绝顶松涛",
+        "endgame_merchant": "四海通衢",
+        "endgame_outlaw": "苍生义旗"
+      },
+      "ensemble": {
+        "qin_xiao": "丝竹 · 古琴洞箫合鸣",
+        "pipa_bangu": "急管 · 琵琶轮指与板鼓",
+        "drum_bianzhong": "金革 · 大晟编钟与战鼓",
+        "solo_guqin": "丝桐 · 七弦古琴独奏",
+        "elegy_xiao": "竹韵 · 洞箫悲吟与礼钟",
+        "grand_yayue": "八音 · 编钟铜锣礼乐合奏",
+        "frontier_xiao": "边声 · 塞北洞箫与戍鼓",
+        "jiangnan_silk": "清嘉 · 江南丝竹琵琶",
+        "valley_harmonics": "空谷 · 古琴泛音与竹箫",
+        "imperial_bells": "庙堂 · 古琴按音与编钟"
+      }
+    },
     "confirmReturnTitle": "确认返回题首？（请先存档）"
   },
   "missionChip": {
