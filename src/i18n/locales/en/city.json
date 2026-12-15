@@ -70,6 +70,13 @@
       "homeSect": "Meditation Chamber / Inn",
       "homeCity": "Residence / Inn"
     },
+    "badges": {
+      "reportMission": "Turn In",
+      "canPromote": "Promote",
+      "canDrink": "Drink",
+      "canTrain": "Train",
+      "restAdvised": "Rest"
+    },
     "header": {
       "unclaimed": "Unclaimed Land",
       "prosperity": "Prosperity",
@@ -148,7 +155,10 @@
       "battleTargetOption": "{{name}} ({{org}} · Garrison {{garrison}})",
       "launchBattleBtn": "Muster & March",
       "campaignStagingReady": "Staging: {{staging}} · Mustering {{troops}} real garrison troops",
-      "campaignWinterWarn": "Winter Campaign Upkeep 2×"
+      "campaignWinterWarn": "Winter Campaign Upkeep 2×",
+      "forceDisparityBadge": "Outnumbered ({{ours}} vs {{theirs}})",
+      "confirmOutnumberedBtn": "Confirm Risky Assault",
+      "cancelOutnumberedBtn": "Hold Off"
     },
     "tavern": {
       "heading": "Tavern · Local Rumors & Provincial Gazette",
@@ -415,6 +425,7 @@
     "colLocalTrade": "Local Trade",
     "colCaravanLoad": "Caravan Load",
     "localSpecialtyBadge": "Local Specialty",
+    "personalBagLabel": "Personal Pack (Gifts / Self):",
     "buy1Btn": "Buy 1",
     "sell1Btn": "Sell 1",
     "caravanUnitsLabel": "Loaded Cargo: ",

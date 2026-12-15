@@ -91,6 +91,8 @@
     "fieldBattleBtn": "野戦・出陣 (14×10)",
     "campaignStagingHint": "{{staging}}より{{troops}}名を動員",
     "winterUpkeepWarn": "厳冬維持費 2×",
+    "outnumberedConfirm": "兵力劣勢 ({{ours}} vs {{theirs}}) ・ 強攻確定",
+    "outnumberedCancel": "出陣を見送る",
     "residentsLabel": "在城人物：",
     "switchTrailDepartBtn": "間道へ切替えて出発",
     "squadTroops": "随行兵力：{{count}} 名",
@@ -338,6 +340,7 @@
   "missionChip": {
     "prefix": "主命：",
     "ready": "報告可",
+    "reportBtn": "報告して受領",
     "daysLeft": "残{{days}}日"
   }
 }

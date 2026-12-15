@@ -577,67 +577,69 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                         </div>
                       </div>
 
-                      {/* Local Spot Buy / Sell */}
+                      {/* Local Spot Buy / Sell (Personal Pack vs Cross-Region Caravan) */}
                       <div
                         style={{
                           display: "flex",
-                          justifyContent: "flex-end",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          flexWrap: "wrap",
                           gap: 6,
                           paddingTop: 5,
                           borderTop: "1px dashed rgba(43,37,31,0.16)",
                         }}
                       >
-                        <button
-                          type="button"
-                          className="ir-ink-btn"
-                          style={{ padding: "2px 8px", fontSize: 11.5 }}
-                          disabled={row.stock < 1 || player.wealth < row.buyPrice}
-                          onClick={() => {
-                            onMutateState((draft) => {
-                              const res = buyMarketItem(draft, row.itemId, 1);
-                              playCue(res.ok ? "abacus" : "alert");
-                              setFeedbackError(!res.ok);
-                              setFeedback(res.message);
-                              return null;
-                            });
-                          }}
-                        >
-                          {t("market.buy1Btn")}
-                        </button>
-                        <button
-                          type="button"
-                          className="ir-ink-btn"
-                          style={{ padding: "2px 8px", fontSize: 11.5 }}
-                          disabled={row.owned < 1}
-                          onClick={() => {
-                            onMutateState((draft) => {
-                              const res = sellMarketItem(draft, row.itemId, 1);
-                              playCue(res.ok ? "abacus" : "alert");
-                              setFeedbackError(!res.ok);
-                              setFeedback(res.message);
-                              return null;
-                            });
-                          }}
-                        >
-                          {t("market.sell1Btn")}
-                        </button>
+                        <span style={{ fontSize: 11, color: "#6d5f4e", fontWeight: 600 }}>
+                          {t("market.personalBagLabel")}
+                        </span>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            style={{ padding: "2px 8px", fontSize: 11.5 }}
+                            disabled={row.stock < 1 || player.wealth < row.buyPrice}
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = buyMarketItem(draft, row.itemId, 1);
+                                playCue(res.ok ? "abacus" : "alert");
+                                setFeedbackError(!res.ok);
+                                setFeedback(res.message);
+                                return null;
+                              });
+                            }}
+                          >
+                            {t("market.buy1Btn")}
+                          </button>
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            style={{ padding: "2px 8px", fontSize: 11.5 }}
+                            disabled={row.owned < 1}
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = sellMarketItem(draft, row.itemId, 1);
+                                playCue(res.ok ? "abacus" : "alert");
+                                setFeedbackError(!res.ok);
+                                setFeedback(res.message);
+                                return null;
+                              });
+                            }}
+                          >
+                            {t("market.sell1Btn")}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
                 })}
               </div>
 
-              {/* Dispatch Caravan Footer */}
+              {/* Sticky Dispatch Caravan Footer (stays reachable immediately after picking arbitrage route) */}
               <div
-                className="ir-aged-card"
-                style={{
-                  padding: "10px 14px",
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                }}
+                className={`ir-aged-card ir-market-sticky-footer ${
+                  caravanSummary.totalUnits > 0 ? "ready" : ""
+                }`}
+                data-testid="market-dispatch-footer"
               >
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   <div style={{ fontSize: 13 }}>

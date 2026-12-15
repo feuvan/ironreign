@@ -91,6 +91,8 @@
     "fieldBattleBtn": "Field Battle (14×10)",
     "campaignStagingHint": "Muster {{troops}} from {{staging}}",
     "winterUpkeepWarn": "Winter Upkeep 2×",
+    "outnumberedConfirm": "Outnumbered ({{ours}} vs {{theirs}}) · Confirm Attack",
+    "outnumberedCancel": "Hold Off",
     "residentsLabel": "Residents: ",
     "switchTrailDepartBtn": "Use Trail & Depart",
     "squadTroops": "Troops: {{count}}",
@@ -210,7 +212,7 @@
     "blacksmith": "Hundred-Refined Forge",
     "blacksmithSubtitle": "Blades · Armor & Gear",
     "homeSect": "Meditation Chamber / Inn",
-    "homeCity": "Manor / Inn",
+    "homeCity": "Residence / Inn",
     "homeSubtitle": "Rest · Pack & Saves"
   },
   "tactical": {
@@ -338,6 +340,7 @@
   "missionChip": {
     "prefix": "Mission:",
     "ready": "Ready",
+    "reportBtn": "Turn In",
     "daysLeft": "{{days}}d left"
   }
 }

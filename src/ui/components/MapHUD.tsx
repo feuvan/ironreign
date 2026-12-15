@@ -113,6 +113,11 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [showHelpPopover, setShowHelpPopover] = useState(false);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
   const [confirmReturnTitle, setConfirmReturnTitle] = useState(false);
+  const [confirmOutnumberedAttack, setConfirmOutnumberedAttack] = useState(false);
+
+  useEffect(() => {
+    setConfirmOutnumberedAttack(false);
+  }, [selectedLocationId]);
   const [musicVol, setMusicVol] = useState(() => pentatonicSynth.getMusicVolume());
   const [sfxVol, setSfxVol] = useState(() => pentatonicSynth.getSfxVolume());
   const settingsDrawerRef = useRef<HTMLDivElement | null>(null);
@@ -921,13 +926,40 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </div>
       )}
 
-      {/* Persistent Compact Active Mission Chip (1-click jump to target on map) */}
+      {/* Persistent Compact Active Mission Chip (1-click jump to target or turn in at council) */}
       {activeMission && activeMission.status === "accepted" && !interception && (
-        <div className="ir-mission-chip" data-testid="hud-active-mission-chip">
-          <span style={{ color: "#f2cf84", fontWeight: 800 }}>
-            {t("map:missionChip.prefix")}
-          </span>
-          <span style={{ color: "#fbf3e3", fontWeight: 600 }}>{activeMission.title}</span>
+        <div
+          className="ir-mission-chip"
+          style={
+            activeMissionStatus?.ready
+              ? { borderColor: "rgba(138, 216, 170, 0.72)", background: "rgba(18, 28, 22, 0.92)" }
+              : undefined
+          }
+          data-testid="hud-active-mission-chip"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              playCue("wood_clack");
+              onOpenCouncil();
+            }}
+            style={{
+              background: "transparent",
+              border: "none",
+              padding: 0,
+              cursor: "pointer",
+              fontFamily: "inherit",
+              fontSize: "inherit",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+            }}
+          >
+            <span style={{ color: "#f2cf84", fontWeight: 800 }}>
+              {t("map:missionChip.prefix")}
+            </span>
+            <span style={{ color: "#fbf3e3", fontWeight: 600 }}>{activeMission.title}</span>
+          </button>
           {activeMissionStatus && (
             <span
               style={{
@@ -940,7 +972,27 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 : t("map:missionChip.daysLeft", { days: activeMissionStatus.daysRemaining })}
             </span>
           )}
-          {activeMission.targetLocationId && onFocusLocation && (
+          {activeMissionStatus?.ready && (
+            <button
+              type="button"
+              className="ir-plaque-btn"
+              style={{
+                padding: "2px 8px",
+                fontSize: 11,
+                borderColor: "#8ad8aa",
+                background: "linear-gradient(180deg, #2d6b47 0%, #1d4a31 100%)",
+                color: "#f4fff8",
+              }}
+              onClick={() => {
+                playCue("seal_stamp");
+                onOpenCouncil();
+              }}
+              data-testid="hud-mission-report-btn"
+            >
+              {t("map:missionChip.reportBtn")}
+            </button>
+          )}
+          {!activeMissionStatus?.ready && activeMission.targetLocationId && onFocusLocation && (
             <button
               type="button"
               className="ir-ink-btn"
@@ -1095,34 +1147,75 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               {!(player?.orgId && selectedLoc.ownerOrgId === player.orgId) &&
                 selectedLoc.rulerCharId !== player?.id && (() => {
                   const campaignCheck = canLaunchCampaign(state, state.playerCharId, selectedLoc.id);
+                  const isOutnumbered =
+                    campaignCheck.ok &&
+                    selectedLoc.totalGarrison > 0 &&
+                    campaignCheck.committedTroops / selectedLoc.totalGarrison < 0.4;
+                  const isSiege =
+                    selectedLoc.type === "city" ||
+                    selectedLoc.type === "pass" ||
+                    selectedLoc.type === "stronghold";
                   return (
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      <button
-                        type="button"
-                        className="ir-plaque-btn"
-                        disabled={!campaignCheck.ok}
-                        title={campaignCheck.ok ? undefined : campaignCheck.reason}
-                        style={{
-                          borderColor: campaignCheck.ok ? "#d95b48" : "rgba(180,165,140,0.3)",
-                          opacity: campaignCheck.ok ? 1 : 0.6,
-                        }}
-                        onClick={() => {
-                          const isSiege =
-                            selectedLoc.type === "city" ||
-                            selectedLoc.type === "pass" ||
-                            selectedLoc.type === "stronghold";
-                          onLaunchBattle(selectedLoc.id, isSiege);
-                        }}
-                        data-testid="inspector-attack-btn"
-                      >
-                        {selectedLoc.type === "city" ||
-                        selectedLoc.type === "pass" ||
-                        selectedLoc.type === "stronghold"
-                          ? t("map:inspector.siegeBtn")
-                          : t("map:inspector.fieldBattleBtn")}
-                      </button>
+                      {!confirmOutnumberedAttack ? (
+                        <button
+                          type="button"
+                          className="ir-plaque-btn"
+                          disabled={!campaignCheck.ok}
+                          title={campaignCheck.ok ? undefined : campaignCheck.reason}
+                          style={{
+                            borderColor: campaignCheck.ok ? "#d95b48" : "rgba(180,165,140,0.3)",
+                            opacity: campaignCheck.ok ? 1 : 0.6,
+                          }}
+                          onClick={() => {
+                            if (isOutnumbered) {
+                              playCue("alert");
+                              setConfirmOutnumberedAttack(true);
+                              return;
+                            }
+                            onLaunchBattle(selectedLoc.id, isSiege);
+                          }}
+                          data-testid="inspector-attack-btn"
+                        >
+                          {isSiege
+                            ? t("map:inspector.siegeBtn")
+                            : t("map:inspector.fieldBattleBtn")}
+                        </button>
+                      ) : (
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="ir-plaque-btn"
+                            style={{
+                              background: "linear-gradient(180deg, #b8312a 0%, #861c17 100%)",
+                              borderColor: "#f6cf82",
+                              color: "#fff8eb",
+                            }}
+                            onClick={() => {
+                              setConfirmOutnumberedAttack(false);
+                              onLaunchBattle(selectedLoc.id, isSiege);
+                            }}
+                            data-testid="inspector-attack-confirm-btn"
+                          >
+                            {t("map:inspector.outnumberedConfirm", {
+                              ours: campaignCheck.committedTroops,
+                              theirs: selectedLoc.totalGarrison,
+                            })}
+                          </button>
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            onClick={() => {
+                              playCue("wood_clack");
+                              setConfirmOutnumberedAttack(false);
+                            }}
+                          >
+                            {t("map:inspector.outnumberedCancel")}
+                          </button>
+                        </div>
+                      )}
                       {campaignCheck.ok ? (
-                        <span style={{ fontSize: 10.5, color: "#e5cb94" }}>
+                        <span style={{ fontSize: 10.5, color: isOutnumbered ? "#ff9a88" : "#e5cb94" }}>
                           {t("map:inspector.campaignStagingHint", {
                             staging: campaignCheck.stagingLocationName ?? "",
                             troops: campaignCheck.committedTroops,

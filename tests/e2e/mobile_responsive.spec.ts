@@ -111,6 +111,10 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     await page.locator('[data-testid="enter-current-location-btn"]').click();
     await expect(page.locator('[data-testid="city-scroll-view"]')).toBeVisible();
     await page.locator('[data-testid="gov-launch-battle-btn"]').click();
+    const mobileConfirmLaunch = page.locator('[data-testid="gov-confirm-launch-battle-btn"]');
+    if (await mobileConfirmLaunch.isVisible({ timeout: 500 }).catch(() => false)) {
+      await mobileConfirmLaunch.click();
+    }
     await expect(page.locator('[data-testid="battle-view-modal"]')).toBeVisible();
     await page.waitForTimeout(220);
     const battleCanvasBox = await page.locator('[data-testid="battle-tactical-canvas"]').boundingBox();

@@ -948,7 +948,7 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (screenMode !== "map") return;
+      if (screenMode !== "map" && screenMode !== "city") return;
       if (
         showGazette ||
         showSaveLoad ||
@@ -973,6 +973,47 @@ export const App: React.FC = () => {
       ) {
         return;
       }
+
+      // Cross-screen quick modal shortcuts (work seamlessly on both World Map and City Scroll)
+      if (e.key === "c" || e.key === "C") {
+        const cur = worldStateRef.current;
+        if (cur) {
+          const next = cloneWorld(cur);
+          const res = openCouncil(next, next.playerCharId, undefined, defaultNarrativeProvider);
+          if (res.ok) {
+            playCue("seal_stamp");
+            commitWorldState(next);
+          }
+        }
+        setManualCouncilOpen(true);
+        return;
+      } else if (e.key === "d" || e.key === "D") {
+        playCue("paper_unfurl");
+        setShowDiplomacyModal(true);
+        return;
+      } else if (e.key === "t" || e.key === "T") {
+        playCue("wood_clack");
+        setMarketModalTab("trade");
+        return;
+      } else if (e.key === "g" || e.key === "G") {
+        playCue("wood_clack");
+        setShowGazette(true);
+        return;
+      } else if (e.key === "r" || e.key === "R") {
+        playCue("wood_clack");
+        setShowRosterModal(true);
+        return;
+      } else if (e.key === "m" || e.key === "M") {
+        playCue("wood_clack");
+        setMemoryGraphCharId(null);
+        return;
+      } else if (e.key === "s" || e.key === "S") {
+        playCue("wood_clack");
+        setShowSaveLoad(true);
+        return;
+      }
+
+      if (screenMode !== "map") return;
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -1005,35 +1046,6 @@ export const App: React.FC = () => {
           setActiveCityId(pLoc);
           triggerInkScreenSwap("city");
         }
-      } else if (e.key === "c" || e.key === "C") {
-        const cur = worldStateRef.current;
-        if (cur) {
-          const next = cloneWorld(cur);
-          const res = openCouncil(next, next.playerCharId, undefined, defaultNarrativeProvider);
-          if (res.ok) {
-            playCue("seal_stamp");
-            commitWorldState(next);
-          }
-        }
-        setManualCouncilOpen(true);
-      } else if (e.key === "d" || e.key === "D") {
-        playCue("paper_unfurl");
-        setShowDiplomacyModal(true);
-      } else if (e.key === "t" || e.key === "T") {
-        playCue("wood_clack");
-        setMarketModalTab("trade");
-      } else if (e.key === "g" || e.key === "G") {
-        playCue("wood_clack");
-        setShowGazette(true);
-      } else if (e.key === "r" || e.key === "R") {
-        playCue("wood_clack");
-        setShowRosterModal(true);
-      } else if (e.key === "m" || e.key === "M") {
-        playCue("wood_clack");
-        setMemoryGraphCharId(null);
-      } else if (e.key === "s" || e.key === "S") {
-        playCue("wood_clack");
-        setShowSaveLoad(true);
       } else if (e.key === "h" || e.key === "H") {
         const cur = worldStateRef.current;
         const pLoc = cur?.characters[cur.playerCharId]?.locationId;
@@ -1671,6 +1683,7 @@ export const App: React.FC = () => {
           location={activeCityLocation}
           simHooks={simHooks}
           seasonOverride={seasonPreview}
+          keyboardLocked={hasBlockingMapModal}
           onMutateState={(updater) => {
             const cur = worldStateRef.current;
             if (!cur) return;

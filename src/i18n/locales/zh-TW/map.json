@@ -91,6 +91,8 @@
     "fieldBattleBtn": "出兵野戰 (14×10)",
     "campaignStagingHint": "自{{staging}}調兵 {{troops}} 人出征",
     "winterUpkeepWarn": "隆冬軍費 2×",
+    "outnumberedConfirm": "敵眾我寡 ({{ours}} vs {{theirs}}) · 確認強攻",
+    "outnumberedCancel": "暫緩出兵",
     "residentsLabel": "在城人物：",
     "switchTrailDepartBtn": "改走密徑並啟程",
     "squadTroops": "隨行兵力：{{count}} 人",
@@ -338,6 +340,7 @@
   "missionChip": {
     "prefix": "主命：",
     "ready": "可覆命",
+    "reportBtn": "前往覆命",
     "daysLeft": "餘{{days}}日"
   }
 }

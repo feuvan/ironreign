@@ -70,6 +70,13 @@
       "homeSect": "靜室 / 客棧",
       "homeCity": "自宅 / 客棧"
     },
+    "badges": {
+      "reportMission": "可覆命",
+      "canPromote": "可晉升",
+      "canDrink": "沽酒",
+      "canTrain": "修習",
+      "restAdvised": "宜歇"
+    },
     "header": {
       "unclaimed": "無主之地",
       "prosperity": "繁榮",
@@ -148,7 +155,10 @@
       "battleTargetOption": "{{name}}（{{org}} · 守軍{{garrison}}）",
       "launchBattleBtn": "點將出師",
       "campaignStagingReady": "發兵據點：{{staging}} · 實調兵力 {{troops}} 人（將自該城守軍扣減）",
-      "campaignWinterWarn": "隆冬出師糧餉消耗翻倍 (2×)"
+      "campaignWinterWarn": "隆冬出師糧餉消耗翻倍 (2×)",
+      "forceDisparityBadge": "兵力懸殊 ({{ours}} vs {{theirs}})",
+      "confirmOutnumberedBtn": "敵眾我寡 · 確認強攻",
+      "cancelOutnumberedBtn": "暫緩"
     },
     "tavern": {
       "heading": "酒樓 · 本境風聞與九州邸報",
@@ -415,6 +425,7 @@
     "colLocalTrade": "本地買賣",
     "colCaravanLoad": "商隊裝車",
     "localSpecialtyBadge": "本地特產",
+    "personalBagLabel": "隨身行囊（贈禮/自用）：",
     "buy1Btn": "買1",
     "sell1Btn": "賣1",
     "caravanUnitsLabel": "已選貨載：",

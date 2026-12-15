@@ -407,10 +407,15 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="duel-dismiss-summary-btn"]').click();
     await expect(page.locator('[data-testid="duel-view-modal"]')).toHaveCount(0);
 
-    // Launch 14x10 Siege/Field Battle from Gov Hotspot
+    // Launch 14x10 Siege/Field Battle from Gov Hotspot (verifying outnumbered confirmation guard)
     await page.locator('[data-testid="hotspot-btn-gov"]').click();
     await expect(page.locator('[data-testid="gov-launch-battle-btn"]')).toBeEnabled();
     await page.locator('[data-testid="gov-launch-battle-btn"]').click();
+    const confirmLaunchBtn = page.locator('[data-testid="gov-confirm-launch-battle-btn"]');
+    if (await confirmLaunchBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+      await expect(page.locator('[data-testid="gov-force-disparity-badge"]')).toBeVisible();
+      await confirmLaunchBtn.click();
+    }
 
     await expect(page.locator('[data-testid="battle-view-modal"]')).toBeVisible();
     await expect(page.locator('[data-testid="battle-tactical-canvas"]')).toBeVisible();

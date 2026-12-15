@@ -11,7 +11,7 @@ import {
 } from "../../ink/cityScroll";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import { canLaunchCampaign, getAdjacentLocationIds } from "../../sim/battle";
-import { getActiveCouncilMission } from "../../sim/career";
+import { canPromote, checkCouncilMissionStatus, getActiveCouncilMission } from "../../sim/career";
 import {
   getCharacterBonusDelta,
   getEffectiveStats,
@@ -54,6 +54,7 @@ export interface CityScrollViewProps {
   location: Location;
   simHooks: SimHooks;
   seasonOverride?: Season | null;
+  keyboardLocked?: boolean;
   onMutateState: (updater: (draft: WorldState) => string | null) => void;
   onAdvanceOneDay: () => void;
   onOpenCouncil: () => void;
@@ -81,6 +82,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   location,
   simHooks,
   seasonOverride,
+  keyboardLocked = false,
   onMutateState,
   onAdvanceOneDay,
   onOpenCouncil,
@@ -109,6 +111,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   const [dojoOpponentId, setDojoOpponentId] = useState<string>("");
   const [smithFilter, setSmithFilter] = useState<"all" | "weapon" | "armor" | "steed">("all");
   const [battleTargetLocId, setBattleTargetLocId] = useState<string>("");
+  const [confirmOutnumberedLaunch, setConfirmOutnumberedLaunch] = useState<boolean>(false);
   const dragRef = useRef<{ dragging: boolean; startX: number; startScroll: number; moved: boolean }>({
     dragging: false,
     startX: 0,
@@ -259,6 +262,45 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     () => (player ? getActiveCouncilMission(state, player.id) : null),
     [state, player]
   );
+  const activeMissionStatus = useMemo(
+    () => (player && activeMission ? checkCouncilMissionStatus(state, player.id) : null),
+    [state, player, activeMission]
+  );
+  const promoCheck = useMemo(
+    () => (player ? canPromote(state, player.id) : null),
+    [state, player]
+  );
+
+  // Keyboard 1-6 shortcuts to jump directly to the 6 city districts when no modal is open
+  useEffect(() => {
+    if (keyboardLocked) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < hotspots.length) {
+        const spot = hotspots[idx]!;
+        e.preventDefault();
+        playCue("wood_clack");
+        setSelectedHotspot(spot.id);
+        setSelectedNpcId(null);
+        setFeedbackMsg(null);
+        const canvas = canvasRef.current;
+        if (canvas) {
+          const rect = canvas.getBoundingClientRect();
+          const scale = rect.height / SCROLL_VIRTUAL_HEIGHT;
+          const targetCenterX = (spot.x + spot.width * 0.5) * scale;
+          setScrollX(clampScroll(targetCenterX - rect.width * 0.5));
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [keyboardLocked, hotspots]);
+
+  useEffect(() => {
+    setConfirmOutnumberedLaunch(false);
+  }, [battleTargetLocId, location.id]);
   const localGazette = useMemo(
     () => getLocationGazette(state, location.id),
     [state, location.id]
@@ -459,11 +501,28 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
         />
       </div>
 
-      {/* 6 Building Hotspot Wooden Plaques */}
+      {/* 6 Building Hotspot Wooden Plaques (with [1-6] hotkeys & contextual action beacons) */}
       <div className="ir-city-hotspot-strip">
-        {hotspots.map((spot) => {
+        {hotspots.map((spot, idx) => {
           const isActive = selectedHotspot === spot.id && !selectedNpc;
           const isUnderlying = selectedHotspot === spot.id && Boolean(selectedNpc);
+          const badgeInfo: { text: string; tone: "jade" | "gold" | "crimson" } | null = (() => {
+            if (spot.id === "gov") {
+              if (activeMissionStatus?.ready) {
+                return { text: t("cityScroll.badges.reportMission"), tone: "jade" };
+              }
+              if (promoCheck?.eligible) {
+                return { text: t("cityScroll.badges.canPromote"), tone: "gold" };
+              }
+            } else if (spot.id === "tavern" && !hasDrunkInTavernToday(state)) {
+              return { text: t("cityScroll.badges.canDrink"), tone: "gold" };
+            } else if (spot.id === "dojo" && !hasTrainedToday(state) && (player?.health ?? 0) >= 20) {
+              return { text: t("cityScroll.badges.canTrain"), tone: "gold" };
+            } else if (spot.id === "home" && (player?.health ?? 100) < 35) {
+              return { text: t("cityScroll.badges.restAdvised"), tone: "crimson" };
+            }
+            return null;
+          })();
           return (
             <button
               key={spot.id}
@@ -490,7 +549,15 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               }}
               data-testid={`hotspot-btn-${spot.id}`}
             >
+              <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">
+                {idx + 1}
+              </span>
               <span>{getHotspotLabel(spot.id)}</span>
+              {badgeInfo && (
+                <span className={`ir-city-badge-pill ir-city-badge-pill--${badgeInfo.tone}`}>
+                  {badgeInfo.text}
+                </span>
+              )}
             </button>
           );
         })}
@@ -1151,8 +1218,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 )}
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <SealStampButton
-                  label={t("cityScroll.gov.conscriptBtn")}
+                <button
+                  type="button"
+                  className="ir-plaque-btn"
+                  style={{ borderColor: "#c89d42" }}
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = playerConscriptTroops(draft, location.id, 200);
@@ -1161,8 +1230,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       return res.ok && res.springWarning ? res.message : null;
                     });
                   }}
-                  testId="gov-conscript-btn"
-                />
+                  data-testid="gov-conscript-btn"
+                >
+                  {t("cityScroll.gov.conscriptBtn")}
+                </button>
                 {DOMESTIC_QUICK_SPECS.map((btn) => (
                   <button
                     key={btn.kind}
@@ -1197,6 +1268,24 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 const campaignCheck = effectiveBattleTargetLocId
                   ? canLaunchCampaign(state, state.playerCharId, effectiveBattleTargetLocId)
                   : null;
+                const targetObj = effectiveBattleTargetLocId
+                  ? state.locations[effectiveBattleTargetLocId]
+                  : undefined;
+                const isOutnumbered = Boolean(
+                  campaignCheck?.ok &&
+                    targetObj &&
+                    targetObj.totalGarrison > 0 &&
+                    campaignCheck.committedTroops / targetObj.totalGarrison < 0.4
+                );
+                const commitLaunch = () => {
+                  if (!targetObj) return;
+                  const isSiege =
+                    targetObj.type === "city" ||
+                    targetObj.type === "pass" ||
+                    targetObj.type === "stronghold";
+                  setConfirmOutnumberedLaunch(false);
+                  onLaunchBattle(targetObj.id, isSiege);
+                };
                 return (
                   <div
                     className="ir-aged-card"
@@ -1212,7 +1301,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       <InkSelect
                         variant="paper"
                         value={effectiveBattleTargetLocId}
-                        onChange={(val) => setBattleTargetLocId(val)}
+                        onChange={(val) => {
+                          setBattleTargetLocId(val);
+                          setConfirmOutnumberedLaunch(false);
+                        }}
                         testId="gov-battle-target-select"
                         options={hostileLocationTargets.map((targetLoc) => ({
                           value: targetLoc.id,
@@ -1225,20 +1317,39 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           }),
                         }))}
                       />
-                      <SealStampButton
-                        label={t("cityScroll.gov.launchBattleBtn")}
-                        disabled={!effectiveBattleTargetLocId || !campaignCheck?.ok}
-                        onClick={() => {
-                          const target = state.locations[effectiveBattleTargetLocId];
-                          if (!target) return;
-                          const isSiege =
-                            target.type === "city" ||
-                            target.type === "pass" ||
-                            target.type === "stronghold";
-                          onLaunchBattle(target.id, isSiege);
-                        }}
-                        testId="gov-launch-battle-btn"
-                      />
+                      {!confirmOutnumberedLaunch ? (
+                        <SealStampButton
+                          label={t("cityScroll.gov.launchBattleBtn")}
+                          disabled={!effectiveBattleTargetLocId || !campaignCheck?.ok}
+                          onClick={() => {
+                            if (isOutnumbered) {
+                              playCue("alert");
+                              setConfirmOutnumberedLaunch(true);
+                              return;
+                            }
+                            commitLaunch();
+                          }}
+                          testId="gov-launch-battle-btn"
+                        />
+                      ) : (
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                          <SealStampButton
+                            label={t("cityScroll.gov.confirmOutnumberedBtn")}
+                            onClick={commitLaunch}
+                            testId="gov-confirm-launch-battle-btn"
+                          />
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            onClick={() => {
+                              playCue("wood_clack");
+                              setConfirmOutnumberedLaunch(false);
+                            }}
+                          >
+                            {t("cityScroll.gov.cancelOutnumberedBtn")}
+                          </button>
+                        </div>
+                      )}
                     </div>
                     {campaignCheck && (
                       <div
@@ -1246,16 +1357,39 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           fontSize: 11.5,
                           color: campaignCheck.ok ? "#2D4C3E" : "#8F221D",
                           fontWeight: 600,
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: 6,
                         }}
                       >
-                        {campaignCheck.ok
-                          ? t("cityScroll.gov.campaignStagingReady", {
-                              staging: campaignCheck.stagingLocationName ?? "",
-                              troops: campaignCheck.committedTroops,
-                            })
-                          : campaignCheck.reason}
+                        <span>
+                          {campaignCheck.ok
+                            ? t("cityScroll.gov.campaignStagingReady", {
+                                staging: campaignCheck.stagingLocationName ?? "",
+                                troops: campaignCheck.committedTroops,
+                              })
+                            : campaignCheck.reason}
+                        </span>
+                        {isOutnumbered && targetObj && (
+                          <span
+                            className="ir-badge"
+                            style={{
+                              backgroundColor: "#fae2dc",
+                              borderColor: "#B8312A",
+                              color: "#8F221D",
+                              fontWeight: 700,
+                            }}
+                            data-testid="gov-force-disparity-badge"
+                          >
+                            {t("cityScroll.gov.forceDisparityBadge", {
+                              ours: campaignCheck.committedTroops,
+                              theirs: targetObj.totalGarrison,
+                            })}
+                          </span>
+                        )}
                         {campaignCheck.ok && campaignCheck.isWinter && (
-                          <span style={{ marginLeft: 8, color: "#8F221D" }}>
+                          <span style={{ color: "#8F221D" }}>
                             · {t("cityScroll.gov.campaignWinterWarn")}
                           </span>
                         )}

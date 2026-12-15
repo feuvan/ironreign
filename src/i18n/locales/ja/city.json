@@ -70,6 +70,13 @@
       "homeSect": "静室 / 旅籠",
       "homeCity": "自宅 / 旅籠"
     },
+    "badges": {
+      "reportMission": "報告可",
+      "canPromote": "昇進可",
+      "canDrink": "一献",
+      "canTrain": "稽古",
+      "restAdvised": "休養"
+    },
     "header": {
       "unclaimed": "無主の地",
       "prosperity": "繁栄",
@@ -148,7 +155,10 @@
       "battleTargetOption": "{{name}}（{{org}} · 守備兵{{garrison}}）",
       "launchBattleBtn": "出陣",
       "campaignStagingReady": "発進拠点：{{staging}} ・ 実動員 {{troops}} 名（守備兵より抽出）",
-      "campaignWinterWarn": "厳冬出陣は兵糧維持費 2×"
+      "campaignWinterWarn": "厳冬出陣は兵糧維持費 2×",
+      "forceDisparityBadge": "兵力劣勢 ({{ours}} vs {{theirs}})",
+      "confirmOutnumberedBtn": "劣勢承知で強攻",
+      "cancelOutnumberedBtn": "見送る"
     },
     "tavern": {
       "heading": "酒楼 · 噂話と九州邸報",
@@ -415,6 +425,7 @@
     "colLocalTrade": "当地売買",
     "colCaravanLoad": "商隊積載",
     "localSpecialtyBadge": "当地名産",
+    "personalBagLabel": "手荷物（贈答・携帯用）：",
     "buy1Btn": "買1",
     "sell1Btn": "売1",
     "caravanUnitsLabel": "積載数：",
