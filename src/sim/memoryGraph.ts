@@ -495,7 +495,7 @@ function selectCrippledPivotInnerArtId(
     a.id.localeCompare(b.id)
   );
   const keywords = getLocalizedKeywords("sim:memory.crippledInnerArtKeywords");
-  const pivot = arts.find((a) => {
+  let pivot = arts.find((a) => {
     if (char.innerArts.includes(a.id)) return false;
     const nameLower = a.name.toLowerCase();
     return (
@@ -504,6 +504,36 @@ function selectCrippledPivotInnerArtId(
     );
   });
   return pivot?.id;
+}
+
+/**
+ * Awakens the Crippled-Sword Mastery blessing (+14 Martial) ONLY after a warrior
+ * who suffered an impairment trait triumphs in a real non-sparring duel, preventing
+ * intentional defeat farming while rewarding true Wuxia perseverance.
+ */
+export function tryAwakenCrippledMastery(
+  state: WorldState,
+  char: Character
+): string | undefined {
+  const hasImpairment = char.traits.some((tId) => {
+    const def = state.traits[tId];
+    return def?.category === "impairment" || tId === "broken_arm";
+  });
+  if (!hasImpairment) return undefined;
+
+  const blessingKeywords = getLocalizedKeywords("sim:memory.crippledBlessingKeywords");
+  const blessing = Object.values(state.traits).find((tr) => {
+    if (tr.category !== "blessing") return false;
+    const nameLower = tr.name.toLowerCase();
+    const descLower = tr.description.toLowerCase();
+    return (
+      tr.id === "broken_arm_master" ||
+      blessingKeywords.some((kw) => nameLower.includes(kw) || descLower.includes(kw))
+    );
+  });
+  if (!blessing || char.traits.includes(blessing.id)) return undefined;
+  char.traits.push(blessing.id);
+  return blessing.id;
 }
 
 function selectExileDestination(
@@ -592,22 +622,42 @@ export function resolveDefeatAdventure(
     options.lethal === true ||
     context === "execution";
 
+  const victor = options.victorCharId
+    ? state.characters[options.victorCharId]
+    : undefined;
+
   let outcome: DefeatOutcomeKind;
   if (options.forcedOutcome) {
     outcome = options.forcedOutcome;
   } else if (isLethal) {
     outcome = "death";
+  } else if (
+    options.lethal !== false &&
+    (context === "duel" || context === "battle") &&
+    victor &&
+    char.infamy >= 120 &&
+    state.memoryGraph.some(
+      (e) =>
+        e.fromCharId === victor.id &&
+        e.toCharId === char.id &&
+        e.type === "slain_kin_or_master" &&
+        e.weight >= 70
+    ) &&
+    activeRng.next() < 0.25
+  ) {
+    // High-infamy blood vendetta carries genuine 25% mortal stakes against a sworn avenger
+    outcome = "death";
   } else {
-    // Non-save-scum defeat adventures: daily/field/duel defeats always roll weighted non-fatal outcomes first
-    const alreadyBroken = char.traits.some((t) => {
-      const def = state.traits[t];
-      return def?.category === "impairment" || t === "broken_arm";
+    // Non-save-scum defeat adventures: daily/field/duel defeats roll weighted non-fatal outcomes
+    const alreadyBroken = char.traits.some((tId) => {
+      const def = state.traits[tId];
+      return def?.category === "impairment" || tId === "broken_arm";
     });
     const weightedPool: Array<{ kind: DefeatOutcomeKind; weight: number }> = [
-      { kind: "scarred", weight: 32 },
-      { kind: "broken_arm_pivot", weight: alreadyBroken ? 10 : 24 },
-      { kind: "captured_jailbreak", weight: 24 },
-      { kind: "exiled", weight: 20 },
+      { kind: "scarred", weight: 34 },
+      { kind: "broken_arm_pivot", weight: alreadyBroken ? 8 : 22 },
+      { kind: "captured_jailbreak", weight: 22 },
+      { kind: "exiled", weight: 22 },
     ];
     const totalW = weightedPool.reduce((s, w) => s + w.weight, 0);
     let roll = activeRng.next() * totalW;
@@ -628,10 +678,6 @@ export function resolveDefeatAdventure(
   let imprisoned = false;
   let inheritanceTriggered = false;
   let message = "";
-
-  const victor = options.victorCharId
-    ? state.characters[options.victorCharId]
-    : undefined;
 
   if (outcome === "death") {
     char.alive = false;
@@ -668,19 +714,8 @@ export function resolveDefeatAdventure(
     if (!char.traits.includes(traitAdded)) {
       char.traits.push(traitAdded);
     }
-    const blessingKeywords = getLocalizedKeywords("sim:memory.crippledBlessingKeywords");
-    const blessing = Object.values(state.traits).find((tr) => {
-      if (tr.category !== "blessing") return false;
-      const nameLower = tr.name.toLowerCase();
-      const descLower = tr.description.toLowerCase();
-      return (
-        tr.id === "broken_arm_master" ||
-        blessingKeywords.some((kw) => nameLower.includes(kw) || descLower.includes(kw))
-      );
-    });
-    if (blessing && !char.traits.includes(blessing.id)) {
-      char.traits.push(blessing.id);
-    }
+    // Note: Crippled-Sword Mastery blessing is NOT awarded on initial defeat;
+    // it awakens via tryAwakenCrippledMastery() upon winning a subsequent real duel!
     cardUnlocked = selectCrippledPivotCardId(state, char, activeRng);
     if (cardUnlocked && !char.martialCards.includes(cardUnlocked)) {
       char.martialCards.push(cardUnlocked);
@@ -715,15 +750,14 @@ export function resolveDefeatAdventure(
     setCharacterImprisoned(state, char.id, true);
     incrementCharacterJailbreakBonus(state, char.id);
 
-    // Prison mentor / escape growth
+    // Prison mentor / escape growth (capped at Tier <= 2 escape technique; no repeatable intellect inflation)
     char.arts.stealth = clamp(char.arts.stealth + 1, 1, 5);
-    char.stats.intellect = clamp(char.stats.intellect + 2, 1, 100);
     const mentor = Object.values(state.characters)
       .filter((c) => c.alive && c.id !== char.id && c.id !== victor?.id && c.arts.combat >= 3)
       .sort((a, b) => b.stats.martial - a.stats.martial)[0];
     if (mentor) {
       const mentorCard = mentor.martialCards.find(
-        (cid) => !char.martialCards.includes(cid)
+        (cid) => !char.martialCards.includes(cid) && (state.martialCards[cid]?.tier ?? 1) <= 2
       );
       if (mentorCard) {
         char.martialCards.push(mentorCard);

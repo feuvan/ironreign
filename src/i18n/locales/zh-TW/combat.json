@@ -474,11 +474,11 @@
       },
       "focus": {
         "short": "蓄勢",
-        "desc": "重視必殺 · 鬥志+36"
+        "desc": "聚氣破守 · 克固守"
       },
       "feint": {
         "short": "奇招",
-        "desc": "破防打斷 · 克固守蓄勢"
+        "desc": "打斷蓄氣 · 克蓄勢"
       }
     },
     "san9": {
@@ -493,7 +493,7 @@
         "even": "勢均力敵"
       },
       "policySectionTitle": "一騎討方針（快捷鍵 1–4）",
-      "policyHint": "猛攻克奇招 · 固守反猛攻 · 奇招破固守與蓄勢",
+      "policyHint": "猛攻克奇招 · 奇招斷蓄勢 · 蓄勢破固守 · 固守反猛攻",
       "finisherSectionTitle": "絕學必殺（蓄滿鬥志即可釋放）",
       "spiritCost": "鬥志 {{cost}}",
       "finisherQueued": "已蓄勢 · 下合發動！",
@@ -512,7 +512,7 @@
       "sparConcludeBtn": "收劍印證",
       "guideTitle": "三國志9 式一騎討指南：",
       "guideBody": "無需走格！每合擇定「猛攻 / 固守 / 蓄勢 / 奇招」四大方針，點擊「出招交鋒」（或開「自動連戰」即時切招）；鬥志蓄滿後點亮下方已學絕學，即可觸發全螢幕書法必殺特寫！",
-      "policyCounterDiagram": "猛攻 ⚔▶ 奇招 ⚡▶ 固守 🛡▶ 猛攻 · 蓄勢 +36志(懼攻/奇)",
+      "policyCounterDiagram": "猛攻 ⚔▶ 奇招 ⚡▶ 蓄勢 🔥▶ 固守 🛡▶ 猛攻",
       "enemyLastPolicy": "敵上合：{{policy}}",
       "spiritDeficit": "{{cur}}/{{cost}}志",
       "finisherEstDmgTag": "預計 ~{{dmg}} 傷",

@@ -499,6 +499,11 @@ export const DuelView: React.FC<DuelViewProps> = ({
     : 0;
   const playerSpirit = displayVitals ? displayVitals.playerSpirit : san9?.playerSpirit ?? 0;
   const enemySpirit = displayVitals ? displayVitals.enemySpirit : san9?.enemySpirit ?? 0;
+  const maxPlayerSpirit = Math.max(100, san9?.maxPlayerSpirit ?? 100);
+  const maxEnemySpirit = Math.max(100, san9?.maxEnemySpirit ?? 100);
+  const playerSpiritPct = Math.min(100, Math.round((playerSpirit / maxPlayerSpirit) * 100));
+  const enemySpiritPct = Math.min(100, Math.round((enemySpirit / maxEnemySpirit) * 100));
+  const vipUnit = duel?.units.find((u) => u.isVip) ?? null;
 
   return (
     <div
@@ -544,6 +549,12 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   done: san9.defeatedEnemyCount,
                   total: san9.totalEnemyCount,
                 })}
+              </span>
+            )}
+            {duel && vipUnit && (
+              <span className="ir-badge" style={{ borderColor: "#6EC49A", color: "#CFF4DF" }}>
+                {t("duelView.sidebar.vipCardLabel")}
+                {vipUnit.name} ({vipUnit.hp}/{vipUnit.maxHp})
               </span>
             )}
           </div>
@@ -876,7 +887,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 <div style={{ height: 6, background: "rgba(255,255,255,0.08)", borderRadius: 3, overflow: "hidden" }}>
                   <div
                     style={{
-                      width: `${playerSpirit}%`,
+                      width: `${playerSpiritPct}%`,
                       height: "100%",
                       background: "linear-gradient(90deg, #c9922b 0%, #f6dc84 100%)",
                       transition: "width 240ms ease",
@@ -953,7 +964,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 <div style={{ height: 6, background: "rgba(255,255,255,0.08)", borderRadius: 3, overflow: "hidden" }}>
                   <div
                     style={{
-                      width: `${enemySpirit}%`,
+                      width: `${enemySpiritPct}%`,
                       height: "100%",
                       marginLeft: "auto",
                       background: "linear-gradient(90deg, #c95838 0%, #f5b665 100%)",

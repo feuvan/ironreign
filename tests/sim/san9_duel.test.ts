@@ -55,11 +55,16 @@ describe("RTK9 (三国志9) Style Personal Duel Deterministic Engine", () => {
     expect(defVsAgg.playerParryCounter).toBe(true);
     expect(defVsAgg.enemyAtkMult).toBeLessThan(0.7);
 
-    // Feint > Defensive and Feint > Focus trigger Guard Break / Interrupt
-    const feintVsDef = evaluatePolicyMatchup("feint", "defensive");
-    expect(feintVsDef.advantage).toBe("player");
-    expect(feintVsDef.playerInterrupt).toBe(true);
+    // Focus > Defensive punishes passive turtling; Feint vs Defensive is an even probe
+    const focusVsDef = evaluatePolicyMatchup("focus", "defensive");
+    expect(focusVsDef.advantage).toBe("player");
+    expect(focusVsDef.playerAtkMult).toBeGreaterThan(focusVsDef.enemyAtkMult);
 
+    const feintVsDef = evaluatePolicyMatchup("feint", "defensive");
+    expect(feintVsDef.advantage).toBe("even");
+    expect(feintVsDef.playerInterrupt).toBe(false);
+
+    // Feint > Focus triggers Guard Break / Interrupt
     const feintVsFocus = evaluatePolicyMatchup("feint", "focus");
     expect(feintVsFocus.advantage).toBe("player");
     expect(feintVsFocus.playerInterrupt).toBe(true);

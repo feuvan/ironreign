@@ -823,6 +823,7 @@ export interface DuelUnit {
   discardPile: string[];
   stunnedTurns: number;
   bleedTurns: number;
+  poisonTurns?: number;
   frostSlowTurns: number;
   alive: boolean;
   koReason?: "hp" | "cliff_fall";

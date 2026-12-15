@@ -1,11 +1,12 @@
-// 7x5 micro ink-wash combat engine: 1v1 duels, NvM brawls, escort_vip, night_raid,
-// interactive destructible terrain props, AP/Qi/InnerArt passives, 6-8 card deck cycling,
-// simultaneous 3-stance counter resolution, AI turn runner, and post-battle fate choices.
+// Romance of the Three Kingdoms IX (三国志9) style Ink-Wash Personal Duel Engine.
+// Supports 1v1 duels, NvM gauntlets, escort_vip protection, night_raid stealth ambushes,
+// symmetric 4-policy clash matrix, full Inner Art passives, learned Martial Finishers,
+// traveling companion assists, and post-duel fate / MemoryGraph integration.
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
-import { recordCouncilMissionProgress } from "./career";
+import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
 import {
   getActiveCompanions,
   getEffectiveArts,
@@ -15,6 +16,7 @@ import { resumeContinuation } from "./interpreter/vm";
 import {
   recordMemoryEdge,
   resolveDefeatAdventure,
+  tryAwakenCrippledMastery,
   type DefeatAdventureResult,
 } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
@@ -67,16 +69,14 @@ export type {
   StanceResolution,
 };
 
-export const DUEL_GRID_WIDTH = 7;
-export const DUEL_GRID_HEIGHT = 5;
-export const DUEL_HAND_REFILL_SIZE = 6;
-export const DUEL_MAX_HAND_SIZE = 8;
-export const DUEL_BASE_AP = 2;
-export const DUEL_BASE_MAX_QI = 6;
+const BASE_UNIT_AP = 2;
+const BASE_UNIT_MAX_QI = 6;
+const INITIAL_REPERTOIRE_DRAW = 6;
 
 export const DUEL_STAMINA_COST = 18;
 export const DUEL_MIN_HEALTH = 20;
 export const DAILY_VOLUNTARY_DUEL_LIMIT = 2;
+export const SAN9_MAX_BOUTS = 10;
 
 export interface DuelFinisherOption {
   cardId: string;
@@ -124,18 +124,6 @@ export interface StartDuelOptions {
   isSparring?: boolean;
 }
 
-export interface DuelActionResult {
-  ok: boolean;
-  message: string;
-  damageDealt?: number;
-  triggeredInstantKo?: boolean;
-  collapsedPillar?: boolean;
-  ignitedBrazier?: boolean;
-  alertRaised?: number;
-  reinforcementsSpawned?: number;
-  outcome?: DuelState["outcome"];
-}
-
 export interface DuelOutcome {
   ok: boolean;
   outcome: "win" | "lose" | "draw";
@@ -159,60 +147,19 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function inBounds(x: number, y: number): boolean {
-  return x >= 0 && x < DUEL_GRID_WIDTH && y >= 0 && y < DUEL_GRID_HEIGHT;
-}
-
-function manhattan(ax: number, ay: number, bx: number, by: number): number {
-  return Math.abs(ax - bx) + Math.abs(ay - by);
-}
-
 function isDuelState(pending: PendingDuelState | null): pending is DuelState {
-  return Boolean(pending && Array.isArray(pending.units) && Array.isArray(pending.props));
+  return Boolean(pending && Array.isArray(pending.units));
 }
 
 export function getActiveDuel(state: WorldState): DuelState | null {
   if (!isDuelState(state.pendingDuel)) return null;
+  if (!Array.isArray(state.pendingDuel.props)) {
+    state.pendingDuel.props = [];
+  }
   return state.pendingDuel;
 }
 
-function resolveStanceWinner(
-  playerStance: DuelStance,
-  aiStance: DuelStance
-): "player" | "enemy" | "tie" {
-  if (playerStance === aiStance) return "tie";
-  if (
-    (playerStance === "pojun" && aiStance === "lingshe") ||
-    (playerStance === "lingshe" && aiStance === "xuanwu") ||
-    (playerStance === "xuanwu" && aiStance === "pojun")
-  ) {
-    return "player";
-  }
-  return "enemy";
-}
-
-function drawCardsForUnit(
-  unit: DuelUnit,
-  targetHandSize: number,
-  rng: DeterministicRNG
-): number {
-  let reshuffles = 0;
-  const target = Math.min(DUEL_MAX_HAND_SIZE, targetHandSize);
-  while (unit.hand.length < target) {
-    if (unit.drawPile.length === 0) {
-      if (unit.discardPile.length === 0) break;
-      unit.drawPile = rng.shuffle(unit.discardPile);
-      unit.discardPile = [];
-      reshuffles += 1;
-    }
-    const nextCard = unit.drawPile.shift();
-    if (!nextCard) break;
-    unit.hand.push(nextCard);
-  }
-  return reshuffles;
-}
-
-function buildSeededDeck(
+function buildSeededRepertoire(
   state: WorldState,
   char: Character | undefined,
   rng: DeterministicRNG
@@ -223,7 +170,6 @@ function buildSeededDeck(
   );
   const pool: string[] = baseCards.slice();
 
-  // Ensure at least 10 cards in deck so 6-8 hand + draw/discard cycling always functions smoothly
   const fallbackPool =
     pool.length > 0
       ? pool.slice()
@@ -231,7 +177,7 @@ function buildSeededDeck(
   const safePool = fallbackPool.length > 0 ? fallbackPool : validPackCards;
 
   let idx = 0;
-  while (pool.length < 10 && safePool.length > 0) {
+  while (pool.length < 8 && safePool.length > 0) {
     pool.push(safePool[idx % safePool.length]!);
     idx += 1;
   }
@@ -272,20 +218,33 @@ function buildDuelUnitFromChar(
     }
   }
 
-  const maxQi = clamp(DUEL_BASE_MAX_QI + maxQiBonus, 4, 16);
+  const maxQi = clamp(BASE_UNIT_MAX_QI + maxQiBonus, 4, 18);
   const effStats = char ? getEffectiveStats(state, char) : null;
   const effArts = char ? getEffectiveArts(state, char) : null;
   const martial = effStats?.martial ?? (opts.isVip ? 45 : 65);
+  const command = effStats?.command ?? (opts.isVip ? 45 : 55);
+  const intellect = effStats?.intellect ?? 55;
   const combatArt = effArts?.combat ?? (opts.isVip ? 1 : 2);
+  const stealthArt = effArts?.stealth ?? 2;
+
   const hpBase = opts.isVip
-    ? 75
-    : 85 + Math.round(martial * 0.55) + combatArt * 8;
+    ? 125
+    : 135 + Math.round(martial * 0.85 + command * 0.22) + combatArt * 14;
   const currentHp = char
     ? clamp(Math.round((char.health / Math.max(1, char.maxHealth)) * hpBase), 35, hpBase)
     : hpBase;
 
-  const drawPile = buildSeededDeck(state, char, opts.rng);
-  const unit: DuelUnit = {
+  const drawPile = buildSeededRepertoire(state, char, opts.rng);
+  const hand = drawPile.splice(0, Math.min(INITIAL_REPERTOIRE_DRAW, drawPile.length));
+
+  const initialGuard =
+    passives.includes("huti") || passives.includes("shield") || passives.includes("damage_reduction")
+      ? 14
+      : passives.includes("counter_guard")
+      ? 8
+      : 0;
+
+  return {
     id: opts.id,
     charId: char?.id ?? null,
     name: char?.name ?? opts.fallbackName,
@@ -298,208 +257,35 @@ function buildDuelUnitFromChar(
     y: opts.y,
     hp: currentHp,
     maxHp: hpBase,
-    ap: DUEL_BASE_AP,
-    maxAp: DUEL_BASE_AP,
+    ap: BASE_UNIT_AP,
+    maxAp: BASE_UNIT_AP,
     qi: Math.min(maxQi, Math.max(3, qiRegen + 1)),
     maxQi,
     qiRegen,
-    guard:
-      passives.includes("huti") ||
-      passives.includes("shield") ||
-      passives.includes("damage_reduction") ||
-      passives.includes("counter_guard")
-        ? 8
-        : 0,
+    guard: initialGuard,
     martial,
-    intellect: effStats?.intellect ?? 55,
+    command,
+    intellect,
     combatArt,
-    stealthArt: effArts?.stealth ?? 2,
+    stealthArt,
     innerArts,
     passives,
     drawPile,
-    hand: [],
+    hand,
     discardPile: [],
     stunnedTurns: 0,
     bleedTurns: 0,
+    poisonTurns: 0,
     frostSlowTurns: 0,
     alive: true,
   };
-
-  drawCardsForUnit(unit, DUEL_HAND_REFILL_SIZE, opts.rng);
-  return unit;
-}
-
-function makeProp(
-  id: string,
-  kind: DuelPropKind,
-  x: number,
-  y: number
-): DuelProp {
-  const maxHp =
-    kind === "pillar" ? 30 : kind === "table" ? 20 : kind === "brazier" ? 15 : 999;
-  return {
-    id,
-    kind,
-    x,
-    y,
-    hp: maxHp,
-    maxHp,
-    collapsed: false,
-    flipped: false,
-    lit: kind === "brazier",
-  };
-}
-
-function defaultPropsForMode(mode: DuelMode): DuelProp[] {
-  switch (mode) {
-    case "duel":
-      return [
-        makeProp("prop_table_1", "table", 3, 2),
-        makeProp("prop_pillar_1", "pillar", 4, 1),
-        makeProp("prop_brazier_1", "brazier", 2, 3),
-        makeProp("prop_parapet_1", "parapet", 6, 0),
-      ];
-    case "brawl":
-      return [
-        makeProp("prop_table_1", "table", 3, 2),
-        makeProp("prop_pillar_1", "pillar", 2, 1),
-        makeProp("prop_pillar_2", "pillar", 4, 3),
-        makeProp("prop_brazier_1", "brazier", 3, 0),
-        makeProp("prop_cliff_1", "cliff", 6, 4),
-      ];
-    case "escort_vip":
-      return [
-        makeProp("prop_cliff_1", "cliff", 2, 0),
-        makeProp("prop_cliff_2", "cliff", 4, 4),
-        makeProp("prop_table_1", "table", 3, 1),
-        makeProp("prop_pillar_1", "pillar", 4, 2),
-        makeProp("prop_brazier_1", "brazier", 3, 3),
-      ];
-    case "night_raid":
-      return [
-        makeProp("prop_pillar_1", "pillar", 2, 1),
-        makeProp("prop_pillar_2", "pillar", 4, 3),
-        makeProp("prop_table_1", "table", 3, 2),
-        makeProp("prop_brazier_1", "brazier", 4, 1),
-        makeProp("prop_parapet_1", "parapet", 6, 0),
-        makeProp("prop_parapet_2", "parapet", 6, 4),
-      ];
-  }
-}
-
-function getPropAt(duel: DuelState, x: number, y: number): DuelProp | undefined {
-  return duel.props.find((p) => p.x === x && p.y === y);
-}
-
-function getUnitAt(duel: DuelState, x: number, y: number): DuelUnit | undefined {
-  return duel.units.find((u) => u.alive && u.x === x && u.y === y);
-}
-
-function isTilePassable(duel: DuelState, x: number, y: number): boolean {
-  if (!inBounds(x, y)) return false;
-  if (getUnitAt(duel, x, y)) return false;
-  const prop = getPropAt(duel, x, y);
-  if (prop) {
-    if (prop.kind === "cliff" || prop.kind === "parapet") return false;
-    if (prop.kind === "pillar" && !prop.collapsed) return false;
-    if (prop.kind === "table" && !prop.collapsed) return false;
-    if (prop.kind === "brazier" && !prop.collapsed) return false;
-  }
-  return true;
-}
-
-function isProjectileBlockedByTable(
-  duel: DuelState,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number
-): boolean {
-  // Check integer lattice tiles strictly between attacker and target (or adjacent flipped table cover)
-  const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-  if (steps <= 1) return false;
-  for (let s = 1; s < steps; s++) {
-    const t = s / steps;
-    const gx = Math.round(ax + (bx - ax) * t);
-    const gy = Math.round(ay + (by - ay) * t);
-    if ((gx === ax && gy === ay) || (gx === bx && gy === by)) continue;
-    const prop = getPropAt(duel, gx, gy);
-    if (prop && prop.kind === "table" && !prop.collapsed) {
-      return true;
-    }
-    if (prop && prop.kind === "pillar" && !prop.collapsed) {
-      return true;
-    }
-  }
-  // Check directional flipped table adjacent to target facing attacker
-  const dx = Math.sign(ax - bx);
-  const dy = Math.sign(ay - by);
-  if (dx !== 0) {
-    const cover = getPropAt(duel, bx + dx, by);
-    if (cover && cover.kind === "table" && cover.flipped) return true;
-  }
-  if (dy !== 0) {
-    const cover = getPropAt(duel, bx, by + dy);
-    if (cover && cover.kind === "table" && cover.flipped) return true;
-  }
-  return false;
-}
-
-function checkNightRaidAlertAndReinforce(
-  state: WorldState,
-  duel: DuelState,
-  deltaAlert: number,
-  rng: DeterministicRNG
-): number {
-  if (duel.mode !== "night_raid" || deltaAlert <= 0) return 0;
-  duel.alertLevel = clamp(duel.alertLevel + deltaAlert, 0, duel.alertThreshold * 2);
-
-  let spawned = 0;
-  const maxWaves = 2;
-  const neededWaves = Math.min(
-    maxWaves,
-    Math.floor(duel.alertLevel / Math.max(1, duel.alertThreshold))
-  );
-  while (duel.reinforcementsSpawned < neededWaves) {
-    const spawnSpots = [
-      { x: 6, y: 2 },
-      { x: 6, y: 1 },
-      { x: 6, y: 3 },
-      { x: 5, y: 0 },
-      { x: 5, y: 4 },
-    ];
-    const spot = spawnSpots.find((s) => isTilePassable(duel, s.x, s.y));
-    if (!spot) break;
-    duel.reinforcementsSpawned += 1;
-    const guardUnit = buildDuelUnitFromChar(state, undefined, {
-      id: `duel_reinforce_${duel.reinforcementsSpawned}`,
-      team: "enemy",
-      isPlayer: false,
-      isGuard: true,
-      fallbackName: t("combat:duelSim.reinforceGuardName", { count: duel.reinforcementsSpawned }),
-      x: spot.x,
-      y: spot.y,
-      rng,
-    });
-    duel.units.push(guardUnit);
-    duel.logs.push(
-      t("combat:duelSim.reinforceLog", {
-        level: duel.alertLevel,
-        threshold: duel.alertThreshold,
-        name: guardUnit.name,
-      })
-    );
-    spawned += 1;
-  }
-  return spawned;
 }
 
 function updateDuelOutcome(duel: DuelState): DuelState["outcome"] {
   const playerUnit = duel.units.find((u) => u.isPlayer);
-  const alivePlayers = duel.units.filter((u) => u.alive && u.team === "player");
   const aliveEnemies = duel.units.filter((u) => u.alive && u.team === "enemy");
 
-  if (!playerUnit || !playerUnit.alive || alivePlayers.length === 0) {
+  if (!playerUnit || !playerUnit.alive) {
     duel.outcome = "lose";
     return "lose";
   }
@@ -510,22 +296,7 @@ function updateDuelOutcome(duel: DuelState): DuelState["outcome"] {
       duel.outcome = "lose";
       return "lose";
     }
-    const vipAtExit = duel.exitTiles.some((e) => e.x === vip.x && e.y === vip.y);
-    if (vipAtExit || aliveEnemies.length === 0) {
-      duel.outcome = "win";
-      return "win";
-    }
-    duel.outcome = "ongoing";
-    return "ongoing";
-  }
-
-  if (duel.mode === "night_raid") {
-    const target = duel.units.find((u) => u.isTarget);
-    const targetDown = target ? !target.alive : aliveEnemies.length === 0;
-    const playerAtEscape = duel.exitTiles.some(
-      (e) => e.x === playerUnit.x && e.y === playerUnit.y
-    );
-    if ((targetDown && playerAtEscape) || aliveEnemies.length === 0) {
+    if (aliveEnemies.length === 0) {
       duel.outcome = "win";
       return "win";
     }
@@ -540,156 +311,6 @@ function updateDuelOutcome(duel: DuelState): DuelState["outcome"] {
 
   duel.outcome = "ongoing";
   return "ongoing";
-}
-
-function collapsePillarProp(
-  state: WorldState,
-  duel: DuelState,
-  pillar: DuelProp,
-  rng: DeterministicRNG
-): { collapsed: boolean; affectedCount: number } {
-  if (pillar.kind !== "pillar" || pillar.collapsed) {
-    return { collapsed: false, affectedCount: 0 };
-  }
-  pillar.collapsed = true;
-  pillar.hp = 0;
-
-  let affectedCount = 0;
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) {
-      const tx = pillar.x + dx;
-      const ty = pillar.y + dy;
-      if (!inBounds(tx, ty)) continue;
-      if (!duel.rubbleTiles.some((r) => r.x === tx && r.y === ty)) {
-        duel.rubbleTiles.push({ x: tx, y: ty });
-      }
-      const u = getUnitAt(duel, tx, ty);
-      if (u) {
-        u.hp = Math.max(0, u.hp - 18);
-        u.stunnedTurns = Math.max(u.stunnedTurns, 1);
-        u.ap = 0;
-        if (u.hp <= 0) {
-          u.alive = false;
-          u.koReason = "hp";
-        }
-        affectedCount += 1;
-      }
-    }
-  }
-
-  duel.logs.push(t("combat:duelSim.pillarCollapseLog", { count: affectedCount }));
-  if (duel.mode === "night_raid") {
-    checkNightRaidAlertAndReinforce(state, duel, 45, rng);
-  }
-  return { collapsed: true, affectedCount };
-}
-
-function igniteBrazierProp(
-  duel: DuelState,
-  brazier: DuelProp
-): { ignited: boolean } {
-  if (brazier.kind !== "brazier" || brazier.collapsed) {
-    return { ignited: false };
-  }
-  brazier.lit = true;
-  brazier.collapsed = true;
-  brazier.hp = 0;
-
-  const coords = [
-    { x: brazier.x, y: brazier.y },
-    { x: brazier.x + 1, y: brazier.y },
-    { x: brazier.x - 1, y: brazier.y },
-    { x: brazier.x, y: brazier.y + 1 },
-    { x: brazier.x, y: brazier.y - 1 },
-  ];
-
-  for (const c of coords) {
-    if (!inBounds(c.x, c.y)) continue;
-    const existing = duel.burnTiles.find((b) => b.x === c.x && b.y === c.y);
-    if (existing) {
-      existing.turnsRemaining = 3;
-    } else {
-      duel.burnTiles.push({
-        x: c.x,
-        y: c.y,
-        turnsRemaining: 3,
-        damage: 10,
-      });
-    }
-  }
-
-  duel.logs.push(t("combat:duelSim.brazierIgniteLog", { x: brazier.x, y: brazier.y }));
-  return { ignited: true };
-}
-
-function applyKnockback(
-  duel: DuelState,
-  target: DuelUnit,
-  dirX: number,
-  dirY: number,
-  distance: number
-): { moved: number; instantKo: boolean } {
-  if (distance <= 0 || !target.alive) return { moved: 0, instantKo: false };
-  // 霸体 (bati) inner art grants knockback immunity
-  if (target.passives.includes("bati")) {
-    duel.logs.push(t("combat:duelSim.knockbackImmuneLog", { name: target.name }));
-    return { moved: 0, instantKo: false };
-  }
-
-  let moved = 0;
-  for (let step = 0; step < distance; step++) {
-    const nx = target.x + dirX;
-    const ny = target.y + dirY;
-
-    if (!inBounds(nx, ny)) {
-      // Check if current tile or edge has cliff/parapet
-      const edgeProp = getPropAt(duel, target.x, target.y);
-      const adjacentEdgeCliff = duel.props.some(
-        (p) =>
-          (p.kind === "cliff" || p.kind === "parapet") &&
-          manhattan(p.x, p.y, target.x, target.y) <= 1
-      );
-      if (
-        (edgeProp && (edgeProp.kind === "cliff" || edgeProp.kind === "parapet")) ||
-        adjacentEdgeCliff
-      ) {
-        target.hp = 0;
-        target.alive = false;
-        target.koReason = "cliff_fall";
-        duel.logs.push(t("combat:duelSim.knockbackEdgeFallLog", { name: target.name }));
-        return { moved, instantKo: true };
-      }
-      break;
-    }
-
-    const prop = getPropAt(duel, nx, ny);
-    if (prop && (prop.kind === "cliff" || prop.kind === "parapet")) {
-      target.x = nx;
-      target.y = ny;
-      target.hp = 0;
-      target.alive = false;
-      target.koReason = "cliff_fall";
-      duel.logs.push(
-        t(
-          prop.kind === "cliff"
-            ? "combat:duelSim.knockbackCliffFallLog"
-            : "combat:duelSim.knockbackParapetFallLog",
-          { name: target.name }
-        )
-      );
-      return { moved: moved + 1, instantKo: true };
-    }
-
-    if (!isTilePassable(duel, nx, ny)) {
-      break;
-    }
-
-    target.x = nx;
-    target.y = ny;
-    moved += 1;
-  }
-
-  return { moved, instantKo: false };
 }
 
 export function isFriendlySparringMatch(
@@ -840,44 +461,31 @@ export function startDuel(
   const player = state.characters[state.playerCharId];
   const units: DuelUnit[] = [];
 
-  // Player unit
-  const playerStart =
-    spec.mode === "night_raid"
-      ? { x: 0, y: 2 }
-      : spec.mode === "escort_vip"
-      ? { x: 1, y: 2 }
-      : { x: 1, y: 2 };
   units.push(
     buildDuelUnitFromChar(state, player, {
       id: `duel_player_${state.playerCharId}`,
       team: "player",
       isPlayer: true,
       fallbackName: player?.name ?? t("combat:duelSim.fallbackPlayer"),
-      x: playerStart.x,
-      y: playerStart.y,
+      x: spec.mode === "night_raid" ? 0 : 1,
+      y: 2,
       rng: activeRng,
     })
   );
 
   // Companions (NvM)
   const compIds = spec.companionCharIds ?? [];
-  const compSpots = [
-    { x: 1, y: 1 },
-    { x: 1, y: 3 },
-    { x: 0, y: 1 },
-  ];
-  for (let i = 0; i < Math.min(compIds.length, compSpots.length); i++) {
+  for (let i = 0; i < Math.min(compIds.length, 3); i++) {
     const comp = state.characters[compIds[i]!];
     if (!comp) continue;
-    const spot = compSpots[i]!;
     units.push(
       buildDuelUnitFromChar(state, comp, {
         id: `duel_ally_${comp.id}_${i}`,
         team: "player",
         isPlayer: false,
         fallbackName: comp.name,
-        x: spot.x,
-        y: spot.y,
+        x: 1,
+        y: (i % 3) + 1,
         rng: activeRng,
       })
     );
@@ -900,17 +508,10 @@ export function startDuel(
   }
 
   // Enemies
-  const enemySpots = [
-    { x: 5, y: 2 },
-    { x: 5, y: 1 },
-    { x: 5, y: 3 },
-    { x: 4, y: 2 },
-  ];
   const enemyIds = spec.enemyCharIds.length > 0 ? spec.enemyCharIds : ["npc_enemy"];
-  for (let i = 0; i < Math.min(enemyIds.length, enemySpots.length); i++) {
+  for (let i = 0; i < Math.min(enemyIds.length, 4); i++) {
     const eid = enemyIds[i]!;
     const enemyChar = state.characters[eid];
-    const spot = enemySpots[i]!;
     units.push(
       buildDuelUnitFromChar(state, enemyChar, {
         id: `duel_enemy_${eid}_${i}`,
@@ -918,8 +519,8 @@ export function startDuel(
         isPlayer: false,
         isTarget: spec.mode === "night_raid" && i === 0,
         fallbackName: enemyChar?.name ?? t("combat:duelSim.fallbackEnemy"),
-        x: spot.x,
-        y: spot.y,
+        x: 5,
+        y: Math.min(4, i + 1),
         rng: activeRng,
       })
     );
@@ -947,37 +548,6 @@ export function startDuel(
     );
   }
 
-  const props = options.customProps
-    ? options.customProps.map((p, idx) => makeProp(`prop_custom_${idx + 1}`, p.kind, p.x, p.y))
-    : defaultPropsForMode(spec.mode);
-
-  // Ensure no unit spawns on top of an impassable prop
-  for (const u of units) {
-    const p = props.find((pr) => pr.x === u.x && pr.y === u.y);
-    if (p && (p.kind === "pillar" || p.kind === "cliff" || p.kind === "parapet")) {
-      p.x = Math.min(DUEL_GRID_WIDTH - 1, p.x + 1);
-    }
-  }
-
-  const exitTiles =
-    spec.mode === "escort_vip"
-      ? [
-          { x: 6, y: 0 },
-          { x: 6, y: 1 },
-          { x: 6, y: 2 },
-          { x: 6, y: 3 },
-          { x: 6, y: 4 },
-        ]
-      : spec.mode === "night_raid"
-      ? [
-          { x: 0, y: 0 },
-          { x: 0, y: 1 },
-          { x: 0, y: 2 },
-          { x: 0, y: 3 },
-          { x: 0, y: 4 },
-        ]
-      : [];
-
   const openingLine = narrative.renderDispatch(
     "duel",
     "duel.opening",
@@ -995,10 +565,10 @@ export function startDuel(
     reinforcementsSpawned: 0,
     locationId: spec.locationId ?? player?.locationId,
     units,
-    props,
+    props: [],
     burnTiles: [],
     rubbleTiles: [],
-    exitTiles,
+    exitTiles: [],
     playerStance: null,
     aiStance: null,
     roundStanceWinner: null,
@@ -1020,909 +590,15 @@ export function startDuel(
   return duelState;
 }
 
-export function commitStancesAndResolve(
-  state: WorldState,
-  playerStance: DuelStance,
-  aiStanceOverride?: DuelStance,
-  rng?: DeterministicRNG
-): StanceResolution | null {
-  const duel = getActiveDuel(state);
-  if (!duel || duel.outcome !== "ongoing") return null;
-
-  const activeRng = rng ?? new DeterministicRNG(state.rngState);
-  const playerUnit = duel.units.find((u) => u.isPlayer && u.alive);
-  const enemyUnit = duel.units.find((u) => u.team === "enemy" && u.alive);
-  if (!playerUnit || !enemyUnit) return null;
-
-  let aiStance: DuelStance;
-  if (aiStanceOverride) {
-    aiStance = aiStanceOverride;
-  } else {
-    const enemyChar = enemyUnit.charId ? state.characters[enemyUnit.charId] : undefined;
-    const weights: Array<{ s: DuelStance; w: number }> = [
-      { s: "pojun", w: (enemyChar?.personality.hegemon ?? 50) + (enemyChar?.personality.martial ?? 50) },
-      { s: "lingshe", w: (enemyChar?.personality.cautious ?? 50) + (enemyChar?.arts.stealth ?? 2) * 15 },
-      { s: "xuanwu", w: (enemyChar?.personality.kingly ?? 50) + (enemyChar?.personality.righteous ?? 50) },
-    ];
-    const total = weights.reduce((acc, x) => acc + Math.max(1, x.w), 0);
-    let r = activeRng.next() * total;
-    aiStance = "pojun";
-    for (const entry of weights) {
-      r -= Math.max(1, entry.w);
-      if (r <= 0) {
-        aiStance = entry.s;
-        break;
-      }
-    }
+function awardCombatArtXp(player: Character, xpGain: number): void {
+  if (xpGain <= 0) return;
+  player.artXp = player.artXp ?? {};
+  let pool = (player.artXp.combat ?? 0) + xpGain;
+  while (pool >= 100 && player.arts.combat < 5) {
+    player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
+    pool -= 100;
   }
-
-  const winner = resolveStanceWinner(playerStance, aiStance);
-  const playerBonus = playerUnit.passives.includes("stance_master") ? 1.5 : 1.35;
-  const enemyBonus = enemyUnit.passives.includes("stance_master") ? 1.5 : 1.35;
-
-  let guardBrokenSide: "player" | "enemy" | null = null;
-  let qiGained = 0;
-  let clashDamageDealt = 0;
-
-  if (winner === "player") {
-    enemyUnit.guard = 0;
-    guardBrokenSide = "enemy";
-    const beforeQi = playerUnit.qi;
-    playerUnit.qi = clamp(playerUnit.qi + 1, 0, playerUnit.maxQi);
-    qiGained = playerUnit.qi - beforeQi;
-
-    if (manhattan(playerUnit.x, playerUnit.y, enemyUnit.x, enemyUnit.y) <= 1) {
-      clashDamageDealt = Math.round(8 * playerBonus);
-      enemyUnit.hp = Math.max(0, enemyUnit.hp - clashDamageDealt);
-      if (enemyUnit.hp <= 0) {
-        enemyUnit.alive = false;
-        enemyUnit.koReason = "hp";
-      }
-    }
-  } else if (winner === "enemy") {
-    playerUnit.guard = 0;
-    guardBrokenSide = "player";
-    const beforeQi = enemyUnit.qi;
-    enemyUnit.qi = clamp(enemyUnit.qi + 1, 0, enemyUnit.maxQi);
-    qiGained = enemyUnit.qi - beforeQi;
-
-    if (manhattan(playerUnit.x, playerUnit.y, enemyUnit.x, enemyUnit.y) <= 1) {
-      clashDamageDealt = Math.round(8 * enemyBonus);
-      playerUnit.hp = Math.max(0, playerUnit.hp - clashDamageDealt);
-      if (playerUnit.hp <= 0) {
-        playerUnit.alive = false;
-        playerUnit.koReason = "hp";
-      }
-    }
-  }
-
-  const playerStanceLabel = t(`combat:shared.stance.${playerStance}`);
-  const aiStanceLabel = t(`combat:shared.stance.${aiStance}`);
-  const summary =
-    winner === "player"
-      ? t("combat:duelSim.stancePlayerWin", {
-          playerName: playerUnit.name,
-          playerStance: playerStanceLabel,
-          enemyName: enemyUnit.name,
-          aiStance: aiStanceLabel,
-        })
-      : winner === "enemy"
-      ? t("combat:duelSim.stanceEnemyWin", {
-          enemyName: enemyUnit.name,
-          aiStance: aiStanceLabel,
-          playerName: playerUnit.name,
-          playerStance: playerStanceLabel,
-        })
-      : t("combat:duelSim.stanceTie", { stance: playerStanceLabel });
-
-  const resolution: StanceResolution = {
-    turn: duel.turn,
-    playerStance,
-    aiStance,
-    winner,
-    damageMultiplierPlayer: winner === "player" ? playerBonus : 1.0,
-    damageMultiplierEnemy: winner === "enemy" ? enemyBonus : 1.0,
-    guardBrokenSide,
-    qiGained,
-    clashDamageDealt,
-    summary,
-  };
-
-  duel.playerStance = playerStance;
-  duel.aiStance = aiStance;
-  duel.roundStanceWinner = winner;
-  duel.lastStanceResolution = resolution;
-  duel.logs.push(summary);
-  updateDuelOutcome(duel);
-  state.rngState = activeRng.getState();
-
-  return resolution;
-}
-
-export function moveDuelUnit(
-  state: WorldState,
-  unitId: string,
-  targetX: number,
-  targetY: number,
-  rng?: DeterministicRNG
-): DuelActionResult {
-  const duel = getActiveDuel(state);
-  if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
-  }
-  const unit = duel.units.find((u) => u.id === unitId && u.alive);
-  if (!unit) {
-    return { ok: false, message: t("combat:duelSim.invalidActor") };
-  }
-  if (unit.stunnedTurns > 0) {
-    return { ok: false, message: t("combat:duelSim.stunnedCannotMove", { name: unit.name }) };
-  }
-  if (!inBounds(targetX, targetY)) {
-    return { ok: false, message: t("combat:duelSim.outOfBounds") };
-  }
-
-  const dist = manhattan(unit.x, unit.y, targetX, targetY);
-  if (dist === 0) {
-    return { ok: false, message: t("combat:duelSim.alreadyAtTile") };
-  }
-  if (dist !== 1) {
-    return { ok: false, message: t("combat:duelSim.moveOneTileOnly") };
-  }
-  if (unit.ap < 1) {
-    return { ok: false, message: t("combat:duelSim.notEnoughAp") };
-  }
-  if (!isTilePassable(duel, targetX, targetY)) {
-    return { ok: false, message: t("combat:duelSim.tileBlocked") };
-  }
-
-  unit.x = targetX;
-  unit.y = targetY;
-  unit.ap -= 1;
-
-  // Burn hazard check
-  const burn = duel.burnTiles.find((b) => b.x === targetX && b.y === targetY && b.turnsRemaining > 0);
-  if (burn) {
-    unit.hp = Math.max(0, unit.hp - burn.damage);
-    duel.logs.push(t("combat:duelSim.steppedInFire", { name: unit.name, damage: burn.damage }));
-    if (unit.hp <= 0) {
-      unit.alive = false;
-      unit.koReason = "hp";
-    }
-  }
-
-  let alertRaised = 0;
-  let reinforcementsSpawned = 0;
-  if (duel.mode === "night_raid" && unit.isPlayer) {
-    const activeRng = rng ?? new DeterministicRNG(state.rngState);
-    const spotted = duel.units.some(
-      (e) =>
-        e.alive &&
-        e.team === "enemy" &&
-        manhattan(e.x, e.y, unit.x, unit.y) <= 2 &&
-        !isProjectileBlockedByTable(duel, e.x, e.y, unit.x, unit.y)
-    );
-    if (spotted) {
-      alertRaised = 25;
-      reinforcementsSpawned = checkNightRaidAlertAndReinforce(state, duel, alertRaised, activeRng);
-      state.rngState = activeRng.getState();
-    }
-  }
-
-  const outcome = updateDuelOutcome(duel);
-  return {
-    ok: true,
-    message: t("combat:duelSim.movedTo", { name: unit.name, x: targetX, y: targetY }),
-    alertRaised,
-    reinforcementsSpawned,
-    outcome,
-  };
-}
-
-export function flipDuelProp(
-  state: WorldState,
-  actorId: string,
-  propId: string
-): DuelActionResult {
-  const duel = getActiveDuel(state);
-  if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
-  }
-  const actor = duel.units.find((u) => u.id === actorId && u.alive);
-  const prop = duel.props.find((p) => p.id === propId);
-  if (!actor || !prop || prop.kind !== "table" || prop.collapsed || prop.flipped) {
-    return { ok: false, message: t("combat:duelSim.noFlippableTable") };
-  }
-  if (actor.ap < 1) {
-    return { ok: false, message: t("combat:duelSim.notEnoughAp") };
-  }
-  if (manhattan(actor.x, actor.y, prop.x, prop.y) > 1) {
-    return { ok: false, message: t("combat:duelSim.mustBeAdjacentToTable") };
-  }
-
-  actor.ap -= 1;
-  prop.flipped = true;
-  const dx = prop.x - actor.x;
-  const dy = prop.y - actor.y;
-  prop.coverDir =
-    Math.abs(dx) >= Math.abs(dy)
-      ? dx >= 0
-        ? "E"
-        : "W"
-      : dy >= 0
-      ? "S"
-      : "N";
-  actor.guard += 8;
-
-  let instantKo = false;
-  // Push adjacent foe around table or actor 1 tile away
-  const adjacentFoe = duel.units.find(
-    (u) =>
-      u.alive &&
-      u.team !== actor.team &&
-      (manhattan(u.x, u.y, prop.x, prop.y) <= 1 || manhattan(u.x, u.y, actor.x, actor.y) <= 1)
-  );
-  if (adjacentFoe) {
-    const pushX = Math.sign(adjacentFoe.x - prop.x) || Math.sign(adjacentFoe.x - actor.x) || 1;
-    const pushY = pushX === 0 ? Math.sign(adjacentFoe.y - prop.y) : 0;
-    const kb = applyKnockback(duel, adjacentFoe, pushX, pushY, 1);
-    instantKo = kb.instantKo;
-  }
-
-  duel.logs.push(t("combat:duelSim.flippedTableLog", { name: actor.name }));
-  const outcome = updateDuelOutcome(duel);
-  return {
-    ok: true,
-    message: t("combat:duelSim.flippedTableMsg", { name: actor.name }),
-    triggeredInstantKo: instantKo,
-    outcome,
-  };
-}
-
-export function strikeDuelProp(
-  state: WorldState,
-  actorId: string,
-  propId: string,
-  heavy = true,
-  rng?: DeterministicRNG
-): DuelActionResult {
-  const duel = getActiveDuel(state);
-  if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
-  }
-  const actor = duel.units.find((u) => u.id === actorId && u.alive);
-  const prop = duel.props.find((p) => p.id === propId);
-  if (!actor || !prop || prop.collapsed) {
-    return { ok: false, message: t("combat:duelSim.invalidProp") };
-  }
-  const costAp = heavy && prop.kind === "pillar" ? 1 : 1;
-  if (actor.ap < costAp) {
-    return { ok: false, message: t("combat:duelSim.notEnoughAp") };
-  }
-  if (manhattan(actor.x, actor.y, prop.x, prop.y) > 2) {
-    return { ok: false, message: t("combat:duelSim.propTooFar") };
-  }
-
-  const activeRng = rng ?? new DeterministicRNG(state.rngState);
-  actor.ap -= costAp;
-
-  if (prop.kind === "pillar") {
-    if (heavy) {
-      const res = collapsePillarProp(state, duel, prop, activeRng);
-      const outcome = updateDuelOutcome(duel);
-      state.rngState = activeRng.getState();
-      return {
-        ok: true,
-        message: t("combat:duelSim.struckPillarMsg", { count: res.affectedCount }),
-        collapsedPillar: true,
-        alertRaised: duel.mode === "night_raid" ? 45 : 0,
-        outcome,
-      };
-    }
-    prop.hp = Math.max(0, prop.hp - 15);
-    if (prop.hp <= 0) {
-      collapsePillarProp(state, duel, prop, activeRng);
-    }
-  } else if (prop.kind === "brazier") {
-    igniteBrazierProp(duel, prop);
-    const outcome = updateDuelOutcome(duel);
-    state.rngState = activeRng.getState();
-    return {
-      ok: true,
-      message: t("combat:duelSim.struckBrazierMsg"),
-      ignitedBrazier: true,
-      outcome,
-    };
-  } else if (prop.kind === "table") {
-    prop.collapsed = true;
-    prop.hp = 0;
-    duel.logs.push(t("combat:duelSim.smashedTableLog", { name: actor.name }));
-  }
-
-  const outcome = updateDuelOutcome(duel);
-  state.rngState = activeRng.getState();
-  return {
-    ok: true,
-    message: t("combat:duelSim.struckPropMsg", {
-      prop: t(`combat:shared.propName.${prop.kind}`),
-    }),
-    outcome,
-  };
-}
-
-export function playDuelCard(
-  state: WorldState,
-  attackerId: string,
-  cardId: string,
-  targetX: number,
-  targetY: number,
-  rng?: DeterministicRNG
-): DuelActionResult {
-  const duel = getActiveDuel(state);
-  if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
-  }
-  const attacker = duel.units.find((u) => u.id === attackerId && u.alive);
-  if (!attacker) {
-    return { ok: false, message: t("combat:duelSim.invalidAttacker") };
-  }
-  if (attacker.stunnedTurns > 0) {
-    return { ok: false, message: t("combat:duelSim.stunnedCannotPlay", { name: attacker.name }) };
-  }
-  const cardIdx = attacker.hand.indexOf(cardId);
-  if (cardIdx < 0) {
-    return { ok: false, message: t("combat:duelSim.cardNotInHand") };
-  }
-  const cardDef: MartialCardDef | undefined = state.martialCards[cardId];
-  if (!cardDef) {
-    return { ok: false, message: t("combat:duelSim.cardDataMissing") };
-  }
-  if (attacker.ap < cardDef.apCost) {
-    return { ok: false, message: t("combat:duelSim.notEnoughApForCard") };
-  }
-  if (attacker.qi < cardDef.qiCost) {
-    return { ok: false, message: t("combat:duelSim.notEnoughQiForCard") };
-  }
-  if (!inBounds(targetX, targetY)) {
-    return { ok: false, message: t("combat:duelSim.targetOutOfBounds") };
-  }
-
-  const dist = manhattan(attacker.x, attacker.y, targetX, targetY);
-  if (cardDef.range === 0 && (targetX !== attacker.x || targetY !== attacker.y)) {
-    // Allow targeting self or any tile for self-buff cards by normalizing
-    targetX = attacker.x;
-    targetY = attacker.y;
-  } else if (cardDef.range > 0 && dist > cardDef.range) {
-    return { ok: false, message: t("combat:duelSim.outOfCardRange", { range: cardDef.range }) };
-  }
-
-  const activeRng = rng ?? new DeterministicRNG(state.rngState);
-  attacker.ap -= cardDef.apCost;
-  attacker.qi -= cardDef.qiCost;
-
-  // Move card from hand to discardPile
-  attacker.hand.splice(cardIdx, 1);
-  attacker.discardPile.push(cardId);
-
-  const effect = cardDef.effect ?? "none";
-
-  // Flip-prop effect if targeting adjacent table
-  if (effect === "flip_prop") {
-    const adjTable = duel.props.find(
-      (p) =>
-        p.kind === "table" &&
-        !p.collapsed &&
-        !p.flipped &&
-        manhattan(attacker.x, attacker.y, p.x, p.y) <= 1
-    );
-    if (adjTable) {
-      adjTable.flipped = true;
-      attacker.guard += 8;
-    }
-  }
-
-  // Dash effect moves attacker toward target tile (stopping adjacent if occupied)
-  if (effect.includes("dash") && dist > 1) {
-    const stepX = Math.sign(targetX - attacker.x);
-    const stepY = Math.sign(targetY - attacker.y);
-    const candidates = [
-      { x: targetX - stepX, y: targetY - stepY },
-      { x: attacker.x + stepX, y: attacker.y + stepY },
-    ];
-    for (const c of candidates) {
-      if (isTilePassable(duel, c.x, c.y)) {
-        attacker.x = c.x;
-        attacker.y = c.y;
-        break;
-      }
-    }
-  }
-
-  // Check if targeting a destructible prop directly
-  const propAtTarget = getPropAt(duel, targetX, targetY);
-  let collapsedPillar = false;
-  let ignitedBrazier = false;
-  if (propAtTarget && !propAtTarget.collapsed) {
-    if (propAtTarget.kind === "pillar") {
-      const isHeavy =
-        cardDef.apCost >= 2 ||
-        cardDef.damage >= 28 ||
-        effect.includes("stun") ||
-        (cardDef.knockback ?? 0) > 0;
-      if (isHeavy) {
-        collapsePillarProp(state, duel, propAtTarget, activeRng);
-        collapsedPillar = true;
-      } else {
-        propAtTarget.hp = Math.max(0, propAtTarget.hp - cardDef.damage);
-        if (propAtTarget.hp <= 0) {
-          collapsePillarProp(state, duel, propAtTarget, activeRng);
-          collapsedPillar = true;
-        }
-      }
-    } else if (propAtTarget.kind === "brazier") {
-      igniteBrazierProp(duel, propAtTarget);
-      ignitedBrazier = true;
-    }
-  }
-
-  // Self effects: guard, heal, gain_qi
-  if (effect.startsWith("guard_")) {
-    const m = effect.match(/guard_(\d+)/);
-    const g = m ? Number(m[1]) : 12;
-    attacker.guard += g;
-  } else if (effect === "counter_guard" || effect === "stun_guard") {
-    attacker.guard += 12;
-  }
-  if (effect.includes("heal_")) {
-    const m = effect.match(/heal_(\d+)/);
-    const h = m ? Number(m[1]) : 18;
-    attacker.hp = clamp(attacker.hp + h, 0, attacker.maxHp);
-  }
-  if (effect === "gain_qi_2") {
-    attacker.qi = clamp(attacker.qi + 2, 0, attacker.maxQi);
-  }
-
-  // Ranged projectile blocking check
-  const isRanged =
-    cardDef.range >= 2 &&
-    (effect.includes("ranged") ||
-      effect.includes("poison") ||
-      effect.includes("projectile"));
-  const targetUnit = getUnitAt(duel, targetX, targetY);
-  if (isRanged && targetUnit && isProjectileBlockedByTable(duel, attacker.x, attacker.y, targetX, targetY)) {
-    duel.logs.push(
-      t("combat:duelSim.projectileBlockedLog", {
-        attacker: attacker.name,
-        card: cardDef.name,
-      })
-    );
-    const outcome = updateDuelOutcome(duel);
-    state.rngState = activeRng.getState();
-    return {
-      ok: true,
-      message: t("combat:duelSim.projectileBlockedMsg", { card: cardDef.name }),
-      damageDealt: 0,
-      collapsedPillar,
-      ignitedBrazier,
-      outcome,
-    };
-  }
-
-  let damageDealt = 0;
-  let instantKo = false;
-
-  if (targetUnit && targetUnit.id !== attacker.id && cardDef.damage > 0) {
-    let dmg =
-      cardDef.damage +
-      Math.round((attacker.martial - 60) * 0.25) +
-      attacker.combatArt * 2;
-
-    // Stance multiplier (+35% or +50% with stance_master)
-    if (
-      duel.roundStanceWinner === attacker.team ||
-      (duel.roundStanceWinner === "player" && attacker.team === "player") ||
-      (duel.roundStanceWinner === "enemy" && attacker.team === "enemy")
-    ) {
-      const mult = attacker.passives.includes("stance_master") ? 1.5 : 1.35;
-      dmg = Math.round(dmg * mult);
-    } else if (
-      cardDef.stance &&
-      duel.aiStance &&
-      attacker.team === "player" &&
-      resolveStanceWinner(cardDef.stance, duel.aiStance) === "player"
-    ) {
-      dmg = Math.round(dmg * 1.2);
-    }
-
-    // Inner art offensive passives
-    if (
-      (attacker.passives.includes("berserk_low_hp") ||
-        attacker.passives.includes("crippled_surge")) &&
-      attacker.hp < attacker.maxHp * 0.55
-    ) {
-      dmg = Math.round(dmg * 1.25);
-    }
-
-    // Guard / 护体 damage reduction
-    const hasHuti =
-      targetUnit.passives.includes("huti") ||
-      targetUnit.passives.includes("shield") ||
-      targetUnit.passives.includes("damage_reduction") ||
-      targetUnit.passives.includes("counter_guard");
-    if (hasHuti && targetUnit.guard > 0) {
-      dmg = Math.round(dmg * 0.8);
-    }
-
-    const pierceGuard = effect === "pierce_guard";
-    if (!pierceGuard && targetUnit.guard > 0) {
-      const absorbed = Math.min(targetUnit.guard, dmg);
-      targetUnit.guard -= absorbed;
-      dmg -= absorbed;
-    }
-
-    dmg = Math.max(0, dmg);
-    targetUnit.hp = Math.max(0, targetUnit.hp - dmg);
-    damageDealt = dmg;
-
-    if (targetUnit.hp <= 0) {
-      targetUnit.alive = false;
-      targetUnit.koReason = "hp";
-    }
-
-    // Inner art hit passives: 寒冰 (frost_slow) & 吸气 (qi_leech) & counter_guard
-    if (attacker.passives.includes("frost_slow") && targetUnit.alive) {
-      targetUnit.frostSlowTurns = Math.max(targetUnit.frostSlowTurns, 1);
-    }
-    if (attacker.passives.includes("qi_leech") && targetUnit.alive) {
-      if (targetUnit.qi > 0) {
-        targetUnit.qi -= 1;
-        attacker.qi = clamp(attacker.qi + 1, 0, attacker.maxQi);
-      }
-    }
-    if (targetUnit.passives.includes("counter_guard") && dist <= 1 && targetUnit.alive) {
-      attacker.hp = Math.max(0, attacker.hp - 5);
-      if (attacker.hp <= 0) {
-        attacker.alive = false;
-        attacker.koReason = "hp";
-      }
-    }
-
-    // Status effects from card
-    if (effect.includes("bleed") && targetUnit.alive) {
-      targetUnit.bleedTurns = Math.max(targetUnit.bleedTurns, 2);
-    }
-    if (effect.includes("stun") && targetUnit.alive) {
-      targetUnit.stunnedTurns = Math.max(targetUnit.stunnedTurns, 1);
-    }
-
-    // Knockback check (including cliff/parapet instant-KO)
-    const kbDist = cardDef.knockback ?? 0;
-    if (kbDist > 0 && targetUnit.alive) {
-      const dirX = Math.sign(targetUnit.x - attacker.x);
-      const dirY = dirX === 0 ? Math.sign(targetUnit.y - attacker.y) : 0;
-      const kbRes = applyKnockback(duel, targetUnit, dirX, dirY, kbDist);
-      instantKo = kbRes.instantKo;
-    }
-
-    // Retreat effect moves attacker 1 tile back
-    if (effect === "retreat" && attacker.alive) {
-      const rx = attacker.x - Math.sign(targetX - attacker.x);
-      const ry = attacker.y - Math.sign(targetY - attacker.y);
-      if (isTilePassable(duel, rx, ry)) {
-        attacker.x = rx;
-        attacker.y = ry;
-      }
-    }
-
-    // Heavy strike near pillar can shake adjacent pillar if card explicitly has stun/heavy
-    if (!collapsedPillar && cardDef.apCost >= 2 && effect === "stun") {
-      const adjPillar = duel.props.find(
-        (p) =>
-          p.kind === "pillar" &&
-          !p.collapsed &&
-          manhattan(p.x, p.y, targetX, targetY) <= 1
-      );
-      if (adjPillar) {
-        collapsePillarProp(state, duel, adjPillar, activeRng);
-        collapsedPillar = true;
-      }
-    }
-  }
-
-  let alertRaised = 0;
-  let reinforcementsSpawned = 0;
-  if (
-    duel.mode === "night_raid" &&
-    attacker.team === "player" &&
-    (cardDef.apCost >= 2 || cardDef.damage >= 28)
-  ) {
-    alertRaised = 30;
-    reinforcementsSpawned = checkNightRaidAlertAndReinforce(state, duel, alertRaised, activeRng);
-  }
-
-  duel.logs.push(
-    targetUnit
-      ? t("combat:duelSim.cardHitLog", {
-          attacker: attacker.name,
-          card: cardDef.name,
-          target: targetUnit.name,
-          damage: damageDealt,
-        })
-      : t("combat:duelSim.cardSelfLog", {
-          attacker: attacker.name,
-          card: cardDef.name,
-        })
-  );
-
-  const outcome = updateDuelOutcome(duel);
-  state.rngState = activeRng.getState();
-
-  return {
-    ok: true,
-    message: t("combat:duelSim.cardPlayedMsg", {
-      attacker: attacker.name,
-      card: cardDef.name,
-    }),
-    damageDealt,
-    triggeredInstantKo: instantKo,
-    collapsedPillar,
-    ignitedBrazier,
-    alertRaised,
-    reinforcementsSpawned,
-    outcome,
-  };
-}
-
-function beginUnitTurn(
-  duel: DuelState,
-  unit: DuelUnit,
-  rng: DeterministicRNG
-): void {
-  if (!unit.alive) return;
-
-  // Burn tile damage
-  const burn = duel.burnTiles.find((b) => b.x === unit.x && b.y === unit.y && b.turnsRemaining > 0);
-  if (burn) {
-    unit.hp = Math.max(0, unit.hp - burn.damage);
-    duel.logs.push(t("combat:duelSim.turnStartBurnLog", { name: unit.name, damage: burn.damage }));
-    if (unit.hp <= 0) {
-      unit.alive = false;
-      unit.koReason = "hp";
-      return;
-    }
-  }
-
-  // Bleed damage
-  if (unit.bleedTurns > 0) {
-    unit.bleedTurns -= 1;
-    unit.hp = Math.max(0, unit.hp - 6);
-    if (unit.hp <= 0) {
-      unit.alive = false;
-      unit.koReason = "hp";
-      return;
-    }
-  }
-
-  // Inner art regen_hp & huti
-  if (unit.passives.includes("regen_hp")) {
-    unit.hp = clamp(unit.hp + 5, 0, unit.maxHp);
-  }
-  if (
-    unit.passives.includes("huti") ||
-    unit.passives.includes("shield") ||
-    unit.passives.includes("damage_reduction") ||
-    unit.passives.includes("counter_guard")
-  ) {
-    unit.guard = Math.max(unit.guard, 6);
-  }
-
-  // Qi regen
-  unit.qi = clamp(unit.qi + unit.qiRegen, 0, unit.maxQi);
-
-  // Stun / Frost Slow AP adjustment
-  if (unit.stunnedTurns > 0) {
-    unit.stunnedTurns -= 1;
-    unit.ap = 0;
-  } else if (unit.frostSlowTurns > 0) {
-    unit.frostSlowTurns -= 1;
-    unit.ap = Math.max(1, unit.maxAp - 1);
-  } else {
-    unit.ap = unit.maxAp;
-  }
-
-  duel.deckReshuffles += drawCardsForUnit(unit, DUEL_HAND_REFILL_SIZE, rng);
-}
-
-export function discardDuelCard(
-  state: WorldState,
-  unitId: string,
-  cardId: string
-): DuelActionResult {
-  const duel = getActiveDuel(state);
-  if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
-  }
-  const unit = duel.units.find((u) => u.id === unitId && u.alive);
-  if (!unit) {
-    return { ok: false, message: t("combat:duelSim.invalidUnit") };
-  }
-  const idx = unit.hand.indexOf(cardId);
-  if (idx < 0) {
-    return { ok: false, message: t("combat:duelSim.cardNotInHand") };
-  }
-  unit.hand.splice(idx, 1);
-  unit.discardPile.push(cardId);
-  return {
-    ok: true,
-    message: t("combat:duelSim.discardedCardMsg", { name: unit.name }),
-    outcome: duel.outcome,
-  };
-}
-
-export function endDuelPlayerTurn(
-  state: WorldState,
-  rng?: DeterministicRNG
-): DuelActionResult {
-  const duel = getActiveDuel(state);
-  if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
-  }
-  const activeRng = rng ?? new DeterministicRNG(state.rngState);
-
-  duel.activeTeam = "enemy";
-  for (const u of duel.units) {
-    if (u.team === "enemy" && u.alive) {
-      beginUnitTurn(duel, u, activeRng);
-    }
-  }
-
-  const outcome = updateDuelOutcome(duel);
-  state.rngState = activeRng.getState();
-  return {
-    ok: true,
-    message: t("combat:duelSim.endPlayerTurnMsg"),
-    outcome,
-  };
-}
-
-export function stepDuelAiTurn(
-  state: WorldState,
-  rng?: DeterministicRNG
-): DuelActionResult {
-  const duel = getActiveDuel(state);
-  if (!duel || duel.outcome !== "ongoing") {
-    return { ok: false, message: t("combat:duelSim.noActiveDuel") };
-  }
-  const activeRng = rng ?? new DeterministicRNG(state.rngState);
-
-  if (duel.activeTeam === "player") {
-    endDuelPlayerTurn(state, activeRng);
-    if (duel.outcome !== "ongoing") {
-      return {
-        ok: true,
-        message: t("combat:duelSim.duelDecided"),
-        outcome: duel.outcome,
-      };
-    }
-  }
-
-  // Ensure stance resolution happened for the round if player didn't commit yet
-  if (duel.roundStanceWinner === null) {
-    const playerStance: DuelStance = duel.playerStance ?? "xuanwu";
-    commitStancesAndResolve(state, playerStance, undefined, activeRng);
-  }
-
-  const aiUnits = duel.units.filter((u) => u.team === "enemy" && u.alive);
-  for (const ai of aiUnits) {
-    if (duel.outcome !== "ongoing") break;
-    if (ai.ap <= 0 || ai.stunnedTurns > 0) continue;
-
-    // Pick nearest player-team target (prioritize VIP in escort_vip)
-    const targets = duel.units
-      .filter((u) => u.team === "player" && u.alive)
-      .sort((a, b) => {
-        if (duel.mode === "escort_vip") {
-          if (a.isVip && !b.isVip) return -1;
-          if (!a.isVip && b.isVip) return 1;
-        }
-        return manhattan(ai.x, ai.y, a.x, a.y) - manhattan(ai.x, ai.y, b.x, b.y);
-      });
-    const target = targets[0];
-    if (!target) break;
-
-    // Night raid LOS detection
-    if (duel.mode === "night_raid") {
-      const playerUnit = duel.units.find((u) => u.isPlayer && u.alive);
-      if (
-        playerUnit &&
-        manhattan(ai.x, ai.y, playerUnit.x, playerUnit.y) <= 3 &&
-        !isProjectileBlockedByTable(duel, ai.x, ai.y, playerUnit.x, playerUnit.y)
-      ) {
-        checkNightRaidAlertAndReinforce(state, duel, 20, activeRng);
-      }
-    }
-
-    // Try up to 2 actions per AI turn
-    for (let act = 0; act < 3 && ai.ap > 0 && ai.alive && duel.outcome === "ongoing"; act++) {
-      const dist = manhattan(ai.x, ai.y, target.x, target.y);
-
-      // Find best affordable card
-      const playable = ai.hand
-        .map((cid) => ({ cid, def: state.martialCards[cid] }))
-        .filter((x): x is { cid: string; def: MartialCardDef } => {
-          if (!x.def) return false;
-          if (x.def.apCost > ai.ap || x.def.qiCost > ai.qi) return false;
-          if (x.def.range === 0) return ai.hp < ai.maxHp * 0.7;
-          return dist <= x.def.range;
-        })
-        .sort((a, b) => b.def.damage - a.def.damage);
-
-      if (playable.length > 0) {
-        const chosen = playable[0]!;
-        const tx = chosen.def.range === 0 ? ai.x : target.x;
-        const ty = chosen.def.range === 0 ? ai.y : target.y;
-        playDuelCard(state, ai.id, chosen.cid, tx, ty, activeRng);
-        continue;
-      }
-
-      // Otherwise move 1 step closer to target
-      const candidates = [
-        { x: ai.x + Math.sign(target.x - ai.x), y: ai.y },
-        { x: ai.x, y: ai.y + Math.sign(target.y - ai.y) },
-        { x: ai.x + 1, y: ai.y },
-        { x: ai.x - 1, y: ai.y },
-        { x: ai.x, y: ai.y + 1 },
-        { x: ai.x, y: ai.y - 1 },
-      ].filter(
-        (c, idx, arr) =>
-          (c.x !== ai.x || c.y !== ai.y) &&
-          arr.findIndex((o) => o.x === c.x && o.y === c.y) === idx &&
-          isTilePassable(duel, c.x, c.y)
-      );
-
-      candidates.sort(
-        (a, b) =>
-          manhattan(a.x, a.y, target.x, target.y) -
-          manhattan(b.x, b.y, target.x, target.y)
-      );
-
-      const bestMove = candidates[0];
-      if (!bestMove) break;
-      const moveRes = moveDuelUnit(state, ai.id, bestMove.x, bestMove.y, activeRng);
-      if (!moveRes.ok) break;
-    }
-  }
-
-  // Tick burn hazards down
-  duel.burnTiles = duel.burnTiles
-    .map((b) => ({ ...b, turnsRemaining: b.turnsRemaining - 1 }))
-    .filter((b) => b.turnsRemaining > 0);
-
-  // Advance to next player turn if still ongoing
-  if (duel.outcome === "ongoing") {
-    duel.turn += 1;
-    duel.activeTeam = "player";
-    duel.playerStance = null;
-    duel.aiStance = null;
-    duel.roundStanceWinner = null;
-    for (const u of duel.units) {
-      if (u.team === "player" && u.alive) {
-        beginUnitTurn(duel, u, activeRng);
-      }
-    }
-    updateDuelOutcome(duel);
-  }
-
-  state.rngState = activeRng.getState();
-  return {
-    ok: true,
-    message:
-      duel.outcome === "ongoing"
-        ? t("combat:duelSim.nextTurnMsg", { turn: duel.turn })
-        : t("combat:duelSim.duelOutcomeMsg", {
-            outcome: t(`combat:shared.duelOutcome.${duel.outcome}`),
-          }),
-    outcome: duel.outcome,
-  };
+  player.artXp.combat = player.arts.combat >= 5 ? 0 : pool;
 }
 
 export function applyDuelFateChoice(
@@ -1950,6 +626,7 @@ export function applyDuelFateChoice(
 
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
   const player = state.characters[state.playerCharId];
+  const playerUnit = duel.units.find((u) => u.isPlayer);
   const enemyCharIds = duel.units
     .filter((u) => u.team === "enemy" && u.charId)
     .map((u) => u.charId!)
@@ -1969,18 +646,29 @@ export function applyDuelFateChoice(
 
   duel.chosenFate = isSparring ? "spare" : fate;
 
+  if (player && !isSparring && playerUnit) {
+    // Persist net battle attrition without ever healing above pre-duel stamina
+    const startRatio = player.health / Math.max(1, player.maxHealth);
+    const endRatio = playerUnit.hp / Math.max(1, playerUnit.maxHp);
+    if (endRatio < startRatio) {
+      const injuryLoss = Math.round((startRatio - endRatio) * player.maxHealth * 0.5);
+      player.health = clamp(Math.min(player.health, player.health - injuryLoss), 15, player.maxHealth);
+    }
+
+    // Real martial triumph grants combat XP, Merit, Fame, and can awaken Crippled-Sword Mastery
+    awardCombatArtXp(player, 40);
+    addCharacterMerit(state, player.id, 25);
+    if (fate !== "execute") {
+      player.fame = clamp(player.fame + 12, 0, 10_000);
+    }
+    tryAwakenCrippledMastery(state, player);
+  }
+
   if (player && primaryEnemy && isSparring) {
     // Friendly martial sparring: point-to-stop, never scars/cripples/executes, grants martial XP & camaraderie
     const xpGain = 30;
     sparringXpGained = xpGain;
-    player.artXp = player.artXp ?? {};
-    const nextXp = (player.artXp.combat ?? 0) + xpGain;
-    if (nextXp >= 100 && player.arts.combat < 5) {
-      player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
-      player.artXp.combat = nextXp - 100;
-    } else {
-      player.artXp.combat = nextXp;
-    }
+    awardCombatArtXp(player, xpGain);
     primaryEnemy.affinityToPlayer = clamp(primaryEnemy.affinityToPlayer + 8, -100, 100);
     const learnCandidates = primaryEnemy.martialCards.filter(
       (cid) => !player.martialCards.includes(cid) && state.martialCards[cid] !== undefined
@@ -2047,9 +735,9 @@ export function applyDuelFateChoice(
     } else if (fate === "cripple") {
       const impTrait =
         Object.values(state.traits).find(
-          (t) => t.category === "impairment" && !primaryEnemy.traits.includes(t.id)
+          (tr) => tr.category === "impairment" && !primaryEnemy.traits.includes(tr.id)
         )?.id ??
-        Object.values(state.traits).find((t) => t.category === "impairment")?.id ??
+        Object.values(state.traits).find((tr) => tr.category === "impairment")?.id ??
         "internal_wound";
       if (!primaryEnemy.traits.includes(impTrait)) {
         primaryEnemy.traits.push(impTrait);
@@ -2083,10 +771,11 @@ export function applyDuelFateChoice(
       player.fame = clamp(player.fame + 20, 0, 10_000);
 
       // Loot weapon or treasure
-      const lootable = primaryEnemy.treasures.find((id) => {
-        const it = state.items[id];
-        return it?.kind === "weapon" || it?.kind === "treasure" || it?.kind === "manual";
-      }) ?? primaryEnemy.treasures[0];
+      const lootable =
+        primaryEnemy.treasures.find((id) => {
+          const it = state.items[id];
+          return it?.kind === "weapon" || it?.kind === "treasure" || it?.kind === "manual";
+        }) ?? primaryEnemy.treasures[0];
       if (lootable) {
         primaryEnemy.treasures = primaryEnemy.treasures.filter((id) => id !== lootable);
         if (primaryEnemy.equippedWeaponId === lootable) {
@@ -2263,28 +952,24 @@ export function completeDuel(
   const player = state.characters[state.playerCharId];
   const primaryEnemy = enemyCharIds[0] ? state.characters[enemyCharIds[0]] : undefined;
 
+  // Scripted story duels with custom onLose branches should not double-punish with random exile/jailbreak unless explicitly requested
+  const hasScriptedLoseBranch = Boolean(cont?.onLoseBranch && cont.onLoseBranch.length > 0);
+  const shouldTriggerDefeatAdventure =
+    options.triggerDefeatAdventureOnLoss !== undefined
+      ? options.triggerDefeatAdventureOnLoss
+      : !hasScriptedLoseBranch && !isBattleCutIn;
+
   if (outcome === "lose" && isSparring) {
-    // Friendly dojo / martial spar: NEVER scars, cripples, imprisons, or exiles (nor free-heals stamina)!
     const xpGain = 20;
     sparringXpGained = xpGain;
     if (player) {
       player.health = Math.max(1, player.health);
-      player.artXp = player.artXp ?? {};
-      const nextXp = (player.artXp.combat ?? 0) + xpGain;
-      if (nextXp >= 100 && player.arts.combat < 5) {
-        player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
-        player.artXp.combat = nextXp - 100;
-      } else {
-        player.artXp.combat = nextXp;
-      }
+      awardCombatArtXp(player, xpGain);
     }
     if (primaryEnemy) {
       primaryEnemy.affinityToPlayer = clamp(primaryEnemy.affinityToPlayer + 3, -100, 100);
     }
-  } else if (
-    outcome === "lose" &&
-    options.triggerDefeatAdventureOnLoss !== false
-  ) {
+  } else if (outcome === "lose" && shouldTriggerDefeatAdventure) {
     defeatAdventure = resolveDefeatAdventure(state, state.playerCharId, {
       context: "duel",
       victorCharId: enemyCharIds[0],
@@ -2339,30 +1024,55 @@ export function completeDuel(
 }
 
 // ============================================================================
-// Romance of the Three Kingdoms IX (三国志9) Style Personal Duel Engine
-// Pure deterministic simulation: 4-policy clash matrix + learned martial
-// finishers + Inner Art passives + multi-enemy gauntlet progression.
+// Romance of the Three Kingdoms IX (三国志9) Style Personal Duel Simulation
 // ============================================================================
 
-export const SAN9_MAX_BOUTS = 10;
+function computeUnitMaxSpirit(unit: DuelUnit | undefined): number {
+  if (!unit) return 100;
+  const bonusQi = Math.max(0, unit.maxQi - BASE_UNIT_MAX_QI);
+  return clamp(100 + bonusQi * 5, 100, 135);
+}
 
 function createInitialSan9State(duel: DuelState): DuelSan9State {
+  const playerUnit = duel.units.find((u) => u.isPlayer);
   const enemies = duel.units.filter((u) => u.team === "enemy");
   const firstAlive = enemies.find((u) => u.alive) ?? enemies[0];
+  const maxPlayerSpirit = computeUnitMaxSpirit(playerUnit);
+  const maxEnemySpirit = computeUnitMaxSpirit(firstAlive);
+  const stealthArt = playerUnit?.stealthArt ?? 2;
+
+  const initialPlayerSpirit =
+    duel.mode === "night_raid"
+      ? clamp(45 + stealthArt * 6, 45, maxPlayerSpirit)
+      : 35;
+  const initialMomentum =
+    duel.mode === "night_raid" ? clamp(12 + stealthArt * 3, 12, 30) : 0;
+  const maxBouts =
+    duel.mode === "escort_vip"
+      ? 8
+      : SAN9_MAX_BOUTS + Math.max(0, enemies.length - 1) * 4;
+
   return {
     bout: 0,
-    maxBouts: SAN9_MAX_BOUTS,
+    maxBouts,
     playerPolicy: "aggressive",
     enemyPolicy: "aggressive",
-    playerSpirit: duel.mode === "night_raid" ? 55 : 35,
+    playerSpirit: initialPlayerSpirit,
     enemySpirit: 25,
-    momentum: duel.mode === "night_raid" ? 18 : 0,
+    maxPlayerSpirit,
+    maxEnemySpirit,
+    momentum: initialMomentum,
     activeEnemyUnitId: firstAlive?.id ?? "",
     defeatedEnemyCount: enemies.filter((u) => !u.alive).length,
     totalEnemyCount: enemies.length,
     lastBout: null,
     boutHistory: [],
     queuedFinisherCardId: null,
+    companionAssistUsed: false,
+    playerFocusCharge: false,
+    enemyFocusCharge: false,
+    playerShield: playerUnit?.guard ?? 0,
+    enemyShield: firstAlive?.guard ?? 0,
   };
 }
 
@@ -2370,18 +1080,30 @@ export function ensureSan9State(duel: DuelState): DuelSan9State {
   if (!duel.san9) {
     duel.san9 = createInitialSan9State(duel);
   }
-  const activeEnemy = duel.units.find(
+  const playerUnit = duel.units.find((u) => u.isPlayer);
+  duel.san9.maxPlayerSpirit = computeUnitMaxSpirit(playerUnit);
+
+  let activeEnemy = duel.units.find(
     (u) => u.id === duel.san9!.activeEnemyUnitId && u.team === "enemy" && u.alive
   );
   if (!activeEnemy) {
     const nextAlive = duel.units.find((u) => u.team === "enemy" && u.alive);
     if (nextAlive) {
       duel.san9.activeEnemyUnitId = nextAlive.id;
+      activeEnemy = nextAlive;
     }
   }
+  duel.san9.maxEnemySpirit = computeUnitMaxSpirit(activeEnemy);
   return duel.san9;
 }
 
+/**
+ * Symmetric 4-Policy Tactical Cycle:
+ *   aggressive (猛攻) > feint (奇招) > focus (蓄势) > defensive (固守) > aggressive (猛攻)
+ *   Diagonals:
+ *   - aggressive vs focus: aggressive wins immediate HP tempo while focus still banks high Spirit
+ *   - feint vs defensive: neutral probing exchange (no free guard-break dominance)
+ */
 export function evaluatePolicyMatchup(
   playerPolicy: DuelPolicy,
   enemyPolicy: DuelPolicy
@@ -2398,8 +1120,8 @@ export function evaluatePolicyMatchup(
     if (playerPolicy === "aggressive") {
       return {
         advantage: "even",
-        playerAtkMult: 1.25,
-        enemyAtkMult: 1.25,
+        playerAtkMult: 1.22,
+        enemyAtkMult: 1.22,
         playerParryCounter: false,
         enemyParryCounter: false,
         playerInterrupt: false,
@@ -2417,6 +1139,17 @@ export function evaluatePolicyMatchup(
         enemyInterrupt: false,
       };
     }
+    if (playerPolicy === "focus") {
+      return {
+        advantage: "even",
+        playerAtkMult: 0.85,
+        enemyAtkMult: 0.85,
+        playerParryCounter: false,
+        enemyParryCounter: false,
+        playerInterrupt: false,
+        enemyInterrupt: false,
+      };
+    }
     return {
       advantage: "even",
       playerAtkMult: 1.0,
@@ -2428,12 +1161,12 @@ export function evaluatePolicyMatchup(
     };
   }
 
-  // Aggressive > Feint, Aggressive > Focus (pressure)
+  // 1. Aggressive > Feint (crushes fancy footwork)
   if (playerPolicy === "aggressive" && enemyPolicy === "feint") {
     return {
       advantage: "player",
-      playerAtkMult: 1.35,
-      enemyAtkMult: 0.78,
+      playerAtkMult: 1.36,
+      enemyAtkMult: 0.74,
       playerParryCounter: false,
       enemyParryCounter: false,
       playerInterrupt: false,
@@ -2443,8 +1176,8 @@ export function evaluatePolicyMatchup(
   if (enemyPolicy === "aggressive" && playerPolicy === "feint") {
     return {
       advantage: "enemy",
-      playerAtkMult: 0.78,
-      enemyAtkMult: 1.35,
+      playerAtkMult: 0.74,
+      enemyAtkMult: 1.36,
       playerParryCounter: false,
       enemyParryCounter: false,
       playerInterrupt: false,
@@ -2452,12 +1185,12 @@ export function evaluatePolicyMatchup(
     };
   }
 
-  // Defensive > Aggressive (Parry Counter!)
+  // 2. Defensive > Aggressive (iron parry + riposte counter!)
   if (playerPolicy === "defensive" && enemyPolicy === "aggressive") {
     return {
       advantage: "player",
-      playerAtkMult: 1.05,
-      enemyAtkMult: 0.55,
+      playerAtkMult: 1.04,
+      enemyAtkMult: 0.54,
       playerParryCounter: true,
       enemyParryCounter: false,
       playerInterrupt: false,
@@ -2467,8 +1200,8 @@ export function evaluatePolicyMatchup(
   if (enemyPolicy === "defensive" && playerPolicy === "aggressive") {
     return {
       advantage: "enemy",
-      playerAtkMult: 0.55,
-      enemyAtkMult: 1.05,
+      playerAtkMult: 0.54,
+      enemyAtkMult: 1.04,
       playerParryCounter: false,
       enemyParryCounter: true,
       playerInterrupt: false,
@@ -2476,23 +1209,47 @@ export function evaluatePolicyMatchup(
     };
   }
 
-  // Feint > Defensive & Feint > Focus (Guard Break / Interrupt!)
-  if (playerPolicy === "feint" && (enemyPolicy === "defensive" || enemyPolicy === "focus")) {
+  // 3. Focus > Defensive (punishes passive turtling with uninterrupted Spirit surge + FocusCharge!)
+  if (playerPolicy === "focus" && enemyPolicy === "defensive") {
     return {
       advantage: "player",
-      playerAtkMult: 1.32,
-      enemyAtkMult: 0.72,
+      playerAtkMult: 1.1,
+      enemyAtkMult: 0.64,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+  if (enemyPolicy === "focus" && playerPolicy === "defensive") {
+    return {
+      advantage: "enemy",
+      playerAtkMult: 0.64,
+      enemyAtkMult: 1.1,
+      playerParryCounter: false,
+      enemyParryCounter: false,
+      playerInterrupt: false,
+      enemyInterrupt: false,
+    };
+  }
+
+  // 4. Feint > Focus (shatters concentration, interrupts finisher, drains Spirit!)
+  if (playerPolicy === "feint" && enemyPolicy === "focus") {
+    return {
+      advantage: "player",
+      playerAtkMult: 1.34,
+      enemyAtkMult: 0.7,
       playerParryCounter: false,
       enemyParryCounter: false,
       playerInterrupt: true,
       enemyInterrupt: false,
     };
   }
-  if (enemyPolicy === "feint" && (playerPolicy === "defensive" || playerPolicy === "focus")) {
+  if (enemyPolicy === "feint" && playerPolicy === "focus") {
     return {
       advantage: "enemy",
-      playerAtkMult: 0.72,
-      enemyAtkMult: 1.32,
+      playerAtkMult: 0.7,
+      enemyAtkMult: 1.34,
       playerParryCounter: false,
       enemyParryCounter: false,
       playerInterrupt: false,
@@ -2500,23 +1257,23 @@ export function evaluatePolicyMatchup(
     };
   }
 
-  // Focus vs Aggressive (player/enemy takes extra pressure while building spirit)
-  if (playerPolicy === "focus" && enemyPolicy === "aggressive") {
+  // Diagonal A: Aggressive vs Focus (immediate HP pressure vs Spirit banking)
+  if (playerPolicy === "aggressive" && enemyPolicy === "focus") {
     return {
-      advantage: "enemy",
-      playerAtkMult: 0.85,
-      enemyAtkMult: 1.22,
+      advantage: "player",
+      playerAtkMult: 1.2,
+      enemyAtkMult: 0.84,
       playerParryCounter: false,
       enemyParryCounter: false,
       playerInterrupt: false,
       enemyInterrupt: false,
     };
   }
-  if (enemyPolicy === "focus" && playerPolicy === "aggressive") {
+  if (enemyPolicy === "aggressive" && playerPolicy === "focus") {
     return {
-      advantage: "player",
-      playerAtkMult: 1.22,
-      enemyAtkMult: 0.85,
+      advantage: "enemy",
+      playerAtkMult: 0.84,
+      enemyAtkMult: 1.2,
       playerParryCounter: false,
       enemyParryCounter: false,
       playerInterrupt: false,
@@ -2524,11 +1281,11 @@ export function evaluatePolicyMatchup(
     };
   }
 
-  // Focus vs Defensive (calm buildup)
+  // Diagonal B: Feint vs Defensive (even probing exchange)
   return {
     advantage: "even",
-    playerAtkMult: playerPolicy === "focus" ? 0.85 : 0.9,
-    enemyAtkMult: enemyPolicy === "focus" ? 0.85 : 0.9,
+    playerAtkMult: 0.95,
+    enemyAtkMult: 0.95,
     playerParryCounter: false,
     enemyParryCounter: false,
     playerInterrupt: false,
@@ -2537,7 +1294,13 @@ export function evaluatePolicyMatchup(
 }
 
 function collectUnitUniqueCardDefs(state: WorldState, unit: DuelUnit): MartialCardDef[] {
-  const allIds = [...unit.hand, ...unit.drawPile, ...unit.discardPile];
+  const char = unit.charId ? state.characters[unit.charId] : undefined;
+  const allIds = [
+    ...(char?.martialCards ?? []),
+    ...unit.hand,
+    ...unit.drawPile,
+    ...unit.discardPile,
+  ];
   const seen = new Set<string>();
   const defs: MartialCardDef[] = [];
   for (const cid of allIds) {
@@ -2560,12 +1323,121 @@ function getCardHealAmount(card: MartialCardDef): number {
   return isHealCardDef(card) ? 22 : 0;
 }
 
+function getCardGuardAmount(card: MartialCardDef): number {
+  const eff = (card.effect ?? "").toLowerCase();
+  const m = eff.match(/guard[_:]?(\d+)/i);
+  if (m) return Number(m[1]);
+  if (eff.includes("counter_guard") || eff.includes("stun_guard")) return 14;
+  if (eff === "flip_prop") return 12;
+  return 0;
+}
+
 function computeFinisherSpiritCost(card: MartialCardDef): number {
   const qi = Math.max(0, card.qiCost ?? 1);
   if (isHealCardDef(card)) {
     return 40;
   }
   return clamp(35 + qi * 15, 35, 80);
+}
+
+function computeFinisherBasePower(attacker: DuelUnit, card: MartialCardDef): number {
+  const qi = Math.max(0, card.qiCost ?? 1);
+  const tier = clamp(card.tier ?? 1, 1, 3);
+  const qiMult = 1.28 + Math.max(0, qi - 1) * 0.16 + (tier - 1) * 0.08;
+  return Math.round(
+    (card.damage ?? 20) * qiMult + attacker.martial * 0.36 + attacker.combatArt * 5
+  );
+}
+
+function hasImpairmentTrait(state: WorldState, unit: DuelUnit): boolean {
+  if (!unit.charId) return false;
+  const ch = state.characters[unit.charId];
+  if (!ch) return false;
+  return ch.traits.some((tId) => state.traits[tId]?.category === "impairment");
+}
+
+function computeSan9BaseStrike(attacker: DuelUnit, defender: DuelUnit): number {
+  const defMitigation = defender.martial * 0.09 + (defender.command ?? 55) * 0.05;
+  const raw = Math.round(
+    attacker.martial * 0.36 + attacker.combatArt * 4.8 - defMitigation + 9
+  );
+  // Smooth diminishing returns above 52 (no hard 46 ceiling)
+  if (raw <= 52) {
+    return Math.max(10, raw);
+  }
+  return 52 + Math.round((raw - 52) * 0.58);
+}
+
+function computeSan9StrikeDamage(
+  state: WorldState,
+  attacker: DuelUnit,
+  defender: DuelUnit,
+  atkMult: number,
+  isCrit: boolean,
+  hasAdvantage: boolean,
+  opts: {
+    baseOverride?: number;
+    pierceGuard?: boolean;
+    focusCharged?: boolean;
+    critMultOverride?: number;
+  } = {}
+): number {
+  const base = opts.baseOverride ?? computeSan9BaseStrike(attacker, defender);
+  let mult = atkMult;
+
+  if (opts.focusCharged) {
+    mult *= 1.22;
+  }
+  if (attacker.stunnedTurns > 0) {
+    mult *= 0.55;
+  }
+  if (attacker.frostSlowTurns > 0) {
+    mult *= 0.88;
+  }
+  if (hasAdvantage && attacker.passives.includes("stance_master")) {
+    mult *= 1.28;
+  }
+  if (
+    attacker.passives.includes("berserk_low_hp") &&
+    attacker.hp / Math.max(1, attacker.maxHp) < 0.5
+  ) {
+    mult *= 1.26;
+  }
+  if (
+    attacker.passives.includes("crippled_surge") &&
+    (attacker.hp / Math.max(1, attacker.maxHp) < 0.55 || hasImpairmentTrait(state, attacker))
+  ) {
+    mult *= 1.24;
+  }
+
+  const critMult = isCrit ? opts.critMultOverride ?? 1.45 : 1;
+  let dmg = Math.round(base * mult * critMult);
+
+  if (!opts.pierceGuard) {
+    if (defender.passives.includes("huti")) {
+      dmg = Math.round(dmg * 0.85);
+    } else if (defender.passives.includes("counter_guard")) {
+      dmg = Math.round(dmg * 0.9);
+    }
+  }
+
+  return Math.max(6, dmg);
+}
+
+function absorbWithUnitGuard(
+  defender: DuelUnit,
+  dmg: number,
+  pierceGuard: boolean,
+  halfPierce = false
+): number {
+  if (pierceGuard || defender.guard <= 0 || dmg <= 4) {
+    return dmg;
+  }
+  const effectiveGuard = halfPierce ? Math.floor(defender.guard * 0.5) : defender.guard;
+  const maxAbsorb = Math.round(dmg * 0.65);
+  const absorbed = Math.min(effectiveGuard, maxAbsorb);
+  defender.guard = Math.max(0, defender.guard - absorbed);
+  return Math.max(4, dmg - absorbed);
 }
 
 export function getSan9FinisherOptions(state: WorldState): DuelFinisherOption[] {
@@ -2577,18 +1449,19 @@ export function getSan9FinisherOptions(state: WorldState): DuelFinisherOption[] 
 
   const defs = collectUnitUniqueCardDefs(state, playerUnit);
   const dmgCards = defs
-    .filter((d) => (d.damage ?? 0) > 0)
-    .sort((a, b) => (b.damage ?? 0) - (a.damage ?? 0) || a.id.localeCompare(b.id));
+    .filter((d) => !isHealCardDef(d) && (d.damage ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        (b.tier ?? 1) - (a.tier ?? 1) ||
+        (b.damage ?? 0) - (a.damage ?? 0) ||
+        a.id.localeCompare(b.id)
+    );
   const healCards = defs
     .filter((d) => isHealCardDef(d))
     .sort((a, b) => getCardHealAmount(b) - getCardHealAmount(a) || a.id.localeCompare(b.id));
 
-  const picked: MartialCardDef[] = [...dmgCards.slice(0, 3)];
-  if (healCards[0]) {
-    picked.push(healCards[0]);
-  } else if (dmgCards[3]) {
-    picked.push(dmgCards[3]);
-  }
+  // Return the complete learned repertoire (no 3-card arbitrary lockout)
+  const picked: MartialCardDef[] = [...dmgCards, ...healCards];
 
   const enemyUnit =
     duel.units.find((u) => u.id === san9.activeEnemyUnitId && u.team === "enemy" && u.alive) ??
@@ -2598,16 +1471,22 @@ export function getSan9FinisherOptions(state: WorldState): DuelFinisherOption[] 
   return picked.map((def) => {
     const spiritCost = computeFinisherSpiritCost(def);
     const isHeal = isHealCardDef(def);
+    const healAmt = getCardHealAmount(def);
     const heal = isHeal
-      ? Math.max(24, getCardHealAmount(def) + Math.round(playerUnit.combatArt * 5) + 12)
+      ? Math.max(24, healAmt + Math.round(playerUnit.combatArt * 5) + 12)
+      : healAmt > 0
+      ? healAmt + playerUnit.combatArt * 2
       : 0;
-    const finBase = isHeal
-      ? 0
-      : Math.round((def.damage ?? 22) * 1.4 + playerUnit.martial * 0.35 + playerUnit.combatArt * 5);
+    const finBase = isHeal ? 0 : computeFinisherBasePower(playerUnit, def);
+    const pierceGuard = (def.effect ?? "").toLowerCase().includes("pierce_guard");
     const estimatedDamage = isHeal
       ? 0
       : enemyUnit
-      ? computeSan9StrikeDamage(playerUnit, enemyUnit, 1.0, false, false, finBase)
+      ? computeSan9StrikeDamage(state, playerUnit, enemyUnit, 1.0, false, false, {
+          baseOverride: finBase,
+          pierceGuard,
+          focusCharged: Boolean(san9.playerFocusCharge),
+        })
       : Math.max(6, finBase);
     return {
       cardId: def.id,
@@ -2618,7 +1497,7 @@ export function getSan9FinisherOptions(state: WorldState): DuelFinisherOption[] 
       estimatedDamage,
       heal,
       isHeal,
-      ready: san9.playerSpirit >= spiritCost,
+      ready: san9.playerSpirit >= spiritCost && playerUnit.stunnedTurns <= 0,
     };
   });
 }
@@ -2653,17 +1532,19 @@ function chooseAiSan9Policy(
 ): DuelPolicy {
   const enemyHpRatio = enemy.hp / Math.max(1, enemy.maxHp);
   const weights: Record<DuelPolicy, number> = {
-    aggressive: enemy.martial >= player.martial ? 34 : 24,
-    defensive: enemyHpRatio < 0.45 ? 36 : 22,
-    focus: san9.enemySpirit < 55 ? 26 : 10,
-    feint: enemy.intellect >= 75 ? 30 : 20,
+    aggressive: enemy.martial >= player.martial ? 30 : 22,
+    defensive: enemyHpRatio < 0.45 ? 32 : 22,
+    focus: san9.enemySpirit < 55 ? 26 : 14,
+    feint: enemy.intellect >= 72 ? 28 : 22,
   };
-  // Mild adaptation against repeated player policy
+  // Tactical read adaptation following the 4-policy counter cycle:
+  // defensive > aggressive, focus > defensive, feint > focus, aggressive > feint
   if (san9.lastBout) {
-    if (san9.lastBout.playerPolicy === "aggressive") weights.defensive += 10;
-    if (san9.lastBout.playerPolicy === "defensive") weights.feint += 10;
-    if (san9.lastBout.playerPolicy === "focus") weights.feint += 12;
-    if (san9.lastBout.playerPolicy === "feint") weights.aggressive += 10;
+    const adaptBonus = enemy.intellect >= 75 ? 14 : 10;
+    if (san9.lastBout.playerPolicy === "aggressive") weights.defensive += adaptBonus;
+    if (san9.lastBout.playerPolicy === "defensive") weights.focus += adaptBonus;
+    if (san9.lastBout.playerPolicy === "focus") weights.feint += adaptBonus;
+    if (san9.lastBout.playerPolicy === "feint") weights.aggressive += adaptBonus;
   }
   const total = weights.aggressive + weights.defensive + weights.focus + weights.feint;
   let roll = rng.next() * total;
@@ -2675,35 +1556,89 @@ function chooseAiSan9Policy(
   return "aggressive";
 }
 
-function computeSan9StrikeDamage(
+function applyOnHitPassivesAndCardEffects(
+  duel: DuelState,
+  san9: DuelSan9State,
   attacker: DuelUnit,
   defender: DuelUnit,
-  atkMult: number,
-  isCrit: boolean,
-  hasAdvantage: boolean,
-  baseOverride?: number
-): number {
-  let base =
-    baseOverride ??
-    clamp(
-      Math.round(attacker.martial * 0.34 + attacker.combatArt * 4.5 - defender.martial * 0.1 + 8),
-      11,
-      46
-    );
-  if (hasAdvantage && attacker.passives.includes("stance_master")) {
-    atkMult *= 1.3;
+  isPlayerAttacker: boolean,
+  cardDef: MartialCardDef | null,
+  policy: DuelPolicy
+): { nextStunned: boolean } {
+  const maxAttackerSpirit = isPlayerAttacker
+    ? san9.maxPlayerSpirit ?? 100
+    : san9.maxEnemySpirit ?? 100;
+  const maxDefenderSpirit = isPlayerAttacker
+    ? san9.maxEnemySpirit ?? 100
+    : san9.maxPlayerSpirit ?? 100;
+
+  const adjustAttackerSpirit = (delta: number) => {
+    if (isPlayerAttacker) {
+      san9.playerSpirit = clamp(san9.playerSpirit + delta, 0, maxAttackerSpirit);
+    } else {
+      san9.enemySpirit = clamp(san9.enemySpirit + delta, 0, maxAttackerSpirit);
+    }
+  };
+  const adjustDefenderSpirit = (delta: number) => {
+    if (isPlayerAttacker) {
+      san9.enemySpirit = clamp(san9.enemySpirit + delta, 0, maxDefenderSpirit);
+    } else {
+      san9.playerSpirit = clamp(san9.playerSpirit + delta, 0, maxDefenderSpirit);
+    }
+  };
+
+  const isFinisher = cardDef !== null;
+  if (attacker.passives.includes("qi_leech")) {
+    adjustDefenderSpirit(isFinisher ? -10 : -6);
+    adjustAttackerSpirit(isFinisher ? 14 : 10);
   }
-  if (attacker.passives.includes("berserk_low_hp") && attacker.hp / Math.max(1, attacker.maxHp) < 0.45) {
-    atkMult *= 1.25;
+  if (attacker.passives.includes("frost_slow")) {
+    adjustDefenderSpirit(isFinisher ? -10 : -8);
+    defender.frostSlowTurns = Math.max(defender.frostSlowTurns, 1);
   }
-  if (attacker.passives.includes("crippled_surge") && attacker.hp / Math.max(1, attacker.maxHp) < 0.5) {
-    atkMult *= 1.2;
+
+  let nextStunned = false;
+  if (cardDef) {
+    const eff = (cardDef.effect ?? "").toLowerCase();
+    const guardGain = getCardGuardAmount(cardDef);
+    if (guardGain > 0) {
+      attacker.guard += guardGain;
+    }
+    const inlineHeal = !isHealCardDef(cardDef) ? getCardHealAmount(cardDef) : 0;
+    if (inlineHeal > 0) {
+      attacker.hp = clamp(
+        attacker.hp + inlineHeal + attacker.combatArt * 2,
+        1,
+        attacker.maxHp
+      );
+    }
+    if (eff === "gain_qi_2") {
+      adjustAttackerSpirit(18);
+    }
+    if (eff.includes("bleed")) {
+      defender.bleedTurns = Math.max(defender.bleedTurns, 2);
+    }
+    if (eff.includes("poison")) {
+      defender.poisonTurns = Math.max(defender.poisonTurns ?? 0, 2);
+    }
+    if (eff.includes("stun") && !defender.passives.includes("bati")) {
+      nextStunned = true;
+    }
+
+    // Night raid alert mechanic: heavy loud finishers attract extra patrol wave once
+    if (
+      isPlayerAttacker &&
+      duel.mode === "night_raid" &&
+      (cardDef.apCost ?? 1) >= 2 &&
+      !eff.includes("backstab")
+    ) {
+      duel.alertLevel = clamp(duel.alertLevel + 50, 0, duel.alertThreshold * 2);
+    }
+  } else if (policy === "defensive" && attacker.passives.includes("counter_guard")) {
+    attacker.guard = Math.max(attacker.guard, 8);
   }
-  let dmg = Math.round(base * atkMult * (isCrit ? 1.45 : 1));
-  if (defender.passives.includes("huti")) {
-    dmg = Math.round(dmg * 0.85);
-  }
-  return Math.max(6, dmg);
+
+  return { nextStunned };
 }
 
 export function resolveDuelBout(
@@ -2726,6 +1661,9 @@ export function resolveDuelBout(
     return null;
   }
 
+  const maxPSpirit = san9.maxPlayerSpirit ?? 100;
+  const maxESpirit = san9.maxEnemySpirit ?? 100;
+
   const playerPolicy = options.policy ?? san9.playerPolicy;
   san9.playerPolicy = playerPolicy;
   const enemyPolicy = chooseAiSan9Policy(enemy, player, san9, activeRng);
@@ -2734,88 +1672,152 @@ export function resolveDuelBout(
   san9.bout += 1;
   duel.turn = san9.bout;
 
-  // Inner art start-of-bout HP regen & bleed ticks
-  for (const u of [player, enemy]) {
+  // Start-of-bout Inner Art HP regen, huti shield refresh, bleed & poison ticks
+  for (const [u, isPl] of [
+    [player, true],
+    [enemy, false],
+  ] as const) {
     if (u.passives.includes("regen_hp") && u.hp < u.maxHp) {
-      u.hp = clamp(u.hp + Math.max(5, Math.round(u.maxHp * 0.06)), 1, u.maxHp);
+      u.hp = clamp(u.hp + Math.max(6, Math.round(u.maxHp * 0.06)), 1, u.maxHp);
+    }
+    if (u.passives.includes("huti")) {
+      u.guard = Math.max(u.guard, 6);
     }
     if (u.bleedTurns > 0 && u.hp > 1) {
-      u.hp = Math.max(1, u.hp - 6);
+      u.hp = Math.max(1, u.hp - 8);
       u.bleedTurns -= 1;
+    }
+    if ((u.poisonTurns ?? 0) > 0) {
+      u.poisonTurns = (u.poisonTurns ?? 0) - 1;
+      if (isPl) {
+        san9.playerSpirit = clamp(san9.playerSpirit - 8, 0, maxPSpirit);
+      } else {
+        san9.enemySpirit = clamp(san9.enemySpirit - 8, 0, maxESpirit);
+      }
     }
   }
 
   const matchup = evaluatePolicyMatchup(playerPolicy, enemyPolicy);
-  // Tier-3 Inner Art "bati" (霸体) resists guard-break / interrupt spirit drain
+  // Tier-3 Inner Art "bati" (霸体) resists feint interrupt Spirit drain
   if (player.passives.includes("bati") && matchup.enemyInterrupt) {
     matchup.enemyInterrupt = false;
   }
   if (enemy.passives.includes("bati") && matchup.playerInterrupt) {
     matchup.playerInterrupt = false;
   }
+
+  const playerWasFocusCharged = Boolean(san9.playerFocusCharge) && !matchup.enemyInterrupt;
+  const enemyWasFocusCharged = Boolean(san9.enemyFocusCharge) && !matchup.playerInterrupt;
+  san9.playerFocusCharge = false;
+  san9.enemyFocusCharge = false;
+
   const exchanges: DuelBoutExchange[] = [];
   let stepIdx = 0;
   let totalPlayerDmg = 0;
   let totalEnemyDmg = 0;
 
-  // Check queued / explicit player finisher
+  // Check queued / explicit player finisher (blocked if stunned or interrupted unless bati)
   const requestedFinisher =
     options.finisherCardId !== undefined ? options.finisherCardId : san9.queuedFinisherCardId;
   san9.queuedFinisherCardId = null;
 
   let playerFinisherDef: MartialCardDef | null = null;
-  if (requestedFinisher) {
+  if (requestedFinisher && player.stunnedTurns <= 0 && !matchup.enemyInterrupt) {
     const finOpt = getSan9FinisherOptions(state).find((o) => o.cardId === requestedFinisher);
     if (finOpt && finOpt.ready) {
       playerFinisherDef = state.martialCards[finOpt.cardId] ?? null;
       if (playerFinisherDef) {
-        san9.playerSpirit = clamp(san9.playerSpirit - finOpt.spiritCost, 0, 100);
+        san9.playerSpirit = clamp(san9.playerSpirit - finOpt.spiritCost, 0, maxPSpirit);
       }
     }
   }
 
-  // Decide if AI unleashes a finisher (when spirit >= 65 and not interrupted)
+  // Decide if AI unleashes a finisher (damage or emergency heal, blocked if stunned or interrupted)
   let enemyFinisherDef: MartialCardDef | null = null;
-  if (san9.enemySpirit >= 65 && !matchup.playerInterrupt && activeRng.next() < 0.65) {
-    const enemyCards = collectUnitUniqueCardDefs(state, enemy)
-      .filter((c) => (c.damage ?? 0) > 0)
-      .sort((a, b) => (b.damage ?? 0) - (a.damage ?? 0));
-    const bestEnemyCard = enemyCards[0];
-    if (bestEnemyCard) {
-      const cost = computeFinisherSpiritCost(bestEnemyCard);
-      if (san9.enemySpirit >= cost) {
-        enemyFinisherDef = bestEnemyCard;
-        san9.enemySpirit = clamp(san9.enemySpirit - cost, 0, 100);
-      }
+  if (
+    san9.enemySpirit >= 40 &&
+    enemy.stunnedTurns <= 0 &&
+    !matchup.playerInterrupt &&
+    activeRng.next() < 0.68
+  ) {
+    const enemyCards = collectUnitUniqueCardDefs(state, enemy);
+    const healCard =
+      enemy.hp < enemy.maxHp * 0.4
+        ? enemyCards.find((c) => isHealCardDef(c) && san9.enemySpirit >= computeFinisherSpiritCost(c))
+        : undefined;
+    const dmgCards = enemyCards
+      .filter((c) => !isHealCardDef(c) && (c.damage ?? 0) > 0)
+      .sort(
+        (a, b) =>
+          (b.tier ?? 1) - (a.tier ?? 1) ||
+          (b.damage ?? 0) - (a.damage ?? 0) ||
+          a.id.localeCompare(b.id)
+      );
+    const chosenCard =
+      healCard ??
+      dmgCards.find((c) => san9.enemySpirit >= computeFinisherSpiritCost(c) && san9.enemySpirit >= 60);
+    if (chosenCard) {
+      const cost = computeFinisherSpiritCost(chosenCard);
+      enemyFinisherDef = chosenCard;
+      san9.enemySpirit = clamp(san9.enemySpirit - cost, 0, maxESpirit);
     }
   }
 
-  // Spirit gain from policies (focus gives huge surge unless interrupted by feint)
-  const playerSpiritGain =
+  // Spirit gain from policies + Inner Art qiRegen bonus
+  const playerQiRegenBonus = Math.max(0, player.qiRegen - 1) * 3;
+  const enemyQiRegenBonus = Math.max(0, enemy.qiRegen - 1) * 3;
+
+  const playerPolicySpirit =
     playerPolicy === "focus"
       ? matchup.enemyInterrupt
-        ? 5
-        : 36
+        ? 6
+        : enemyPolicy === "defensive"
+        ? 40
+        : 34
       : playerPolicy === "defensive"
-      ? 22
+      ? 20
       : 16;
-  const enemySpiritGain =
+  const enemyPolicySpirit =
     enemyPolicy === "focus"
       ? matchup.playerInterrupt
-        ? 5
+        ? 6
+        : playerPolicy === "defensive"
+        ? 40
         : 34
       : enemyPolicy === "defensive"
       ? 20
-      : 15;
+      : 16;
+
+  if (playerPolicy === "focus" && !matchup.enemyInterrupt && enemyPolicy !== "aggressive") {
+    san9.playerFocusCharge = true;
+  }
+  if (enemyPolicy === "focus" && !matchup.playerInterrupt && playerPolicy !== "aggressive") {
+    san9.enemyFocusCharge = true;
+  }
 
   if (matchup.playerInterrupt) {
-    san9.enemySpirit = clamp(san9.enemySpirit - 18, 0, 100);
+    san9.enemySpirit = clamp(san9.enemySpirit - 18, 0, maxESpirit);
   }
   if (matchup.enemyInterrupt) {
-    san9.playerSpirit = clamp(san9.playerSpirit - 18, 0, 100);
+    san9.playerSpirit = clamp(san9.playerSpirit - 18, 0, maxPSpirit);
   }
 
-  // Exchange 1: Player Action (Finisher or Policy Strike / Guard Break)
+  let enemyStunnedNext = false;
+  let playerStunnedNext = false;
+
+  // Track raw pre-clamp HP during simultaneous clash to eliminate first-mover bias
+  let rawPlayerHp = player.hp;
+  let rawEnemyHp = enemy.hp;
+
+  // Night raid bout 1 stealth ambush multiplier
+  const nightRaidAmbushMult =
+    duel.mode === "night_raid" && san9.bout === 1 ? 1 + player.stealthArt * 0.05 : 1;
+  const playerIntellectFeintMult =
+    playerPolicy === "feint" ? 1 + Math.max(0, player.intellect - 55) * 0.002 : 1;
+  const enemyIntellectFeintMult =
+    enemyPolicy === "feint" ? 1 + Math.max(0, enemy.intellect - 55) * 0.002 : 1;
+
+  // Exchange 1: Player Action
   if (playerFinisherDef) {
     const isHeal = isHealCardDef(playerFinisherDef);
     if (isHeal) {
@@ -2823,7 +1825,11 @@ export function resolveDuelBout(
         24,
         getCardHealAmount(playerFinisherDef) + Math.round(player.combatArt * 5) + 12
       );
-      player.hp = clamp(player.hp + healAmt, 1, player.maxHp);
+      rawPlayerHp = Math.min(player.maxHp, rawPlayerHp + healAmt);
+      player.hp = clamp(rawPlayerHp, 1, player.maxHp);
+      player.guard += 10;
+      player.bleedTurns = 0;
+      player.poisonTurns = 0;
       san9.momentum = clamp(san9.momentum + 14, -100, 100);
       exchanges.push({
         step: stepIdx++,
@@ -2833,7 +1839,7 @@ export function resolveDuelBout(
         damage: 0,
         heal: healAmt,
         playerHpAfter: player.hp,
-        enemyHpAfter: enemy.hp,
+        enemyHpAfter: Math.max(0, rawEnemyHp),
         playerSpiritAfter: san9.playerSpirit,
         enemySpiritAfter: san9.enemySpirit,
         callout: t("combat:duelSim.san9.finisherHeal", {
@@ -2843,30 +1849,49 @@ export function resolveDuelBout(
         }),
       });
     } else {
-      const finBase = Math.round(
-        (playerFinisherDef.damage ?? 22) * 1.4 + player.martial * 0.35 + player.combatArt * 5
-      );
-      const isCrit = activeRng.next() < 0.22;
-      const dmg = computeSan9StrikeDamage(
+      const eff = (playerFinisherDef.effect ?? "").toLowerCase();
+      const pierceGuard = eff.includes("pierce_guard");
+      const backstabBonus =
+        eff.includes("backstab") && (duel.mode === "night_raid" || playerPolicy === "feint")
+          ? 1.18
+          : 1;
+      const finBase = Math.round(computeFinisherBasePower(player, playerFinisherDef) * backstabBonus);
+      const critRate = eff.includes("crit") ? 0.52 : 0.22;
+      const isCrit = activeRng.next() < critRate;
+      const effAtkMult = pierceGuard
+        ? Math.max(1.12, matchup.playerAtkMult)
+        : Math.max(1.02, matchup.playerAtkMult);
+      const rawDmg = computeSan9StrikeDamage(
+        state,
         player,
         enemy,
-        Math.max(1.05, matchup.playerAtkMult),
+        effAtkMult * nightRaidAmbushMult,
         isCrit,
         matchup.advantage === "player",
-        finBase
+        {
+          baseOverride: finBase,
+          pierceGuard,
+          focusCharged: playerWasFocusCharged,
+          critMultOverride: eff.includes("crit") ? 1.55 : 1.45,
+        }
       );
-      enemy.hp = Math.max(0, enemy.hp - dmg);
+      const dmg = absorbWithUnitGuard(enemy, rawDmg, pierceGuard, playerWasFocusCharged);
+      rawEnemyHp -= dmg;
+      enemy.hp = Math.max(0, rawEnemyHp);
       totalPlayerDmg += dmg;
       san9.momentum = clamp(san9.momentum + 26, -100, 100);
-      if (player.passives.includes("qi_leech")) {
-        san9.playerSpirit = clamp(san9.playerSpirit + 12, 0, 100);
-      }
-      if (player.passives.includes("frost_slow")) {
-        san9.enemySpirit = clamp(san9.enemySpirit - 10, 0, 100);
-      }
-      if ((playerFinisherDef.effect ?? "").toLowerCase().includes("bleed")) {
-        enemy.bleedTurns = Math.max(enemy.bleedTurns, 2);
-      }
+
+      const hitFx = applyOnHitPassivesAndCardEffects(
+        duel,
+        san9,
+        player,
+        enemy,
+        true,
+        playerFinisherDef,
+        playerPolicy
+      );
+      if (hitFx.nextStunned) enemyStunnedNext = true;
+
       exchanges.push({
         step: stepIdx++,
         actor: "player",
@@ -2874,7 +1899,7 @@ export function resolveDuelBout(
         skillName: playerFinisherDef.name,
         damage: dmg,
         crit: isCrit,
-        playerHpAfter: player.hp,
+        playerHpAfter: Math.max(0, rawPlayerHp),
         enemyHpAfter: enemy.hp,
         playerSpiritAfter: san9.playerSpirit,
         enemySpiritAfter: san9.enemySpirit,
@@ -2888,25 +1913,32 @@ export function resolveDuelBout(
     }
   } else {
     const critChance = clamp(
-      0.1 + (player.martial - enemy.martial) * 0.002 + (playerPolicy === "aggressive" ? 0.08 : 0),
-      0.06,
-      0.32
+      0.1 +
+        (player.martial - enemy.martial) * 0.002 +
+        (playerPolicy === "aggressive" ? 0.08 : 0) +
+        (playerPolicy === "feint" ? (player.intellect - 55) * 0.0015 : 0),
+      0.05,
+      0.34
     );
     const isCrit = activeRng.next() < critChance;
-    const jitter = 0.92 + activeRng.next() * 0.16;
-    const dmg = computeSan9StrikeDamage(
+    const jitter = 0.93 + activeRng.next() * 0.14;
+    const rawDmg = computeSan9StrikeDamage(
+      state,
       player,
       enemy,
-      matchup.playerAtkMult * jitter,
+      matchup.playerAtkMult * nightRaidAmbushMult * playerIntellectFeintMult * jitter,
       isCrit,
-      matchup.advantage === "player"
+      matchup.advantage === "player",
+      { focusCharged: playerWasFocusCharged }
     );
-    enemy.hp = Math.max(0, enemy.hp - dmg);
+    const dmg = absorbWithUnitGuard(enemy, rawDmg, false, playerWasFocusCharged);
+    rawEnemyHp -= dmg;
+    enemy.hp = Math.max(0, rawEnemyHp);
     totalPlayerDmg += dmg;
     san9.momentum = clamp(san9.momentum + (matchup.advantage === "player" ? 16 : 6), -100, 100);
-    if (player.passives.includes("qi_leech")) {
-      san9.playerSpirit = clamp(san9.playerSpirit + 10, 0, 100);
-    }
+
+    applyOnHitPassivesAndCardEffects(duel, san9, player, enemy, true, null, playerPolicy);
+
     const kind: DuelBoutExchange["kind"] = matchup.playerInterrupt
       ? "guard_break"
       : matchup.playerParryCounter
@@ -2918,7 +1950,7 @@ export function resolveDuelBout(
       kind,
       damage: dmg,
       crit: isCrit,
-      playerHpAfter: player.hp,
+      playerHpAfter: Math.max(0, rawPlayerHp),
       enemyHpAfter: enemy.hp,
       playerSpiritAfter: san9.playerSpirit,
       enemySpiritAfter: san9.enemySpirit,
@@ -2937,60 +1969,131 @@ export function resolveDuelBout(
     });
   }
 
-  // Exchange 2: Enemy Strike / Finisher (if enemy survived Exchange 1)
-  if (enemy.hp > 0) {
+  // Simultaneous Clash Fairness:
+  // Enemy executes Exchange 2 simultaneously UNLESS cut down unilaterally by a Player Finisher or Feint Interrupt
+  const cutDownUnilaterally =
+    rawEnemyHp <= 0 &&
+    ((playerFinisherDef !== null && enemyFinisherDef === null) || matchup.playerInterrupt);
+
+  if (!cutDownUnilaterally) {
     if (enemyFinisherDef) {
-      const finBase = Math.round(
-        (enemyFinisherDef.damage ?? 20) * 1.3 + enemy.martial * 0.32 + enemy.combatArt * 4.5
-      );
-      const isCrit = activeRng.next() < 0.16;
-      const dmg = computeSan9StrikeDamage(
-        enemy,
-        player,
-        Math.max(0.95, matchup.enemyAtkMult),
-        isCrit,
-        matchup.advantage === "enemy",
-        finBase
-      );
-      player.hp = Math.max(0, player.hp - dmg);
-      totalEnemyDmg += dmg;
-      san9.momentum = clamp(san9.momentum - 22, -100, 100);
-      exchanges.push({
-        step: stepIdx++,
-        actor: "enemy",
-        kind: "finisher",
-        skillName: enemyFinisherDef.name,
-        damage: dmg,
-        crit: isCrit,
-        playerHpAfter: player.hp,
-        enemyHpAfter: enemy.hp,
-        playerSpiritAfter: san9.playerSpirit,
-        enemySpiritAfter: san9.enemySpirit,
-        callout: t("combat:duelSim.san9.finisherHit", {
-          actor: enemy.name,
-          target: player.name,
-          skill: enemyFinisherDef.name,
+      const isHeal = isHealCardDef(enemyFinisherDef);
+      if (isHeal) {
+        const healAmt = Math.max(
+          24,
+          getCardHealAmount(enemyFinisherDef) + Math.round(enemy.combatArt * 5) + 12
+        );
+        rawEnemyHp = Math.min(enemy.maxHp, Math.max(1, rawEnemyHp) + healAmt);
+        enemy.hp = clamp(rawEnemyHp, 1, enemy.maxHp);
+        enemy.guard += 10;
+        enemy.bleedTurns = 0;
+        enemy.poisonTurns = 0;
+        san9.momentum = clamp(san9.momentum - 14, -100, 100);
+        exchanges.push({
+          step: stepIdx++,
+          actor: "enemy",
+          kind: "heal",
+          skillName: enemyFinisherDef.name,
+          damage: 0,
+          heal: healAmt,
+          playerHpAfter: Math.max(0, rawPlayerHp),
+          enemyHpAfter: enemy.hp,
+          playerSpiritAfter: san9.playerSpirit,
+          enemySpiritAfter: san9.enemySpirit,
+          callout: t("combat:duelSim.san9.finisherHeal", {
+            actor: enemy.name,
+            skill: enemyFinisherDef.name,
+            heal: healAmt,
+          }),
+        });
+      } else {
+        const eff = (enemyFinisherDef.effect ?? "").toLowerCase();
+        const pierceGuard = eff.includes("pierce_guard");
+        const backstabBonus = eff.includes("backstab") && enemyPolicy === "feint" ? 1.18 : 1;
+        const finBase = Math.round(computeFinisherBasePower(enemy, enemyFinisherDef) * backstabBonus);
+        const critRate = eff.includes("crit") ? 0.48 : 0.2;
+        const isCrit = activeRng.next() < critRate;
+        const effAtkMult = pierceGuard
+          ? Math.max(1.12, matchup.enemyAtkMult)
+          : Math.max(1.02, matchup.enemyAtkMult);
+        const rawDmg = computeSan9StrikeDamage(
+          state,
+          enemy,
+          player,
+          effAtkMult,
+          isCrit,
+          matchup.advantage === "enemy",
+          {
+            baseOverride: finBase,
+            pierceGuard,
+            focusCharged: enemyWasFocusCharged,
+            critMultOverride: eff.includes("crit") ? 1.55 : 1.45,
+          }
+        );
+        const dmg = absorbWithUnitGuard(player, rawDmg, pierceGuard, enemyWasFocusCharged);
+        rawPlayerHp -= dmg;
+        player.hp = Math.max(0, rawPlayerHp);
+        totalEnemyDmg += dmg;
+        san9.momentum = clamp(san9.momentum - 26, -100, 100);
+
+        const hitFx = applyOnHitPassivesAndCardEffects(
+          duel,
+          san9,
+          enemy,
+          player,
+          false,
+          enemyFinisherDef,
+          enemyPolicy
+        );
+        if (hitFx.nextStunned) playerStunnedNext = true;
+
+        exchanges.push({
+          step: stepIdx++,
+          actor: "enemy",
+          kind: "finisher",
+          skillName: enemyFinisherDef.name,
           damage: dmg,
-        }),
-      });
+          crit: isCrit,
+          playerHpAfter: player.hp,
+          enemyHpAfter: Math.max(0, rawEnemyHp),
+          playerSpiritAfter: san9.playerSpirit,
+          enemySpiritAfter: san9.enemySpirit,
+          callout: t("combat:duelSim.san9.finisherHit", {
+            actor: enemy.name,
+            target: player.name,
+            skill: enemyFinisherDef.name,
+            damage: dmg,
+          }),
+        });
+      }
     } else {
       const critChance = clamp(
-        0.09 + (enemy.martial - player.martial) * 0.002 + (enemyPolicy === "aggressive" ? 0.07 : 0),
+        0.1 +
+          (enemy.martial - player.martial) * 0.002 +
+          (enemyPolicy === "aggressive" ? 0.08 : 0) +
+          (enemyPolicy === "feint" ? (enemy.intellect - 55) * 0.0015 : 0),
         0.05,
-        0.28
+        0.34
       );
       const isCrit = activeRng.next() < critChance;
-      const jitter = 0.92 + activeRng.next() * 0.16;
-      const dmg = computeSan9StrikeDamage(
+      const jitter = 0.93 + activeRng.next() * 0.14;
+      const rawDmg = computeSan9StrikeDamage(
+        state,
         enemy,
         player,
-        matchup.enemyAtkMult * jitter,
+        matchup.enemyAtkMult * enemyIntellectFeintMult * jitter,
         isCrit,
-        matchup.advantage === "enemy"
+        matchup.advantage === "enemy",
+        { focusCharged: enemyWasFocusCharged }
       );
-      player.hp = Math.max(0, player.hp - dmg);
+      const dmg = absorbWithUnitGuard(player, rawDmg, false, enemyWasFocusCharged);
+      rawPlayerHp -= dmg;
+      player.hp = Math.max(0, rawPlayerHp);
       totalEnemyDmg += dmg;
       san9.momentum = clamp(san9.momentum - (matchup.advantage === "enemy" ? 16 : 6), -100, 100);
+
+      applyOnHitPassivesAndCardEffects(duel, san9, enemy, player, false, null, enemyPolicy);
+
       const kind: DuelBoutExchange["kind"] = matchup.enemyInterrupt
         ? "guard_break"
         : matchup.playerParryCounter
@@ -3003,7 +2106,7 @@ export function resolveDuelBout(
         damage: dmg,
         crit: isCrit,
         playerHpAfter: player.hp,
-        enemyHpAfter: enemy.hp,
+        enemyHpAfter: Math.max(0, rawEnemyHp),
         playerSpiritAfter: san9.playerSpirit,
         enemySpiritAfter: san9.enemySpirit,
         callout: matchup.enemyInterrupt
@@ -3022,10 +2125,36 @@ export function resolveDuelBout(
     }
   }
 
-  // Exchange 3: Parry Counter Riposte (San9 iconic defensive counter!)
+  // Resolve simultaneous double-KO fairly by pre-clamp HP margin
+  if (rawPlayerHp <= 0 && rawEnemyHp <= 0) {
+    if (rawPlayerHp > rawEnemyHp) {
+      player.hp = 1;
+      enemy.hp = 0;
+    } else if (rawEnemyHp > rawPlayerHp) {
+      enemy.hp = 1;
+      player.hp = 0;
+    } else {
+      player.hp = 1;
+      enemy.hp = 1;
+      duel.outcome = duel.isSparring ? (player.martial >= enemy.martial ? "win" : "lose") : "draw";
+    }
+  }
+
+  // Decrement consumed stun/frost durations and apply newly inflicted stuns
+  if (player.stunnedTurns > 0) player.stunnedTurns -= 1;
+  if (enemy.stunnedTurns > 0) enemy.stunnedTurns -= 1;
+  if (player.frostSlowTurns > 0) player.frostSlowTurns -= 1;
+  if (enemy.frostSlowTurns > 0) enemy.frostSlowTurns -= 1;
+  if (playerStunnedNext) player.stunnedTurns = Math.max(player.stunnedTurns, 1);
+  if (enemyStunnedNext) enemy.stunnedTurns = Math.max(enemy.stunnedTurns, 1);
+
+  // Exchange 3: Symmetric Parry Counter Riposte (San9 iconic defensive counter!)
   if (player.hp > 0 && enemy.hp > 0 && matchup.playerParryCounter) {
     const bonus = player.passives.includes("counter_guard") ? 10 : 0;
-    const counterDmg = Math.max(12, Math.round(player.martial * 0.26 + player.combatArt * 3.5 + bonus));
+    const counterDmg = Math.max(
+      12,
+      Math.round(player.martial * 0.26 + player.combatArt * 3.5 + bonus)
+    );
     enemy.hp = Math.max(0, enemy.hp - counterDmg);
     totalPlayerDmg += counterDmg;
     san9.momentum = clamp(san9.momentum + 14, -100, 100);
@@ -3045,8 +2174,11 @@ export function resolveDuelBout(
       }),
     });
   } else if (player.hp > 0 && enemy.hp > 0 && matchup.enemyParryCounter) {
-    const bonus = enemy.passives.includes("counter_guard") ? 8 : 0;
-    const counterDmg = Math.max(10, Math.round(enemy.martial * 0.24 + enemy.combatArt * 3 + bonus));
+    const bonus = enemy.passives.includes("counter_guard") ? 10 : 0;
+    const counterDmg = Math.max(
+      12,
+      Math.round(enemy.martial * 0.26 + enemy.combatArt * 3.5 + bonus)
+    );
     player.hp = Math.max(0, player.hp - counterDmg);
     totalEnemyDmg += counterDmg;
     san9.momentum = clamp(san9.momentum - 14, -100, 100);
@@ -3067,16 +2199,71 @@ export function resolveDuelBout(
     });
   }
 
-  // Exchange 4: Traveling Companion Assist Strike (non-sparring real fights, once per duel)
-  if (!duel.isSparring && player.hp > 0 && enemy.hp > 0 && san9.bout >= 2) {
-    const companions = getActiveCompanions(state);
-    const assistAlreadyUsed = san9.boutHistory.some((b) =>
-      b.exchanges.some((e) => e.skillName?.startsWith("assist:"))
+  // Escort VIP Mode Mechanic: losing a policy clash while NOT guarding exposes the VIP to splash pressure
+  if (duel.mode === "escort_vip" && player.hp > 0 && enemy.hp > 0) {
+    const vipUnit = duel.units.find((u) => u.isVip && u.alive);
+    if (vipUnit && matchup.advantage === "enemy" && playerPolicy !== "defensive") {
+      const vipSplash = Math.max(10, Math.round(totalEnemyDmg * 0.45));
+      vipUnit.hp = Math.max(0, vipUnit.hp - vipSplash);
+      if (vipUnit.hp <= 0) {
+        vipUnit.alive = false;
+        vipUnit.koReason = "hp";
+      }
+    }
+  }
+
+  // Night Raid Alert Reinforcement Wave (at most 1 extra patrol guard when alert reaches threshold)
+  if (
+    duel.mode === "night_raid" &&
+    duel.alertLevel >= duel.alertThreshold &&
+    duel.reinforcementsSpawned < 1
+  ) {
+    duel.reinforcementsSpawned += 1;
+    const guardUnit = buildDuelUnitFromChar(state, undefined, {
+      id: `duel_reinforce_${duel.reinforcementsSpawned}`,
+      team: "enemy",
+      isPlayer: false,
+      isGuard: true,
+      fallbackName: t("combat:duelSim.reinforceGuardName", { count: duel.reinforcementsSpawned }),
+      x: 6,
+      y: 2,
+      rng: activeRng,
+    });
+    duel.units.push(guardUnit);
+    san9.totalEnemyCount = duel.units.filter((u) => u.team === "enemy").length;
+    san9.maxBouts += 3;
+    duel.logs.push(
+      t("combat:duelSim.reinforceLog", {
+        level: duel.alertLevel,
+        threshold: duel.alertThreshold,
+        name: guardUnit.name,
+      })
     );
-    if (companions.length > 0 && !assistAlreadyUsed && activeRng.next() < 0.48) {
-      const comp = companions[0]!;
+  }
+
+  // Exchange 4: Companion Assist Strike (strictly once per duel via san9.companionAssistUsed!)
+  if (
+    !duel.isSparring &&
+    !san9.companionAssistUsed &&
+    player.hp > 0 &&
+    enemy.hp > 0 &&
+    san9.bout >= 2
+  ) {
+    const explicitAllies = duel.units
+      .filter((u) => u.team === "player" && !u.isPlayer && !u.isVip && u.alive && u.charId)
+      .map((u) => state.characters[u.charId!])
+      .filter((c): c is Character => Boolean(c && c.alive));
+    const activeComps = getActiveCompanions(state);
+    const mergedComps: Character[] = [];
+    for (const c of [...explicitAllies, ...activeComps]) {
+      if (!mergedComps.some((m) => m.id === c.id)) mergedComps.push(c);
+    }
+
+    if (mergedComps.length > 0 && activeRng.next() < 0.48) {
+      const comp = mergedComps[0]!;
       const compStats = getEffectiveStats(state, comp);
       const assistDmg = clamp(Math.round(compStats.martial * 0.28 + 8), 14, 38);
+      san9.companionAssistUsed = true;
       enemy.hp = Math.max(0, enemy.hp - assistDmg);
       totalPlayerDmg += assistDmg;
       san9.momentum = clamp(san9.momentum + 15, -100, 100);
@@ -3099,17 +2286,31 @@ export function resolveDuelBout(
     }
   }
 
-  // Apply end-of-bout spirit gain and sync unit.qi for HUD/save parity
-  san9.playerSpirit = clamp(san9.playerSpirit + playerSpiritGain, 0, 100);
-  san9.enemySpirit = clamp(san9.enemySpirit + enemySpiritGain, 0, 100);
-  player.qi = Math.round((san9.playerSpirit / 100) * player.maxQi);
-  enemy.qi = Math.round((san9.enemySpirit / 100) * enemy.maxQi);
+  // Apply end-of-bout Spirit gain and sync unit.qi & shields for HUD/save parity
+  san9.playerSpirit = clamp(
+    san9.playerSpirit + playerPolicySpirit + playerQiRegenBonus,
+    0,
+    maxPSpirit
+  );
+  san9.enemySpirit = clamp(
+    san9.enemySpirit + enemyPolicySpirit + enemyQiRegenBonus,
+    0,
+    maxESpirit
+  );
+  san9.playerShield = player.guard;
+  san9.enemyShield = enemy.guard;
+  player.qi = Math.round((san9.playerSpirit / Math.max(1, maxPSpirit)) * player.maxQi);
+  enemy.qi = Math.round((san9.enemySpirit / Math.max(1, maxESpirit)) * enemy.maxQi);
 
-  // Sync KO & gauntlet wave progression
+  // Sync KO, VIP status & gauntlet wave progression
   let enemyDefeatedName: string | undefined;
   let nextEnemyName: string | undefined;
+  const vipDead =
+    duel.mode === "escort_vip" && !duel.units.some((u) => u.isVip && u.alive);
 
-  if (enemy.hp <= 0) {
+  if (vipDead) {
+    duel.outcome = "lose";
+  } else if (enemy.hp <= 0) {
     enemy.alive = false;
     enemy.koReason = "hp";
     enemyDefeatedName = enemy.name;
@@ -3131,7 +2332,10 @@ export function resolveDuelBout(
     const nextAlive = duel.units.find((u) => u.team === "enemy" && u.alive);
     if (nextAlive) {
       san9.activeEnemyUnitId = nextAlive.id;
+      san9.maxEnemySpirit = computeUnitMaxSpirit(nextAlive);
       san9.enemySpirit = 30;
+      san9.enemyFocusCharge = false;
+      san9.enemyShield = nextAlive.guard;
       nextEnemyName = nextAlive.name;
       duel.logs.push(
         t("combat:duelSim.san9.nextChallenger", {
@@ -3161,14 +2365,33 @@ export function resolveDuelBout(
         target: player.name,
       }),
     });
-  } else if (san9.bout >= san9.maxBouts) {
-    // Max bouts reached: higher remaining HP% wins (classic San9 points decision)
-    const pRatio = player.hp / Math.max(1, player.maxHp);
-    const eRatio = enemy.hp / Math.max(1, enemy.maxHp);
-    if (Math.abs(pRatio - eRatio) < 0.03) {
-      duel.outcome = duel.isSparring ? (player.martial >= enemy.martial ? "win" : "lose") : "draw";
+  } else if (duel.outcome === "ongoing" && san9.bout >= san9.maxBouts) {
+    if (duel.mode === "escort_vip") {
+      // Holding off attackers for all 8 bouts with VIP alive achieves escort breakout!
+      duel.outcome = "win";
+      recordCouncilMissionProgress(state, state.playerCharId, "duel", duel.locationId);
     } else {
-      duel.outcome = pRatio > eRatio ? "win" : "lose";
+      // Compare total team remaining HP% across all combatants (fair in 1vN gauntlets)
+      const playerTeam = duel.units.filter((u) => u.team === "player" && !u.isVip);
+      const enemyTeam = duel.units.filter((u) => u.team === "enemy");
+      const pHpSum = playerTeam.reduce((s, u) => s + (u.alive ? u.hp : 0), 0);
+      const pMaxSum = Math.max(1, playerTeam.reduce((s, u) => s + u.maxHp, 0));
+      const eHpSum = enemyTeam.reduce((s, u) => s + (u.alive ? u.hp : 0), 0);
+      const eMaxSum = Math.max(1, enemyTeam.reduce((s, u) => s + u.maxHp, 0));
+      const pRatio = pHpSum / pMaxSum;
+      const eRatio = eHpSum / eMaxSum;
+      if (Math.abs(pRatio - eRatio) < 0.03) {
+        duel.outcome = duel.isSparring
+          ? player.martial >= enemy.martial
+            ? "win"
+            : "lose"
+          : "draw";
+      } else {
+        duel.outcome = pRatio > eRatio ? "win" : "lose";
+      }
+      if (duel.outcome === "win") {
+        recordCouncilMissionProgress(state, state.playerCharId, "duel", duel.locationId);
+      }
     }
   }
 
@@ -3214,10 +2437,12 @@ export function fastResolveSan9Duel(
 ): DuelBoutResult | null {
   const duel = getActiveDuel(state);
   if (!duel) return null;
+  const san9 = ensureSan9State(duel);
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
   let last: DuelBoutResult | null = null;
   let guard = 0;
-  while (duel.outcome === "ongoing" && guard < SAN9_MAX_BOUTS + 4) {
+  const maxGuard = Math.max(SAN9_MAX_BOUTS, san9.maxBouts) + 8;
+  while (duel.outcome === "ongoing" && guard < maxGuard) {
     guard += 1;
     const readyFinisher = getSan9FinisherOptions(state).find((o) => o.ready && !o.isHeal);
     last = resolveDuelBout(

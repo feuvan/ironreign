@@ -26,15 +26,15 @@ import {
 } from "../../src/sim/career";
 import {
   applyDuelFateChoice,
-  commitStancesAndResolve,
   completeDuel,
+  ensureSan9State,
+  evaluatePolicyMatchup,
   getActiveDuel,
-  moveDuelUnit,
-  playDuelCard,
+  queueDuelFinisher,
+  resolveDuelBout,
+  setDuelPolicy,
   startDuel,
-  stepDuelAiTurn,
-  strikeDuelProp,
-  type DuelStance,
+  type DuelPolicy,
 } from "../../src/sim/duel";
 import {
   dispatchCaravanSquad,
@@ -939,7 +939,8 @@ describe("M5 Gate 2 Challenger Probes & Regression Suite", () => {
 
     const duel = startDuel(state, { mode: "duel", enemyCharIds: ["c_neb_outlaw"] }, null, undefined, narrative);
     expect(duel.units.length).toBe(2);
-    commitStancesAndResolve(state, "pojun", "lingshe");
+    setDuelPolicy(state, "aggressive");
+    resolveDuelBout(state);
     duel.units.find((u) => u.team === "enemy")!.alive = false;
     expect(
       completeDuel(state, hooks, undefined, narrative, { defaultFateOnWin: "spare" }).outcome
@@ -1146,15 +1147,13 @@ describe("M5 Gate 2 Challenger Probes & Regression Suite", () => {
       const ref = makeDayinWorld("epic_crack", 55503);
       ref.events = [makeTestEvent("duel")];
       expect(tickDay(ref, fullHooks)).toBe(true);
-      commitStancesAndResolve(ref, "pojun", "lingshe");
-      const pUnitRef = getActiveDuel(ref)!.units.find((u) => u.isPlayer)!;
-      moveDuelUnit(ref, pUnitRef.id, pUnitRef.x + 1, pUnitRef.y);
-      stepDuelAiTurn(ref);
+      setDuelPolicy(ref, "focus");
+      resolveDuelBout(ref);
       const loaded = restoreWorldFromSave(deserializeSave(serializeSave(ref, "2026-12-13T00:00:00.000Z")));
-      commitStancesAndResolve(ref, "xuanwu");
-      commitStancesAndResolve(loaded, "xuanwu");
-      stepDuelAiTurn(ref);
-      stepDuelAiTurn(loaded);
+      setDuelPolicy(ref, "defensive");
+      setDuelPolicy(loaded, "defensive");
+      resolveDuelBout(ref);
+      resolveDuelBout(loaded);
       getActiveDuel(ref)!.units.find((u) => u.team === "enemy")!.alive = false;
       getActiveDuel(loaded)!.units.find((u) => u.team === "enemy")!.alive = false;
       completeDuel(ref, fullHooks, undefined, undefined, { defaultFateOnWin: "spare" });
@@ -1360,62 +1359,42 @@ describe("M5 Gate 2 Challenger Probes & Regression Suite", () => {
       expect(hits).toBeLessThan(40);
     }
 
-    // 3. 7x5 cliff-fall, 3x3 pillar collapse, and simultaneous stance ties
+    // 3. San9 4-policy ties, stun finisher, and pierce_guard shield bypass invariants
     {
       const state = makeDayinWorld("epic_crack", 6104);
       const enemy = Object.values(state.characters).find(
         (c) => c.id !== state.playerCharId && c.alive
       )!;
-      const duel = startDuel(
-        state,
-        { mode: "duel", enemyCharIds: [enemy.id] },
-        null,
-        undefined,
-        undefined,
-        {
-          customProps: [
-            { kind: "pillar", x: 0, y: 0 },
-            { kind: "cliff", x: 6, y: 2 },
-          ],
-        }
-      );
-      const pu = duel.units.find((u) => u.isPlayer)!;
-      const eu = duel.units.find((u) => u.team === "enemy")!;
-      eu.passives = [];
-
-      for (const s of ["pojun", "lingshe", "xuanwu"] as DuelStance[]) {
-        pu.guard = 7;
-        eu.guard = 7;
-        const tie = commitStancesAndResolve(state, s, s);
-        expect(tie!.winner).toBe("tie");
-        expect(tie!.guardBrokenSide).toBeNull();
+      for (const p of ["aggressive", "defensive", "focus", "feint"] as DuelPolicy[]) {
+        const tie = evaluatePolicyMatchup(p, p);
+        expect(tie.advantage).toBe("even");
+        expect(tie.playerParryCounter).toBe(false);
+        expect(tie.playerInterrupt).toBe(false);
       }
 
-      pu.x = 2;
-      pu.y = 0;
-      eu.x = 1;
-      eu.y = 1;
-      const colRes = strikeDuelProp(
-        state,
-        pu.id,
-        duel.props.find((p) => p.kind === "pillar")!.id,
-        true
-      );
-      expect(colRes.collapsedPillar).toBe(true);
-      expect(duel.rubbleTiles).toHaveLength(4);
+      const player = state.characters[state.playerCharId]!;
+      player.martialCards = ["mc_duanliang_chui", "mc_potian_qiang"];
+      const duel = startDuel(state, { mode: "duel", enemyCharIds: [enemy.id] });
+      const san9 = ensureSan9State(duel);
+      const eu = duel.units.find((u) => u.team === "enemy")!;
+      eu.passives = [];
+      eu.hp = 500;
+      eu.maxHp = 500;
+      eu.guard = 40;
+
+      // Stun finisher inflicts stunnedTurns on un-bati enemy
+      san9.playerSpirit = 100;
+      expect(queueDuelFinisher(state, "mc_duanliang_chui")).toBe(true);
+      resolveDuelBout(state, { policy: "aggressive" });
       expect(eu.stunnedTurns).toBe(1);
 
-      pu.x = 4;
-      pu.y = 2;
-      pu.ap = 2;
-      pu.qi = 3;
-      eu.x = 5;
-      eu.y = 2;
-      eu.stunnedTurns = 0;
-      pu.hand = ["mc_zhentui_zhang"];
-      const cliffRes = playDuelCard(state, pu.id, "mc_zhentui_zhang", eu.x, eu.y);
-      expect(cliffRes.triggeredInstantKo).toBe(true);
-      expect(eu.koReason).toBe("cliff_fall");
+      // pierce_guard finisher ignores enemy.guard without consuming shield points
+      eu.guard = 50;
+      san9.playerSpirit = 100;
+      expect(queueDuelFinisher(state, "mc_potian_qiang")).toBe(true);
+      const pierceBout = resolveDuelBout(state, { policy: "aggressive" });
+      expect(pierceBout!.playerDamageDealt).toBeGreaterThan(60);
+      expect(eu.guard).toBe(50);
     }
 
     // 4. applyLegacyInheritance chaining across 2 consecutive deaths

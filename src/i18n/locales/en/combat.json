@@ -474,11 +474,11 @@
       },
       "focus": {
         "short": "Focus",
-        "desc": "Charge Spirit +36 fast"
+        "desc": "Surge Spirit · beats Guard"
       },
       "feint": {
         "short": "Feint",
-        "desc": "Guard break · disrupts Focus"
+        "desc": "Disrupts charge · beats Focus"
       }
     },
     "san9": {
@@ -493,7 +493,7 @@
         "even": "Even Clash"
       },
       "policySectionTitle": "Duel Directive (Keys 1–4)",
-      "policyHint": "Assault > Feint · Guard counters Assault · Feint breaks Guard/Focus",
+      "policyHint": "Assault > Feint · Feint > Focus · Focus > Guard · Guard counters Assault",
       "finisherSectionTitle": "Learned Finishers (Spend Spirit)",
       "spiritCost": "Spirit {{cost}}",
       "finisherQueued": "Armed · Next Bout!",
@@ -512,7 +512,7 @@
       "sparConcludeBtn": "Conclude Spar",
       "guideTitle": "RTK9-Style Duel Guide:",
       "guideBody": "No grid walking! Choose Assault, Guard, Focus, or Feint each bout (or toggle Auto Clash and switch live). Build Spirit to unleash learned martial Finishers with ink-brush cut-ins!",
-      "policyCounterDiagram": "Assault ⚔▶ Feint ⚡▶ Guard 🛡▶ Assault · Focus +36 Spirit (weak to Assault/Feint)",
+      "policyCounterDiagram": "Assault ⚔▶ Feint ⚡▶ Focus 🔥▶ Guard 🛡▶ Assault",
       "enemyLastPolicy": "Enemy Last: {{policy}}",
       "spiritDeficit": "{{cur}}/{{cost}} SP",
       "finisherEstDmgTag": "Est. ~{{dmg}} DMG",

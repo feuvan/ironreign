@@ -3,23 +3,15 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   applyDuelFateChoice,
-  commitStancesAndResolve,
   completeDuel,
-  discardDuelCard,
-  DUEL_BASE_AP,
-  DUEL_GRID_HEIGHT,
-  DUEL_GRID_WIDTH,
-  DUEL_HAND_REFILL_SIZE,
-  DUEL_MAX_HAND_SIZE,
-  endDuelPlayerTurn,
-  flipDuelProp,
+  ensureSan9State,
+  evaluatePolicyMatchup,
   getActiveDuel,
-  moveDuelUnit,
-  playDuelCard,
+  getSan9FinisherOptions,
+  queueDuelFinisher,
+  resolveDuelBout,
   startDuel,
-  stepDuelAiTurn,
-  strikeDuelProp,
-  type DuelStance,
+  type DuelPolicy,
 } from "../../src/sim/duel";
 import { startEvent, submitChoice } from "../../src/sim/interpreter/vm";
 import {
@@ -70,9 +62,8 @@ function makeWorld(seed = 202603, playerCharId?: string): WorldState {
   });
 }
 
-describe("M3 7x5 Combat, Props, Inner Energy, Stances, MemoryGraph, Defeat Adventures & Legacy Inheritance", () => {
-  it("enforces 7x5 grid bounds and supports 1v1 duel, NvM brawl, escort_vip extraction, and night_raid alert reinforcements", () => {
-    // 1. 1v1 duel & 7x5 grid bounds
+describe("M3 San9 Personal Duel Modes, Inner Arts, Martial Finishers, MemoryGraph, Defeat Adventures & Legacy Inheritance", () => {
+  it("supports 1v1 duel, NvM gauntlet brawl, escort_vip shielding/breakout, and night_raid stealth ambush & alert reinforcements", () => {
     const state = makeWorld(3001);
     const enemies = Object.values(state.characters).filter(
       (c) => c.id !== state.playerCharId && c.alive
@@ -81,54 +72,35 @@ describe("M3 7x5 Combat, Props, Inner Energy, Stances, MemoryGraph, Defeat Adven
     const enemy2 = enemies[1]!;
     const ally1 = enemies[2]!;
 
+    // 1. 1v1 duel setup
     const duel = startDuel(state, {
       mode: "duel",
       enemyCharIds: [enemy1.id],
     });
-    expect(DUEL_GRID_WIDTH).toBe(7);
-    expect(DUEL_GRID_HEIGHT).toBe(5);
     expect(getActiveDuel(state)).not.toBeNull();
     expect(duel.units.filter((u) => u.team === "player")).toHaveLength(1);
     expect(duel.units.filter((u) => u.team === "enemy")).toHaveLength(1);
 
-    const pUnit = duel.units.find((u) => u.isPlayer)!;
-    // Out-of-bounds move rejected
-    pUnit.x = 0;
-    pUnit.y = 0;
-    expect(moveDuelUnit(state, pUnit.id, -1, 0).ok).toBe(false);
-    expect(moveDuelUnit(state, pUnit.id, 0, -1).ok).toBe(false);
-    pUnit.x = 6;
-    pUnit.y = 4;
-    expect(moveDuelUnit(state, pUnit.id, 7, 4).ok).toBe(false);
-    expect(moveDuelUnit(state, pUnit.id, 6, 5).ok).toBe(false);
-
-    // 2. NvM brawl
+    // 2. NvM brawl gauntlet scales maxBouts & fires companion assist at most once
     const brawlState = makeWorld(3002);
     const brawl = startDuel(brawlState, {
       mode: "brawl",
       enemyCharIds: [enemy1.id, enemy2.id],
       companionCharIds: [ally1.id],
     });
+    const brawlSan9 = ensureSan9State(brawl);
     expect(brawl.units.filter((u) => u.team === "player")).toHaveLength(2);
     expect(brawl.units.filter((u) => u.team === "enemy")).toHaveLength(2);
-    // Defeating only 1 enemy keeps brawl ongoing
-    const bEnemy0 = brawl.units.find((u) => u.team === "enemy")!;
-    bEnemy0.hp = 0;
-    bEnemy0.alive = false;
-    const bPlayer = brawl.units.find((u) => u.isPlayer)!;
-    bPlayer.x = 0;
-    bPlayer.y = 2;
-    const moveOngoing = moveDuelUnit(brawlState, bPlayer.id, 0, 3);
-    expect(moveOngoing.ok).toBe(true);
-    expect(brawl.outcome).toBe("ongoing");
-    // Defeating remaining enemy ends brawl in win
-    const bEnemy1 = brawl.units.find((u) => u.team === "enemy" && u.alive)!;
-    bEnemy1.hp = 0;
-    bEnemy1.alive = false;
-    const outcomeBrawl = completeDuel(brawlState);
-    expect(outcomeBrawl.outcome).toBe("win");
+    expect(brawlSan9.maxBouts).toBeGreaterThan(10);
 
-    // 3. escort_vip: reaching x === 6 wins even with enemies alive; VIP death loses
+    // Defeating first wave advances activeEnemyUnitId while keeping brawl ongoing
+    const bEnemy0 = brawl.units.find((u) => u.id === brawlSan9.activeEnemyUnitId)!;
+    bEnemy0.hp = 1;
+    resolveDuelBout(brawlState, { policy: "aggressive" });
+    expect(brawlSan9.defeatedEnemyCount).toBe(1);
+    expect(brawl.outcome).toBe("ongoing");
+
+    // 3. escort_vip: defensive policy shields VIP & surviving 8 bouts achieves breakout; VIP death loses
     const escortState = makeWorld(3003);
     const escort = startDuel(
       escortState,
@@ -136,18 +108,21 @@ describe("M3 7x5 Combat, Props, Inner Energy, Stances, MemoryGraph, Defeat Adven
       null,
       undefined,
       undefined,
-      { customProps: [] }
+      { includeExtraGuards: false }
     );
     const vip = escort.units.find((u) => u.isVip)!;
-    expect(vip).toBeDefined();
-    expect(vip.hp).toBeGreaterThan(0);
-    vip.x = 5;
-    vip.y = 2;
-    const moveVipWin = moveDuelUnit(escortState, vip.id, 6, 2);
-    expect(moveVipWin.ok).toBe(true);
-    expect(moveVipWin.outcome).toBe("win");
+    const ePlayer = escort.units.find((u) => u.isPlayer)!;
+    const eEnemy = escort.units.find((u) => u.team === "enemy")!;
+    ePlayer.hp = 600;
+    ePlayer.maxHp = 600;
+    eEnemy.hp = 600;
+    eEnemy.maxHp = 600;
+    const vipHpStart = vip.hp;
+    for (let i = 0; i < 8; i++) {
+      resolveDuelBout(escortState, { policy: "defensive" });
+    }
+    expect(vip.hp).toBe(vipHpStart);
     expect(escort.outcome).toBe("win");
-    expect(escort.units.some((u) => u.team === "enemy" && u.alive)).toBe(true);
 
     const escortLoseState = makeWorld(3004);
     const escortLose = startDuel(escortLoseState, {
@@ -163,400 +138,161 @@ describe("M3 7x5 Combat, Props, Inner Energy, Stances, MemoryGraph, Defeat Adven
     expect(escortLoseOut.outcome).toBe("lose");
     expect(escortLoseOut.vipSurvived).toBe(false);
 
-    // 4. night_raid: noisy actions raise alertLevel and spawn guard reinforcements at threshold
+    // 4. night_raid: stealthArt boosts opening Spirit & loud heavy finisher triggers patrol reinforcement wave
     const raidState = makeWorld(3005);
+    const raidPlayer = raidState.characters[raidState.playerCharId]!;
+    raidPlayer.arts.stealth = 5;
+    raidPlayer.martialCards = ["mc_kuangdao_liuduan", "mc_yingge_cisha"];
     const raid = startDuel(
       raidState,
       { mode: "night_raid", enemyCharIds: [enemy1.id] },
       null,
       undefined,
       undefined,
-      { alertThreshold: 50, customProps: [{ kind: "pillar", x: 2, y: 2 }] }
+      { alertThreshold: 45, includeExtraGuards: false }
     );
-    expect(raid.alertLevel).toBe(0);
-    expect(raid.reinforcementsSpawned).toBe(0);
-    const initialUnits = raid.units.length;
+    const raidSan9 = ensureSan9State(raid);
+    expect(raidSan9.playerSpirit).toBeGreaterThanOrEqual(70);
+    const rEnemy = raid.units.find((u) => u.team === "enemy")!;
+    rEnemy.hp = 500;
+    rEnemy.maxHp = 500;
 
-    const rPlayer = raid.units.find((u) => u.isPlayer)!;
-    rPlayer.x = 0;
-    rPlayer.y = 2;
-    const pillar = raid.props.find((p) => p.kind === "pillar")!;
-    // Collapsing pillar at (2,2) from (0,2) avoids 3x3 self-stun and adds 45 alert
-    const pillarRes = strikeDuelProp(raidState, rPlayer.id, pillar.id, true);
-    expect(pillarRes.ok).toBe(true);
+    // Loud apCost=2 finisher (mc_kuangdao_liuduan) raises alert >= 45 and spawns guard reinforcement
+    raidSan9.playerSpirit = 100;
+    expect(queueDuelFinisher(raidState, "mc_kuangdao_liuduan")).toBe(true);
+    resolveDuelBout(raidState, { policy: "aggressive" });
     expect(raid.alertLevel).toBeGreaterThanOrEqual(45);
-
-    // Heavy 2-AP card pushes alert over 50 threshold -> spawns reinforcement guard
-    rPlayer.hand = ["mc_kuangdao_liuduan"];
-    rPlayer.ap = 2;
-    rPlayer.qi = 4;
-    const rTarget = raid.units.find((u) => u.team === "enemy" && u.alive)!;
-    rTarget.x = 1;
-    rTarget.y = 2;
-    const heavyRes = playDuelCard(raidState, rPlayer.id, "mc_kuangdao_liuduan", 1, 2);
-    expect(heavyRes.ok).toBe(true);
-    expect(raid.alertLevel).toBeGreaterThanOrEqual(50);
-    expect(raid.reinforcementsSpawned).toBeGreaterThanOrEqual(1);
-    expect(raid.units.length).toBeGreaterThan(initialUnits);
-    expect(raid.units.some((u) => u.id.startsWith("duel_reinforce_"))).toBe(true);
+    expect(raid.reinforcementsSpawned).toBe(1);
+    expect(raidSan9.totalEnemyCount).toBe(2);
   });
 
-  it("handles all 4 interactive props: table cover/flip push, pillar 3x3 collapse+stun, cliff/parapet instant-KO, and brazier 3-turn burn", () => {
-    const state = makeWorld(3010);
+  it("maps Inner Art passives (qiRegen, maxQiBonus, bati, frost_slow, qi_leech, regen_hp, counter_guard) symmetrically", () => {
+    const state = makeWorld(3020);
+    const player = state.characters[state.playerCharId]!;
     const enemy = Object.values(state.characters).find(
       (c) => c.id !== state.playerCharId && c.alive
     )!;
 
-    // 1. Table blocks ranged projectile & flipDuelProp provides directional cover + pushes adjacent foe
-    const duelTable = startDuel(
-      state,
-      { mode: "duel", enemyCharIds: [enemy.id] },
-      null,
-      undefined,
-      undefined,
-      {
-        customProps: [
-          { kind: "table", x: 2, y: 2 },
-          { kind: "parapet", x: 4, y: 2 },
-        ],
-      }
-    );
-    const p = duelTable.units.find((u) => u.isPlayer)!;
-    const e = duelTable.units.find((u) => u.team === "enemy")!;
-    p.x = 1;
-    p.y = 2;
-    e.x = 3;
-    e.y = 2;
-    p.hand = ["mc_feibiao_anqi"];
-    p.ap = 2;
-    const blockedShot = playDuelCard(state, p.id, "mc_feibiao_anqi", e.x, e.y);
-    expect(blockedShot.ok).toBe(true);
-    expect(blockedShot.damageDealt).toBe(0);
+    // Player equips Xuanming (frost_slow, +2 qiRegen, +3 maxQi) + Beiming (qi_leech, +2 qiRegen, +5 maxQi)
+    player.innerArts = ["ia_xuanming", "ia_beiming"];
+    player.martialCards = ["mc_duanliang_chui"]; // stun finisher
+    // Enemy equips Jiuyang (bati: stun & feint-interrupt immune) + Taiji (counter_guard)
+    enemy.innerArts = ["ia_jiuyang", "ia_taiji_tu"];
 
-    const tableProp = duelTable.props.find((pr) => pr.kind === "table")!;
-    const guardBefore = p.guard;
-    const flipRes = flipDuelProp(state, p.id, tableProp.id);
-    expect(flipRes.ok).toBe(true);
-    expect(tableProp.flipped).toBe(true);
-    expect(tableProp.coverDir).toBe("E");
-    expect(p.guard).toBeGreaterThan(guardBefore);
-    // Enemy at (3,2) was pushed right into parapet at (4,2) -> instant-KO!
-    expect(flipRes.triggeredInstantKo).toBe(true);
-    expect(e.alive).toBe(false);
-    expect(e.hp).toBe(0);
-    expect(e.koReason).toBe("cliff_fall");
+    const duel = startDuel(state, { mode: "duel", enemyCharIds: [enemy.id] });
+    const san9 = ensureSan9State(duel);
+    const pu = duel.units.find((u) => u.isPlayer)!;
+    const eu = duel.units.find((u) => u.team === "enemy")!;
+    pu.hp = 400;
+    pu.maxHp = 400;
+    eu.hp = 400;
+    eu.maxHp = 400;
 
-    // 2. Pillar heavy strike collapses 3x3 rubble + deals damage + 1-turn stun
-    const statePillar = makeWorld(3011);
-    const duelPillar = startDuel(
-      statePillar,
-      { mode: "duel", enemyCharIds: [enemy.id] },
-      null,
-      undefined,
-      undefined,
-      { customProps: [{ kind: "pillar", x: 3, y: 2 }] }
-    );
-    const pp = duelPillar.units.find((u) => u.isPlayer)!;
-    const ep = duelPillar.units.find((u) => u.team === "enemy")!;
-    pp.x = 1;
-    pp.y = 2;
-    ep.x = 4;
-    ep.y = 3; // inside 3x3 of (3,2)
-    const hpBefore = ep.hp;
-    const pillar = duelPillar.props.find((pr) => pr.kind === "pillar")!;
-    const collapseRes = strikeDuelProp(statePillar, pp.id, pillar.id, true);
-    expect(collapseRes.ok).toBe(true);
-    expect(collapseRes.collapsedPillar).toBe(true);
-    expect(pillar.collapsed).toBe(true);
-    expect(duelPillar.rubbleTiles).toHaveLength(9);
-    expect(ep.hp).toBe(hpBefore - 18);
-    expect(ep.stunnedTurns).toBe(1);
-    expect(ep.ap).toBe(0);
-    expect(moveDuelUnit(statePillar, ep.id, 4, 2).ok).toBe(false);
+    expect(pu.qiRegen).toBe(5);
+    expect(san9.maxPlayerSpirit).toBeGreaterThan(120);
+    expect(pu.passives).toEqual(expect.arrayContaining(["frost_slow", "qi_leech"]));
+    expect(eu.passives).toEqual(expect.arrayContaining(["bati", "counter_guard"]));
+    expect(eu.guard).toBeGreaterThan(0);
 
-    // 3. Cliff knockback via martial card triggers instant-KO
-    const stateCliff = makeWorld(3012);
-    const duelCliff = startDuel(
-      stateCliff,
-      { mode: "duel", enemyCharIds: [enemy.id] },
-      null,
-      undefined,
-      undefined,
-      { customProps: [{ kind: "cliff", x: 6, y: 2 }] }
-    );
-    const pc = duelCliff.units.find((u) => u.isPlayer)!;
-    const ec = duelCliff.units.find((u) => u.team === "enemy")!;
-    ec.passives = ec.passives.filter((x) => x !== "bati");
-    pc.x = 4;
-    pc.y = 2;
-    ec.x = 5;
-    ec.y = 2;
-    pc.hand = ["mc_zhentui_zhang"];
-    pc.ap = 2;
-    pc.qi = 3;
-    const kbRes = playDuelCard(stateCliff, pc.id, "mc_zhentui_zhang", ec.x, ec.y);
-    expect(kbRes.ok).toBe(true);
-    expect(kbRes.triggeredInstantKo).toBe(true);
-    expect(ec.alive).toBe(false);
-    expect(ec.hp).toBe(0);
-    expect(ec.koReason).toBe("cliff_fall");
-    expect(duelCliff.outcome).toBe("win");
-
-    // 4. Brazier strike ignites tile + cardinals for 3 turns dealing burn damage
-    const stateBrazier = makeWorld(3013);
-    const duelBrazier = startDuel(
-      stateBrazier,
-      { mode: "duel", enemyCharIds: [enemy.id] },
-      null,
-      undefined,
-      undefined,
-      { customProps: [{ kind: "brazier", x: 3, y: 2 }] }
-    );
-    const pb = duelBrazier.units.find((u) => u.isPlayer)!;
-    const eb = duelBrazier.units.find((u) => u.team === "enemy")!;
-    pb.x = 1;
-    pb.y = 2;
-    eb.x = 5;
-    eb.y = 2;
-    const brazier = duelBrazier.props.find((pr) => pr.kind === "brazier")!;
-    const igniteRes = strikeDuelProp(stateBrazier, pb.id, brazier.id, true);
-    expect(igniteRes.ok).toBe(true);
-    expect(igniteRes.ignitedBrazier).toBe(true);
-    expect(brazier.collapsed).toBe(true);
-    expect(duelBrazier.burnTiles).toHaveLength(5);
-    expect(duelBrazier.burnTiles.every((b) => b.turnsRemaining === 3)).toBe(true);
-
-    // Stepping onto a burn tile deals burn damage immediately
-    const ebHpBeforeStep = eb.hp;
-    const stepBurn = moveDuelUnit(stateBrazier, eb.id, 4, 2); // (4,2) is east cardinal of (3,2)
-    expect(stepBurn.ok).toBe(true);
-    expect(eb.hp).toBe(ebHpBeforeStep - 10);
-
-    // Burn hazard ticks down across 3 turns and expires
-    stepDuelAiTurn(stateBrazier);
-    expect(duelBrazier.burnTiles.every((b) => b.turnsRemaining === 2)).toBe(true);
-    endDuelPlayerTurn(stateBrazier);
-    stepDuelAiTurn(stateBrazier);
-    expect(duelBrazier.burnTiles.every((b) => b.turnsRemaining === 1)).toBe(true);
-    endDuelPlayerTurn(stateBrazier);
-    stepDuelAiTurn(stateBrazier);
-    expect(duelBrazier.burnTiles).toHaveLength(0);
+    // Unleash stun finisher against bati enemy: bati resists stun while frost_slow & qi_leech trigger
+    san9.playerSpirit = 100;
+    expect(queueDuelFinisher(state, "mc_duanliang_chui")).toBe(true);
+    const bout = resolveDuelBout(state, { policy: "feint" });
+    expect(bout).not.toBeNull();
+    expect(eu.stunnedTurns).toBe(0); // bati resisted stun!
+    expect(san9.playerSpirit).toBeGreaterThan(40); // qi_leech + high qiRegen recovered huge Spirit
   });
 
-  it("enforces AP=2 limit, Inner-Energy passives (qiRegen, bati, frost_slow, qi_leech), and deterministic 6-8 card deck cycling", () => {
-    const stateA = makeWorld(3020);
-    const stateB = makeWorld(3020);
-
-    for (const s of [stateA, stateB]) {
-      const player = s.characters[s.playerCharId]!;
-      const enemy = Object.values(s.characters).find(
-        (c) => c.id !== s.playerCharId && c.alive
-      )!;
-      player.innerArts = ["ia_xuanming", "ia_beiming"]; // frost_slow (+2 qiRegen) + qi_leech (+2 qiRegen)
-      player.martialCards = [
-        "mc_pifeng_zhan",
-        "mc_tujin_ci",
-        "mc_xuanwu_dun",
-        "mc_lingshe_chan",
-        "mc_jinchuang_zhixue",
-      ];
-      enemy.innerArts = ["ia_jiuyang"]; // bati knockback immunity
-    }
-
-    const enemyA = Object.values(stateA.characters).find(
-      (c) => c.id !== stateA.playerCharId && c.alive
+  it("exposes full learned finisher repertoire without 3-card lockout and executes card effects (pierce_guard, poison_bleed, guard/heal)", () => {
+    const state = makeWorld(3025);
+    const player = state.characters[state.playerCharId]!;
+    const enemy = Object.values(state.characters).find(
+      (c) => c.id !== state.playerCharId && c.alive
     )!;
-    const enemyB = Object.values(stateB.characters).find(
-      (c) => c.id !== stateB.playerCharId && c.alive
-    )!;
-
-    const duelA = startDuel(
-      stateA,
-      { mode: "duel", enemyCharIds: [enemyA.id] },
-      null,
-      undefined,
-      undefined,
-      { customProps: [{ kind: "cliff", x: 5, y: 2 }] }
-    );
-    const duelB = startDuel(
-      stateB,
-      { mode: "duel", enemyCharIds: [enemyB.id] },
-      null,
-      undefined,
-      undefined,
-      { customProps: [{ kind: "cliff", x: 5, y: 2 }] }
-    );
-
-    const pA = duelA.units.find((u) => u.isPlayer)!;
-    const eA = duelA.units.find((u) => u.team === "enemy")!;
-    const pB = duelB.units.find((u) => u.isPlayer)!;
-
-    // Initial hand size = 6 (between 6 and 8), AP = 2, qiRegen = 1 + 2 + 2 = 5
-    expect(pA.ap).toBe(DUEL_BASE_AP);
-    expect(pA.hand.length).toBe(DUEL_HAND_REFILL_SIZE);
-    expect(pA.hand.length).toBeLessThanOrEqual(DUEL_MAX_HAND_SIZE);
-    expect(pA.qiRegen).toBe(5);
-    expect(pA.passives).toContain("frost_slow");
-    expect(pA.passives).toContain("qi_leech");
-    expect(eA.passives).toContain("bati");
-    // Deterministic deck/hand equivalence for identical seed
-    expect(pA.hand).toEqual(pB.hand);
-    expect(pA.drawPile).toEqual(pB.drawPile);
-
-    // AP = 2 limit enforcement: 2 orthogonal moves succeed, 3rd move fails
-    pA.x = 1;
-    pA.y = 2;
-    expect(moveDuelUnit(stateA, pA.id, 2, 2).ok).toBe(true);
-    expect(moveDuelUnit(stateA, pA.id, 3, 2).ok).toBe(true);
-    expect(pA.ap).toBe(0);
-    expect(moveDuelUnit(stateA, pA.id, 3, 1).ok).toBe(false);
-
-    // Reset AP for combat passive tests: place adjacent to bati enemy next to cliff (5,2)
-    pA.ap = 2;
-    eA.x = 4;
-    eA.y = 2;
-    pA.qi = 3;
-    eA.qi = 3;
-    pA.hand[0] = "mc_zhentui_zhang"; // knockback: 1, apCost: 1, qiCost: 1
-    const hitRes = playDuelCard(stateA, pA.id, "mc_zhentui_zhang", eA.x, eA.y);
-    expect(hitRes.ok).toBe(true);
-    // bati prevents knockback into cliff
-    expect(hitRes.triggeredInstantKo).toBe(false);
-    expect(eA.alive).toBe(true);
-    expect(eA.x).toBe(4);
-    // frost_slow sets frostSlowTurns = 1; qi_leech steals 1 qi (pA spent 1 then gained 1 -> 3; eA 3 -> 2)
-    expect(eA.frostSlowTurns).toBe(1);
-    expect(eA.qi).toBe(2);
-    expect(pA.qi).toBe(3);
-
-    // On enemy turn start, frostSlow reduces AP by 1 (from 2 to 1)
-    endDuelPlayerTurn(stateA);
-    expect(eA.ap).toBe(1);
-
-    // Deck cycling through drawPile -> discardPile -> deterministic reshuffle
-    for (const [s, d] of [
-      [stateA, duelA],
-      [stateB, duelB],
-    ] as const) {
-      const pu = d.units.find((u) => u.isPlayer)!;
-      const eu = d.units.find((u) => u.team === "enemy")!;
-      // Discard all cards in hand and drain drawPile via turns to force deterministic reshuffle
-      while (pu.drawPile.length > 0 || pu.hand.length > 0) {
-        if (pu.hand.length > 0) {
-          discardDuelCard(s, pu.id, pu.hand[0]!);
-        } else {
-          pu.hp = pu.maxHp;
-          eu.hp = eu.maxHp;
-          endDuelPlayerTurn(s);
-          stepDuelAiTurn(s);
-          if (d.deckReshuffles > 0) break;
-        }
-      }
-      if (d.deckReshuffles === 0) {
-        endDuelPlayerTurn(s);
-        stepDuelAiTurn(s);
-      }
-    }
-
-    expect(duelA.deckReshuffles).toBeGreaterThan(0);
-    expect(duelB.deckReshuffles).toBe(duelA.deckReshuffles);
-    expect(duelA.units.find((u) => u.isPlayer)!.hand).toEqual(
-      duelB.units.find((u) => u.isPlayer)!.hand
-    );
-  });
-
-  it("resolves simultaneous 3-stance counter triangle (pojun > lingshe > xuanwu > pojun) with +35% dmg, guard break, and +1 qi", () => {
-    const cases: Array<{
-      p: DuelStance;
-      ai: DuelStance;
-      expectedWinner: "player" | "enemy" | "tie";
-    }> = [
-      { p: "pojun", ai: "lingshe", expectedWinner: "player" },
-      { p: "lingshe", ai: "xuanwu", expectedWinner: "player" },
-      { p: "xuanwu", ai: "pojun", expectedWinner: "player" },
-      { p: "lingshe", ai: "pojun", expectedWinner: "enemy" },
-      { p: "xuanwu", ai: "lingshe", expectedWinner: "enemy" },
-      { p: "pojun", ai: "xuanwu", expectedWinner: "enemy" },
-      { p: "pojun", ai: "pojun", expectedWinner: "tie" },
-      { p: "lingshe", ai: "lingshe", expectedWinner: "tie" },
-      { p: "xuanwu", ai: "xuanwu", expectedWinner: "tie" },
+    player.martialCards = [
+      "mc_pifeng_zhan",
+      "mc_tujin_ci",
+      "mc_dupo_zhen",
+      "mc_potian_qiang",
+      "mc_qingcheng_huajian",
+      "mc_jinchuang_zhixue",
     ];
+    const duel = startDuel(state, { mode: "duel", enemyCharIds: [enemy.id] });
+    const san9 = ensureSan9State(duel);
+    const pu = duel.units.find((u) => u.isPlayer)!;
+    const eu = duel.units.find((u) => u.team === "enemy")!;
+    pu.hp = 200;
+    pu.maxHp = 300;
+    eu.hp = 500;
+    eu.maxHp = 500;
 
-    const enemyId = Object.values(makeWorld(3030).characters).find(
-      (c) => c.id !== makeWorld(3030).playerCharId && c.alive
-    )!.id;
+    // All 6 unique learned cards appear in finisher options (no 3-card truncation!)
+    const options = getSan9FinisherOptions(state);
+    expect(options).toHaveLength(6);
 
-    for (const tc of cases) {
-      const state = makeWorld(3031);
-      const duel = startDuel(state, { mode: "duel", enemyCharIds: [enemyId] });
-      const pu = duel.units.find((u) => u.isPlayer)!;
-      const eu = duel.units.find((u) => u.team === "enemy")!;
-      // Remove stance_master if present so base 1.35x (+35%) is verified cleanly
-      pu.passives = pu.passives.filter((x) => x !== "stance_master");
-      eu.passives = eu.passives.filter((x) => x !== "stance_master");
-      pu.guard = 10;
-      eu.guard = 10;
-      pu.qi = 2;
-      eu.qi = 2;
+    // Tier-3 pierce_guard (mc_potian_qiang) strictly exceeds Tier-1 (mc_pifeng_zhan) estimated damage
+    const tier3Opt = options.find((o) => o.cardId === "mc_potian_qiang")!;
+    const tier1Opt = options.find((o) => o.cardId === "mc_pifeng_zhan")!;
+    expect(tier3Opt.estimatedDamage).toBeGreaterThan(tier1Opt.estimatedDamage * 1.45);
 
-      const res = commitStancesAndResolve(state, tc.p, tc.ai);
-      expect(res).not.toBeNull();
-      expect(res!.winner).toBe(tc.expectedWinner);
+    // poison_bleed (mc_dupo_zhen) inflicts bleedTurns + poisonTurns
+    san9.playerSpirit = 90;
+    expect(queueDuelFinisher(state, "mc_dupo_zhen")).toBe(true);
+    resolveDuelBout(state, { policy: "aggressive" });
+    expect(eu.bleedTurns).toBeGreaterThanOrEqual(2);
+    expect(eu.poisonTurns).toBeGreaterThanOrEqual(2);
 
-      if (tc.expectedWinner === "player") {
-        expect(res!.damageMultiplierPlayer).toBeCloseTo(1.35, 5);
-        expect(res!.guardBrokenSide).toBe("enemy");
-        expect(eu.guard).toBe(0);
-        expect(pu.qi).toBe(3);
-      } else if (tc.expectedWinner === "enemy") {
-        expect(res!.damageMultiplierEnemy).toBeCloseTo(1.35, 5);
-        expect(res!.guardBrokenSide).toBe("player");
-        expect(pu.guard).toBe(0);
-        expect(eu.qi).toBe(3);
-      } else {
-        expect(res!.damageMultiplierPlayer).toBe(1.0);
-        expect(res!.damageMultiplierEnemy).toBe(1.0);
-        expect(res!.guardBrokenSide).toBeNull();
-        expect(pu.guard).toBe(10);
-        expect(eu.guard).toBe(10);
-      }
+    // Heal finisher clears bleed/poison on player, restores >= 24 HP, and its +10 guard shield absorbs incoming clash damage
+    pu.bleedTurns = 2;
+    pu.poisonTurns = 2;
+    pu.hp = 120;
+    pu.guard = 0;
+    san9.playerSpirit = 80;
+    expect(queueDuelFinisher(state, "mc_jinchuang_zhixue")).toBe(true);
+    const healBout = resolveDuelBout(state, { policy: "defensive" });
+    expect(healBout!.exchanges.some((e) => e.kind === "heal" && (e.heal ?? 0) >= 24)).toBe(true);
+    expect(pu.bleedTurns).toBe(0);
+    expect(pu.poisonTurns).toBe(0);
+    expect(pu.hp).toBeGreaterThan(125);
+  });
+
+  it("enforces symmetric 4-policy counter cycle (aggressive > feint > focus > defensive > aggressive) and awakens Crippled-Sword Mastery on victory", () => {
+    const cycleCases: Array<{
+      p: DuelPolicy;
+      e: DuelPolicy;
+      expected: "player" | "enemy" | "even";
+    }> = [
+      { p: "aggressive", e: "feint", expected: "player" },
+      { p: "feint", e: "focus", expected: "player" },
+      { p: "focus", e: "defensive", expected: "player" },
+      { p: "defensive", e: "aggressive", expected: "player" },
+      { p: "feint", e: "aggressive", expected: "enemy" },
+      { p: "focus", e: "feint", expected: "enemy" },
+      { p: "defensive", e: "focus", expected: "enemy" },
+      { p: "aggressive", e: "defensive", expected: "enemy" },
+      { p: "feint", e: "defensive", expected: "even" },
+    ];
+    for (const tc of cycleCases) {
+      expect(evaluatePolicyMatchup(tc.p, tc.e).advantage).toBe(tc.expected);
     }
 
-    // Verify +35% card damage scaling when player won the stance clash
-    const dmgWinState = makeWorld(3032);
-    const dmgTieState = makeWorld(3032);
-    for (const s of [dmgWinState, dmgTieState]) {
-      const duel = startDuel(s, { mode: "duel", enemyCharIds: [enemyId] });
-      const pu = duel.units.find((u) => u.isPlayer)!;
-      const eu = duel.units.find((u) => u.team === "enemy")!;
-      pu.passives = [];
-      eu.passives = [];
-      eu.guard = 0;
-      pu.x = 3;
-      pu.y = 2;
-      eu.x = 4;
-      eu.y = 2;
-      pu.hand = ["mc_pifeng_zhan"];
-    }
-    commitStancesAndResolve(dmgWinState, "pojun", "lingshe"); // player wins (+35%)
-    commitStancesAndResolve(dmgTieState, "pojun", "pojun"); // tie (1.0x)
-    const dWin = getActiveDuel(dmgWinState)!;
-    const dTie = getActiveDuel(dmgTieState)!;
-    const cardWin = playDuelCard(
-      dmgWinState,
-      dWin.units.find((u) => u.isPlayer)!.id,
-      "mc_pifeng_zhan",
-      4,
-      2
-    );
-    const cardTie = playDuelCard(
-      dmgTieState,
-      dTie.units.find((u) => u.isPlayer)!.id,
-      "mc_pifeng_zhan",
-      4,
-      2
-    );
-    expect(cardWin.damageDealt!).toBe(Math.round(cardTie.damageDealt! * 1.35));
+    // Suffering broken_arm_pivot does NOT grant broken_arm_master immediately (no lose-to-win exploit),
+    // but winning a subsequent real duel awakens broken_arm_master!
+    const state = makeWorld(3035);
+    const player = state.characters[state.playerCharId]!;
+    const foe = Object.values(state.characters).find(
+      (c) => c.id !== player.id && c.alive
+    )!;
+    resolveDefeatAdventure(state, player.id, {
+      forcedOutcome: "broken_arm_pivot",
+      victorCharId: foe.id,
+    });
+    expect(player.traits).not.toContain("broken_arm_master");
+
+    const rematch = startDuel(state, { mode: "duel", enemyCharIds: [foe.id] });
+    rematch.units.find((u) => u.team === "enemy")!.alive = false;
+    applyDuelFateChoice(state, "spare");
+    expect(player.traits).toContain("broken_arm_master");
   });
 
   it("handles post-battle fate choices (spare, cripple, execute) and EventVM start_duel onWin/onLose continuations", () => {

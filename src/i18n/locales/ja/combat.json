@@ -474,11 +474,11 @@
       },
       "focus": {
         "short": "蓄勢",
-        "desc": "必殺重視・闘志+36"
+        "desc": "闘志凝縮・固守を破る"
       },
       "feint": {
         "short": "奇策",
-        "desc": "崩し妨害・固守蓄勢に強い"
+        "desc": "集中妨害・蓄勢に強い"
       }
     },
     "san9": {
@@ -493,7 +493,7 @@
         "even": "拮抗"
       },
       "policySectionTitle": "一騎討ち方針（キー 1–4）",
-      "policyHint": "猛攻＞奇策・固守は猛攻へ反撃・奇策は固守と蓄勢を崩す",
+      "policyHint": "猛攻＞奇策・奇策＞蓄勢・蓄勢＞固守・固守は猛攻へ反撃",
       "finisherSectionTitle": "必殺奥義（闘志が溜まると発動可能）",
       "spiritCost": "闘志 {{cost}}",
       "finisherQueued": "発動準備完了！",
@@ -512,7 +512,7 @@
       "sparConcludeBtn": "剣を収める",
       "guideTitle": "三國志9 風・一騎討ちガイド：",
       "guideBody": "マス移動不要！毎合「猛攻・固守・蓄勢・奇策」から方針を選び「一合交える」か「自動連戦」で激突。闘志が溜まれば習得技の必殺奥義を解放できます！",
-      "policyCounterDiagram": "猛攻 ⚔▶ 奇策 ⚡▶ 固守 🛡▶ 猛攻 ・ 蓄勢 +36闘志(攻/奇に弱)",
+      "policyCounterDiagram": "猛攻 ⚔▶ 奇策 ⚡▶ 蓄勢 🔥▶ 固守 🛡▶ 猛攻",
       "enemyLastPolicy": "敵前回：{{policy}}",
       "spiritDeficit": "{{cur}}/{{cost}}志",
       "finisherEstDmgTag": "予測 ~{{dmg}} 傷",

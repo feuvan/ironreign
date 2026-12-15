@@ -474,11 +474,11 @@
       },
       "focus": {
         "short": "蓄势",
-        "desc": "重视必杀 · 斗志+36"
+        "desc": "聚气破守 · 克固守"
       },
       "feint": {
         "short": "奇招",
-        "desc": "破防打断 · 克固守蓄势"
+        "desc": "打断蓄气 · 克蓄势"
       }
     },
     "san9": {
@@ -493,7 +493,7 @@
         "even": "势均力敌"
       },
       "policySectionTitle": "一骑讨方针（快捷键 1–4）",
-      "policyHint": "猛攻克奇招 · 固守反猛攻 · 奇招破固守与蓄势",
+      "policyHint": "猛攻克奇招 · 奇招断蓄势 · 蓄势破固守 · 固守反猛攻",
       "finisherSectionTitle": "绝学必杀（蓄满斗志即可释放）",
       "spiritCost": "斗志 {{cost}}",
       "finisherQueued": "已蓄势 · 下合发动！",
@@ -512,7 +512,7 @@
       "sparConcludeBtn": "收剑印证",
       "guideTitle": "三国志9 式一骑讨指南：",
       "guideBody": "无需走格！每合择定「猛攻 / 固守 / 蓄势 / 奇招」四大方针，点击「出招交锋」（或开「自动连战」实时切招）；斗志蓄满后点亮下方已学绝学，即可触发全屏书法必杀特写！",
-      "policyCounterDiagram": "猛攻 ⚔▶ 奇招 ⚡▶ 固守 🛡▶ 猛攻 · 蓄势 +36志(惧攻/奇)",
+      "policyCounterDiagram": "猛攻 ⚔▶ 奇招 ⚡▶ 蓄势 🔥▶ 固守 🛡▶ 猛攻",
       "enemyLastPolicy": "敌上合：{{policy}}",
       "spiritDeficit": "{{cur}}/{{cost}}志",
       "finisherEstDmgTag": "预计 ~{{dmg}} 伤",
