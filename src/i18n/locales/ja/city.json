@@ -511,6 +511,7 @@
     "opponentStats": "弁舌 {{rhetoric}} 階 · 知略 {{intellect}} · 友好 {{affinity}}",
     "momentum": "論勢差：{{value}}",
     "composureLabel": "相手の心防",
+    "playerComposureLabel": "自身の心防",
     "chooseCardPrompt": "論札を選択（自身の弁舌 {{rhetoric}} 階）：",
     "cardMatchTag": "★ 2.0×看破",
     "cardCountTag": "残{{count}}",

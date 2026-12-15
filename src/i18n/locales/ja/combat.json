@@ -250,7 +250,13 @@
     "campaignNotAdjacent": "遠隔地へは即座に出陣できません。隣接する自勢力拠点から発進するか、現地へ進軍してください。",
     "campaignLaunched": "{{staging}}より精兵{{troops}}名を動員し、{{target}}へ出陣！",
     "retreatLog": "{{org}}は退き鐘を鳴らし、{{location}}戦場より整然と撤退（残存 {{returned}} 名を保全）！",
-    "retreatSummary": "{{org}}は戦況不利と見て{{location}}より撤兵し、精鋭 {{returned}} 名を帰還させた。"
+    "retreatSummary": "{{org}}は戦況不利と見て{{location}}より撤兵し、精鋭 {{returned}} 名を帰還させた。",
+    "insufficientStratagemPoints": "軍略ポイント不足（現在 {{current}}、必要 {{cost}}）。",
+    "fireCooldownActive": "{{name}}は火矢の準備中です（残り {{turns}} ターン）。",
+    "cannotCastFireTroop": "火計を放てるのは弩兵または武将率いる部隊のみです。",
+    "duelDeclinedLog": "{{target}}は城壁に籠もり一騎討ちを拒絶、敵軍の士気が揺らいだ（士気 -10）！",
+    "duelDeclinedMsg": "{{target}}は怯えて出陣を拒み、敵軍士気 -10！",
+    "campaignDailyLimit": "本日はすでに出陣済みです。明日まで軍を整えてください。"
   },
   "duelView": {
     "modes": {
@@ -540,7 +546,8 @@
       "defenderMorale": "守備側士気 {{morale}}",
       "gateOpen": "城門：開門済み",
       "gateHp": "城門耐久：{{hp}}",
-      "enemyCommander": "敵将：{{status}}"
+      "enemyCommander": "敵将：{{status}}",
+      "spBadge": "軍略：{{sp}}"
     },
     "forecast": {
       "counterTag": "{{attacker}}が{{defender}}に有利 (+30%)",
@@ -556,6 +563,7 @@
       "remaining": "（敵残存 約 {{left}}）",
       "clickToAttack": "このマスをクリックして即時攻撃",
       "noCounterTag": "反撃なし",
+      "counterLossTag": "近接反撃 ~-{{loss}} 兵",
       "estLossRange": "{{min}}–{{max}}名"
     },
     "hints": {

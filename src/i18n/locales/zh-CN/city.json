@@ -511,6 +511,7 @@
     "opponentStats": "纵横 {{rhetoric}} 阶 · 智谋 {{intellect}} · 交情 {{affinity}}",
     "momentum": "辩势净值：{{value}}",
     "composureLabel": "对方心防定力",
+    "playerComposureLabel": "己方心神定力",
     "chooseCardPrompt": "择牌立论（己方纵横 {{rhetoric}} 阶）：",
     "cardMatchTag": "★ 2.0×破防",
     "cardCountTag": "余{{count}}",

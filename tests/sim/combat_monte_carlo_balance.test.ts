@@ -2,15 +2,39 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  BATTLE_MAX_TURNS,
+  deployLadder,
+  endBattlePlayerTurn,
+  fireAttack,
+  launchPlayerCampaign,
+  ramGate,
+  retreatBattle,
+  startBattle,
+  stepBattleAiTurn,
+  syncBattleDuelCutIn,
+  triggerBattleDuelCutIn,
+} from "../../src/sim/battle";
+import {
+  applyDuelFateChoice,
   ensureSan9State,
   evaluatePolicyMatchup,
+  getActiveDuel,
   getSan9FinisherOptions,
   resolveDuelBout,
   startDuel,
   type DuelPolicy,
 } from "../../src/sim/duel";
+import { recordMemoryEdge } from "../../src/sim/memoryGraph";
 import { buildPackBundleFromRawFiles, createWorldFromPack } from "../../src/sim/packLoader";
+import {
+  getScoutedDebateLeverage,
+  playDebateCard,
+  previewDebateCard,
+  scoutDebateTarget,
+  startDebate,
+} from "../../src/sim/rhetoric";
 import { DeterministicRNG } from "../../src/sim/rng";
+import { getCharacterMerit } from "../../src/sim/career";
 import { cloneWorldState } from "../../src/sim/stateStore";
 import type { WorldState } from "../../src/sim/types";
 
@@ -181,4 +205,140 @@ describe("Monte Carlo & Game-Theory Combat Balance Verification", () => {
       expect(assistCount).toBeLessThanOrEqual(1);
     }
   }, 30_000);
+
+  it("enforces 14x10 Battle stratagem points, fire cooldowns, strict siege roles, zombie-commander removal, and zero-XP retreat", () => {
+    const state = createMirrorWorld(7010);
+    const passLoc = Object.values(state.locations).find((l) => l.type === "pass")!;
+    const battle = startBattle(
+      state,
+      {
+        attackerOrgId: "org_shuofang_zhen",
+        defenderOrgId: "org_dayin_court",
+        locationId: passLoc.id,
+        isSiege: true,
+        attackerCharId: state.playerCharId,
+        defenderCharId: "char_zhou_jin",
+      },
+      null,
+      undefined,
+      undefined,
+      {
+        playerTeam: "attacker",
+        windDir: "E",
+        attackerStacks: [
+          { type: "sword_shield", count: 800 },
+          { type: "halberd", count: 700 },
+          { type: "crossbow", count: 600 },
+        ],
+        defenderStacks: [{ type: "sword_shield", count: 900 }],
+      }
+    );
+
+    // 1. Mountain pass fortress gate scales higher than standard 300-HP city gate
+    expect(battle.gateHp).toBe(480);
+    expect(battle.maxTurns).toBe(BATTLE_MAX_TURNS);
+
+    const sword = battle.units.find((u) => u.team === "attacker" && u.troopType === "sword_shield")!;
+    const halberd = battle.units.find((u) => u.team === "attacker" && u.troopType === "halberd")!;
+    const xbow = battle.units.find((u) => u.team === "attacker" && u.troopType === "crossbow")!;
+
+    // 2. Strict troop siege tool capabilities from martial_war.json
+    halberd.x = 8;
+    halberd.y = 4;
+    expect(ramGate(state, halberd.id, 9, 4).ok).toBe(false); // halberd cannot operate ram!
+    sword.x = 8;
+    sword.y = 2;
+    expect(deployLadder(state, sword.id, 9, 2).ok).toBe(false); // sword_shield cannot deploy ladder!
+
+    // 3. Unled melee grunt cannot cast fireAttack; crossbow deducts 20 SP and enters 2-turn cooldown
+    halberd.charId = null;
+    expect(fireAttack(state, halberd.id, 8, 5).ok).toBe(false);
+
+    xbow.x = 6;
+    xbow.y = 4;
+    const spBefore = battle.stratagemPoints.attacker;
+    expect(fireAttack(state, xbow.id, 7, 4).ok).toBe(true);
+    expect(battle.stratagemPoints.attacker).toBe(spBefore - 20);
+
+    endBattlePlayerTurn(state);
+    stepBattleAiTurn(state);
+    // Turn 2: xbow is still on fire cooldown!
+    expect(xbow.fireCooldownTurns).toBeGreaterThan(0);
+    expect(fireAttack(state, xbow.id, 7, 5).ok).toBe(false);
+
+    // Blocking stratagem when SP is 0
+    battle.stratagemPoints.attacker = 5;
+    expect(triggerBattleDuelCutIn(state).ok).toBe(false);
+
+    // 4. Executing enemy commander in Duel Cut-In strips zombie commander charId from 14x10 division
+    battle.stratagemPoints.attacker = 40;
+    const defUnit = battle.units.find((u) => u.team === "defender")!;
+    expect(defUnit.charId).toBe("char_zhou_jin");
+    const cut = triggerBattleDuelCutIn(state);
+    expect(cut.ok).toBe(true);
+    expect(battle.stratagemPoints.attacker).toBe(30);
+    getActiveDuel(state)!.units.find((u) => u.team === "enemy")!.alive = false;
+    const duelOut = applyDuelFateChoice(state, "execute");
+    syncBattleDuelCutIn(state, duelOut);
+    expect(defUnit.charId).toBeNull();
+
+    // 5. Turn-1 retreatBattle awards 0 Merit and 0 Tactics XP
+    const retState = createMirrorWorld(7011);
+    const pChar = retState.characters[retState.playerCharId]!;
+    const meritBefore = getCharacterMerit(retState, pChar.id);
+    const xpBefore = pChar.artXp?.tactics ?? 0;
+    const camp = launchPlayerCampaign(retState, "loc_linan", true);
+    expect(camp.ok).toBe(true);
+    // Second launch on same day blocked by daily campaign limit
+    const retOut = retreatBattle(retState);
+    expect(retOut).not.toBeNull();
+    expect(retOut!.meritReward).toBe(0);
+    expect(getCharacterMerit(retState, pChar.id)).toBe(meritBefore);
+    expect(pChar.artXp?.tactics ?? 0).toBe(xpBefore);
+    expect(launchPlayerCampaign(retState, "loc_linan", true).ok).toBe(false);
+  });
+
+  it("enforces Rhetoric preview=execution parity, playerComposure defeat, scout cache invalidation, and blood-feud recruit/alliance gates", () => {
+    const state = createMirrorWorld(7020);
+    const player = state.characters[state.playerCharId]!;
+    const target = state.characters["char_zhou_jin"]!;
+
+    // 1. Scout cache auto-invalidates when affinity shifts >= 15 or > 60 days pass
+    const sc = scoutDebateTarget(state, target.id);
+    expect(sc.ok).toBe(true);
+    expect(getScoutedDebateLeverage(state, target.id).length).toBeGreaterThan(0);
+    target.affinityToPlayer -= 20;
+    expect(getScoutedDebateLeverage(state, target.id)).toEqual([]);
+
+    // 2. Severe blood feud blocks instant "recruit" defection even when player wins debate
+    target.affinityToPlayer = 10;
+    const prevOrgId = target.orgId;
+    recordMemoryEdge(state, target.id, player.id, "slain_kin_or_master", 80, "memory.blood_feud");
+    const deb = startDebate(state, {
+      targetCharId: target.id,
+      topicKey: "debate.opening",
+      stakes: "recruit",
+    });
+    deb.composure = 5;
+    const preview = previewDebateCard(state, "righteous")!;
+    const play = playDebateCard(state, "righteous");
+    expect(play.composureDamage).toBe(preview.estDamage);
+    expect(play.finished).toBe(true);
+    expect(play.won).toBe(true);
+    // Blood-feud target refuses to defect to their kin's killer!
+    expect(target.orgId).toBe(prevOrgId);
+
+    // 3. Depleting playerComposure results in immediate debate loss
+    const loseState = createMirrorWorld(7021);
+    const d2 = startDebate(loseState, {
+      targetCharId: "char_zhou_jin",
+      topicKey: "debate.opening",
+      stakes: "discourse",
+    });
+    d2.playerComposure = 2;
+    d2.composure = 100;
+    const lostPlay = playDebateCard(loseState, "favor");
+    expect(lostPlay.finished).toBe(true);
+    expect(lostPlay.won).toBe(false);
+  });
 });

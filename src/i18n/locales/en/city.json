@@ -511,6 +511,7 @@
     "opponentStats": "Rhetoric Tier {{rhetoric}} · INT {{intellect}} · Affinity {{affinity}}",
     "momentum": "Debate Momentum: {{value}}",
     "composureLabel": "Opponent's Composure",
+    "playerComposureLabel": "Your Composure",
     "chooseCardPrompt": "Select Your Argument (Your Rhetoric Tier {{rhetoric}}):",
     "cardMatchTag": "★ 2.0× Counter",
     "cardCountTag": "{{count}} left",

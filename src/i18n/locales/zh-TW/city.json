@@ -511,6 +511,7 @@
     "opponentStats": "縱橫 {{rhetoric}} 階 · 智謀 {{intellect}} · 交情 {{affinity}}",
     "momentum": "辯勢淨值：{{value}}",
     "composureLabel": "對方心防定力",
+    "playerComposureLabel": "己方心神定力",
     "chooseCardPrompt": "擇牌立論（己方縱橫 {{rhetoric}} 階）：",
     "cardMatchTag": "★ 2.0×破防",
     "cardCountTag": "餘{{count}}",

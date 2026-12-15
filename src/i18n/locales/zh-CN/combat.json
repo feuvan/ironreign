@@ -250,7 +250,13 @@
     "campaignNotAdjacent": "鞭长莫及！须从毗邻的己方据点发兵，或先亲率部曲行军抵达目标。",
     "campaignLaunched": "自{{staging}}调拨精兵 {{troops}} 人，挥师直指{{target}}！",
     "retreatLog": "{{org}}鸣金收兵，有序撤出{{location}}战阵，保存残部 {{returned}} 人！",
-    "retreatSummary": "{{org}}见势不利，鸣金收兵撤出{{location}}，保全精锐 {{returned}} 人归建。"
+    "retreatSummary": "{{org}}见势不利，鸣金收兵撤出{{location}}，保全精锐 {{returned}} 人归建。",
+    "insufficientStratagemPoints": "军略点不足（当前 {{current}}，需 {{cost}}）。",
+    "fireCooldownActive": "{{name}}火油箭囊尚在整备（余 {{turns}} 回合）。",
+    "cannotCastFireTroop": "仅劲弩营或将领亲率部曲可施放顺风火攻。",
+    "duelDeclinedLog": "{{target}}龟缩壁垒怯战不出，军心动摇（守军士气 -10）！",
+    "duelDeclinedMsg": "{{target}}紧闭营门怯战不出，敌军士气 -10！",
+    "campaignDailyLimit": "今日已发兵出征一次，请待明日整军再战。"
   },
   "duelView": {
     "modes": {
@@ -540,7 +546,8 @@
       "defenderMorale": "守方士气 {{morale}}",
       "gateOpen": "城门：已洞开",
       "gateHp": "城门耐久：{{hp}}",
-      "enemyCommander": "敌帅：{{status}}"
+      "enemyCommander": "敌帅：{{status}}",
+      "spBadge": "军略：{{sp}}"
     },
     "forecast": {
       "counterTag": "{{attacker}}克制{{defender}} (+30%)",
@@ -556,6 +563,7 @@
       "remaining": "（敌余约 {{left}}）",
       "clickToAttack": "点击此格直接挥兵出击",
       "noCounterTag": "无反击",
+      "counterLossTag": "近战反击 ~-{{loss}} 兵",
       "estLossRange": "{{min}}–{{max}} 人"
     },
     "hints": {

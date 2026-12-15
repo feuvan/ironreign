@@ -428,7 +428,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (preview.hasRiverBonus) tags.push({ text: t("battleView.forecast.halfCrossingTag"), tone: "good" });
     if (preview.hasConfusionBonus) tags.push({ text: t("battleView.forecast.confusedTag"), tone: "good" });
     if (preview.hasHighGroundCover) tags.push({ text: t("battleView.forecast.highGroundTag"), tone: "bad" });
-    tags.push({ text: t("battleView.forecast.noCounterTag"), tone: "good" });
+    if (preview.counterDamage > 0) {
+      tags.push({
+        text: t("battleView.forecast.counterLossTag", { loss: preview.counterDamage }),
+        tone: "bad",
+      });
+    } else {
+      tags.push({ text: t("battleView.forecast.noCounterTag"), tone: "good" });
+    }
 
     return {
       attackerName: preview.attackerName,
@@ -813,7 +820,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const handleDuelCutIn = () => {
     if (!battle) return;
     onMutateState((draft) => {
-      const res = triggerBattleDuelCutIn(draft, {}, undefined, defaultNarrativeProvider);
+      const res = triggerBattleDuelCutIn(
+        draft,
+        { allowDecline: true },
+        undefined,
+        defaultNarrativeProvider
+      );
       playCue(res.ok ? "blade_clash" : "alert");
       setActionHint(res.message);
       return { notice: res.message };
@@ -1006,6 +1018,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   data-testid="battle-wind-badge"
                 >
                   {t("battleView.header.windBadge", { wind: t(`shared.wind.${battle.windDir}`) })}
+                </span>
+                <span
+                  className="ir-badge"
+                  style={{ borderColor: "#c49a3e", color: "#f6df9e" }}
+                  data-testid="battle-sp-badge"
+                >
+                  {t("battleView.header.spBadge", {
+                    sp: battle.stratagemPoints?.[battle.playerTeam] ?? 0,
+                  })}
                 </span>
                 {isSummer && (
                   <span

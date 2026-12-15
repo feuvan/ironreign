@@ -75,15 +75,19 @@ describe("Wave 3 UX Sim Parity: Battle Attack Forecast & Rhetoric Card Preview",
     expect(preview).not.toBeNull();
     expect(preview!.minLoss).toBeLessThanOrEqual(preview!.expectedLoss);
     expect(preview!.maxLoss).toBeGreaterThanOrEqual(preview!.expectedLoss);
-    expect(preview!.counterDamage).toBe(0);
+    expect(preview!.counterDamage).toBeGreaterThan(0);
 
     const beforeTroops = def.troops;
+    const beforeAtkTroops = atk.troops;
     const res = attackBattleUnit(state, atk.id, def.x, def.y, new DeterministicRNG(123));
     expect(res.ok).toBe(true);
     const actualLoss = beforeTroops - def.troops;
-    // Actual damage should match preview range (or cap at target's remaining troops)
+    const actualCounter = beforeAtkTroops - atk.troops;
+    // Actual damage and melee counter-damage both match preview within ±8% variance
     expect(actualLoss).toBeGreaterThanOrEqual(Math.min(beforeTroops, preview!.minLoss - 2));
     expect(actualLoss).toBeLessThanOrEqual(Math.min(beforeTroops, preview!.maxLoss + 2));
+    expect(actualCounter).toBeGreaterThanOrEqual(Math.round(preview!.counterDamage * 0.92) - 2);
+    expect(actualCounter).toBeLessThanOrEqual(Math.round(preview!.counterDamage * 1.08) + 2);
   });
 
   it("previewDebateCard accurately computes leverage/scar multipliers and preserves final spoken line", () => {
@@ -109,6 +113,7 @@ describe("Wave 3 UX Sim Parity: Battle Attack Forecast & Rhetoric Card Preview",
 
     const res = playDebateCard(state, "intimidate", undefined, undefined, new DeterministicRNG(19));
     expect(res.ok).toBe(true);
+    expect(res.composureDamage).toBe(preview!.estDamage);
     expect(res.playerLine).toBeTruthy();
     expect(res.opponentLine).toBeTruthy();
   });

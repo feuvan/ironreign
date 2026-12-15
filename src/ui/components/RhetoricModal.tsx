@@ -85,6 +85,12 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
   const composure = debate ? debate.composure : outcomeSummary?.finalComposure ?? 0;
   const maxComposure = debate ? debate.maxComposure : 100;
   const composurePct = Math.max(0, Math.min(100, Math.round((composure / Math.max(1, maxComposure)) * 100)));
+  const playerComposure = debate ? debate.playerComposure ?? 100 : 100;
+  const maxPlayerComposure = debate ? debate.maxPlayerComposure ?? 100 : 100;
+  const playerComposurePct = Math.max(
+    0,
+    Math.min(100, Math.round((playerComposure / Math.max(1, maxPlayerComposure)) * 100))
+  );
   const momentum = debate ? debate.playerMomentum : outcomeSummary?.finalMomentum ?? 0;
   const logs: string[] = debate
     ? Array.isArray(debate.logs)
@@ -309,34 +315,66 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                 </div>
               )}
 
-              {/* Composure Gauge 0..100 */}
-              <div style={{ marginTop: 2 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
-                  <span>{t("rhetoric.composureLabel")}</span>
-                  <strong data-testid="rhetoric-composure-value">
-                    {composure} / {maxComposure}
-                  </strong>
-                </div>
-                <div
-                  style={{
-                    width: "100%",
-                    height: 12,
-                    backgroundColor: "#D8CBB4",
-                    border: "1.5px solid #2B251F",
-                  }}
-                >
+              {/* Dual Composure Gauges (Target & Player) */}
+              <div style={{ marginTop: 2, display: "grid", gridTemplateColumns: debate ? "1fr 1fr" : "1fr", gap: 10 }}>
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
+                    <span>{t("rhetoric.composureLabel")}</span>
+                    <strong data-testid="rhetoric-composure-value">
+                      {composure} / {maxComposure}
+                    </strong>
+                  </div>
                   <div
                     style={{
-                      width: `${composurePct}%`,
-                      height: "100%",
-                      background:
-                        composurePct > 50
-                          ? "linear-gradient(90deg, #2E5B88, #4B6D5B)"
-                          : "linear-gradient(90deg, #B8312A, #C49A3E)",
-                      transition: "width 0.25s ease",
+                      width: "100%",
+                      height: 12,
+                      backgroundColor: "#D8CBB4",
+                      border: "1.5px solid #2B251F",
                     }}
-                  />
+                  >
+                    <div
+                      style={{
+                        width: `${composurePct}%`,
+                        height: "100%",
+                        background:
+                          composurePct > 50
+                            ? "linear-gradient(90deg, #2E5B88, #4B6D5B)"
+                            : "linear-gradient(90deg, #B8312A, #C49A3E)",
+                        transition: "width 0.25s ease",
+                      }}
+                    />
+                  </div>
                 </div>
+                {debate && (
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
+                      <span>{t("rhetoric.playerComposureLabel")}</span>
+                      <strong data-testid="rhetoric-player-composure-value">
+                        {playerComposure} / {maxPlayerComposure}
+                      </strong>
+                    </div>
+                    <div
+                      style={{
+                        width: "100%",
+                        height: 12,
+                        backgroundColor: "#D8CBB4",
+                        border: "1.5px solid #2B251F",
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${playerComposurePct}%`,
+                          height: "100%",
+                          background:
+                            playerComposurePct > 45
+                              ? "linear-gradient(90deg, #3D7A5A, #6EB48E)"
+                              : "linear-gradient(90deg, #9E2822, #D95B43)",
+                          transition: "width 0.25s ease",
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

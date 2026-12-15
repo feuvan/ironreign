@@ -942,6 +942,7 @@ export interface BattleUnit {
   morale: number;
   alive: boolean;
   fireCooldownTurns?: number;
+  fireCastTurn?: number;
 }
 
 export interface PendingBattleState {
@@ -983,6 +984,8 @@ export interface PendingBattleState {
   logs?: string[];
   outcome?: "ongoing" | "attacker_win" | "defender_win";
   stagingLocationId?: string;
+  wasRetreat?: boolean;
+  deferredExileLocationId?: string | null;
   deferredPlayerDefeatTarget?: string | null;
   continuation?: EventContinuation | null;
 }

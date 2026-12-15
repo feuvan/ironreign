@@ -250,7 +250,13 @@
     "campaignNotAdjacent": "Out of reach! Launch from an adjacent owned stronghold with garrison or march there first.",
     "campaignLaunched": "Mustered {{troops}} troops from {{staging}} to march on {{target}}!",
     "retreatLog": "{{org}} sounds the gong and withdraws from {{location}} in good order, saving {{returned}} troops!",
-    "retreatSummary": "{{org}} withdraws from {{location}} to preserve strength, bringing {{returned}} surviving troops home."
+    "retreatSummary": "{{org}} withdraws from {{location}} to preserve strength, bringing {{returned}} surviving troops home.",
+    "insufficientStratagemPoints": "Insufficient Stratagem Points ({{current}} available, requires {{cost}}).",
+    "fireCooldownActive": "{{name}} is still preparing fire arrows ({{turns}} turn(s) left).",
+    "cannotCastFireTroop": "Only Crossbow units or officer-led divisions can launch a Fire Attack.",
+    "duelDeclinedLog": "{{target}} cowers behind the ramparts and refuses the challenge (-10 enemy Morale)!",
+    "duelDeclinedMsg": "{{target}} refuses to ride out — enemy Morale -10!",
+    "campaignDailyLimit": "Already launched a campaign today; rest and regroup until tomorrow."
   },
   "duelView": {
     "modes": {
@@ -540,7 +546,8 @@
       "defenderMorale": "Defender Morale {{morale}}",
       "gateOpen": "Gate: Breached",
       "gateHp": "Gate HP: {{hp}}",
-      "enemyCommander": "Enemy Cmdr: {{status}}"
+      "enemyCommander": "Enemy Cmdr: {{status}}",
+      "spBadge": "Stratagem: {{sp}} SP"
     },
     "forecast": {
       "counterTag": "{{attacker}} counters {{defender}} (+30%)",
@@ -556,6 +563,7 @@
       "remaining": " (~{{left}} left)",
       "clickToAttack": "Click tile to attack directly",
       "noCounterTag": "No Counter",
+      "counterLossTag": "Melee Counter ~-{{loss}}",
       "estLossRange": "{{min}}–{{max}}"
     },
     "hints": {
