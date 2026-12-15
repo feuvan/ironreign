@@ -73,7 +73,13 @@
     "talkInvalidTarget": "会話できる人物が見つかりません。",
     "giftAlreadyToday": "本日すでに{{name}}へ進物を贈った。重ねての贈答は控え、日を改めよう。",
     "bondMasterCooldown": "先の入門より日が浅い。新たな師に就くにはあと {{days}} 日の修養が必要である。",
-    "imprisonJailbreakCooldown": "本日の脱獄騒ぎで獄卒の警戒が厳重になっている。明日再び機を窺うか保釈金を払え。"
+    "imprisonJailbreakCooldown": "本日の脱獄騒ぎで獄卒の警戒が厳重になっている。明日再び機を窺うか保釈金を払え。",
+    "restQuickHealed": "{{name}}はしばし調息して小憩し、体力が {{healed}} 回復した。",
+    "manualAlreadyToday": "本日はすでに秘伝書を一巻修得した。急いては事を仕損じる、明日改めて研鑽せよ。",
+    "conscriptAlreadyToday": "本日はすでに{{loc}}で徴兵を行った。明日改めて募兵せよ。",
+    "conscriptRankTooLow": "階位が足りず（階位2以上または城主権限が必要）、{{loc}}で徴兵する権限がない。",
+    "blacksmithTier3Restricted": "三品の伝説的名器・名馬は辺鄙な小邑では打てぬ。大都市か名門の本山にて求めよ。",
+    "blacksmithTier3SoldOut": "「{{item}}」は世に二つとなき逸品であり、すでに手中に収めている。"
   },
   "career": {
     "invalidOrDead": "人物が無効、あるいはすでに故人である。",
@@ -216,7 +222,9 @@
     "domesticFortifyWall": "{{actor}}は{{loc}}にて城壁守備を修築し、治安が {{order}} へ上昇した。",
     "domesticFortifyWallWithGarrison": "{{actor}}は{{loc}}にて城壁守備を修築し、治安が {{order}} へ上昇、守備兵 +{{garrison}}。",
     "domesticPatrolOrder": "{{actor}}は兵を率いて{{loc}}の城下四方を巡察し、治安を {{order}} まで大いに高めた。",
-    "domesticNoAuthority": "他勢力の拠点「{{loc}}」の内政には干渉できぬ。"
+    "domesticNoAuthority": "他勢力の拠点「{{loc}}」の内政には干渉できぬ。",
+    "domesticAlreadyToday": "本日はすでに{{loc}}でこの内政を執行した。明日改めて議せよ。",
+    "domesticRankTooLow": "階位1未満かつ城主でもないため、{{loc}}の官署政務を執り行う権限がない。"
   },
   "rhetoric": {
     "card": {
@@ -407,6 +415,13 @@
     "orgEmbargoed": "{{org}}が{{target}}へ商路禁輸を発動し、敵庫に{{loss}}両の打撃を与えた！",
     "aiPeaceTreaty": "【九州邸報・停戦和議】長引く戦乱に疲弊した{{orgA}}と{{orgB}}が、ついに講和を結んだ。",
     "actionCooldownToday": "本日すでにこの勢力へ同策を講じた。明日改めて使者を遣わされたし。",
-    "treatyCooldownDays": "邦交盟約は児戯にあらず。再度の約定変更にはあと {{days}} 日を要する。"
+    "treatyCooldownDays": "邦交盟約は児戯にあらず。再度の約定変更にはあと {{days}} 日を要する。",
+    "needWarAuth": "宣戦布告には高位の軍権または勢力主の地位が必要です。",
+    "needTreatyAuth": "講和・同盟には階位3以上、外交権限、または勢力主の地位が必要です。",
+    "needFundAuth": "勢力援助には階位2以上または資金援助・外交権限が必要です。",
+    "rejectBloodFeud": "{{target}}とは血の宿怨があり、使者は追い返され約定は拒絶された！",
+    "rejectCourtOutlaw": "朝廷官軍と緑林暗影は水火の仲であり、{{target}}は公然の同盟を拒絶した。",
+    "rejectLowRelation": "友好が浅く（現在 {{rel}}）、{{target}}は同盟を辞退した。先に資金援助や舌戦で誼を通じよ。",
+    "rejectHegemonAdvantage": "{{target}}は兵糧ともに優勢で驕り高く、和議を一蹴した！"
   }
 }

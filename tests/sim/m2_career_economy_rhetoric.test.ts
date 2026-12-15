@@ -540,6 +540,7 @@ describe("M2 Inter-Province Economy, Upkeep Sinks & Governance Dilemmas", () => 
 
     let triggeredId: string | null = null;
     for (let attempt = 1; attempt <= 12; attempt++) {
+      state.totalDays += 1;
       player.health = player.maxHealth;
       const res = executeDomesticAction(
         state,

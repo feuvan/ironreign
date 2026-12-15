@@ -2159,6 +2159,15 @@ export function applyDuelFateChoice(
     Boolean(duel.units.find((u) => u.isVip && u.alive));
 
   ensurePlayerCareerStats(state).duelsWon += 1;
+  if (!isSparring) {
+    for (const eid of enemyCharIds) {
+      const ech = state.characters[eid];
+      const eOrg = ech?.orgId ? state.organizations[ech.orgId] : undefined;
+      if (eOrg && eOrg.track === "sect" && (eOrg.leaderId === eid || (ech?.rank ?? 0) >= 4)) {
+        state.flags[`sect_defeated_${eOrg.id}`] = true;
+      }
+    }
+  }
   duel.outcome = "win";
   state.pendingDuel = null;
   if (state.autoPauseReason === "duel") {

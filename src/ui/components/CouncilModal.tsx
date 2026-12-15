@@ -19,6 +19,8 @@ import {
   grantConcurrentTitle,
   issueDelegationPolicy,
   openCouncil,
+  previewConcurrentTitle,
+  previewTrackTransition,
   promoteCharacter,
   type CouncilSession,
   type TrackTransitionMode,
@@ -865,28 +867,40 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                     onChange={(v) => setConcurrentTargetOrgId(v)}
                     testId="council-concurrent-org-select"
                   />
-                  <SealStampButton
-                    label={
-                      player.track === "merchant"
+                  {(() => {
+                    const concPreview = concurrentTargetOrgId
+                      ? previewConcurrentTitle(state, player.id, concurrentTargetOrgId)
+                      : null;
+                    const btnLabel =
+                      concPreview && concPreview.cost > 0
+                        ? t("council.concurrentGrantWithCost", {
+                            title: concPreview.titleName,
+                            cost: concPreview.cost,
+                          })
+                        : player.track === "merchant"
                         ? t("council.concurrentGrantMerchant")
-                        : t("council.concurrentGrantOther")
-                    }
-                    disabled={!concurrentTargetOrgId}
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        const res = grantConcurrentTitle(
-                          draft,
-                          draft.playerCharId,
-                          concurrentTargetOrgId
-                        );
-                        setFeedbackError(!res.ok);
-                        setFeedback(res.message);
-                        if (!res.ok) playCue("alert");
-                        return res.ok ? res.message : null;
-                      });
-                    }}
-                    testId="council-grant-concurrent-btn"
-                  />
+                        : t("council.concurrentGrantOther");
+                    return (
+                      <SealStampButton
+                        label={btnLabel}
+                        disabled={!concurrentTargetOrgId}
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const res = grantConcurrentTitle(
+                              draft,
+                              draft.playerCharId,
+                              concurrentTargetOrgId
+                            );
+                            setFeedbackError(!res.ok);
+                            setFeedback(res.message);
+                            if (!res.ok) playCue("alert");
+                            return res.ok ? res.message : null;
+                          });
+                        }}
+                        testId="council-grant-concurrent-btn"
+                      />
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -958,10 +972,29 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   );
                 })()}
 
-                <div style={{ fontSize: 13, color: "#4E463D", marginBottom: 10 }}>
+                <div style={{ fontSize: 13, color: "#4E463D", marginBottom: 6 }}>
                   {t("council.transitionModeLabel")}
                   <strong>{transitionPreviewMode.label}</strong> — {transitionPreviewMode.desc}
                 </div>
+                {(() => {
+                  const rankPrev = previewTrackTransition(state, player.id, targetTrack);
+                  return (
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: rankPrev.toRank < rankPrev.fromRank ? "#8F221D" : "#2D4C3E",
+                        fontWeight: 600,
+                        marginBottom: 10,
+                      }}
+                    >
+                      {t("council.transitionRankWarn", {
+                        fromRank: rankPrev.fromRank,
+                        toRank: rankPrev.toRank,
+                        toTitle: rankPrev.toTitle,
+                      })}
+                    </div>
+                  );
+                })()}
 
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                   <label htmlFor="transition-org-select" style={{ fontSize: 13, fontWeight: 700 }}>

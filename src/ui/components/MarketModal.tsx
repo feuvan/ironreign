@@ -9,7 +9,11 @@ import {
   type DomesticActionKind,
 } from "../../sim/economy";
 import { defaultNarrativeProvider } from "../../sim/narrative";
-import { buyMarketItem, getMovementSpeedMultiplier, sellMarketItem } from "../../sim/timeEngine";
+import {
+  buyMarketItem,
+  getCharacterDailyTravelSpeed,
+  sellMarketItem,
+} from "../../sim/timeEngine";
 import type { Location, SimHooks, WorldState } from "../../sim/types";
 import { InkSelect } from "./InkSelect";
 import { SealStampButton } from "./SealStampButton";
@@ -142,7 +146,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
   if (!player || !originLoc) return null;
 
   const hasPermit = hasTradePermit(state, player.id);
-  const dailyRoadSpeed = Math.max(1, 45 * getMovementSpeedMultiplier(state));
+  const dailyRoadSpeed = getCharacterDailyTravelSpeed(state, player, "regular", "caravan");
   const estTravelDays = (distance: number) => Math.max(1, Math.ceil(distance / dailyRoadSpeed));
   const remainingSilver = player.wealth - caravanSummary.totalCost;
 

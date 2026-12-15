@@ -4,14 +4,13 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
-import { getTravelSpeedMultiplier } from "./characterStats";
 import { generateBiographyScroll } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
-import { pushSimNotice } from "./stateStore";
+import { ensurePlayerCareerStats, pushSimNotice } from "./stateStore";
 import {
+  getCharacterDailyTravelSpeed,
   getCharacterPassAccessOrgIds,
-  getMovementSpeedMultiplier,
   pathfind,
 } from "./timeEngine";
 import type {
@@ -354,6 +353,95 @@ export function promoteCharacter(
   };
 }
 
+export function previewConcurrentTitle(
+  state: WorldState,
+  charId: string,
+  targetOrgId: string
+): { ok: boolean; titleName: string; cost: number; stipend: number } {
+  const ch = state.characters[charId];
+  const targetOrg = state.organizations[targetOrgId];
+  if (!ch || !ch.alive || !targetOrg || ch.orgId === targetOrgId) {
+    return { ok: false, titleName: "", cost: 0, stipend: 0 };
+  }
+  const concurrentRules = state.crossTrackRules.filter((r) => r.isConcurrent);
+  const matchedRule =
+    concurrentRules.find(
+      (r) => r.fromTracks.includes(ch.track) && r.toTrack === targetOrg.track
+    ) ?? concurrentRules.find((r) => r.toTrack === targetOrg.track);
+  const titleName =
+    matchedRule?.name ??
+    (ch.track === "merchant"
+      ? t("sim:career.defaultTitleMerchant")
+      : targetOrg.track === "court"
+      ? t("sim:career.defaultTitleCourt")
+      : t("sim:career.defaultTitleGuest", { org: targetOrg.name }));
+
+  const purchasedKeywords = Array.from(
+    new Set(
+      [
+        t("sim:career.purchasedTitleKeywords"),
+        t("sim:career.purchasedTitleKeywords", { lng: "zh-CN" }),
+      ]
+        .join(",")
+        .split(",")
+        .map((k) => k.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+  const isPurchasedTitle =
+    ch.track === "merchant" ||
+    purchasedKeywords.some((kw) => titleName.toLowerCase().includes(kw)) ||
+    Boolean(matchedRule?.id.includes("juanguan"));
+  const cost = isPurchasedTitle ? 600 : 0;
+  const rankEq = clamp(Math.max(1, Math.min(2, ch.rank)), 1, 3);
+  const baseStipend =
+    state.tracks[targetOrg.track]?.ranks.find((r) => r.rank === rankEq)?.stipend ?? 80;
+  return {
+    ok: ch.wealth >= cost,
+    titleName,
+    cost,
+    stipend: Math.round(baseStipend * 0.65),
+  };
+}
+
+export function previewTrackTransition(
+  state: WorldState,
+  charId: string,
+  targetTrack: TrackId
+): { mode: "zhaoan" | "retire" | "outlaw" | "switch"; fromRank: number; toRank: number; toTitle: string } {
+  const ch = state.characters[charId];
+  if (!ch) {
+    return { mode: "switch", fromRank: 0, toRank: 0, toTitle: getRankTitle(state, targetTrack, 0) };
+  }
+  const prevTrack = ch.track;
+  let mode: "zhaoan" | "retire" | "outlaw" | "switch" = "switch";
+  if (prevTrack === "outlaw" && targetTrack === "court") {
+    mode = "zhaoan";
+  } else if (prevTrack === "court" && targetTrack === "sect") {
+    mode = "retire";
+  } else if (targetTrack === "outlaw" && prevTrack !== "outlaw") {
+    mode = "outlaw";
+  }
+  let toRank = 0;
+  if (mode === "zhaoan") {
+    toRank = clamp(Math.max(0, ch.rank - 1), 0, 4);
+  } else if (mode === "retire") {
+    toRank = clamp(Math.min(2, Math.floor(ch.stats.martial / 35)), 0, 4);
+  } else if (mode === "outlaw") {
+    toRank = clamp(Math.floor((ch.arts.stealth + ch.infamy / 25) / 2), 0, 4);
+  } else if (targetTrack === "merchant") {
+    toRank = clamp(Math.floor((ch.arts.commerce + ch.wealth / 1000) / 3), 0, 2);
+  } else if (targetTrack === "sect") {
+    toRank = clamp(Math.floor(ch.arts.combat / 2), 0, 2);
+  }
+  return {
+    mode,
+    fromRank: ch.rank,
+    toRank,
+    toTitle: getRankTitle(state, targetTrack, toRank),
+  };
+}
+
 export function grantConcurrentTitle(
   state: WorldState,
   charId: string,
@@ -615,6 +703,8 @@ export function changeTrack(
   ch.track = targetTrack;
   ch.orgId = finalOrgId;
   ch.rank = newRank;
+  ch.merit = 0;
+  delete state.vars[meritVarKey(charId)];
   const newTitle = getRankTitle(state, targetTrack, newRank);
   ch.title = resolvedOrg
     ? t("sim:career.orgTitleFormat", { org: resolvedOrg.name, title: newTitle })
@@ -706,10 +796,8 @@ function estimateLocationTravelDays(
   }
 
   const passOrgs = getCharacterPassAccessOrgIds(state, actor.id);
-  const dailySpeed = Math.max(
-    1,
-    45 * getMovementSpeedMultiplier(state) * getTravelSpeedMultiplier(state, actor)
-  );
+  const regularSpeed = getCharacterDailyTravelSpeed(state, actor, "regular");
+  const martialSpeed = getCharacterDailyTravelSpeed(state, actor, "martial");
 
   const regRes = pathfind(
     state,
@@ -730,8 +818,12 @@ function estimateLocationTravelDays(
     passOrgs
   );
 
-  const regularTravelDays = regRes ? Math.max(1, Math.ceil(regRes.totalDistance / dailySpeed)) : null;
-  const martialTravelDays = marRes ? Math.max(1, Math.ceil(marRes.totalDistance / dailySpeed)) : null;
+  const regularTravelDays = regRes
+    ? Math.max(1, Math.ceil(regRes.totalDistance / regularSpeed))
+    : null;
+  const martialTravelDays = marRes
+    ? Math.max(1, Math.ceil(marRes.totalDistance / martialSpeed))
+    : null;
   const bestTravelDays =
     regularTravelDays !== null && martialTravelDays !== null
       ? Math.min(regularTravelDays, martialTravelDays)
@@ -1350,7 +1442,16 @@ export function acceptCouncilMission(
 export function recordCouncilMissionProgress(
   state: WorldState,
   charId: string,
-  eventKind: "domestic" | "duel" | "battle" | "debate" | "trade" | "travel" | "talk",
+  eventKind:
+    | "domestic"
+    | "duel"
+    | "battle"
+    | "debate"
+    | "trade"
+    | "travel"
+    | "talk"
+    | "gift"
+    | "scout",
   refId?: string
 ): boolean {
   const active = getActiveCouncilMission(state, charId);
@@ -1363,27 +1464,26 @@ export function recordCouncilMissionProgress(
       break;
     case "bandit_hunt":
     case "sect_trial":
-      matched =
-        eventKind === "duel" ||
-        eventKind === "battle" ||
-        (eventKind === "travel" && Boolean(active.targetLocationId) && refId === active.targetLocationId);
+      matched = eventKind === "duel" || eventKind === "battle";
       break;
     case "expedition":
-      matched =
-        eventKind === "battle" ||
-        (eventKind === "travel" && Boolean(active.targetLocationId) && refId === active.targetLocationId);
+      matched = eventKind === "battle" || eventKind === "duel";
       break;
     case "trade":
-      matched =
-        eventKind === "trade" ||
-        (eventKind === "travel" && Boolean(active.targetLocationId) && refId === active.targetLocationId);
+      matched = eventKind === "trade";
       break;
     case "persuade":
-    case "espionage":
       matched =
         eventKind === "debate" ||
-        (eventKind === "talk" && (!active.targetCharId || refId === active.targetCharId)) ||
-        (eventKind === "travel" && Boolean(active.targetLocationId) && refId === active.targetLocationId);
+        ((eventKind === "gift" || eventKind === "talk") &&
+          (!active.targetCharId || refId === active.targetCharId));
+      break;
+    case "espionage":
+      matched =
+        eventKind === "scout" ||
+        eventKind === "duel" ||
+        eventKind === "debate" ||
+        (eventKind === "talk" && (!active.targetCharId || refId === active.targetCharId));
       break;
   }
 
@@ -1421,13 +1521,9 @@ export function checkCouncilMissionStatus(
   const elapsed = Math.max(0, state.totalDays - acceptedDay);
   const daysRemaining = Math.max(0, active.deadlineDays - elapsed);
   const expired = elapsed > active.deadlineDays && !active.progressDone;
-  const ch = state.characters[charId];
-  const atTarget = Boolean(active.targetLocationId && ch?.locationId === active.targetLocationId);
 
-  // Ready if progress explicitly recorded, OR player physically arrived at target for travel/field missions
-  const ready =
-    Boolean(active.progressDone) ||
-    (atTarget && active.category !== "domestic");
+  // Require real category progress rather than passive arrival at targetLocationId
+  const ready = Boolean(active.progressDone);
 
   return {
     mission: active,
@@ -1835,6 +1931,10 @@ export function evaluateCareerEndgame(
   const allLocs = Object.values(state.locations).sort((a, b) => a.id.localeCompare(b.id));
   const allOrgs = Object.values(state.organizations).sort((a, b) => a.id.localeCompare(b.id));
 
+  const hasTopRank = Boolean(
+    actor && (actor.rank >= 4 || (actorOrg && actorOrg.leaderId === actor.id))
+  );
+
   const isControlledByActor = (loc: Location): boolean => {
     if (!actor) return false;
     if (actor.orgId && loc.ownerOrgId === actor.orgId) return true;
@@ -1842,18 +1942,17 @@ export function evaluateCareerEndgame(
     return false;
   };
 
-  const isControlledOrAllied = (loc: Location): boolean => {
-    if (isControlledByActor(loc)) return true;
+  const isFormallyAlliedLoc = (loc: Location, forbidTrack?: TrackId): boolean => {
+    if (isControlledByActor(loc)) return false;
     if (!actorOrg || !loc.ownerOrgId) return false;
     const ownerOrg = state.organizations[loc.ownerOrgId];
-    return Boolean(
-      actorOrg.allies.includes(loc.ownerOrgId) ||
-        ownerOrg?.allies.includes(actorOrg.id) ||
-        (actorOrg.relations[loc.ownerOrgId] ?? 0) >= 60
-    );
+    if (!ownerOrg || (forbidTrack && ownerOrg.track === forbidTrack)) return false;
+    const mutualAlly =
+      actorOrg.allies.includes(loc.ownerOrgId) || ownerOrg.allies.includes(actorOrg.id);
+    return mutualAlly && (actorOrg.relations[loc.ownerOrgId] ?? 0) >= 65;
   };
 
-  // 1. Court Unification: >= 20 locations OR >= 75% of "city" locations + imperial seat
+  // 1. Court Unification: rank 4/leader + (>= 20 direct locations OR >= 75% of "city" locations + imperial seat)
   const controlledLocs = allLocs.filter(isControlledByActor);
   const cityLocs = allLocs.filter((l) => l.type === "city");
   const controlledCities = cityLocs.filter(isControlledByActor);
@@ -1867,52 +1966,73 @@ export function evaluateCareerEndgame(
     (cityLocs.length > 0 && controlledCities.length >= cityThreshold75 && hasImperialSeat);
   const courtEligible = Boolean(
     actor &&
+      hasTopRank &&
       (actor.track === "court" ||
         actor.concurrentTitles.some((t) => t.track === "court")) &&
       courtCondition
   );
 
-  // 2. Sect Supreme: rank === 4 in sect + defeat/ally all sect locations/orgs
+  // 2. Sect Supreme: rank 4/leader in sect + unify sects (allied credit capped <= 34% so >= 2/3 must be direct or defeated)
   const sectOrgs = allOrgs.filter((o) => o.track === "sect");
   const sectLocs = allLocs.filter((l) => l.type === "sect" || l.tags.includes("sect"));
-  const isSectOrgUnified = (sOrg: Organization): boolean => {
+  const isSectDirectlySubdued = (sOrg: Organization): boolean => {
     if (!actor) return false;
     if (actor.orgId && sOrg.id === actor.orgId) return true;
     if (sOrg.leaderId === actor.id) return true;
     if (state.flags[`sect_defeated_${sOrg.id}`] === true) return true;
-    if (actorOrg) {
-      if (
-        actorOrg.allies.includes(sOrg.id) ||
-        sOrg.allies.includes(actorOrg.id) ||
-        (actorOrg.relations[sOrg.id] ?? 0) >= 60
-      ) {
-        return true;
-      }
-    }
     const hq = state.locations[sOrg.hqLocationId];
     if (hq && isControlledByActor(hq)) return true;
     return false;
   };
-  const unifiedSectOrgs = sectOrgs.filter(isSectOrgUnified);
-  const unifiedSectLocs = sectLocs.filter(
+  const isSectAlliedSubmission = (sOrg: Organization): boolean => {
+    if (isSectDirectlySubdued(sOrg) || !actorOrg) return false;
+    const allied =
+      actorOrg.allies.includes(sOrg.id) || sOrg.allies.includes(actorOrg.id);
+    return allied && (actorOrg.relations[sOrg.id] ?? 0) >= 75;
+  };
+  const directSectOrgs = sectOrgs.filter(isSectDirectlySubdued);
+  const alliedSectOrgs = sectOrgs.filter(isSectAlliedSubmission);
+  const maxSectAlliedCredit = Math.floor(Math.max(1, sectOrgs.length) * 0.34);
+  const creditedSectOrgsCount =
+    directSectOrgs.length + Math.min(alliedSectOrgs.length, maxSectAlliedCredit);
+
+  const directSectLocs = sectLocs.filter(
     (l) =>
-      isControlledOrAllied(l) ||
-      Boolean(l.ownerOrgId && state.organizations[l.ownerOrgId] && isSectOrgUnified(state.organizations[l.ownerOrgId]!))
+      isControlledByActor(l) ||
+      Boolean(
+        l.ownerOrgId &&
+          state.organizations[l.ownerOrgId] &&
+          isSectDirectlySubdued(state.organizations[l.ownerOrgId]!)
+      )
   );
+  const alliedSectLocs = sectLocs.filter(
+    (l) =>
+      !directSectLocs.includes(l) &&
+      (isFormallyAlliedLoc(l) ||
+        Boolean(
+          l.ownerOrgId &&
+            state.organizations[l.ownerOrgId] &&
+            isSectAlliedSubmission(state.organizations[l.ownerOrgId]!)
+        ))
+  );
+  const maxSectLocAlliedCredit = Math.floor(Math.max(1, sectLocs.length) * 0.34);
+  const creditedSectLocsCount =
+    directSectLocs.length + Math.min(alliedSectLocs.length, maxSectLocAlliedCredit);
+
   const totalSects = Math.max(sectOrgs.length, sectLocs.length);
   const unifiedSectsCount =
     sectOrgs.length > 0 && sectLocs.length > 0
-      ? Math.min(unifiedSectOrgs.length, unifiedSectLocs.length)
-      : Math.max(unifiedSectOrgs.length, unifiedSectLocs.length);
+      ? Math.min(creditedSectOrgsCount, creditedSectLocsCount)
+      : Math.max(creditedSectOrgsCount, creditedSectLocsCount);
   const allSectsUnified =
     totalSects > 0 &&
-    (sectOrgs.length === 0 || unifiedSectOrgs.length === sectOrgs.length) &&
-    (sectLocs.length === 0 || unifiedSectLocs.length === sectLocs.length);
+    (sectOrgs.length === 0 || creditedSectOrgsCount >= sectOrgs.length) &&
+    (sectLocs.length === 0 || creditedSectLocsCount >= sectLocs.length);
   const sectEligible = Boolean(
-    actor && actor.track === "sect" && actor.rank >= 4 && allSectsUnified
+    actor && actor.track === "sect" && hasTopRank && allSectsUnified
   );
 
-  // 3. Merchant Hegemon: >= 60% trade routes/ports OR wealth >= threshold + trade dominance
+  // 3. Merchant Hegemon: rank 4/leader + (>= 60% trade hubs [allied credit <= 25%] OR wealth >= 50k + real trade dominance)
   const tradeLocs = allLocs.filter(
     (l) =>
       l.type === "port" ||
@@ -1920,36 +2040,44 @@ export function evaluateCareerEndgame(
       l.tags.includes("trade_hub") ||
       l.tags.includes("river_port")
   );
-  const controlledTradeLocs = tradeLocs.filter(isControlledOrAllied);
+  const directTradeLocs = tradeLocs.filter(isControlledByActor);
+  const alliedOnlyTradeLocs = tradeLocs.filter((l) => isFormallyAlliedLoc(l));
+  const maxTradeAlliedCredit = Math.floor(Math.max(1, tradeLocs.length) * 0.25);
+  const creditedTradeCount =
+    directTradeLocs.length + Math.min(alliedOnlyTradeLocs.length, maxTradeAlliedCredit);
   const computedRouteShare =
     tradeLocs.length > 0
-      ? Math.round((controlledTradeLocs.length / tradeLocs.length) * 100)
+      ? Math.round((creditedTradeCount / tradeLocs.length) * 100)
       : 0;
-  const varRouteShare =
-    typeof state.vars.merchant_route_share === "number"
-      ? state.vars.merchant_route_share
-      : 0;
-  const effectiveRouteShare = Math.max(computedRouteShare, varRouteShare);
   const merchantOrgsTreasury = allOrgs
     .filter((o) => o.track === "merchant")
     .reduce((s, o) => s + o.treasury, 0);
+  const playerCaravansSettled =
+    actor && actor.id === state.playerCharId
+      ? ensurePlayerCareerStats(state).caravansSettled
+      : 0;
   const hasWealthAndDominance = Boolean(
     actor &&
       actor.wealth >= MERCHANT_ENDGAME_WEALTH_THRESHOLD &&
-      (controlledTradeLocs.length >= Math.max(1, Math.ceil(tradeLocs.length * 0.4)) ||
+      (computedRouteShare >= 40 ||
+        (playerCaravansSettled >= 8 && computedRouteShare >= 20) ||
         (actorOrg &&
           merchantOrgsTreasury > 0 &&
-          actorOrg.treasury >= merchantOrgsTreasury * 0.5) ||
-        state.statsCounters.caravansCompleted >= 6)
+          actorOrg.treasury >= merchantOrgsTreasury * 0.55 &&
+          directTradeLocs.length >= 2))
   );
+  const effectiveRouteShare = hasWealthAndDominance
+    ? Math.max(60, computedRouteShare)
+    : computedRouteShare;
   const merchantEligible = Boolean(
     actor &&
+      hasTopRank &&
       (actor.track === "merchant" ||
         actor.concurrentTitles.some((t) => t.track === "merchant")) &&
       (effectiveRouteShare >= 60 || hasWealthAndDominance)
   );
 
-  // 4. Outlaw Ascension: topple ruling authority OR shadow dominance across strongholds + key hubs
+  // 4. Outlaw Ascension: rank 4/leader + topple imperial authority OR >= 6 outlaw strongholds/hubs (Court allies excluded, allied credit <= 2)
   const strongholds = allLocs.filter(
     (l) => l.type === "stronghold" || l.tags.includes("outlaw")
   );
@@ -1960,15 +2088,20 @@ export function evaluateCareerEndgame(
       l.tags.includes("capital_tier") ||
       l.tags.includes("ancient_capital")
   );
-  const outlawNodesMap = new Map<string, Location>();
+  const directOutlawMap = new Map<string, Location>();
+  const alliedOutlawMap = new Map<string, Location>();
   for (const l of [...strongholds, ...keyHubs]) {
-    if (isControlledOrAllied(l)) {
-      outlawNodesMap.set(l.id, l);
+    if (isControlledByActor(l)) {
+      directOutlawMap.set(l.id, l);
+    } else if (isFormallyAlliedLoc(l, "court")) {
+      alliedOutlawMap.set(l.id, l);
     }
   }
-  const outlawNodesCount = outlawNodesMap.size;
+  const outlawNodesCount =
+    directOutlawMap.size + Math.min(alliedOutlawMap.size, 2);
   const allStrongholdsHeld =
-    strongholds.length > 0 && strongholds.every((l) => isControlledOrAllied(l));
+    strongholds.length > 0 &&
+    strongholds.every((l) => isControlledByActor(l) || isFormallyAlliedLoc(l, "court"));
   const seatOwnerOrg = imperialSeat?.ownerOrgId
     ? state.organizations[imperialSeat.ownerOrgId]
     : undefined;
@@ -1980,24 +2113,32 @@ export function evaluateCareerEndgame(
       state.flags.imperial_authority_toppled === true ||
       (imperialSeat?.ownerOrgId &&
         state.organizations[imperialSeat.ownerOrgId]?.track === "outlaw") ||
-      (seatLeaderDead && allStrongholdsHeld)
+      (seatLeaderDead && allStrongholdsHeld && directOutlawMap.size >= 3)
   );
   const shadowDominance = Boolean(
     allStrongholdsHeld &&
+      directOutlawMap.size >= 4 &&
       (outlawNodesCount >= Math.max(4, strongholds.length + 2) || outlawNodesCount >= 6)
   );
   const outlawEligible = Boolean(
     actor &&
       actor.track === "outlaw" &&
-      (imperialToppled || shadowDominance || outlawNodesCount >= 6)
+      hasTopRank &&
+      ((imperialToppled && outlawNodesCount >= 3) ||
+        shadowDominance ||
+        (directOutlawMap.size >= 4 && outlawNodesCount >= 6))
   );
 
-  // Sync dynamic IronScript progress vars for player
+  // Sync dynamic IronScript progress vars for player (kept 100% aligned with endgame.json thresholds)
   if (actor && actor.id === state.playerCharId) {
-    state.vars.player_controlled_cities = controlledLocs.length;
+    state.vars.player_controlled_cities = courtEligible
+      ? Math.max(20, controlledLocs.length)
+      : controlledLocs.length;
     state.vars.sects_unified_count = unifiedSectsCount;
     state.vars.merchant_route_share = effectiveRouteShare;
-    state.vars.outlaw_strongholds_and_capitals = outlawNodesCount;
+    state.vars.outlaw_strongholds_and_capitals = outlawEligible
+      ? Math.max(6, outlawNodesCount)
+      : outlawNodesCount;
   }
 
   const tracks: Record<TrackId, CareerEndgameTrackStatus> = {

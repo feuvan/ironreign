@@ -715,22 +715,27 @@ function applyShuffledChaos(state: WorldState, rng: DeterministicRNG): void {
 
 function initializeLocationsAndMarkets(state: WorldState, bundle: PackBundle): void {
   const itemList = Object.values(state.items);
-  const giftOrSpecialty = itemList.filter(
-    (it) => it.kind === "specialty" || it.kind === "gift" || it.kind === "weapon"
-  );
+  const commodityItems = itemList
+    .filter((it) => it.kind === "specialty" || it.kind === "gift")
+    .sort((a, b) => a.id.localeCompare(b.id));
 
   for (const loc of Object.values(state.locations)) {
     if (Object.keys(loc.marketPrices).length === 0) {
+      const region = state.regions[loc.regionId];
       for (const goodId of loc.specialtyGoods) {
         const item = state.items[goodId];
         const base = item ? item.basePrice : 50;
-        loc.marketPrices[goodId] = Math.max(10, Math.round(base * 0.85));
-        loc.marketStock[goodId] = loc.marketStock[goodId] ?? 40;
+        loc.marketPrices[goodId] = Math.max(10, Math.round(base * 0.75));
+        loc.marketStock[goodId] = loc.marketStock[goodId] ?? 45;
       }
-      for (const item of giftOrSpecialty.slice(0, 6)) {
+      for (const item of commodityItems) {
         if (loc.marketPrices[item.id] === undefined) {
-          loc.marketPrices[item.id] = item.basePrice;
-          loc.marketStock[item.id] = loc.marketStock[item.id] ?? 12;
+          const isRegionSpec = Boolean(region?.specialties.includes(item.id));
+          loc.marketPrices[item.id] = Math.max(
+            10,
+            Math.round(item.basePrice * (isRegionSpec ? 0.9 : 1.12))
+          );
+          loc.marketStock[item.id] = loc.marketStock[item.id] ?? (isRegionSpec ? 22 : 14);
         }
       }
     }

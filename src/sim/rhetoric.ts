@@ -424,6 +424,9 @@ export function scoutDebateTarget(
     memoryEdgeCount: state.memoryGraph.length,
   };
   delete state.vars[scoutCacheKey(targetCharId)];
+  if (options?.voluntary) {
+    recordCouncilMissionProgress(state, state.playerCharId, "scout", targetCharId);
+  }
   state.rngState = activeRng.getState();
 
   return {

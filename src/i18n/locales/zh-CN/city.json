@@ -220,7 +220,9 @@
       "filterArmor": "护甲",
       "filterSteed": "名驹",
       "buyAndEquipBtn": "购置并佩挂",
-      "shortSilver": "差 {{diff}} 两"
+      "shortSilver": "差 {{diff}} 两",
+      "soldOutBadge": "孤品已藏",
+      "cityOnlyBadge": "限大城/山门"
     },
     "home": {
       "heading": "{{label}} · 休养整备",
@@ -232,7 +234,10 @@
       "bag": "随身行囊：{{items}}",
       "bagEmpty": "空无长物",
       "restBtn": "休养生息 (+25 体力 · 推进1日)",
+      "restQuickBtn": "小憩调息 (+20 体力 · 当日限1次)",
+      "restDeepBtn": "宿夜休整 (+45 体力 · 推进1日)",
       "restFeedback": "歇息一夜，体力恢复 {{healed}} 点（当前 {{health}}）。",
+      "restQuickFeedback": "静坐调息片刻，体力恢复 {{healed}} 点（当前 {{health}}，未耗日程）。",
       "saveLoadBtn": "档卷存读 / 导出列传"
     },
     "phase1": {
@@ -243,6 +248,7 @@
       "npcCompanionBadge": "同行",
       "npcMasterBadge": "恩师",
       "studyManualBtn": "研习「{{name}}」",
+      "studyDoneToday": "今日已研习",
       "trainDoneToday": "今日已练武",
       "tavernDrinkCostBtn": "沽酒听风 (15两 · +12体)",
       "tavernDrunkToday": "今日已小酌",
@@ -315,9 +321,11 @@
     "concurrentStipend": "（月俸 +{{stipend}}两）",
     "concurrentOrgLabel": "请授兼衔势力：",
     "concurrentGrantMerchant": "纳银捐授皇商 (600两)",
+    "concurrentGrantWithCost": "请授「{{title}}」({{cost}}两)",
     "concurrentGrantOther": "礼聘兼授客卿",
     "transitionHeading": "主职转轨（跨路线改易门庭）",
     "transitionModeLabel": "方式判定：",
+    "transitionRankWarn": "预计新阶：R{{fromRank}} → R{{toRank}}（{{toTitle}}，原脉功勋清零）",
     "transitionOrgLabel": "投效组织：",
     "transitionOrgOption": "{{name}}（{{hq}}）",
     "transitionBtn": "行「{{label}}」转轨",

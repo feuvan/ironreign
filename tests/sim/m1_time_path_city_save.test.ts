@@ -410,11 +410,14 @@ describe("M1 Time Engine, Seasonal Rules, Dual Pathfinding, Squads, City Scroll 
     expect(residents.length).toBeGreaterThanOrEqual(2);
     const resident = residents.find((c) => c.id !== player.id)!;
 
-    // 1. restAtHome
+    // 1. restAtHome (1A: 1st rest today is a 0-day quick breather +20; 2nd rest advances 1 day +45)
     player.health = 60;
+    const dayBeforeRest = state.totalDays;
     const restRes = restAtHome(state);
-    expect(restRes.healed).toBe(25);
-    expect(player.health).toBe(85);
+    expect(restRes.healed).toBe(20);
+    expect(restRes.daysAdvanced).toBe(0);
+    expect(player.health).toBe(80);
+    expect(state.totalDays).toBe(dayBeforeRest);
 
     // 2. talkToResident (consumes 8 stamina & enforces per-NPC daily cooldown + minimum health)
     const affBeforeTalk = resident.affinityToPlayer;

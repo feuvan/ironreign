@@ -738,7 +738,7 @@
     {
       "id": "item_wine_luoyang",
       "name": "洛都杜康",
-      "kind": "gift",
+      "kind": "specialty",
       "basePrice": 35,
       "tier": 1,
       "affinityValue": 10,

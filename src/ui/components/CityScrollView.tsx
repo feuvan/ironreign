@@ -17,7 +17,11 @@ import {
   getEffectiveStats,
   getEquipmentPreviewDelta,
 } from "../../sim/characterStats";
-import { executeDomesticAction, type DomesticActionKind } from "../../sim/economy";
+import {
+  executeDomesticAction,
+  hasExecutedDomesticToday,
+  type DomesticActionKind,
+} from "../../sim/economy";
 import {
   canInitiateVoluntaryDuel,
   hasDueledTargetToday,
@@ -36,13 +40,20 @@ import {
 import {
   apprenticeToMaster,
   buyMarketItem,
+  canApprenticeToMaster,
+  canRecruitCompanion,
+  canSwearBrotherhood,
   dismissCompanion,
+  getBlacksmithItemPrice,
   getLocationGazette,
   getResidentsAtLocation,
   giftResident,
   hasAttemptedJailbreakToday,
+  hasConscriptedAtToday,
   hasDrunkInTavernToday,
   hasGiftedToday,
+  hasQuickRestedToday,
+  hasStudiedManualToday,
   hasTalkedWithToday,
   hasTrainedToday,
   isCharacterImprisoned,
@@ -98,7 +109,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   seasonOverride,
   keyboardLocked = false,
   onMutateState,
-  onAdvanceOneDay,
+  onAdvanceOneDay: _onAdvanceOneDay,
   onOpenCouncil,
   onOpenMarketModal,
   onOpenMemoryGraph,
@@ -1012,12 +1023,17 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     const isSworn = Boolean((player?.swornSiblings ?? []).includes(selectedNpc.id));
                     const isMaster = player?.masterId === selectedNpc.id;
                     const isComp = Boolean((state.playerCompanions ?? []).includes(selectedNpc.id));
+                    const swearCheck = canSwearBrotherhood(state, selectedNpc.id);
+                    const masterCheck = canApprenticeToMaster(state, selectedNpc.id);
+                    const compCheck = canRecruitCompanion(state, selectedNpc.id);
                     return (
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", width: "100%", paddingTop: 4, borderTop: "1px dashed rgba(43,37,31,0.18)" }}>
                         {!isSworn && selectedNpc.affinityToPlayer >= 40 && (
                           <button
                             type="button"
                             className="ir-ink-btn"
+                            disabled={!swearCheck.ok}
+                            title={swearCheck.reason}
                             onClick={() => {
                               onMutateState((draft) => {
                                 const res = swearBrotherhood(draft, selectedNpc.id);
@@ -1036,6 +1052,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           <button
                             type="button"
                             className="ir-ink-btn"
+                            disabled={!masterCheck.ok}
+                            title={masterCheck.reason}
                             onClick={() => {
                               onMutateState((draft) => {
                                 const res = apprenticeToMaster(draft, selectedNpc.id);
@@ -1072,6 +1090,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                             <button
                               type="button"
                               className="ir-ink-btn"
+                              disabled={!compCheck.ok}
+                              title={compCheck.reason}
                               onClick={() => {
                                 onMutateState((draft) => {
                                   const res = recruitCompanion(draft, selectedNpc.id);
@@ -1408,6 +1428,12 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   type="button"
                   className="ir-plaque-btn"
                   style={{ borderColor: "#c89d42" }}
+                  disabled={hasConscriptedAtToday(state, location.id)}
+                  title={
+                    hasConscriptedAtToday(state, location.id)
+                      ? t("sim:time.conscriptAlreadyToday", { loc: location.name })
+                      : undefined
+                  }
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = playerConscriptTroops(draft, location.id, 200);
@@ -1420,34 +1446,43 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 >
                   {t("cityScroll.gov.conscriptBtn")}
                 </button>
-                {DOMESTIC_QUICK_SPECS.map((btn) => (
-                  <button
-                    key={btn.kind}
-                    type="button"
-                    className="ir-plaque-btn"
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        const res = executeDomesticAction(
-                          draft,
-                          btn.kind,
-                          location.id,
-                          draft.playerCharId,
-                          simHooks,
-                          defaultNarrativeProvider
-                        );
-                        playCue(res.ok ? "seal_stamp" : "alert");
-                        setFeedbackMsg(res.message);
-                        return null;
-                      });
-                    }}
-                    data-testid={`gov-domestic-${btn.kind}`}
-                  >
-                    {t("cityScroll.gov.domesticQuickBtn", {
-                      label: t(`shared.domesticActions.${btn.kind}.title`),
-                      cost: btn.cost,
-                    })}
-                  </button>
-                ))}
+                {DOMESTIC_QUICK_SPECS.map((btn) => {
+                  const doneToday = hasExecutedDomesticToday(state, location.id, btn.kind);
+                  return (
+                    <button
+                      key={btn.kind}
+                      type="button"
+                      className="ir-plaque-btn"
+                      disabled={doneToday}
+                      title={
+                        doneToday
+                          ? t("sim:economy.domesticAlreadyToday", { loc: location.name })
+                          : undefined
+                      }
+                      onClick={() => {
+                        onMutateState((draft) => {
+                          const res = executeDomesticAction(
+                            draft,
+                            btn.kind,
+                            location.id,
+                            draft.playerCharId,
+                            simHooks,
+                            defaultNarrativeProvider
+                          );
+                          playCue(res.ok ? "seal_stamp" : "alert");
+                          setFeedbackMsg(res.message);
+                          return null;
+                        });
+                      }}
+                      data-testid={`gov-domestic-${btn.kind}`}
+                    >
+                      {t("cityScroll.gov.domesticQuickBtn", {
+                        label: t(`shared.domesticActions.${btn.kind}.title`),
+                        cost: btn.cost,
+                      })}
+                    </button>
+                  );
+                })}
               </div>
 
               {onLaunchBattle && hostileLocationTargets.length > 0 && (() => {
@@ -1890,6 +1925,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   ])
                 );
                 if (candidateIds.length === 0) return null;
+                const studiedToday = hasStudiedManualToday(state);
                 return (
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {candidateIds.map((mid) => {
@@ -1900,6 +1936,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           key={mid}
                           type="button"
                           className="ir-ink-btn"
+                          disabled={studiedToday}
+                          title={studiedToday ? t("sim:time.manualAlreadyToday") : undefined}
                           onClick={() => {
                             onMutateState((draft) => {
                               const res = studyManual(draft, mid);
@@ -1910,7 +1948,9 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           }}
                           data-testid={`dojo-study-${mid}`}
                         >
-                          {t("cityScroll.phase1.studyManualBtn", { name: def.name })}
+                          {studiedToday
+                            ? t("cityScroll.phase1.studyDoneToday")
+                            : t("cityScroll.phase1.studyManualBtn", { name: def.name })}
                         </button>
                       );
                     })}
@@ -2071,8 +2111,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     player?.equippedWeaponId === it.id ||
                     player?.equippedArmorId === it.id ||
                     player?.equippedSteedId === it.id;
-                  const canAfford = (player?.wealth ?? 0) >= it.basePrice;
-                  const shortDiff = Math.max(0, it.basePrice - (player?.wealth ?? 0));
+                  const smithQuote = getBlacksmithItemPrice(state, it.id, location.id);
+                  const displayPrice = smithQuote.price;
+                  const canAfford = (player?.wealth ?? 0) >= displayPrice;
+                  const shortDiff = Math.max(0, displayPrice - (player?.wealth ?? 0));
                   const delta = player ? getEquipmentPreviewDelta(state, player, it.id) : { stats: {}, arts: {} };
                   const deltaBadges: Array<{ label: string; positive: boolean }> = [];
                   for (const [k, v] of Object.entries(delta.stats)) {
@@ -2145,7 +2187,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                         }}
                       >
                         <strong style={{ fontSize: 12.5, color: "#6E4E1E" }}>
-                          {t("cityScroll.blacksmith.priceValue", { price: it.basePrice })}
+                          {t("cityScroll.blacksmith.priceValue", { price: displayPrice })}
                         </strong>
                         {equipped ? (
                           <span className="ir-badge" style={{ color: "#B8312A", borderColor: "#B8312A" }}>
@@ -2166,6 +2208,16 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           >
                             {t("cityScroll.blacksmith.equipBtn")}
                           </button>
+                        ) : !smithQuote.available ? (
+                          <span
+                            className="ir-badge"
+                            style={{ color: "#8F221D", borderColor: "#B8312A" }}
+                            title={smithQuote.reason}
+                          >
+                            {smithQuote.soldOut
+                              ? t("cityScroll.blacksmith.soldOutBadge")
+                              : t("cityScroll.blacksmith.cityOnlyBadge")}
+                          </span>
                         ) : (
                           <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
                             {!canAfford && (
@@ -2259,19 +2311,28 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <SealStampButton
-                  label={t("cityScroll.home.restBtn")}
+                  label={
+                    hasQuickRestedToday(state)
+                      ? t("cityScroll.home.restDeepBtn")
+                      : t("cityScroll.home.restQuickBtn")
+                  }
                   onClick={() => {
                     onMutateState((draft) => {
-                      const res = restAtHome(draft);
+                      const res = restAtHome(draft, simHooks, defaultNarrativeProvider);
+                      playCue("wood_clack");
                       setFeedbackMsg(
-                        t("cityScroll.home.restFeedback", {
-                          healed: res.healed,
-                          health: res.health,
-                        })
+                        res.mode === "quick"
+                          ? t("cityScroll.home.restQuickFeedback", {
+                              healed: res.healed,
+                              health: res.health,
+                            })
+                          : t("cityScroll.home.restFeedback", {
+                              healed: res.healed,
+                              health: res.health,
+                            })
                       );
                       return null;
                     });
-                    onAdvanceOneDay();
                   }}
                   testId="home-rest-btn"
                 />

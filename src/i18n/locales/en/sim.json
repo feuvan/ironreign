@@ -73,7 +73,13 @@
     "talkInvalidTarget": "No valid character found to talk with.",
     "giftAlreadyToday": "You have already presented a gift to {{name}} today; offer another token some other day.",
     "bondMasterCooldown": "You recently took a master—dedicate {{days}} more day(s) to training before seeking a new mentor.",
-    "imprisonJailbreakCooldown": "Today's escape attempt put the wardens on high alert—wait until tomorrow or pay ransom."
+    "imprisonJailbreakCooldown": "Today's escape attempt put the wardens on high alert—wait until tomorrow or pay ransom.",
+    "restQuickHealed": "{{name}} took a brief breather and recovered {{healed}} stamina.",
+    "manualAlreadyToday": "You have already studied a martial manual today; let the insights settle until tomorrow.",
+    "conscriptAlreadyToday": "You have already conscripted troops in {{loc}} today; wait until tomorrow.",
+    "conscriptRankTooLow": "Insufficient rank (requires Rank 2+ or governor authority) to conscript troops in {{loc}}.",
+    "blacksmithTier3Restricted": "Tier-3 masterwork arms and steeds can only be acquired in major cities or sect seats.",
+    "blacksmithTier3SoldOut": "\"{{item}}\" is a one-of-a-kind masterwork already in your collection."
   },
   "career": {
     "invalidOrDead": "Character is invalid or deceased.",
@@ -216,7 +222,9 @@
     "domesticFortifyWall": "{{actor}} reinforced fortifications at {{loc}}: order rose to {{order}}.",
     "domesticFortifyWallWithGarrison": "{{actor}} reinforced fortifications at {{loc}}: order rose to {{order}}, garrison +{{garrison}}.",
     "domesticPatrolOrder": "{{actor}} led patrols through {{loc}}, boosting civic order to {{order}}.",
-    "domesticNoAuthority": "You lack authority to govern foreign stronghold {{loc}}."
+    "domesticNoAuthority": "You lack authority to govern foreign stronghold {{loc}}.",
+    "domesticAlreadyToday": "This domestic edict has already been executed in {{loc}} today.",
+    "domesticRankTooLow": "Requires Rank 1+ or city governor status to issue domestic edicts in {{loc}}."
   },
   "rhetoric": {
     "card": {
@@ -407,6 +415,13 @@
     "orgEmbargoed": "{{org}} imposed a trade embargo on {{target}}, draining {{loss}} silver from their coffers!",
     "aiPeaceTreaty": "[Kyushu Gazette · Peace Treaty] Exhausted by prolonged conflict, {{orgA}} and {{orgB}} signed a peace accord.",
     "actionCooldownToday": "You have already executed this diplomatic measure toward this faction today.",
-    "treatyCooldownDays": "Treaties are no trifling matter—wait {{days}} more day(s) before altering this pact again."
+    "treatyCooldownDays": "Treaties are no trifling matter—wait {{days}} more day(s) before altering this pact again.",
+    "needWarAuth": "Requires senior military rank or Faction Leader authority to declare war.",
+    "needTreatyAuth": "Requires Rank 3+, diplomatic envoy authority, or Faction Leader status to negotiate treaties.",
+    "needFundAuth": "Requires Rank 2+ or diplomatic funding authority to subsidize another faction.",
+    "rejectBloodFeud": "Sworn blood vengeance divides you and {{target}}—your envoy was turned away at the gate!",
+    "rejectCourtOutlaw": "Imperial forces and outlaw strongholds stand opposed—{{target}} refuses a formal alliance.",
+    "rejectLowRelation": "Relations are too cold (currently {{rel}})—{{target}} declined the alliance. Build goodwill first.",
+    "rejectHegemonAdvantage": "{{target}} holds overwhelming military advantage and scorns your peace offer!"
   }
 }

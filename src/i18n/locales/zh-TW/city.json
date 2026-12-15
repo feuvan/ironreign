@@ -220,7 +220,9 @@
       "filterArmor": "護甲",
       "filterSteed": "名駒",
       "buyAndEquipBtn": "購置並佩掛",
-      "shortSilver": "差 {{diff}} 兩"
+      "shortSilver": "差 {{diff}} 兩",
+      "soldOutBadge": "孤品已藏",
+      "cityOnlyBadge": "限大城/山門"
     },
     "home": {
       "heading": "{{label}} · 休養整備",
@@ -232,7 +234,10 @@
       "bag": "隨身行囊：{{items}}",
       "bagEmpty": "空無長物",
       "restBtn": "休養生息 (+25 體力 · 推進1日)",
+      "restQuickBtn": "小憩調息 (+20 體力 · 當日限1次)",
+      "restDeepBtn": "宿夜休整 (+45 體力 · 推進1日)",
       "restFeedback": "歇息一夜，體力恢復 {{healed}} 點（當前 {{health}}）。",
+      "restQuickFeedback": "靜坐調息片刻，體力恢復 {{healed}} 點（當前 {{health}}，未耗日程）。",
       "saveLoadBtn": "檔卷存讀 / 匯出列傳"
     },
     "phase1": {
@@ -243,6 +248,7 @@
       "npcCompanionBadge": "同行",
       "npcMasterBadge": "恩師",
       "studyManualBtn": "研習「{{name}}」",
+      "studyDoneToday": "今日已研習",
       "trainDoneToday": "今日已練武",
       "tavernDrinkCostBtn": "沽酒聽風 (15兩 · +12體)",
       "tavernDrunkToday": "今日已小酌",
@@ -315,9 +321,11 @@
     "concurrentStipend": "（月俸 +{{stipend}}兩）",
     "concurrentOrgLabel": "請授兼銜勢力：",
     "concurrentGrantMerchant": "納銀捐授皇商 (600兩)",
+    "concurrentGrantWithCost": "請授「{{title}}」({{cost}}兩)",
     "concurrentGrantOther": "禮聘兼授客卿",
     "transitionHeading": "主職轉軌（跨路線改易門庭）",
     "transitionModeLabel": "方式判定：",
+    "transitionRankWarn": "預計新階：R{{fromRank}} → R{{toRank}}（{{toTitle}}，原脈功勳清零）",
     "transitionOrgLabel": "投效組織：",
     "transitionOrgOption": "{{name}}（{{hq}}）",
     "transitionBtn": "行「{{label}}」轉軌",

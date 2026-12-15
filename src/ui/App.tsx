@@ -1871,8 +1871,12 @@ export const App: React.FC = () => {
             if (!cur) return;
             const next = cloneWorld(cur);
             const msg = updater(next);
+            const simNotice = consumeWorldNotices(next);
+            if (next.pendingCouncil && !cur.pendingCouncil) {
+              playCue("seal_stamp");
+            }
             commitWorldState(next);
-            if (msg) setTravelNotice(msg);
+            if (msg ?? simNotice) setTravelNotice(msg ?? simNotice);
           }}
           onAdvanceOneDay={() => {
             const cur = worldStateRef.current;
@@ -2089,8 +2093,12 @@ export const App: React.FC = () => {
             if (!cur) return;
             const next = cloneWorld(cur);
             const msg = updater(next);
+            const simNotice = consumeWorldNotices(next);
+            if (next.pendingCouncil && !cur.pendingCouncil) {
+              playCue("seal_stamp");
+            }
             commitWorldState(next);
-            if (msg) setTravelNotice(msg);
+            if (msg ?? simNotice) setTravelNotice(msg ?? simNotice);
           }}
           onLocateOnMap={(locId) => handleLocateOnMap(locId, false)}
           onClose={() => setShowDiplomacyModal(false)}
@@ -2105,8 +2113,12 @@ export const App: React.FC = () => {
             if (!cur) return;
             const next = cloneWorld(cur);
             const msg = updater(next);
+            const simNotice = consumeWorldNotices(next);
+            if (next.pendingCouncil && !cur.pendingCouncil) {
+              playCue("seal_stamp");
+            }
             commitWorldState(next);
-            if (msg) setTravelNotice(msg);
+            if (msg ?? simNotice) setTravelNotice(msg ?? simNotice);
           }}
           onLocateOnMap={handleLocateOnMap}
           onClose={() => setManualCouncilOpen(false)}
@@ -2128,8 +2140,12 @@ export const App: React.FC = () => {
             if (!cur) return;
             const next = cloneWorld(cur);
             const msg = updater(next);
+            const simNotice = consumeWorldNotices(next);
+            if (next.pendingCouncil && !cur.pendingCouncil) {
+              playCue("seal_stamp");
+            }
             commitWorldState(next);
-            if (msg) setTravelNotice(msg);
+            if (msg ?? simNotice) setTravelNotice(msg ?? simNotice);
           }}
           onClose={() => setMarketModalTab(null)}
         />

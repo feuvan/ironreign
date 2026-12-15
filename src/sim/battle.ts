@@ -2576,10 +2576,19 @@ export function completeBattle(
 
   if (loc && outcome === "attacker_win" && battle.attackerOrgId) {
     const prevRulerId = loc.rulerCharId;
+    const prevOwnerOrg = loc.ownerOrgId ? state.organizations[loc.ownerOrgId] : undefined;
     if (loc.ownerOrgId !== battle.attackerOrgId) {
       conquered = true;
     }
     loc.ownerOrgId = battle.attackerOrgId;
+    if (conquered) {
+      if (prevOwnerOrg?.track === "sect" && prevOwnerOrg.hqLocationId === loc.id) {
+        state.flags[`sect_defeated_${prevOwnerOrg.id}`] = true;
+      }
+      if (atkOrg?.track === "outlaw" && loc.tags.includes("imperial_capital")) {
+        state.flags.imperial_authority_toppled = true;
+      }
+    }
     if (battle.attackerCommanderId && state.characters[battle.attackerCommanderId]?.alive) {
       loc.rulerCharId = battle.attackerCommanderId;
     }

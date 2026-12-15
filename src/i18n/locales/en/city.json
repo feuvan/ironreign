@@ -220,7 +220,9 @@
       "filterArmor": "Armor",
       "filterSteed": "Steeds",
       "buyAndEquipBtn": "Buy & Equip",
-      "shortSilver": "Need {{diff}} more"
+      "shortSilver": "Need {{diff}} more",
+      "soldOutBadge": "Unique Owned",
+      "cityOnlyBadge": "Major City / Sect"
     },
     "home": {
       "heading": "{{label}} · Rest & Provisions",
@@ -232,7 +234,10 @@
       "bag": "Travel Pack: {{items}}",
       "bagEmpty": "Nothing of note",
       "restBtn": "Rest & Recover (+25 Stamina · Advance 1 Day)",
+      "restQuickBtn": "Quick Breather (+20 Stamina · 1/day)",
+      "restDeepBtn": "Overnight Rest (+45 Stamina · Advance 1 Day)",
       "restFeedback": "Rested overnight, restoring {{healed}} stamina (now {{health}}).",
+      "restQuickFeedback": "Took a brief breather, restoring {{healed}} stamina (now {{health}}, 0 days elapsed).",
       "saveLoadBtn": "Save / Load & Export Chronicle"
     },
     "phase1": {
@@ -243,6 +248,7 @@
       "npcCompanionBadge": "Companion",
       "npcMasterBadge": "Master",
       "studyManualBtn": "Study \"{{name}}\"",
+      "studyDoneToday": "Studied Today",
       "trainDoneToday": "Trained Today",
       "tavernDrinkCostBtn": "Drink & Listen (15s · +12 Stam)",
       "tavernDrunkToday": "Drank Today",
@@ -315,9 +321,11 @@
     "concurrentStipend": " (Stipend +{{stipend}} taels)",
     "concurrentOrgLabel": "Target Faction for Title:",
     "concurrentGrantMerchant": "Purchase Imperial Charter (600 taels)",
+    "concurrentGrantWithCost": "Petition \"{{title}}\" ({{cost}} taels)",
     "concurrentGrantOther": "Petition Honorary Retainer Title",
     "transitionHeading": "Primary Path Transition (Change Allegiance)",
     "transitionModeLabel": "Transition Type: ",
+    "transitionRankWarn": "Projected Rank: R{{fromRank}} -> R{{toRank}} ({{toTitle}}; prior merit resets)",
     "transitionOrgLabel": "Destination Faction:",
     "transitionOrgOption": "{{name}} ({{hq}})",
     "transitionBtn": "Execute \"{{label}}\"",

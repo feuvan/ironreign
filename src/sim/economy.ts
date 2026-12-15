@@ -10,11 +10,16 @@ import {
   hasTradePermit,
   recordCouncilMissionProgress,
 } from "./career";
-import { getEffectiveArts, getEffectiveStats } from "./characterStats";
+import { getEffectiveArts, getEffectiveStats, hasRankAuthority } from "./characterStats";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
-import { ensurePlayerCareerStats, pushSimNotice } from "./stateStore";
+import {
+  ensurePlayerCareerStats,
+  hasDailyFlag,
+  pushSimNotice,
+  setDailyFlag,
+} from "./stateStore";
 import {
   getArmyUpkeepMultiplier,
   getCharacterPassAccessOrgIds,
@@ -126,15 +131,8 @@ export function recalculateMarketPrices(
 ): void {
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
   const locIds = Object.keys(state.locations).sort();
-  const tradableItems = Object.values(state.items)
-    .filter(
-      (it) =>
-        it.kind === "specialty" ||
-        it.kind === "gift" ||
-        it.kind === "weapon" ||
-        it.kind === "armor" ||
-        it.kind === "steed"
-    )
+  const commodityItems = Object.values(state.items)
+    .filter((it) => it.kind === "specialty" || it.kind === "gift")
     .sort((a, b) => a.id.localeCompare(b.id));
 
   for (const locId of locIds) {
@@ -151,10 +149,24 @@ export function recalculateMarketPrices(
     const disorderSpike = lowOrder ? 1.15 + (40 - loc.order) * 0.006 : 1.0;
     const disasterOrWarSpike = clamp(warSpike * disorderSpike, 0.9, 1.55);
 
+    // Clean any legacy non-commodity equipment keys from bulk market shelves
+    for (const existingKey of Object.keys(loc.marketPrices)) {
+      const exDef = state.items[existingKey];
+      if (
+        exDef &&
+        exDef.kind !== "specialty" &&
+        exDef.kind !== "gift" &&
+        !loc.specialtyGoods.includes(existingKey)
+      ) {
+        delete loc.marketPrices[existingKey];
+        delete loc.marketStock[existingKey];
+      }
+    }
+
     const itemIds = new Set<string>([
       ...Object.keys(loc.marketPrices),
       ...loc.specialtyGoods,
-      ...tradableItems.slice(0, 8).map((i) => i.id),
+      ...commodityItems.map((i) => i.id),
     ]);
 
     for (const itemId of Array.from(itemIds).sort()) {
@@ -227,7 +239,7 @@ export function calculateTradeProfit(
   }
 
   const trader = traderCharId ? state.characters[traderCharId] : undefined;
-  const commerceLvl = trader ? trader.arts.commerce : 2;
+  const commerceLvl = trader ? getEffectiveArts(state, trader).commerce : 2;
   const permitBonus =
     trader && hasTradePermit(state, trader.id) ? 1.08 : 1.0;
   const commerceBonus = (1 + Math.max(0, commerceLvl - 1) * 0.05) * permitBonus;
@@ -335,7 +347,10 @@ export function dispatchCaravanSquad(
     };
   }
 
-  const silverReserve = Math.max(0, Math.round(options.silverReserve ?? 80));
+  const raidSilverLoot = Math.max(
+    0,
+    Math.round(options.silverReserve ?? Math.min(60, Math.round(totalCost * 0.25)))
+  );
   const usePlayerWealth =
     options.usePlayerWealth ?? ownerCharId === state.playerCharId;
   const org = owner.orgId ? state.organizations[owner.orgId] : undefined;
@@ -385,12 +400,16 @@ export function dispatchCaravanSquad(
     cargo: {
       grain: Math.max(0, Math.round(options.grain ?? 40)),
       goods: cleanGoods,
-      silver: silverReserve,
+      silver: raidSilverLoot,
       purchaseCost: totalCost,
+      fundedByOrg: !usePlayerWealth,
     },
     intent: "trade",
   };
   state.squads[squadId] = squad;
+  if (owner.id === state.playerCharId) {
+    recordCouncilMissionProgress(state, owner.id, "trade", toLocId);
+  }
 
   state.chronicleLog.push({
     year: state.year,
@@ -446,7 +465,7 @@ export function settleCaravan(
     };
   }
 
-  const commerceLvl = owner ? owner.arts.commerce : 2;
+  const commerceLvl = owner ? getEffectiveArts(state, owner).commerce : 2;
   const permitBonus =
     owner && hasTradePermit(state, owner.id) ? 1.08 : 1.0;
   const sellBonus = (1 + Math.max(0, commerceLvl - 1) * 0.05) * permitBonus;
@@ -468,12 +487,33 @@ export function settleCaravan(
     );
   }
 
-  const carriedSilver = squad.cargo?.silver ?? 0;
-  const grossRevenue = goodsRevenue + carriedSilver;
-  const netProfit = goodsRevenue - baseCost;
+  const purchaseCost = squad.cargo?.purchaseCost ?? baseCost;
+  const grossRevenue = goodsRevenue;
+  const netProfit = goodsRevenue - purchaseCost;
+  const fundedByOrg = Boolean(squad.cargo?.fundedByOrg);
+  const org = squad.orgId ? state.organizations[squad.orgId] : undefined;
+
+  if (fundedByOrg && org) {
+    const traderCommission = Math.round(Math.max(0, netProfit) * 0.2);
+    const orgReturn = Math.max(0, grossRevenue - traderCommission);
+    org.treasury = clamp(org.treasury + orgReturn, 0, MAX_TREASURY_CAP);
+    if (owner && traderCommission > 0) {
+      owner.wealth = clamp(owner.wealth + traderCommission, 0, MAX_TREASURY_CAP);
+    }
+  } else {
+    if (owner) {
+      owner.wealth = clamp(owner.wealth + grossRevenue, 0, MAX_TREASURY_CAP);
+    }
+    if (org && netProfit > 0) {
+      org.treasury = clamp(
+        org.treasury + Math.round(netProfit * 0.1),
+        0,
+        MAX_TREASURY_CAP
+      );
+    }
+  }
 
   if (owner) {
-    owner.wealth = clamp(owner.wealth + grossRevenue, 0, MAX_TREASURY_CAP);
     owner.artXp = owner.artXp ?? {};
     let nextXp = (owner.artXp.commerce ?? 0) + 25;
     if (nextXp >= 100 && owner.arts.commerce < 5) {
@@ -482,14 +522,9 @@ export function settleCaravan(
     }
     owner.artXp.commerce = nextXp;
     addCharacterMerit(state, owner.id, Math.max(15, Math.round(Math.max(0, netProfit) / 20)));
-  }
-  if (squad.orgId && state.organizations[squad.orgId]) {
-    const org = state.organizations[squad.orgId]!;
-    org.treasury = clamp(
-      org.treasury + Math.round(goodsRevenue * 0.25),
-      0,
-      MAX_TREASURY_CAP
-    );
+    if (owner.id === state.playerCharId) {
+      recordCouncilMissionProgress(state, owner.id, "trade", destLoc.id);
+    }
   }
 
   // Destination gains commercial tax & prosperity
@@ -543,6 +578,14 @@ export function settleCaravan(
   };
 }
 
+export function hasExecutedDomesticToday(
+  state: WorldState,
+  locationId: string,
+  action: DomesticActionKind
+): boolean {
+  return hasDailyFlag(state, `domestic_${action}_day_${locationId}`);
+}
+
 export function executeDomesticAction(
   state: WorldState,
   action: DomesticActionKind,
@@ -583,6 +626,40 @@ export function executeDomesticAction(
     };
   }
 
+  const isLeader = Boolean(
+    actor.orgId && state.organizations[actor.orgId]?.leaderId === actor.id
+  );
+
+  if (actor.id === state.playerCharId) {
+    const canDoDomestic =
+      !loc.ownerOrgId ||
+      loc.rulerCharId === actor.id ||
+      isLeader ||
+      actor.rank >= 1 ||
+      hasRankAuthority(state, actor, "domestic") ||
+      hasRankAuthority(state, actor, "govern_city");
+    if (!canDoDomestic) {
+      return {
+        ok: false,
+        action,
+        locationId: loc.id,
+        cost: 0,
+        triggeredEventId: null,
+        message: t("sim:economy.domesticRankTooLow", { loc: loc.name }),
+      };
+    }
+    if (hasExecutedDomesticToday(state, loc.id, action)) {
+      return {
+        ok: false,
+        action,
+        locationId: loc.id,
+        cost: 0,
+        triggeredEventId: null,
+        message: t("sim:economy.domesticAlreadyToday", { loc: loc.name }),
+      };
+    }
+  }
+
   const DOMESTIC_STAMINA_COST = 12;
   if (actor.id === state.playerCharId && actor.health < 16) {
     return {
@@ -607,8 +684,17 @@ export function executeDomesticAction(
   };
   const cost = costByAction[action];
 
-  // Deduct from location treasury first, falling back to actor personal wealth
-  if (loc.treasury >= cost) {
+  // Only city ruler, leader, or Rank 2+ governors can spend public location treasury; Rank 1 officers fund out of personal wealth
+  const canSpendTreasury = Boolean(
+    loc.ownerOrgId &&
+      loc.ownerOrgId === actor.orgId &&
+      (loc.rulerCharId === actor.id ||
+        isLeader ||
+        actor.rank >= 2 ||
+        hasRankAuthority(state, actor, "govern_city"))
+  );
+
+  if (canSpendTreasury && loc.treasury >= cost) {
     loc.treasury -= cost;
   } else if (actor.wealth >= cost) {
     actor.wealth -= cost;
@@ -625,6 +711,7 @@ export function executeDomesticAction(
 
   if (actor.id === state.playerCharId) {
     actor.health = clamp(actor.health - DOMESTIC_STAMINA_COST, 1, actor.maxHealth);
+    setDailyFlag(state, `domestic_${action}_day_${loc.id}`);
   }
 
   const effStats = getEffectiveStats(state, actor);

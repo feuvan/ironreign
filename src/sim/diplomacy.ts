@@ -52,6 +52,222 @@ function addUnique(arr: string[], id: string): void {
   if (!arr.includes(id)) arr.push(id);
 }
 
+export interface DiplomacyAcceptanceEvaluation {
+  accepted: boolean;
+  score: number;
+  requiredScore: number;
+  costSilver: number;
+  powerRatio: number;
+  hasBloodFeud: boolean;
+  courtOutlawConflict: boolean;
+  reason?: string;
+}
+
+function computeOrgStrategicPower(state: WorldState, orgId: string): number {
+  const org = state.organizations[orgId];
+  if (!org) return 1000;
+  let garrisonSum = 0;
+  let locCount = 0;
+  for (const loc of Object.values(state.locations)) {
+    if (loc.ownerOrgId === orgId) {
+      garrisonSum += loc.totalGarrison;
+      locCount += 1;
+    }
+  }
+  const leader = org.leaderId ? state.characters[org.leaderId] : undefined;
+  const trackPrestige =
+    org.track === "sect"
+      ? 2400 + (leader ? leader.stats.martial * 22 + leader.fame * 2 : 1200)
+      : org.track === "merchant"
+      ? 2200 + Math.round(org.treasury * 0.65)
+      : org.track === "outlaw"
+      ? 1600 + (leader ? leader.stats.martial * 15 : 800)
+      : 800;
+  return Math.max(
+    600,
+    garrisonSum + Math.round(org.treasury * 0.2) + locCount * 240 + trackPrestige
+  );
+}
+
+function hasSevereOrgBloodFeud(
+  state: WorldState,
+  actorId: string,
+  myOrg: Organization,
+  targetOrg: Organization
+): boolean {
+  const myPrincipals = new Set<string>([actorId]);
+  if (myOrg.leaderId) myPrincipals.add(myOrg.leaderId);
+  const targetPrincipals = new Set<string>();
+  if (targetOrg.leaderId) targetPrincipals.add(targetOrg.leaderId);
+  for (const ch of Object.values(state.characters)) {
+    if (ch.alive && ch.orgId === targetOrg.id && ch.rank >= 4) {
+      targetPrincipals.add(ch.id);
+    }
+  }
+  if (targetPrincipals.size === 0) return false;
+
+  return state.memoryGraph.some(
+    (e) =>
+      (e.type === "slain_kin_or_master" || (e.type === "betrayal" && e.weight >= 50)) &&
+      e.weight >= 45 &&
+      ((targetPrincipals.has(e.fromCharId) && myPrincipals.has(e.toCharId)) ||
+        (myPrincipals.has(e.fromCharId) && targetPrincipals.has(e.toCharId)))
+  );
+}
+
+export function evaluateDiplomacyAcceptance(
+  state: WorldState,
+  myOrgId: string,
+  targetOrgId: string,
+  action: "propose_peace" | "propose_alliance",
+  actorCharId: string = state.playerCharId
+): DiplomacyAcceptanceEvaluation {
+  const myOrg = state.organizations[myOrgId];
+  const targetOrg = state.organizations[targetOrgId];
+  const actor = state.characters[actorCharId];
+  if (!myOrg || !targetOrg) {
+    return {
+      accepted: false,
+      score: 0,
+      requiredScore: 0,
+      costSilver: 0,
+      powerRatio: 1,
+      hasBloodFeud: false,
+      courtOutlawConflict: false,
+      reason: t("sim:diplomacy.invalidTarget"),
+    };
+  }
+
+  const rel = myOrg.relations[targetOrg.id] ?? 0;
+  const myPower = computeOrgStrategicPower(state, myOrg.id);
+  const targetPower = computeOrgStrategicPower(state, targetOrg.id);
+  const powerRatio = myPower / Math.max(100, targetPower);
+  const hasBloodFeud = hasSevereOrgBloodFeud(state, actorCharId, myOrg, targetOrg);
+  const courtOutlawConflict =
+    (myOrg.track === "court" && targetOrg.track === "outlaw") ||
+    (myOrg.track === "outlaw" && targetOrg.track === "court");
+  const targetLeader = targetOrg.leaderId ? state.characters[targetOrg.leaderId] : undefined;
+  const eff = actor ? getEffectiveStats(state, actor) : { charm: 60, politics: 60 };
+
+  if (action === "propose_alliance") {
+    if (hasBloodFeud) {
+      return {
+        accepted: false,
+        score: -100,
+        requiredScore: 22,
+        costSilver: 0,
+        powerRatio,
+        hasBloodFeud: true,
+        courtOutlawConflict,
+        reason: t("sim:diplomacy.rejectBloodFeud", { target: targetOrg.name }),
+      };
+    }
+    if (courtOutlawConflict) {
+      return {
+        accepted: false,
+        score: -80,
+        requiredScore: 22,
+        costSilver: 0,
+        powerRatio,
+        hasBloodFeud: false,
+        courtOutlawConflict: true,
+        reason: t("sim:diplomacy.rejectCourtOutlaw", { target: targetOrg.name }),
+      };
+    }
+
+    const powerTerm = clamp(Math.round((powerRatio - 1) * 16), -8, 20);
+    const charmTerm = Math.round((eff.charm - 60) * 0.35);
+    const personalityTerm = Math.round(
+      (((targetLeader?.personality.kingly ?? 50) -
+        (targetLeader?.personality.hegemon ?? 50)) *
+        0.12)
+    );
+    const overextensionPenalty = targetOrg.allies.length * 4;
+    const score = rel + powerTerm + charmTerm + personalityTerm - overextensionPenalty;
+    const requiredScore = 15;
+    const greedySurcharge = (targetLeader?.personality.greedy ?? 40) >= 65 ? 100 : 0;
+    const costSilver =
+      rel >= 35 ? 0 : rel >= 20 ? 200 + greedySurcharge : 350 + greedySurcharge;
+
+    if (rel < 12 || score < requiredScore) {
+      return {
+        accepted: false,
+        score,
+        requiredScore,
+        costSilver,
+        powerRatio,
+        hasBloodFeud: false,
+        courtOutlawConflict: false,
+        reason: t("sim:diplomacy.rejectLowRelation", { target: targetOrg.name, rel }),
+      };
+    }
+    return {
+      accepted: true,
+      score,
+      requiredScore,
+      costSilver,
+      powerRatio,
+      hasBloodFeud: false,
+      courtOutlawConflict: false,
+    };
+  }
+
+  // propose_peace
+  if (hasBloodFeud && powerRatio < 1.15 && targetOrg.treasury >= 600) {
+    return {
+      accepted: false,
+      score: -100,
+      requiredScore: 0,
+      costSilver: 0,
+      powerRatio,
+      hasBloodFeud: true,
+      courtOutlawConflict,
+      reason: t("sim:diplomacy.rejectBloodFeud", { target: targetOrg.name }),
+    };
+  }
+
+  if (
+    powerRatio < 0.22 &&
+    rel <= -85 &&
+    targetOrg.treasury > 3000 &&
+    (targetLeader?.personality.hegemon ?? 50) >= 85
+  ) {
+    return {
+      accepted: false,
+      score: -40,
+      requiredScore: 0,
+      costSilver: 0,
+      powerRatio,
+      hasBloodFeud,
+      courtOutlawConflict,
+      reason: t("sim:diplomacy.rejectHegemonAdvantage", { target: targetOrg.name }),
+    };
+  }
+
+  let costSilver = 0;
+  if (!(powerRatio >= 1.35 && rel >= -40)) {
+    const rawIndemnity =
+      200 +
+      Math.max(0, -rel - 25) * 4 +
+      Math.max(0, 1 - powerRatio) * 340 -
+      Math.max(0, eff.charm - 70) * 3;
+    costSilver = Math.round(clamp(rawIndemnity, 150, 900));
+    if (rel >= -20 && powerRatio >= 1.0 && eff.charm >= 80) {
+      costSilver = 0;
+    }
+  }
+
+  return {
+    accepted: true,
+    score: Math.round(rel + (powerRatio - 1) * 30),
+    requiredScore: -60,
+    costSilver,
+    powerRatio,
+    hasBloodFeud,
+    courtOutlawConflict,
+  };
+}
+
 export function canExecuteDiplomacy(
   state: WorldState,
   actorCharId: string,
@@ -69,16 +285,27 @@ export function canExecuteDiplomacy(
   }
 
   const isLeader = myOrg.leaderId === actor.id;
-  const hasStatecraftAuthority =
+  const canDeclareWar =
+    isLeader ||
+    actor.rank >= 4 ||
+    hasRankAuthority(state, actor, "declare_war") ||
+    hasRankAuthority(state, actor, "challenge_sect") ||
+    hasRankAuthority(state, actor, "uprising") ||
+    hasRankAuthority(state, actor, "topple_court");
+  const canNegotiateTreaty =
+    isLeader ||
+    actor.rank >= 3 ||
+    hasRankAuthority(state, actor, "diplomacy") ||
+    hasRankAuthority(state, actor, "call_alliance") ||
+    hasRankAuthority(state, actor, "control_routes");
+  const canFundFaction =
     isLeader ||
     actor.rank >= 2 ||
-    hasRankAuthority(state, actor, "diplomacy") ||
-    hasRankAuthority(state, actor, "declare_war") ||
-    hasRankAuthority(state, actor, "call_alliance");
+    hasRankAuthority(state, actor, "fund_faction") ||
+    hasRankAuthority(state, actor, "diplomacy");
 
   const atWar = myOrg.atWarWith.includes(targetOrg.id);
   const allied = myOrg.allies.includes(targetOrg.id);
-  const rel = myOrg.relations[targetOrg.id] ?? 0;
 
   // Prevent same-day / rapid treaty ping-pong exploits (e.g. free ally <-> break alliance fame farming)
   if (actorCharId === state.playerCharId) {
@@ -103,8 +330,8 @@ export function canExecuteDiplomacy(
   }
 
   if (action === "declare_war") {
-    if (!hasStatecraftAuthority) {
-      return { ok: false, reason: t("sim:diplomacy.needRank2"), costSilver: 0 };
+    if (!canDeclareWar) {
+      return { ok: false, reason: t("sim:diplomacy.needWarAuth"), costSilver: 0 };
     }
     if (atWar) {
       return { ok: false, reason: t("sim:diplomacy.alreadyAtWar"), costSilver: 0 };
@@ -113,14 +340,27 @@ export function canExecuteDiplomacy(
   }
 
   if (action === "propose_peace") {
-    if (!hasStatecraftAuthority) {
-      return { ok: false, reason: t("sim:diplomacy.needRank2"), costSilver: 0 };
+    if (!canNegotiateTreaty) {
+      return { ok: false, reason: t("sim:diplomacy.needTreatyAuth"), costSilver: 0 };
     }
     if (!atWar) {
       return { ok: false, reason: t("sim:diplomacy.notAtWar"), costSilver: 0 };
     }
-    const eff = getEffectiveStats(state, actor);
-    const costSilver = rel < -30 && eff.charm < 85 ? 200 : 0;
+    const evalPeace = evaluateDiplomacyAcceptance(
+      state,
+      myOrg.id,
+      targetOrg.id,
+      "propose_peace",
+      actor.id
+    );
+    if (!evalPeace.accepted) {
+      return {
+        ok: false,
+        reason: evalPeace.reason,
+        costSilver: evalPeace.costSilver,
+      };
+    }
+    const costSilver = evalPeace.costSilver;
     if (actor.wealth < costSilver && myOrg.treasury < costSilver) {
       return {
         ok: false,
@@ -132,8 +372,8 @@ export function canExecuteDiplomacy(
   }
 
   if (action === "propose_alliance") {
-    if (!hasStatecraftAuthority) {
-      return { ok: false, reason: t("sim:diplomacy.needRank2"), costSilver: 0 };
+    if (!canNegotiateTreaty) {
+      return { ok: false, reason: t("sim:diplomacy.needTreatyAuth"), costSilver: 0 };
     }
     if (atWar) {
       return { ok: false, reason: t("sim:diplomacy.cannotAllyAtWar"), costSilver: 0 };
@@ -141,7 +381,21 @@ export function canExecuteDiplomacy(
     if (allied) {
       return { ok: false, reason: t("sim:diplomacy.alreadyAllied"), costSilver: 0 };
     }
-    const costSilver = rel >= 25 ? 0 : 300;
+    const evalAlly = evaluateDiplomacyAcceptance(
+      state,
+      myOrg.id,
+      targetOrg.id,
+      "propose_alliance",
+      actor.id
+    );
+    if (!evalAlly.accepted) {
+      return {
+        ok: false,
+        reason: evalAlly.reason,
+        costSilver: evalAlly.costSilver,
+      };
+    }
+    const costSilver = evalAlly.costSilver;
     if (actor.wealth < costSilver && myOrg.treasury < costSilver) {
       return {
         ok: false,
@@ -153,8 +407,8 @@ export function canExecuteDiplomacy(
   }
 
   if (action === "break_alliance") {
-    if (!hasStatecraftAuthority) {
-      return { ok: false, reason: t("sim:diplomacy.needRank2"), costSilver: 0 };
+    if (!canNegotiateTreaty) {
+      return { ok: false, reason: t("sim:diplomacy.needTreatyAuth"), costSilver: 0 };
     }
     if (!allied) {
       return { ok: false, reason: t("sim:diplomacy.notAllied"), costSilver: 0 };
@@ -163,6 +417,9 @@ export function canExecuteDiplomacy(
   }
 
   if (action === "fund_org") {
+    if (!canFundFaction) {
+      return { ok: false, reason: t("sim:diplomacy.needFundAuth"), costSilver: 250 };
+    }
     const costSilver = 250;
     if (actor.wealth < costSilver) {
       return {
@@ -176,9 +433,9 @@ export function canExecuteDiplomacy(
 
   // embargo_org
   const canEmbargo =
-    hasStatecraftAuthority ||
-    actor.track === "merchant" ||
-    hasRankAuthority(state, actor, "embargo");
+    canNegotiateTreaty ||
+    hasRankAuthority(state, actor, "embargo") ||
+    (actor.track === "merchant" && actor.rank >= 2);
   if (!canEmbargo) {
     return { ok: false, reason: t("sim:diplomacy.needEmbargoAuth"), costSilver: 150 };
   }

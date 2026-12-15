@@ -73,7 +73,13 @@
     "talkInvalidTarget": "未尋得可交談之人物。",
     "giftAlreadyToday": "今日已向{{name}}奉上厚禮，禮多必詐，改日再表心意吧。",
     "bondMasterCooldown": "新近方才行過拜師大禮，須沉澱修習 {{days}} 日後方可改投名師。",
-    "imprisonJailbreakCooldown": "今日越獄已驚動獄卒嚴加看守，請待明日再尋良機或破財贖身。"
+    "imprisonJailbreakCooldown": "今日越獄已驚動獄卒嚴加看守，請待明日再尋良機或破財贖身。",
+    "restQuickHealed": "{{name}}小憩調息片刻，體力恢復 {{healed}} 點。",
+    "manualAlreadyToday": "今日已潛心參悟過一卷秘籍，欲速則不達，請待明日再研。",
+    "conscriptAlreadyToday": "今日已在{{loc}}徵募過守軍，民力未復，請待明日再募。",
+    "conscriptRankTooLow": "階位尚淺（需二階以上或城主軍政職權），無權在{{loc}}擅動徵兵。",
+    "blacksmithTier3Restricted": "三品傳世神兵名駒非偏遠小埠所能鍛造，須赴大城重鎮或名門山門求購。",
+    "blacksmithTier3SoldOut": "「{{item}}」乃稀世孤品，你已收入囊中，坊間再無第二件。"
   },
   "career": {
     "invalidOrDead": "角色無效或已故。",
@@ -216,7 +222,9 @@
     "domesticFortifyWall": "{{actor}}於{{loc}}修築城垣守備，治安升至 {{order}}。",
     "domesticFortifyWallWithGarrison": "{{actor}}於{{loc}}修築城垣守備，治安升至 {{order}}，增編守卒 {{garrison}}。",
     "domesticPatrolOrder": "{{actor}}率隊巡查{{loc}}坊市四境，地方治安大振至 {{order}}。",
-    "domesticNoAuthority": "你無權干涉他方勢力據點「{{loc}}」之內政。"
+    "domesticNoAuthority": "你無權干涉他方勢力據點「{{loc}}」之內政。",
+    "domesticAlreadyToday": "今日已在{{loc}}施行過此項政務，請待明日再議。",
+    "domesticRankTooLow": "階位未至一階以上且非城主，無權在{{loc}}興辦官署政務。"
   },
   "rhetoric": {
     "card": {
@@ -407,6 +415,13 @@
     "orgEmbargoed": "{{org}}截斷商道禁運{{target}}，致其府庫損銀 {{loss}} 兩，雙方交惡！",
     "aiPeaceTreaty": "【九州邸報 · 停戰和約】{{orgA}}與{{orgB}}連年苦戰耗竭，終遣使簽訂停戰和約。",
     "actionCooldownToday": "今日已對該勢力行過此策，請待明日再遣使節。",
-    "treatyCooldownDays": "邦交盟約豈同兒戲，尚需 {{days}} 日方可再度變更此約。"
+    "treatyCooldownDays": "邦交盟約豈同兒戲，尚需 {{days}} 日方可再度變更此約。",
+    "needWarAuth": "須居高階掌兵尊位或任勢力之主，方可傳檄宣戰。",
+    "needTreatyAuth": "須達三階以上、執掌外交號令職權或任勢力之主，方可遣使議和或締盟。",
+    "needFundAuth": "須達二階以上或執掌資助外交職權，方可代表一方饋銀結好。",
+    "rejectBloodFeud": "{{target}}與我方結有血海深仇，斷然驅逐來使、拒不許約！",
+    "rejectCourtOutlaw": "廟堂官軍與綠林暗影勢同水火，{{target}}拒絕締結明面盟約。",
+    "rejectLowRelation": "邦交尚淺（當前 {{rel}}），{{target}}婉拒結盟，請先饋銀修好或舌戰遊說。",
+    "rejectHegemonAdvantage": "{{target}}兵強糧足、主上驕橫，不屑此時罷兵言和！"
   }
 }

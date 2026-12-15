@@ -220,7 +220,9 @@
       "filterArmor": "防具",
       "filterSteed": "名馬",
       "buyAndEquipBtn": "購入して装備",
-      "shortSilver": "{{diff}}両不足"
+      "shortSilver": "{{diff}}両不足",
+      "soldOutBadge": "逸品入手済",
+      "cityOnlyBadge": "大都市・本山限定"
     },
     "home": {
       "heading": "{{label}} · 休養と支度",
@@ -232,7 +234,10 @@
       "bag": "所持品：{{items}}",
       "bagEmpty": "めぼしい品なし",
       "restBtn": "休養 (+25 体力 · 1日経過)",
+      "restQuickBtn": "小憩調息 (+20 体力 · 本日1回)",
+      "restDeepBtn": "宿夜休養 (+45 体力 · 1日経過)",
       "restFeedback": "一晩休養し、体力が {{healed}} 回復した（現在 {{health}}）。",
+      "restQuickFeedback": "しばし調息して小憩し、体力が {{healed}} 回復した（現在 {{health}}、日数消費なし）。",
       "saveLoadBtn": "セーブ・ロード / 列伝出力"
     },
     "phase1": {
@@ -243,6 +248,7 @@
       "npcCompanionBadge": "同行",
       "npcMasterBadge": "師匠",
       "studyManualBtn": "「{{name}}」を修得",
+      "studyDoneToday": "本日修得済",
       "trainDoneToday": "本日稽古済",
       "tavernDrinkCostBtn": "一献傾ける (15両・+12体)",
       "tavernDrunkToday": "本日飲酒済",
@@ -315,9 +321,11 @@
     "concurrentStipend": "（月俸 +{{stipend}}両）",
     "concurrentOrgLabel": "兼職申請先の勢力：",
     "concurrentGrantMerchant": "皇商資格を購入 (600両)",
+    "concurrentGrantWithCost": "「{{title}}」を申請 ({{cost}}両)",
     "concurrentGrantOther": "客卿の職を請う",
     "transitionHeading": "本職の転籍（別系統への転身）",
     "transitionModeLabel": "転身区分：",
+    "transitionRankWarn": "転身後の想定階位：R{{fromRank}} → R{{toRank}}（{{toTitle}}、旧系統の功勲は精算）",
     "transitionOrgLabel": "仕官・移籍先：",
     "transitionOrgOption": "{{name}}（{{hq}}）",
     "transitionBtn": "「{{label}}」を実行",

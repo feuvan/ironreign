@@ -374,6 +374,7 @@ export interface Squad {
     goods: Record<string, number>;
     silver: number;
     purchaseCost?: number;
+    fundedByOrg?: boolean;
   };
   troops?: TroopStack[];
   intent: "patrol" | "trade" | "raid" | "reinforce" | "assassinate" | "travel";

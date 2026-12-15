@@ -44,8 +44,11 @@ describe("Phase 5: Living Kyushu Roaming NPCs & Grand Diplomacy", () => {
     const state = makeWorld(501);
     const player = state.characters[state.playerCharId]!;
     player.wealth = 3000;
+    player.rank = 4;
     const myOrg = state.organizations[player.orgId!]!;
-    const targetOrg = Object.values(state.organizations).find((o) => o.id !== myOrg.id)!;
+    const targetOrg = Object.values(state.organizations).find(
+      (o) => o.id !== myOrg.id && o.track !== "outlaw"
+    )!;
 
     // Declare war
     const warRes = declareWar(state, targetOrg.id);
@@ -60,7 +63,7 @@ describe("Phase 5: Living Kyushu Roaming NPCs & Grand Diplomacy", () => {
     expect(myOrg.atWarWith).not.toContain(targetOrg.id);
     expect(targetOrg.atWarWith).not.toContain(myOrg.id);
 
-    // Fund organization boosts relation & target treasury
+    // Fund organization boosts relation & target treasury (build goodwill across days before alliance)
     const targetTreasuryBefore = targetOrg.treasury;
     const relBeforeFund = myOrg.relations[targetOrg.id] ?? 0;
     const fundRes = fundOrganization(state, targetOrg.id);
@@ -68,7 +71,12 @@ describe("Phase 5: Living Kyushu Roaming NPCs & Grand Diplomacy", () => {
     expect(targetOrg.treasury).toBe(targetTreasuryBefore + 250);
     expect(myOrg.relations[targetOrg.id]).toBeGreaterThan(relBeforeFund);
 
-    // Form alliance
+    state.totalDays += 1;
+    fundOrganization(state, targetOrg.id);
+    state.totalDays += 1;
+    fundOrganization(state, targetOrg.id);
+
+    // Form alliance once goodwill threshold is met
     const allyRes = proposeAlliance(state, targetOrg.id);
     expect(allyRes.ok).toBe(true);
     expect(myOrg.allies).toContain(targetOrg.id);
