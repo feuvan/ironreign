@@ -2,6 +2,22 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，记录《Iron Reign（铁血之治）》每个版本的核心特性、体验优化与工程演进。
 
+## [0.30.0] - 2026-12-17
+
+<!-- theme: 雅乐重铸 · 全量 18 首 Lyria 4 宋韵原声、独立环境声景、混合精制音效与「乐府赏音」播放器 -->
+<!-- summary: 听觉体系全面重构大版本：以宋代「黄钟 C 宫同宫五调」为声学纲领，交付全套 53 份母带级音频资产（18 首 Lyria 4 全景无缝循环 BGM、7 套独立地域/昼夜/战场与擂台环境声景、28 组真实乐器 Stinger 与高瞬态物理拟音 SFX）；重构为模块化三总线 Web Audio 引擎（双 Deck 等功率交叉淡化、5 槽 LRU 缓存与邻近场景空闲预加载、离线程序化零中断保底）；新增主标题与局内双入口「乐府赏音 / Sound Room」四语独立音乐播放器及环境声独立混音滑块。 -->
+
+### 新增
+- **全量 18 首 Lyria 4 宋韵黄钟同宫五调原声 BGM（`public/audio/bgm/*.mp3` + `public/audio/title_theme.mp3`）**：1:1 完整覆盖《苍穹长卷》、九州四季行旅（《春晓行旅》《夏云远征》《金风秋塞》《寒江独钓》）、城邑五境（《王畿礼乐》《幽谷松风》《市舶繁弦》《雄关烽烟》《暮鼓疏箫》）、锋镝机锋（《棋亭抚琴》《白刃争锋》《破阵乐》）及薪火终章（《薪火挽歌》《大晟一统》《绝顶松涛》《四海通衢》《苍生义旗》）；全套经 `ffmpeg` 等功率无缝循环焊接与两遍 EBU R128 响度归一化（`-16.4 LUFS`，True Peak `≤ -1.2 dBTP`），兼顾 macOS `WKWebView` 与开源 Chromium 100% 兼容（原标题曲体积由 2.89 MB 优化至 1.72 MB，全套 53 份资产总计仅 21.40 MB）。
+- **7 套独立环境声景层（`public/audio/ambience/*.mp3` + `src/audio/ambienceDeck.ts`）**：新增塞北朔风（`steppe_wind`）、江南烟雨（`jiangnan_rain`）、空山松涛（`mountain_pines`）、市井港埠（`city_bustle`）、城暮更静（`dusk_night`），并将攻城野战（`battle_field` 烽烟沙场）与一骑讨（`duel_arena` 剑坪肃风）彻底拆分为独立声景循环（30s 无缝循环、`-26.5 LUFS`），随地图气候、城邑风貌、昼夜与战斗自动 2.2s 平滑交叉淡化，并配备设置面板独立「环境音量」滑块（`v1 → v2` 音量配置无损迁移）。
+- **28 组混合精制音效与古乐器 Stinger（`public/audio/sfx/*.mp3` + `src/audio/sfxBank.ts`）**：以 Lyria 4 录制并精修 10 组真实声学过场引子（胜负锣箫、薪火挽钟、四季换季、夜幕打更、古琴泛音与新增终局大晟礼乐 `endgame_fanfare`），同时升级 18 组高瞬态物理拟音与新增 7 组精细战斗/交互音效（一骑讨绝学破防 `finisher_impact`、攻城冲车撞门 `siege_ram`、弓弩齐射 `arrow_volley`、重骑行军 `march_hooves`、银钱落袋 `coin_clink`、越狱潜行 `stealth_step`、公报翻页 `page_turn`），内置 Round-Robin 音高/声像微变异与并发实例限流，彻底消除高频按钮与战斗音效疲劳。
+- **「乐府赏音 / Sound Room」四语独立 BGM 播放器（`src/ui/components/MusicPlayerModal.tsx`）**：在主标题底栏与局内设置面板同步增设入口，按五卷陈列全部 18 首曲目的简中 / 繁中 / 日语 / 英语四语标题、五声调式徽章、乐团编配与曲目时长，支持奏乐/暂歇、上/下曲、单曲/顺序循环、实时进度条拖动及快捷键（`Space` / 方向键 / `Esc`），关闭后自动平滑切回当前场景配乐与环境声。
+- **可复现音乐资产生产与质检管线（`scripts/audio/`）**：沉淀音乐总监总谱 Prompt 词典（`prompts.json`）、全量实录 Prompt 日志（`generation_log.json`）、48kHz 立体声环境声与拟音合成器（`synthesize_foley.mjs`）及 `ffmpeg` 全自动母带与 `--audit-only` 质检脚本（`master_audio.mjs`）；生成脚本内置严禁并发与禁止 CI/测试环境调用的硬护栏，并在单元测试中新增静态守卫杜绝自动化测试误触外部 API。
+
+### 优化
+- **模块化三总线 Web Audio 引擎重构（`src/audio/audioManifest.ts` / `audioAssetLoader.ts` / `bgmDeck.ts` / `ambienceDeck.ts` / `sfxBank.ts` / `audioDirector.ts`）**：拆分原 1,525 行单文件音频引擎为职责清晰的模块化架构（同时通过 `pentatonicSynth.ts` 保留 100% 向后兼容外观层），实现 BGM 5 槽有界 LRU 缓存与当前曲目防淘汰保护、并发去重按需懒加载、邻近场景空闲预加载、战斗张力动态高频激励滤波、弹窗聚焦低通、侧链压限、`visibilitychange` 后台平滑静音，以及弱网/离线时零中断自动回退至程序化宋韵五声合奏。
+- **全场景音效分层与全链路测试覆盖（`DuelView.tsx` / `BattleView.tsx` / `CityScrollView.tsx` / `GazetteModal.tsx` / `EndgameScrollModal.tsx` / `tests/`）**：为火攻、冲车、弓弩、重骑、绝学破防、银钱交易、越狱潜行、公报翻页与终局大屏精准匹配专属音效；同步扩展 `pentatonic_music_director.test.ts`（覆盖全量 53 份 MP3 帧头校验、28 组五声离线渲染、LRU 缓存、乐府赏音状态机与外部 API 零调用守卫）与 Playwright E2E（验证「乐府赏音」18 曲点播与环境声滑块，全库 29 文件 141 项单测 + Go 宿主单测 + 4 套 E2E 全绿）。
+
 ## [0.20.0] - 2026-12-17
 
 <!-- theme: 庙堂江湖 · 四轨战略权柄重塑、双层战术深化与宋韵黄钟主题曲 -->
