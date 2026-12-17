@@ -43,6 +43,7 @@ import type {
   BattleTile,
   BattleUnit,
   Character,
+  LocationType,
   CommanderStatus,
   EventContinuation,
   NarrativeProvider,
@@ -273,8 +274,28 @@ function getInitialGateHpForLocation(
   return BATTLE_DEFAULT_GATE_HP;
 }
 
-function buildDefaultGrid(isSiege: boolean, gateHp = BATTLE_DEFAULT_GATE_HP): BattleTile[][] {
+function buildDefaultGrid(
+  isSiege: boolean,
+  gateHp = BATTLE_DEFAULT_GATE_HP,
+  locType?: LocationType,
+  climateZone?: string
+): BattleTile[][] {
   const grid: BattleTile[][] = [];
+  const zone = (climateZone ?? "").toLowerCase();
+  const isWaterfront =
+    locType === "port" ||
+    locType === "ferry" ||
+    zone.includes("river") ||
+    zone.includes("coast");
+  const isMountainous =
+    locType === "pass" ||
+    locType === "stronghold" ||
+    locType === "sect" ||
+    zone.includes("mountain") ||
+    zone.includes("basin");
+  const isSteppe =
+    zone.includes("steppe") || zone.includes("arid") || zone.includes("desert");
+
   for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
     const row: BattleTile[] = [];
     for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
@@ -290,6 +311,22 @@ function buildDefaultGrid(isSiege: boolean, gateHp = BATTLE_DEFAULT_GATE_HP): Ba
             terrain = "wall";
             elevation = 2;
           }
+        } else if (isWaterfront && x === 6) {
+          terrain = y === 2 || y === 4 || y === 5 || y === 7 ? "ford" : "river";
+        } else if (isMountainous) {
+          if (
+            (x === 4 && (y === 1 || y === 2 || y === 7 || y === 8)) ||
+            (x === 5 && (y === 1 || y === 8)) ||
+            (x === 7 && (y === 1 || y === 8))
+          ) {
+            terrain = "forest";
+          } else if (
+            (x === 5 && (y === 3 || y === 6)) ||
+            (x === 10 && (y === 1 || y === 2 || y === 7 || y === 8))
+          ) {
+            terrain = "high_ground";
+            elevation = 1;
+          }
         } else if (
           (x === 3 && (y === 1 || y === 2 || y === 8)) ||
           (x === 4 && (y === 2 || y === 7))
@@ -299,10 +336,37 @@ function buildDefaultGrid(isSiege: boolean, gateHp = BATTLE_DEFAULT_GATE_HP): Ba
           terrain = "high_ground";
           elevation = 1;
         }
-      } else {
-        // Open field with river + fords + forests + high ground
+      } else if (isSteppe) {
+        if (x === 7 && (y === 0 || y === 1 || y === 8 || y === 9)) {
+          terrain = "high_ground";
+          elevation = 1;
+        } else if (x === 7 && (y === 2 || y === 7)) {
+          terrain = "ford";
+        } else if ((x === 4 && y === 2) || (x === 9 && y === 7)) {
+          terrain = "forest";
+        } else if ((x === 5 && y === 5) || (x === 8 && y === 4)) {
+          terrain = "high_ground";
+          elevation = 1;
+        }
+      } else if (isMountainous) {
         if (x === 7) {
-          terrain = y === 2 || y === 7 ? "ford" : "river";
+          terrain = y === 2 || y === 4 || y === 7 ? "ford" : "river";
+        } else if (
+          (x === 4 && (y === 1 || y === 2 || y === 7 || y === 8)) ||
+          (x === 5 && (y === 2 || y === 7)) ||
+          (x === 9 && (y === 1 || y === 2 || y === 7 || y === 8))
+        ) {
+          terrain = "forest";
+        } else if (
+          (x === 5 && (y === 4 || y === 5)) ||
+          (x === 8 && (y === 3 || y === 6))
+        ) {
+          terrain = "high_ground";
+          elevation = 1;
+        }
+      } else {
+        if (x === 7) {
+          terrain = y === 2 || y === 5 || y === 7 ? "ford" : "river";
         } else if (
           (x === 4 && (y === 2 || y === 3)) ||
           (x === 5 && y === 2) ||
@@ -500,6 +564,10 @@ function canUnitEnterTile(
     return { passable: false, reason: t("combat:battleSim.tileOccupied") };
   }
 
+  if (tile.terrain === "river") {
+    return { passable: false, reason: t("combat:battleSim.deepRiverBlocked") };
+  }
+
   if (tile.terrain === "gate" && !battle.gateOpen && !tile.gateOpen) {
     return { passable: false, reason: t("combat:battleSim.gateClosed") };
   }
@@ -576,10 +644,22 @@ function findBattleMovePath(
         return { path: nextPath };
       }
 
-      // Cannot traverse through a hidden enemy tile without triggering it
+      // Cannot traverse through a hidden enemy tile without triggering it,
+      // and Zone of Control (ZoC) halts further movement past an adjacent visible enemy (except stealth dead_squad)
+      const entersEnemyZoC =
+        unit.troopType !== "dead_squad" &&
+        battle.units.some(
+          (other) =>
+            other.alive &&
+            other.team !== unit.team &&
+            !other.hidden &&
+            manhattan(other.x, other.y, nx, ny) === 1
+        );
       if (!check.hiddenEnemy) {
         visited.add(key);
-        queue.push({ x: nx, y: ny, path: nextPath });
+        if (!entersEnemyZoC) {
+          queue.push({ x: nx, y: ny, path: nextPath });
+        }
       }
     }
   }
@@ -717,6 +797,26 @@ function computeUnitDamage(
   // River / ford (半渡而击): +35% incoming damage
   if (defenderTile?.terrain === "river" || defenderTile?.terrain === "ford") {
     dmg *= 1.35;
+  }
+
+  // Elevation advantage & stone wall LoS cover for ranged crossbows
+  if (
+    attackerTile &&
+    defenderTile &&
+    attackerTile.elevation > defenderTile.elevation
+  ) {
+    dmg *= 1.12;
+  }
+  if (
+    battle.isSiege &&
+    !battle.gateOpen &&
+    attacker.troopType === "crossbow" &&
+    attackerTile &&
+    defenderTile &&
+    attackerTile.elevation === 0 &&
+    ((attacker.x < 9 && defender.x > 9) || (attacker.x > 9 && defender.x < 9))
+  ) {
+    dmg *= 0.55;
   }
 
   // Defender on high ground / wall gets cover unless scaling or confused
@@ -908,7 +1008,15 @@ export function startBattle(
       : "attacker");
 
   const initialGateHp = spec.isSiege ? getInitialGateHpForLocation(state, spec.locationId) : 0;
-  const grid = options.customGrid ?? buildDefaultGrid(spec.isSiege, initialGateHp || BATTLE_DEFAULT_GATE_HP);
+  const locRegion = loc ? state.regions[loc.regionId] : undefined;
+  const grid =
+    options.customGrid ??
+    buildDefaultGrid(
+      spec.isSiege,
+      initialGateHp || BATTLE_DEFAULT_GATE_HP,
+      loc?.type,
+      locRegion?.climateZone ?? loc?.regionId
+    );
   const windDir: WindDirection =
     options.windDir ?? WIND_CYCLE[activeRng.int(0, WIND_CYCLE.length - 1)]!;
 
@@ -919,23 +1027,39 @@ export function startBattle(
     spec.defenderCharId ??
     (playerTeam === "defender" ? state.playerCharId : loc?.rulerCharId ?? defOrg?.leaderId ?? null);
 
-  const atkOfficers = Object.values(state.characters)
-    .filter(
-      (c) =>
-        c.alive &&
-        c.id !== attackerCommanderId &&
-        c.orgId === spec.attackerOrgId
-    )
-    .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id));
+  const playerCompChars = (state.playerCompanions ?? [])
+    .map((id) => state.characters[id])
+    .filter((c): c is Character => Boolean(c && c.alive));
 
-  const defOfficers = Object.values(state.characters)
-    .filter(
-      (c) =>
-        c.alive &&
-        c.id !== defenderCommanderId &&
-        c.orgId === spec.defenderOrgId
-    )
-    .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id));
+  const atkOfficers = [
+    ...(playerTeam === "attacker"
+      ? playerCompChars.filter((c) => c.id !== attackerCommanderId)
+      : []),
+    ...Object.values(state.characters)
+      .filter(
+        (c) =>
+          c.alive &&
+          c.id !== attackerCommanderId &&
+          c.orgId === spec.attackerOrgId &&
+          !(playerTeam === "attacker" && playerCompChars.some((p) => p.id === c.id))
+      )
+      .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id)),
+  ];
+
+  const defOfficers = [
+    ...(playerTeam === "defender"
+      ? playerCompChars.filter((c) => c.id !== defenderCommanderId)
+      : []),
+    ...Object.values(state.characters)
+      .filter(
+        (c) =>
+          c.alive &&
+          c.id !== defenderCommanderId &&
+          c.orgId === spec.defenderOrgId &&
+          !(playerTeam === "defender" && playerCompChars.some((p) => p.id === c.id))
+      )
+      .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id)),
+  ];
 
   const atkStacks = options.attackerStacks ?? getDefaultAttackerStacks(state, spec);
   const defStacks = options.defenderStacks ?? getDefaultDefenderStacks(state, spec);
@@ -1295,6 +1419,7 @@ export function attackBattleUnit(
 
   defender.troops = Math.max(0, defender.troops - dmg);
   attacker.acted = true;
+  attacker.moveBudget = 0;
 
   // Apply melee clash retaliation when defender survives in close combat
   let counterLoss = 0;
@@ -1864,13 +1989,31 @@ export function stepBattleAiTurn(
 
   for (const ai of aiUnits) {
     if (battle.outcome !== "ongoing") break;
+    const troopDef = state.troopTypes[ai.troopType];
     const enemies = battle.units
       .filter((u) => u.team !== aiTeam && u.alive && !u.hidden)
-      .sort((a, b) => manhattan(ai.x, ai.y, a.x, a.y) - manhattan(ai.x, ai.y, b.x, b.y));
+      .sort((a, b) => {
+        const dA = manhattan(ai.x, ai.y, a.x, a.y);
+        const dB = manhattan(ai.x, ai.y, b.x, b.y);
+        const rpsA = troopDef?.strongAgainst.includes(a.troopType)
+          ? -2.5
+          : troopDef?.weakAgainst.includes(a.troopType)
+          ? 2.0
+          : 0;
+        const rpsB = troopDef?.strongAgainst.includes(b.troopType)
+          ? -2.5
+          : troopDef?.weakAgainst.includes(b.troopType)
+          ? 2.0
+          : 0;
+        const campThreatA =
+          ai.team === "defender" && manhattan(a.x, a.y, 13, 5) <= 4 ? -4 : 0;
+        const campThreatB =
+          ai.team === "defender" && manhattan(b.x, b.y, 13, 5) <= 4 ? -4 : 0;
+        return dA + rpsA + campThreatA - (dB + rpsB + campThreatB);
+      });
     const target = enemies[0];
     if (!target) break;
 
-    const troopDef = state.troopTypes[ai.troopType];
     const range = troopDef?.range ?? 1;
     const canRam = troopDef ? Boolean(troopDef.canOperateRam) : ai.troopType === "sword_shield";
     const canLadder = troopDef ? Boolean(troopDef.canDeployLadder) : ai.troopType === "halberd";
@@ -1907,8 +2050,15 @@ export function stepBattleAiTurn(
 
     trySiegeBreachAction();
 
-    // Move toward target (or dual gate approaches (8,4)/(8,5) if siege attacker) avoiding active fire
-    if (dist > range && ai.moveBudget > 0 && !ai.acted) {
+    // Move toward target (siege attackers push dual gates; siege defenders hold walls, gates, and supply camp!)
+    const aiTileNow = getBattleTile(battle, ai.x, ai.y);
+    const holdWallVantage =
+      battle.isSiege &&
+      ai.team === "defender" &&
+      ai.troopType === "crossbow" &&
+      aiTileNow?.terrain === "wall" &&
+      dist <= 5;
+    if (!holdWallVantage && dist > range && ai.moveBudget > 0 && !ai.acted) {
       let goalX = target.x;
       let goalY = target.y;
       if (battle.isSiege && !battle.gateOpen && ai.team === "attacker") {
@@ -1920,6 +2070,11 @@ export function stepBattleAiTurn(
         } else if (g5Occupied && !g4Occupied) {
           goalY = 4;
         } else {
+          goalY = Math.abs(ai.y - 4) <= Math.abs(ai.y - 5) ? 4 : 5;
+        }
+      } else if (battle.isSiege && !battle.gateOpen && ai.team === "defender") {
+        if (target.x < 9) {
+          goalX = ai.troopType === "crossbow" ? 9 : 10;
           goalY = Math.abs(ai.y - 4) <= Math.abs(ai.y - 5) ? 4 : 5;
         }
       }
@@ -3249,6 +3404,18 @@ export function canLaunchCampaign(
   }
 
   const org = attacker.orgId ? state.organizations[attacker.orgId] : undefined;
+  if (org && target.ownerOrgId && org.allies.includes(target.ownerOrgId)) {
+    const allyOrg = state.organizations[target.ownerOrgId];
+    return {
+      ok: false,
+      reason: t("combat:battleSim.campaignAlliedTarget", {
+        org: allyOrg?.name ?? target.ownerOrgId,
+      }),
+      availableTroops: 0,
+      committedTroops: 0,
+      isWinter,
+    };
+  }
   const isLeader = Boolean(org && org.leaderId === attacker.id);
   const hasCommandAuthority =
     isLeader ||
@@ -3399,6 +3566,25 @@ export function launchPlayerCampaign(
     target.ownerOrgId ??
     allOrgIds.find((id) => id !== attackerOrgId) ??
     attackerOrgId;
+
+  // Launching an unprovoked assault against a neutral org escalates into formal war
+  const atkOrgObj = state.organizations[attackerOrgId];
+  const defOrgObj = state.organizations[defenderOrgId];
+  if (
+    atkOrgObj &&
+    defOrgObj &&
+    atkOrgObj.id !== defOrgObj.id &&
+    !atkOrgObj.atWarWith.includes(defOrgObj.id)
+  ) {
+    atkOrgObj.atWarWith.push(defOrgObj.id);
+    if (!defOrgObj.atWarWith.includes(atkOrgObj.id)) {
+      defOrgObj.atWarWith.push(atkOrgObj.id);
+    }
+    const nextRel = clamp((atkOrgObj.relations[defOrgObj.id] ?? 0) - 40, -100, 100);
+    atkOrgObj.relations[defOrgObj.id] = nextRel;
+    defOrgObj.relations[atkOrgObj.id] = nextRel;
+    state.statsCounters.warsDeclared += 1;
+  }
 
   const attackerStacks: TroopStack[] = [];
   const stagingLoc = check.stagingLocationId

@@ -127,10 +127,19 @@
     "traits": {
       "scar_face": "刀傷の威圧",
       "broken_arm": "隻腕の奇侠",
-      "internal_wound": "内傷の宿痾"
+      "internal_wound": "内傷の宿痾",
+      "sect_prodigy": "宗門麒麟",
+      "imperial_heir": "天潢貴冑",
+      "salt_tycoon": "塩鉄巨賈",
+      "shadow_blade": "無影死士",
+      "iron_will": "鉄血孤忠"
     },
     "nameRequired": "姓と名を入力してください。",
-    "deletedCustom": "自作武将「{{name}}」を削除しました。"
+    "deletedCustom": "自作武将「{{name}}」を削除しました。",
+    "statsBudget": "天命予算 {{total}} / {{budget}}",
+    "artsBudget": "六芸点 {{total}} / {{budget}}",
+    "sandboxOn": "無制限サンドボックス：ON",
+    "sandboxOff": "天命ポイント制"
   },
   "mods": {
     "ariaLabel": "シナリオ・MOD管理",

@@ -49,7 +49,9 @@
     "quickSave": "Quick Save",
     "quickSaveTitle": "Quick Save (F5) · Quick Load (F9)",
     "diplomacy": "Diplomacy",
-    "diplomacyTitle": "Kyushu Grand Diplomacy (D)"
+    "diplomacyTitle": "Kyushu Grand Diplomacy (D)",
+    "ledger": "Ledger",
+    "ledgerTitle": "Inspect 4-track victory progress and Kyushu faction power rankings"
   },
   "travel": {
     "statusMarching": "Marching toward {{dest}} ({{mode}})",
@@ -382,5 +384,21 @@
     "ready": "Ready",
     "reportBtn": "Turn In",
     "daysLeft": "{{days}}d left"
+  },
+  "defenseAlert": {
+    "title": "Urgent Dispatch · Enemy at the Gates",
+    "body": "{{attacker}} marches {{troops}} troops against {{loc}}! Take personal command of the 14x10 siege defense, or delegate to the garrison?",
+    "defendBtn": "Command Defense",
+    "delegateBtn": "Delegate Garrison"
+  },
+  "ledgerModal": {
+    "title": "Kyushu Ledger · Victory Milestones & World Power",
+    "victoryTab": "Victory Progress",
+    "factionsTab": "Faction Power Rankings",
+    "achieved": "Achieved",
+    "statCities": "Bases {{count}}",
+    "statTroops": "Troops {{count}}",
+    "statTreasury": "Treasury {{count}}s",
+    "statWars": "Wars {{count}}"
   }
 }

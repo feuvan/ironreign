@@ -49,7 +49,9 @@
     "quickSave": "クイック保存",
     "quickSaveTitle": "クイックセーブ (F5) ・ クイックロード (F9)",
     "diplomacy": "外交",
-    "diplomacyTitle": "九州会盟・外交 (D)"
+    "diplomacyTitle": "九州会盟・外交 (D)",
+    "ledger": "勢勝録",
+    "ledgerTitle": "四軌の終局達成度と九州諸勢力の国力順位を確認"
   },
   "travel": {
     "statusMarching": "移動中：「{{dest}}」へ（{{mode}}）",
@@ -382,5 +384,21 @@
     "ready": "報告可",
     "reportBtn": "報告して受領",
     "daysLeft": "残{{days}}日"
+  },
+  "defenseAlert": {
+    "title": "軍情急報 · 敵軍城下に迫る",
+    "body": "{{attacker}}が兵{{troops}}を率いて{{loc}}へ進攻！自ら城壁で指揮を執りますか（14×10防衛戦）、それとも守将に委任しますか？",
+    "defendBtn": "自ら登城して迎撃",
+    "delegateBtn": "守将に委任"
+  },
+  "ledgerModal": {
+    "title": "九州勢勝録 · 終局進捗と天下勢力図",
+    "victoryTab": "四軌終局進捗",
+    "factionsTab": "九州勢力順位",
+    "achieved": "覇業達成",
+    "statCities": "拠点 {{count}}",
+    "statTroops": "総兵 {{count}}",
+    "statTreasury": "府庫 {{count}}両",
+    "statWars": "交戦 {{count}}"
   }
 }

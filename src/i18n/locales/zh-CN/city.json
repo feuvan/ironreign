@@ -132,7 +132,10 @@
       "duelBtn": "单挑切磋",
       "assassinateBtn": "夜袭刺杀",
       "memoryBtn": "察看恩怨图谱",
-      "backToSpecificBuilding": "返回{{building}}"
+      "backToSpecificBuilding": "返回{{building}}",
+      "sectChallengeBtn": "拜山论剑",
+      "sectChallengeHint": "以武林名义正式登门挑战他派掌门，胜之可折服其宗门（非夜袭暗杀）。",
+      "recruitDiscipleBtn": "收为亲传弟子"
     },
     "gov": {
       "heading": "{{label}} · 地方军政总览",
@@ -158,7 +161,9 @@
       "campaignWinterWarn": "隆冬出师粮饷消耗翻倍 (2×)",
       "forceDisparityBadge": "兵力悬殊 ({{ours}} vs {{theirs}})",
       "confirmOutnumberedBtn": "敌众我寡 · 确认强攻",
-      "cancelOutnumberedBtn": "暂缓"
+      "cancelOutnumberedBtn": "暂缓",
+      "joinOrgBtn": "投效 {{org}}",
+      "infiltrateBtn": "潜入煽动民变 (120两)"
     },
     "tavern": {
       "heading": "酒楼 · 本境风闻与九州邸报",
@@ -415,7 +420,13 @@
       "persuade": "与目标人物交谈 / 舌战，或亲赴其所在城池即可复命。",
       "espionage": "亲赴目标据点刺探，或与目标人物交谈 / 舌战即可复命。"
     },
-    "missionHasActive": "已有在身主命"
+    "missionHasActive": "已有在身主命",
+    "trackCommandTitle": "高阶权柄与自立大策",
+    "openBranchBtn": "设商帮分号 / 宗门道场",
+    "bidMonopolyBtn": "竞标本州专卖引票 (900两)",
+    "transferGarrisonBtn": "后方调兵驰援边境 (+400)",
+    "usurpBtn": "迫令禅让 · 执掌本派",
+    "foundFactionBtn": "揭竿自立 · 另树旗号 (1000两)"
   },
   "market": {
     "title": "九州行商与内政治理 · {{location}}",
@@ -540,7 +551,8 @@
         "cautious": "审慎",
         "proud": "傲骨",
         "benevolent": "仁厚"
-      }
+      },
+      "counterCycleHint": "四策相克：大义 ▶ 利诱 ▶ 威压 ▶ 人情 ▶ 大义"
     },
     "winRuleHint": "胜负规则：敌方心防归零，或三合后辩势 > 0 即胜",
     "cardDepletedTag": "已用尽",

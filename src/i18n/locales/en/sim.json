@@ -205,7 +205,35 @@
     "missionExpired": "Mission \"{{title}}\" has expired unfulfilled.",
     "missionNotReady": "Mission \"{{title}}\" objective is not yet fulfilled ({{days}} days left). Complete it in the field first!",
     "missionAbandonedNoPenalty": "Reported to leadership: \"{{title}}\" is unreachable or overdue — cancelled with no merit penalty.",
-    "missionAbandonedPenalty": "Abandoned mission \"{{title}}\" (-{{penalty}} merit)."
+    "missionAbandonedPenalty": "Abandoned mission \"{{title}}\" (-{{penalty}} merit).",
+    "concurrentCapReached": "Concurrent titles capped at {{max}} seats.",
+    "concurrentAlreadyHeld": "You already hold a concurrent title with {{org}}.",
+    "concurrentHostileOrg": "{{org}} is hostile or at war with your faction and refuses to grant a title.",
+    "concurrentNeedPrestige": "Requires Rank 1+ or at least {{fame}} Fame to accept an honorary concurrent title.",
+    "transitionAtWarBlocked": "Cannot defect directly to {{org}} while at war with them.",
+    "commandInvalidTarget": "Invalid target or location for this decree.",
+    "commandWrongOrg": "Target does not belong to your faction.",
+    "commandNeedRank": "Requires Rank {{rank}}+ or Faction Leader authority.",
+    "commandInsufficientSilver": "Requires {{cost}} silver (insufficient personal and org funds).",
+    "governorAppointed": "Appointed {{officer}} as governor of {{loc}} to oversee tax and order.",
+    "transferNoTroops": "Source garrison too low or destination already at garrison cap.",
+    "garrisonTransferred": "Transferred {{count}} troops from {{from}} to reinforce {{to}}.",
+    "subordinateExpeditionSent": "Dispatched {{officer}} with {{count}} troops to march on {{target}}!",
+    "discipleEthicsBlocked": "Etiquette forbids taking kin, mentors, or sworn siblings as disciples.",
+    "discipleNeedAffinity": "Requires at least {{min}} affinity to accept mentorship.",
+    "discipleCapReached": "Personal disciple limit ({{max}}) reached.",
+    "discipleRecruited": "{{disciple}} knelt in rite and became a personal disciple of {{master}}!",
+    "manualBestowed": "{{actor}} bestowed the secret art [{{skill}}] upon {{recipient}}!",
+    "monopolyWon": "{{org}} invested {{cost}} silver to secure the {{region}} monopoly charter (180d dividends & trade edge)!",
+    "branchAlreadyExists": "Your faction already operates a branch/dojo in {{loc}}.",
+    "branchOpened": "{{org}} spent {{cost}} silver to establish a branch/dojo in {{loc}}, lifting regional trade fog!",
+    "infiltrateNeedStealth": "Requires Outlaw track or Stealth Lv 3+ to incite unrest.",
+    "infiltrateSuccess": "Infiltrated {{loc}}, sabotaged granaries, and dropped public order to {{order}}!",
+    "independenceRequirements": "Requires {{fame}} Fame and {{cost}} silver to usurp or raise a new banner.",
+    "alreadyLeader": "You already lead this faction.",
+    "usurpSuccess": "{{actor}} forced succession in council and assumed supreme command of {{org}}!",
+    "defaultBannerName": "{{name}} Banner",
+    "factionFounded": "{{actor}} raised the independent banner [{{org}}] at {{loc}}!"
   },
   "economy": {
     "caravanInvalidRoute": "Invalid caravan origin or destination.",
@@ -228,7 +256,8 @@
     "domesticPatrolOrder": "{{actor}} led patrols through {{loc}}, boosting civic order to {{order}}.",
     "domesticNoAuthority": "You lack authority to govern foreign stronghold {{loc}}.",
     "domesticAlreadyToday": "This domestic edict has already been executed in {{loc}} today.",
-    "domesticRankTooLow": "Requires Rank 1+ or city governor status to issue domestic edicts in {{loc}}."
+    "domesticRankTooLow": "Requires Rank 1+ or city governor status to issue domestic edicts in {{loc}}.",
+    "caravanEmbargoBlocked": "{{org}} has imposed a trade embargo on your faction; caravans cannot settle here."
   },
   "rhetoric": {
     "card": {
@@ -267,7 +296,9 @@
     "debateRoundMismatched": "Round {{round}}: {{player}} played [{{card}}] missing the mark (0.5x resisted), dealing only {{damage}} to {{target}} ({{remaining}} left); opponent seized the opening with [{{oppCard}}] for {{counter}}.",
     "alreadyScoutedToday": "You have already scouted {{name}}'s background today.",
     "alreadyDebatedTargetToday": "You have already debated {{name}} today; they decline further audience until tomorrow.",
-    "dailyDebateLimitReached": "You have already waged {{max}} debates today—rest your voice and resume tomorrow."
+    "dailyDebateLimitReached": "You have already waged {{max}} debates today—rest your voice and resume tomorrow.",
+    "unscoutedHint": "Target unscouted (scout in town beforehand, or probe in Round 1 to uncover a flaw).",
+    "probedInDebate": "Round 1 probe succeeded—uncovered {{name}} flaw: [{{leverage}}]!"
   },
   "memory": {
     "battleRecDefect": "Recognizing former benefactor {{opponent}} on the field, {{officer}} switched sides on the spot!",
@@ -347,7 +378,12 @@
     "armySquadName": "{{org}} Expeditionary Force",
     "fallbackSectGate": "Sect Gate",
     "vendettaSquadName": "{{name}}'s Vendetta",
-    "npcRoamRumor": "[Jianghu Rumor] {{actor}} was recently sighted wandering through {{location}}, trading stories and blades."
+    "npcRoamRumor": "[Jianghu Rumor] {{actor}} was recently sighted wandering through {{location}}, trading stories and blades.",
+    "defenseBattleStarted": "{{attacker}} lays siege to {{loc}}—you take personal command of the ramparts!",
+    "defenseDelegateHeld": "The garrison of {{loc}} held firm and repelled {{attacker}}!",
+    "defenseDelegateFell": "Outnumbered defenders fell—{{loc}} has been captured by {{attacker}}!",
+    "caravanEscortRepelled": "Escort companion {{guard}} drove off highway bandits near {{loc}}; cargo safe!",
+    "caravanRaidedInTransit": "{{owner}} unescorted caravan was ambushed near {{loc}}, losing part of its cargo!"
   },
   "saveLoad": {
     "nameless": "Nameless",

@@ -127,10 +127,19 @@
     "traits": {
       "scar_face": "Intimidating Scar",
       "broken_arm": "One-Armed Master",
-      "internal_wound": "Chronic Internal Injury"
+      "internal_wound": "Chronic Internal Injury",
+      "sect_prodigy": "Sect Prodigy",
+      "imperial_heir": "Imperial Blood",
+      "salt_tycoon": "Salt Tycoon",
+      "shadow_blade": "Shadow Blade",
+      "iron_will": "Iron Will"
     },
     "nameRequired": "Please enter both surname and given name.",
-    "deletedCustom": "Deleted custom hero {{name}}."
+    "deletedCustom": "Deleted custom hero {{name}}.",
+    "statsBudget": "Budget {{total}} / {{budget}}",
+    "artsBudget": "Arts {{total}} / {{budget}}",
+    "sandboxOn": "Sandbox: ON",
+    "sandboxOff": "Point-Buy"
   },
   "mods": {
     "ariaLabel": "Scenario Scrolls & Mods",

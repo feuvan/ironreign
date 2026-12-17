@@ -372,7 +372,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const [customGender, setCustomGender] = useState<"male" | "female">("male");
   const [customAge, setCustomAge] = useState<number>(22);
   const [customTrack, setCustomTrack] = useState<TrackId>("sect");
-  const [customLocId, setCustomLocId] = useState<string>("loc_taihu");
+  const [customLocId, setCustomLocId] = useState<string>("loc_sect_taihu");
+  const [sandboxUnbound, setSandboxUnbound] = useState<boolean>(false);
   const [customBio, setCustomBio] = useState<string>(() => t("title:workshop.defaultBio"));
   const [customStats, setCustomStats] = useState<CharacterStats>({
     martial: 78,
@@ -1921,20 +1922,103 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     </section>
 
                     {/* Section 2: Koei Pentagon Radar + Five Stats | Six Arts Pips + Traits */}
+                    {(() => {
+                      const TRAIT_POINT_MODS: Record<string, number> = {
+                        scar_face: 8,
+                        broken_arm: 18,
+                        internal_wound: 15,
+                        sect_prodigy: -16,
+                        imperial_heir: -18,
+                        salt_tycoon: -16,
+                        shadow_blade: -12,
+                        iron_will: -12,
+                      };
+                      const traitPointDelta = customTraits.reduce(
+                        (s, tid) => s + (TRAIT_POINT_MODS[tid] ?? 0),
+                        0
+                      );
+                      const statBudget = Math.max(250, 365 + traitPointDelta);
+                      const statsTotal =
+                        customStats.martial +
+                        customStats.command +
+                        customStats.intellect +
+                        customStats.politics +
+                        customStats.charm;
+                      const statRemaining = statBudget - statsTotal;
+                      const artBudget = 14;
+                      const artsTotal =
+                        customArts.combat +
+                        customArts.tactics +
+                        customArts.commerce +
+                        customArts.governance +
+                        customArts.rhetoric +
+                        customArts.stealth;
+                      const artRemaining = artBudget - artsTotal;
+
+                      const updateStatValue = (
+                        key: keyof CharacterStats,
+                        nextRaw: number
+                      ) => {
+                        const curVal = customStats[key];
+                        const clampedBase = Math.max(20, Math.min(95, nextRaw));
+                        if (sandboxUnbound || clampedBase <= curVal) {
+                          setCustomStats({ ...customStats, [key]: clampedBase });
+                          return;
+                        }
+                        const maxAllowed = Math.min(95, curVal + Math.max(0, statRemaining));
+                        setCustomStats({ ...customStats, [key]: Math.min(clampedBase, maxAllowed) });
+                      };
+
+                      const updateArtValue = (
+                        key: keyof CharacterArts,
+                        nextLv: number
+                      ) => {
+                        const curLv = customArts[key];
+                        if (sandboxUnbound || nextLv <= curLv) {
+                          setCustomArts({ ...customArts, [key]: nextLv });
+                          return;
+                        }
+                        const maxAllowed = Math.min(5, curLv + Math.max(0, artRemaining));
+                        setCustomArts({ ...customArts, [key]: Math.min(nextLv, maxAllowed) });
+                      };
+
+                      return (
                     <div className="ir-koei-stats-grid">
                       <section className="ir-koei-section">
                         <div className="ir-koei-section-head">
                           <span className="ir-koei-section-title">{t("title:workshop.statsHeading")}</span>
-                          <span className="ir-badge" style={{ color: "#f2cf84", borderColor: "rgba(214, 178, 104, 0.45)" }}>
-                            {t("title:workshop.statsTotal", {
-                              total:
-                                customStats.martial +
-                                customStats.command +
-                                customStats.intellect +
-                                customStats.politics +
-                                customStats.charm,
-                            })}
-                          </span>
+                          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                            <span
+                              className="ir-badge"
+                              style={{
+                                color: !sandboxUnbound && statRemaining < 0 ? "#f89b8e" : "#f2cf84",
+                                borderColor: "rgba(214, 178, 104, 0.45)",
+                              }}
+                              data-testid="workshop-stat-budget-badge"
+                            >
+                              {sandboxUnbound
+                                ? t("title:workshop.statsTotal", { total: statsTotal })
+                                : t("title:workshop.statsBudget", {
+                                    total: statsTotal,
+                                    budget: statBudget,
+                                  })}
+                            </span>
+                            <button
+                              type="button"
+                              className={`ir-koei-trait-pill ${sandboxUnbound ? "active" : ""}`}
+                              style={{ padding: "2px 8px", fontSize: 11 }}
+                              aria-pressed={sandboxUnbound}
+                              onClick={() => {
+                                playCue("bamboo_tick");
+                                setSandboxUnbound((v) => !v);
+                              }}
+                              data-testid="workshop-sandbox-toggle"
+                            >
+                              {sandboxUnbound
+                                ? t("title:workshop.sandboxOn")
+                                : t("title:workshop.sandboxOff")}
+                            </button>
+                          </div>
                         </div>
 
                         <div className="ir-koei-radar-split">
@@ -1969,12 +2053,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                     <button
                                       type="button"
                                       className="ir-koei-step-btn"
-                                      onClick={() =>
-                                        setCustomStats({
-                                          ...customStats,
-                                          [key]: Math.max(20, val - 1),
-                                        })
-                                      }
+                                      onClick={() => updateStatValue(key, val - 1)}
                                       aria-label={`${key}-`}
                                     >
                                       −
@@ -1985,19 +2064,14 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                       max={95}
                                       value={val}
                                       onChange={(e) =>
-                                        setCustomStats({ ...customStats, [key]: Number(e.target.value) })
+                                        updateStatValue(key, Number(e.target.value))
                                       }
                                       style={{ width: "100%", minWidth: 0 }}
                                     />
                                     <button
                                       type="button"
                                       className="ir-koei-step-btn"
-                                      onClick={() =>
-                                        setCustomStats({
-                                          ...customStats,
-                                          [key]: Math.min(95, val + 1),
-                                        })
-                                      }
+                                      onClick={() => updateStatValue(key, val + 1)}
                                       aria-label={`${key}+`}
                                     >
                                       +
@@ -2013,6 +2087,17 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       <section className="ir-koei-section">
                         <div className="ir-koei-section-head">
                           <span className="ir-koei-section-title">{t("title:workshop.artsHeading")}</span>
+                          {!sandboxUnbound && (
+                            <span
+                              className="ir-badge"
+                              style={{ color: "#f2cf84", borderColor: "rgba(214, 178, 104, 0.45)" }}
+                            >
+                              {t("title:workshop.artsBudget", {
+                                total: artsTotal,
+                                budget: artBudget,
+                              })}
+                            </span>
+                          )}
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                           {(
@@ -2032,7 +2117,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                       className={`ir-koei-pip ${lv <= tier ? "filled" : ""}`}
                                       onClick={() => {
                                         playCue("wood_clack");
-                                        setCustomArts({ ...customArts, [key]: lv });
+                                        updateArtValue(key, lv);
                                       }}
                                       aria-label={`${t(`common:arts.${key}`)} ${lv}`}
                                       aria-pressed={lv <= tier}
@@ -2068,8 +2153,20 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                             {t("title:workshop.traitsLabel")}
                           </span>
                           <div className="ir-koei-trait-pills">
-                            {(["scar_face", "broken_arm", "internal_wound"] as const).map((tid) => {
+                            {(
+                              [
+                                "sect_prodigy",
+                                "imperial_heir",
+                                "salt_tycoon",
+                                "shadow_blade",
+                                "iron_will",
+                                "scar_face",
+                                "broken_arm",
+                                "internal_wound",
+                              ] as const
+                            ).map((tid) => {
                               const active = customTraits.includes(tid);
+                              const mod = TRAIT_POINT_MODS[tid] ?? 0;
                               return (
                                 <button
                                   key={tid}
@@ -2080,9 +2177,17 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                     playCue("wood_clack");
                                     handleToggleTrait(tid);
                                   }}
+                                  data-testid={`workshop-trait-${tid}`}
                                 >
                                   <span>{active ? "◆" : "◇"}</span>
-                                  <span>{t(`title:workshop.traits.${tid}`)}</span>
+                                  <span>
+                                    {t(`title:workshop.traits.${tid}`)}{" "}
+                                    {!sandboxUnbound && (
+                                      <small style={{ opacity: 0.78 }}>
+                                        ({mod > 0 ? `+${mod}` : mod})
+                                      </small>
+                                    )}
+                                  </span>
                                 </button>
                               );
                             })}
@@ -2090,6 +2195,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         </div>
                       </section>
                     </div>
+                      );
+                    })()}
 
                     {/* Section 3: Biography Scroll & Action Bar */}
                     <section className="ir-koei-section">

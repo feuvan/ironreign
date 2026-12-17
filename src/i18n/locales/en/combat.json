@@ -137,7 +137,9 @@
       "nextChallenger": "{{defeated}} falls! {{next}} leaps into the duel!",
       "boutSummary": "Bout {{bout}}: [{{playerPolicy}}] vs [{{enemyPolicy}}] (Dealt {{playerDmg}} / Took {{enemyDmg}})",
       "companionAssistSkill": "{{companion}} Assist",
-      "companionAssistHit": "Companion {{companion}} leaps into the fray, striking {{target}} for {{damage}} damage!"
+      "companionAssistHit": "Companion {{companion}} leaps into the fray, striking {{target}} for {{damage}} damage!",
+      "tellBasic": "Telegraph: Foe leans toward [{{primary}}]",
+      "tellDetailed": "Insight: Foe favors [{{primary}} / {{secondary}}]; unlikely to use [{{unlikely}}]"
     }
   },
   "battleSim": {
@@ -256,7 +258,10 @@
     "cannotCastFireTroop": "Only Crossbow units or officer-led divisions can launch a Fire Attack.",
     "duelDeclinedLog": "{{target}} cowers behind the ramparts and refuses the challenge (-10 enemy Morale)!",
     "duelDeclinedMsg": "{{target}} refuses to ride out — enemy Morale -10!",
-    "campaignDailyLimit": "Already launched a campaign today; rest and regroup until tomorrow."
+    "campaignDailyLimit": "Already launched a campaign today; rest and regroup until tomorrow.",
+    "campaignAlliedTarget": "{{org}} is currently an ally; break the alliance before marching against them.",
+    "alreadyActedMove": "{{name}} has already acted this turn and cannot move again.",
+    "deepRiverBlocked": "Deep river current is impassable; cross via a ford."
   },
   "duelView": {
     "modes": {

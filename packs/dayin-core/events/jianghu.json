@@ -1671,6 +1671,11 @@
             ]
           },
           {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
             "op": "rng_lt",
             "threshold": 0.6
           }

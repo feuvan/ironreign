@@ -49,7 +49,9 @@
     "quickSave": "快存",
     "quickSaveTitle": "快捷存档 (F5) · 快捷读档 (F9)",
     "diplomacy": "会盟",
-    "diplomacyTitle": "九州外交与盟约 (D)"
+    "diplomacyTitle": "九州外交与盟约 (D)",
+    "ledger": "势胜录",
+    "ledgerTitle": "查阅四轨终局达成进度与九州十八势力实力榜"
   },
   "travel": {
     "statusMarching": "行军赴途：前往「{{dest}}」（{{mode}}）",
@@ -382,5 +384,21 @@
     "ready": "可复命",
     "reportBtn": "前往复命",
     "daysLeft": "余{{days}}日"
+  },
+  "defenseAlert": {
+    "title": "军情急报 · 敌军兵临城下",
+    "body": "{{attacker}} 率 {{troops}} 兵马直扑 {{loc}}！是否亲自登陴督战（进入 14×10 守城沙盘），或交由守将自行迎敌？",
+    "defendBtn": "亲自登陴督战",
+    "delegateBtn": "委任守将迎敌"
+  },
+  "ledgerModal": {
+    "title": "九州势胜录 · 终局进度与天下大势",
+    "victoryTab": "四轨终局进度",
+    "factionsTab": "九州势力实力榜",
+    "achieved": "已成大业",
+    "statCities": "辖城 {{count}}",
+    "statTroops": "总兵 {{count}}",
+    "statTreasury": "府库 {{count}}两",
+    "statWars": "战事 {{count}}"
   }
 }

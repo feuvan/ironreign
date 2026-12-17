@@ -205,7 +205,35 @@
     "missionExpired": "主命「{{title}}」已逾期未成，功敗垂成。",
     "missionNotReady": "主命「{{title}}」尚未達成目標（餘 {{days}} 日），請先赴實地執行後再來複命！",
     "missionAbandonedNoPenalty": "已稟明主上：主命「{{title}}」道阻且長或已逾期，特准免罰銷令。",
-    "missionAbandonedPenalty": "已放棄主命「{{title}}」，按例扣除功勳 {{penalty}} 點。"
+    "missionAbandonedPenalty": "已放棄主命「{{title}}」，按例扣除功勳 {{penalty}} 點。",
+    "concurrentCapReached": "兼銜已達上限（最多 {{max}} 席），不可貪多失信。",
+    "concurrentAlreadyHeld": "已在 {{org}} 領有兼銜，無需重複請封。",
+    "concurrentHostileOrg": "{{org}} 正與本勢力交惡或開戰，斷不會授以兼銜。",
+    "concurrentNeedPrestige": "需官居一階以上或聲望達 {{fame}} 方可受聘客卿兼銜。",
+    "transitionAtWarBlocked": "正與 {{org}} 兵戎相見，無法直接改投敵營。",
+    "commandInvalidTarget": "目標對象或據點無效，無法頒布此令。",
+    "commandWrongOrg": "目標不屬於本勢力轄下，無權調度。",
+    "commandNeedRank": "需晉至 {{rank}} 階以上或為勢力首領方可行此權柄。",
+    "commandInsufficientSilver": "府庫與私財均不足 {{cost}} 兩，難以行事。",
+    "governorAppointed": "委任 {{officer}} 出鎮 {{loc}}，執掌地方稅課與治安。",
+    "transferNoTroops": "調出城池留守兵力不足或目標城池已達駐軍上限。",
+    "garrisonTransferred": "自 {{from}} 調撥 {{count}} 精兵馳援 {{to}}。",
+    "subordinateExpeditionSent": "遣麾下大將 {{officer}} 率 {{count}} 精銳直取 {{target}}！",
+    "discipleEthicsBlocked": "師徒血親或金蘭手足倫理不可倒置，無法收徒。",
+    "discipleNeedAffinity": "需與對方好感達 {{min}} 以上，方肯拜入座下。",
+    "discipleCapReached": "座下親傳弟子已滿 {{max}} 人，難以再收。",
+    "discipleRecruited": "{{disciple}} 焚香拜師，正式成為 {{master}} 親傳弟子！",
+    "manualBestowed": "{{actor}} 將獨門絕學【{{skill}}】傾囊傳授予 {{recipient}}！",
+    "monopolyWon": "{{org}} 斥資 {{cost}} 兩競得 {{region}} 鹽茶專賣引票（百八十日分紅與商路優待）！",
+    "branchAlreadyExists": "本勢力已在 {{loc}} 設有分號／道場，無需重複開設。",
+    "branchOpened": "{{org}} 斥資 {{cost}} 兩在 {{loc}} 開設分號／武館，打通該州商情並增月度進項！",
+    "infiltrateNeedStealth": "需為綠林暗影或暗影造詣達三階以上，方可潛入敵城煽動民變。",
+    "infiltrateSuccess": "暗中潛入 {{loc}} 散布流言並火燒糧囤，城內治安驟降至 {{order}}！",
+    "independenceRequirements": "需聲望達 {{fame}} 且備齊起事軍資 {{cost}} 兩，方能奪位或自立旗號。",
+    "alreadyLeader": "閣下已是本勢力尊主，無需再行奪位。",
+    "usurpSuccess": "{{actor}} 威望震主，於議事堂迫令禪讓，正式執掌 {{org}} 大權！",
+    "defaultBannerName": "{{name}}軍",
+    "factionFounded": "{{actor}} 於 {{loc}} 樹起【{{org}}】大旗，正式自立一方！"
   },
   "economy": {
     "caravanInvalidRoute": "商隊出發地或目的地無效。",
@@ -228,7 +256,8 @@
     "domesticPatrolOrder": "{{actor}}率隊巡查{{loc}}坊市四境，地方治安大振至 {{order}}。",
     "domesticNoAuthority": "你無權干涉他方勢力據點「{{loc}}」之內政。",
     "domesticAlreadyToday": "今日已在{{loc}}施行過此項政務，請待明日再議。",
-    "domesticRankTooLow": "階位未至一階以上且非城主，無權在{{loc}}興辦官署政務。"
+    "domesticRankTooLow": "階位未至一階以上且非城主，無權在{{loc}}興辦官署政務。",
+    "caravanEmbargoBlocked": "{{org}} 已對本幫實施商道禁運，商隊無法入港交割。"
   },
   "rhetoric": {
     "card": {
@@ -267,7 +296,9 @@
     "debateRoundMismatched": "第{{round}}合：{{player}}出【{{card}}】未中肯綮（0.5倍受阻），僅動搖 {{target}} {{damage}} 點（餘 {{remaining}}）；對方趁勢以【{{oppCard}}】反詰 {{counter}} 點。",
     "alreadyScoutedToday": "今日已打探過{{name}}的底細。",
     "alreadyDebatedTargetToday": "今日已與{{name}}交鋒論辯，對方閉門謝客，請待明日再議。",
-    "dailyDebateLimitReached": "今日已舌戰群儒 {{max}} 場，唇焦舌敝，請先休整待明日再辯。"
+    "dailyDebateLimitReached": "今日已舌戰群儒 {{max}} 場，唇焦舌敝，請先休整待明日再辯。",
+    "unscoutedHint": "尚未打探敵手底細（可於城中先探虛實，或首合試探揭曉破綻）。",
+    "probedInDebate": "首合試探得手，窺破 {{name}} 心防破綻：【{{leverage}}】！"
   },
   "memory": {
     "battleRecDefect": "{{officer}}陣前認出昔日恩公{{opponent}}，當即倒戈卸甲，願效前驅！",
@@ -347,7 +378,12 @@
     "armySquadName": "{{org}}征伐軍",
     "fallbackSectGate": "山門",
     "vendettaSquadName": "{{name}}尋仇",
-    "npcRoamRumor": "【江湖行蹤】近日有人在{{location}}偶遇{{actor}}，雲遊訪友、聲名遠播。"
+    "npcRoamRumor": "【江湖行蹤】近日有人在{{location}}偶遇{{actor}}，雲遊訪友、聲名遠播。",
+    "defenseBattleStarted": "敵軍 {{attacker}} 兵臨 {{loc}} 城下，閣下親自登陴督戰！",
+    "defenseDelegateHeld": "{{loc}} 守軍浴血奮戰，成功擊退 {{attacker}} 攻勢！",
+    "defenseDelegateFell": "{{loc}} 守軍寡不敵眾，城池落入 {{attacker}} 之手！",
+    "caravanEscortRepelled": "護鏢伴當 {{guard}} 於 {{loc}} 途次擊退截道綠林，商貨無損！",
+    "caravanRaidedInTransit": "{{owner}} 的無護衛商隊行經 {{loc}} 遇劫，折損部分銀貨！"
   },
   "saveLoad": {
     "nameless": "無名氏",

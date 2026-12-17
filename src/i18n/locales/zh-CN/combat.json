@@ -137,7 +137,9 @@
       "nextChallenger": "{{defeated}}败退！{{next}}纵身跃入战团接战！",
       "boutSummary": "第 {{bout}} 合：己方【{{playerPolicy}}】对敌【{{enemyPolicy}}】（造成 {{playerDmg}} 伤 / 承受 {{enemyDmg}} 伤）",
       "companionAssistSkill": "{{companion}}援护合击",
-      "companionAssistHit": "同行伴当{{companion}}挺身助阵，斜刺里突袭{{target}}造成 {{damage}} 点伤害！"
+      "companionAssistHit": "同行伴当{{companion}}挺身助阵，斜刺里突袭{{target}}造成 {{damage}} 点伤害！",
+      "tellBasic": "气机预判：敌手似有【{{primary}}】之势",
+      "tellDetailed": "气机洞察：敌手多半出【{{primary}} / {{secondary}}】，较难取【{{unlikely}}】"
     }
   },
   "battleSim": {
@@ -256,7 +258,10 @@
     "cannotCastFireTroop": "仅劲弩营或将领亲率部曲可施放顺风火攻。",
     "duelDeclinedLog": "{{target}}龟缩壁垒怯战不出，军心动摇（守军士气 -10）！",
     "duelDeclinedMsg": "{{target}}紧闭营门怯战不出，敌军士气 -10！",
-    "campaignDailyLimit": "今日已发兵出征一次，请待明日整军再战。"
+    "campaignDailyLimit": "今日已发兵出征一次，请待明日整军再战。",
+    "campaignAlliedTarget": "{{org}} 乃当前盟友，若欲动武须先正式解盟。",
+    "alreadyActedMove": "{{name}} 本回合已行动完毕，不可再度移阵。",
+    "deepRiverBlocked": "深水大河湍急难渡，须绕行浅滩渡口。"
   },
   "duelView": {
     "modes": {

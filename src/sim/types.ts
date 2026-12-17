@@ -244,6 +244,12 @@ export interface Organization {
   atWarWith: string[];
   allies: string[];
   policy?: DelegationPolicy;
+  /** Active trade embargoes imposed by other orgs: embargoerOrgId -> expiry totalDays */
+  embargoedBy?: Record<string, number>;
+  /** Regional monopoly charters held by merchant orgs: regionId -> expiry totalDays */
+  monopolies?: Record<string, number>;
+  /** Location IDs where a merchant guild has branches or a martial sect has dojos */
+  branches?: string[];
 }
 
 export interface OrganizationsData {
@@ -380,6 +386,10 @@ export interface Squad {
   intent: "patrol" | "trade" | "raid" | "reinforce" | "assassinate" | "travel";
   speedMultiplier?: number;
   loopPatrol?: boolean;
+  /** Explicit target character for vendetta / assassination squads */
+  targetCharId?: string;
+  /** Companion / guard char IDs escorting a caravan */
+  escortCharIds?: string[];
 }
 
 export type InterceptionKind =
@@ -1296,8 +1306,32 @@ export interface WorldState {
   pendingDebate: PendingDebateState | null;
   pendingDuel: PendingDuelState | null;
   pendingBattle: PendingBattleState | null;
+  pendingDefenseBattle?: {
+    attackerOrgId: string;
+    defenderOrgId: string;
+    locationId: string;
+    attackerSquadId: string;
+    attackerCharId: string;
+    troops: TroopStack[];
+  } | null;
   pendingInheritance: PendingInheritanceState | null;
   endgameResult: EndgameResult | null;
+  /** Whether Month-1 council auto-pauses map travel (default false for smoother travel; opt-in) */
+  autoPauseOnCouncil?: boolean;
+  /** Active outlaw bounty contracts available/accepted by player */
+  bountyContracts?: Array<{
+    id: string;
+    issuerOrgId: string;
+    targetCharId: string;
+    targetLocationId: string;
+    rewardSilver: number;
+    rewardMerit: number;
+    expiresDay: number;
+    accepted?: boolean;
+    completed?: boolean;
+  }>;
+  /** Active spy/trade intel regions discovered by player */
+  knownMarketRegions?: Record<string, number>;
   delegationPolicies: Record<string, DelegationPolicy>;
   springConscriptionByRegion: Record<string, number>;
   autumnHarvestModByRegion: Record<string, number>;

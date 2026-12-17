@@ -608,6 +608,7 @@ describe("M2 Persuasion Card Debate & EventVM SimHooks Continuation", () => {
     tMatch.track = "merchant";
     stateMatch.characters[stateMatch.playerCharId]!.stats = { ...player.stats };
     stateMatch.characters[stateMatch.playerCharId]!.arts = { ...player.arts };
+    scoutDebateTarget(stateMatch, target.id);
     startDebate(stateMatch, { targetCharId: target.id, topicKey: "test", stakes: "盟约" });
     const matchedPlay = playDebateCard(stateMatch, "bribe");
 
@@ -620,15 +621,16 @@ describe("M2 Persuasion Card Debate & EventVM SimHooks Continuation", () => {
     tMismatch.track = "merchant";
     stateMismatch.characters[stateMismatch.playerCharId]!.stats = { ...player.stats };
     stateMismatch.characters[stateMismatch.playerCharId]!.arts = { ...player.arts };
+    scoutDebateTarget(stateMismatch, target.id);
     startDebate(stateMismatch, { targetCharId: target.id, topicKey: "test", stakes: "盟约" });
     const mismatchedPlay = playDebateCard(stateMismatch, "righteous");
 
     expect(matchedPlay.matched).toBe(true);
-    expect(matchedPlay.multiplier).toBe(2.0);
+    expect(matchedPlay.multiplier).toBe(1.45);
     expect(mismatchedPlay.matched).toBe(false);
-    expect(mismatchedPlay.multiplier).toBe(0.5);
-    expect(matchedPlay.composureDamage).toBeGreaterThanOrEqual(
-      mismatchedPlay.composureDamage * 3
+    expect(mismatchedPlay.multiplier).toBe(0.85);
+    expect(matchedPlay.composureDamage).toBeGreaterThan(
+      mismatchedPlay.composureDamage
     );
 
     // Continue matched debate to completion within 3 rounds
@@ -657,6 +659,7 @@ describe("M2 Persuasion Card Debate & EventVM SimHooks Continuation", () => {
     const pd = stateDirect.characters[stateDirect.playerCharId]!;
     pd.stats = { ...player.stats, intellect: 50, charm: 50 };
     pd.arts = { ...player.arts, rhetoric: 2 };
+    scoutDebateTarget(stateDirect, target.id);
     startDebate(stateDirect, { targetCharId: target.id, topicKey: "test", stakes: "recruit" });
     const firstTurn = playDebateCard(stateDirect, "bribe");
     expect(firstTurn.finished).toBe(false);

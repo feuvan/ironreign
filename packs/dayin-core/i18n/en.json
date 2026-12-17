@@ -1120,11 +1120,11 @@
   "innerArts": {
     "ia_jiuyang": {
       "name": "Nine Suns Divine Art",
-      "description": "Supreme yang inner cultivation wrapping the body in solar qi—grants knockback immunity and greatly expands maximum Qi."
+      "description": "Supreme Yang inner art; scorching qi grants stun immunity, 10% damage reduction, and high spirit cap."
     },
     "ia_xuanming": {
       "name": "Xuanming Frost Art",
-      "description": "Utterly yin, bone-piercing frost energy; every palm or blade strike numbs foes and slows their actions."
+      "description": "Bone-chilling Yin inner art that drains enemy spirit and weakens enemy strikes each bout."
     },
     "ia_beiming": {
       "name": "Beiming Star-Siphon",
@@ -1144,7 +1144,7 @@
     },
     "ia_taiji_tu": {
       "name": "Grand Void Breathing Art",
-      "description": "The Jianghu's most celebrated breathing foundation; while holding Tortoise stance, its rebounding qi punishes melee attackers."
+      "description": "Foundational breathing art that builds guard and strengthens Defensive ripostes."
     },
     "ia_duanbi_jue": {
       "name": "One-Armed Dying Sun Art",
@@ -1158,11 +1158,11 @@
     },
     "mc_tujin_ci": {
       "name": "Long-Stride Thrust",
-      "description": "Dart forward two tiles in a flash, driving your spearpoint like lightning at the foe's chest."
+      "description": "Lightning forward lunge that pierces straight through enemy posture."
     },
     "mc_zhentui_zhang": {
       "name": "Mountain-Shaking Palm",
-      "description": "A heavy palm strike that blasts the foe back one tile—sending them plummeting if a cliff or parapet lies behind."
+      "description": "Heavy mountain-shaking palm strike that crushes enemy momentum."
     },
     "mc_kuangdao_liuduan": {
       "name": "Tempest Severing Blade",
@@ -1170,7 +1170,7 @@
     },
     "mc_duanliang_chui": {
       "name": "Pillar-Shattering Blow",
-      "description": "A thunderous heavy strike capable of toppling hall pillars and stunning the opponent."
+      "description": "Crushing heavy blow whose shockwave stuns the foe for the next bout."
     },
     "mc_duanbi_canyang": {
       "name": "One-Armed Dying Sun Slash",
@@ -1182,11 +1182,11 @@
     },
     "mc_feibiao_anqi": {
       "name": "Locust Sleeve Darts",
-      "description": "Hidden ranged projectiles to harass foes—though an overturned table can block their flight."
+      "description": "Low-cost hidden sleeve darts for swift, relentless attrition."
     },
     "mc_huima_qiang": {
       "name": "Backhand Meteor Thrust",
-      "description": "Feign retreat to bait the enemy, whip back with a sudden thrust, then leap clear with agile footwork."
+      "description": "Feigned retreat into a sudden counter-thrust that raises defensive guard."
     },
     "mc_qinna_fengxue": {
       "name": "Sinew-Locking Grasp",
@@ -1194,7 +1194,7 @@
     },
     "mc_lingshe_chan": {
       "name": "Spirit Serpent Coiling Step",
-      "description": "Fluid weaving footwork that closes in for a grazing strike while restoring two points of Qi."
+      "description": "Fluid coiling footwork that strikes lightly while recovering spirit."
     },
     "mc_dupo_zhen": {
       "name": "Vale Venom Caltrops",
@@ -1230,11 +1230,11 @@
     },
     "mc_taiyue_zhenshan": {
       "name": "Mount Tai Peak-Quelling Seal",
-      "description": "Supreme signature strike of the Mount Tai Orthodox Sect, driving the enemy back two tiles and leaving them dazed."
+      "description": "Signature Mount Tai seal that stuns the foe and dominates momentum."
     },
     "mc_fan_zhuo": {
       "name": "Overturn Table",
-      "description": "Seize a nearby table or brazier as cover, flipping heavy furniture to block darts and shove enemies back."
+      "description": "Crafty jianghu counter-leverage that strips enemy guard while shielding yourself."
     }
   },
   "troopTypes": {

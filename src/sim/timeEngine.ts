@@ -18,6 +18,7 @@ import {
   renderInterpersonalGreeting,
 } from "./honorifics";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
+import { applyMarketTradePriceImpact } from "./economy";
 import { defaultNarrativeProvider } from "./narrative";
 import { resolveSeasonForMonth } from "./packLoader";
 import { DeterministicRNG } from "./rng";
@@ -45,6 +46,7 @@ import type {
   SimHooks,
   Squad,
   TrailEdge,
+  TroopType,
   WorldState,
 } from "./types";
 
@@ -513,10 +515,7 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
         state.speed = "paused";
         state.autoPauseReason = "arrived_location";
       } else if (sq.loopPatrol) {
-        if (sq.kind === "caravan") {
-          state.statsCounters.caravansCompleted += 1;
-        }
-        // Reverse patrol/trade loop for ambient squads so the map stays alive
+        // Ambient patrol/trade loop keeps the map visually alive without polluting real caravansCompleted stats
         const origin = sq.path[0];
         if (origin && origin !== sq.destinationId) {
           sq.path = [sq.destinationId, origin];
@@ -738,10 +737,33 @@ export function resolveInterception(
   }
 }
 
+export function getRecruitableTroopTypes(
+  state: WorldState,
+  locationId: string
+): TroopType[] {
+  const loc = state.locations[locationId];
+  const player = state.characters[state.playerCharId];
+  const region = loc ? state.regions[loc.regionId] : undefined;
+  const set = new Set<TroopType>(["sword_shield", "halberd", "crossbow"]);
+  for (const tType of region?.troopAffinity ?? []) {
+    set.add(tType);
+  }
+  if (
+    loc?.type === "stronghold" ||
+    loc?.type === "sect" ||
+    player?.track === "outlaw" ||
+    player?.track === "sect"
+  ) {
+    set.add("dead_squad");
+  }
+  return Array.from(set).filter((tType) => Boolean(state.troopTypes[tType]));
+}
+
 export function conscriptTroops(
   state: WorldState,
   locationId: string,
-  amount: number
+  amount: number,
+  troopType: TroopType = "sword_shield"
 ): number {
   const loc = state.locations[locationId];
   if (!loc || amount <= 0) return 0;
@@ -750,7 +772,7 @@ export function conscriptTroops(
   const actual = Math.min(amount, availableRoom, Math.floor(loc.population * 0.1));
   if (actual <= 0) return 0;
 
-  loc.garrisonTroops.sword_shield = (loc.garrisonTroops.sword_shield ?? 0) + actual;
+  loc.garrisonTroops[troopType] = (loc.garrisonTroops[troopType] ?? 0) + actual;
   loc.totalGarrison += actual;
   loc.population = Math.max(100, loc.population - actual);
 
@@ -851,7 +873,7 @@ function handleMonthBoundary(
     state.gazette.push(entry);
   }
 
-  // Monthly Council auto-pause if player holds rank >= 1 or leads an org
+  // Monthly Council refresh (auto-pauses map only when autoPauseOnCouncil !== false)
   const player = state.characters[state.playerCharId];
   const isLeader =
     player &&
@@ -859,6 +881,9 @@ function handleMonthBoundary(
   if (player && player.orgId && (player.rank >= 1 || isLeader)) {
     state.rngState = rng.getState();
     openCouncil(state, player.id, rng, narrative);
+    if (state.autoPauseOnCouncil === false) {
+      state.pendingCouncil = false;
+    }
     rng.setState(state.rngState);
   }
 
@@ -916,8 +941,23 @@ export function tickDay(
     }
   }
 
-  // Squad spatial movement & proximity check
+  // Squad spatial movement & proximity check (traveling camp rest passively restores +6 stamina/day)
+  const playerBeforeMove = state.characters[state.playerCharId];
+  const wasTraveling = isSquadActivelyTraveling(state.squads[state.playerSquadId]);
   advanceSquadMovement(state, rng);
+  if (
+    wasTraveling &&
+    playerBeforeMove &&
+    playerBeforeMove.alive &&
+    !playerBeforeMove.imprisoned &&
+    playerBeforeMove.health < playerBeforeMove.maxHealth
+  ) {
+    playerBeforeMove.health = clamp(
+      playerBeforeMove.health + 6,
+      1,
+      playerBeforeMove.maxHealth
+    );
+  }
   checkSquadProximity(state, 28, rng);
 
   if (monthChanged) {
@@ -1265,9 +1305,12 @@ export function trainCombat(state: WorldState): {
   const prevXp = player.artXp.combat ?? 0;
   const gained = 35;
   let nextXp = prevXp + gained;
+  // Progressive Six Arts XP thresholds (100 / 150 / 220 / 300) for richer mid-game growth pacing
+  const xpThresholds = [100, 150, 220, 300];
+  const reqXp = xpThresholds[clamp(player.arts.combat - 1, 0, xpThresholds.length - 1)] ?? 100;
 
-  if (nextXp >= 100 && player.arts.combat < 5) {
-    nextXp -= 100;
+  if (nextXp >= reqXp && player.arts.combat < 5) {
+    nextXp -= reqXp;
     player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
     appendChronicle(
       state,
@@ -1275,7 +1318,13 @@ export function trainCombat(state: WorldState): {
     );
   }
   player.artXp.combat = nextXp;
-  player.stats.martial = clamp(player.stats.martial + 1, 1, 100);
+  // Diminishing returns on base martial grinding at master tiers (82+) so daily training doesn't grant +30/month forever
+  const curMartial = player.stats.martial;
+  const trainRng = new DeterministicRNG(state.rngState ^ (state.totalDays * 7919 + curMartial * 31));
+  const gainChance = curMartial < 82 ? 1.0 : curMartial < 90 ? 0.35 : 0.12;
+  if (trainRng.next() < gainChance) {
+    player.stats.martial = clamp(player.stats.martial + 1, 1, 100);
+  }
 
   return {
     ok: true,
@@ -1351,6 +1400,7 @@ export function tavernDrink(
     let bestSpread = 0;
     let bestItemName = "";
     let bestDestName = "";
+    let bestDestRegionId = "";
     for (const itemId of loc.specialtyGoods ?? []) {
       const buyPrice = loc.marketPrices[itemId] ?? state.items[itemId]?.basePrice ?? 50;
       for (const other of allLocs) {
@@ -1360,10 +1410,15 @@ export function tavernDrink(
           bestSpread = sellPrice - buyPrice;
           bestItemName = state.items[itemId]?.name ?? itemId;
           bestDestName = other.name;
+          bestDestRegionId = other.regionId;
         }
       }
     }
     if (bestSpread >= 25 && activeRng.next() < 0.65) {
+      if (bestDestRegionId) {
+        state.knownMarketRegions = state.knownMarketRegions ?? {};
+        state.knownMarketRegions[bestDestRegionId] = state.totalDays + 60;
+      }
       rumor = t("sim:time.tavernRumorTrade", {
         item: bestItemName,
         dest: bestDestName,
@@ -1688,8 +1743,10 @@ export function canRecruitCompanion(
   if (current.includes(target.id)) {
     return { ok: false, reason: t("sim:time.companionAlreadyJoined", { target: target.name }) };
   }
-  if (current.length >= MAX_COMPANIONS) {
-    return { ok: false, reason: t("sim:time.companionLimit", { max: MAX_COMPANIONS }) };
+  const effCharm = getEffectiveStats(state, player).charm;
+  const companionCap = effCharm >= 88 ? MAX_COMPANIONS + 1 : MAX_COMPANIONS;
+  if (current.length >= companionCap) {
+    return { ok: false, reason: t("sim:time.companionLimit", { max: companionCap }) };
   }
   const isSwornOrDisciple =
     isSwornSiblingPair(player, target) ||
@@ -1749,7 +1806,8 @@ export function hasConscriptedAtToday(state: WorldState, locationId: string): bo
 export function playerConscriptTroops(
   state: WorldState,
   locationId: string,
-  amount: number
+  amount: number,
+  troopType: TroopType = "sword_shield"
 ): { ok: boolean; recruited: number; springWarning: boolean; message: string } {
   const player = state.characters[state.playerCharId];
   const loc = state.locations[locationId];
@@ -1805,7 +1863,13 @@ export function playerConscriptTroops(
       }),
     };
   }
-  const silverCost = Math.max(80, Math.round(amount * 0.5));
+  const allowedTypes = getRecruitableTroopTypes(state, loc.id);
+  const finalType: TroopType = allowedTypes.includes(troopType)
+    ? troopType
+    : "sword_shield";
+  const upkeepTier = state.troopTypes[finalType]?.upkeep ?? 2;
+  const costPerMan = Math.max(0.5, upkeepTier * 0.25);
+  const silverCost = Math.max(80, Math.round(amount * costPerMan));
   if (loc.treasury < silverCost && player.wealth < silverCost) {
     return {
       ok: false,
@@ -1814,7 +1878,7 @@ export function playerConscriptTroops(
       message: t("sim:time.conscriptInsufficientFunds", { cost: silverCost }),
     };
   }
-  const recruited = conscriptTroops(state, locationId, amount);
+  const recruited = conscriptTroops(state, locationId, amount, finalType);
   if (recruited <= 0) {
     return {
       ok: false,
@@ -2062,6 +2126,7 @@ export function buyMarketItem(
 
   player.wealth -= totalCost;
   loc.marketStock[itemId] = stock - quantity;
+  applyMarketTradePriceImpact(state, loc, itemId, quantity, "buy");
   for (let i = 0; i < quantity; i++) {
     player.treasures.push(itemId);
   }
@@ -2138,6 +2203,7 @@ export function sellMarketItem(
   player.wealth += revenue;
   if (!isGearOrRelic) {
     loc.marketStock[itemId] = (loc.marketStock[itemId] ?? 0) + quantity;
+    applyMarketTradePriceImpact(state, loc, itemId, quantity, "sell");
   }
   recordCouncilMissionProgress(state, player.id, "trade", loc.id);
   const name = itemDef?.name ?? itemId;

@@ -11,7 +11,14 @@ import {
 } from "../../ink/cityScroll";
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import { canLaunchCampaign, getAdjacentLocationIds } from "../../sim/battle";
-import { canPromote, checkCouncilMissionStatus, getActiveCouncilMission } from "../../sim/career";
+import {
+  canPromote,
+  changeTrack,
+  checkCouncilMissionStatus,
+  getActiveCouncilMission,
+  infiltrateCityUnrest,
+  recruitDisciple,
+} from "../../sim/career";
 import {
   getCharacterBonusDelta,
   getEffectiveStats,
@@ -52,6 +59,7 @@ import {
   dismissCompanion,
   getBlacksmithItemPrice,
   getLocationGazette,
+  getRecruitableTroopTypes,
   getResidentsAtLocation,
   giftResident,
   hasAttemptedJailbreakToday,
@@ -75,7 +83,7 @@ import {
   trainCombat,
   visitBlacksmith,
 } from "../../sim/timeEngine";
-import type { Character, Location, Season, SimHooks, WorldState } from "../../sim/types";
+import type { Character, Location, Season, SimHooks, TroopType, WorldState } from "../../sim/types";
 import { InkSelect } from "./InkSelect";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
@@ -143,6 +151,11 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   const [smithFilter, setSmithFilter] = useState<"all" | "weapon" | "armor" | "steed">("all");
   const [battleTargetLocId, setBattleTargetLocId] = useState<string>("");
   const [confirmOutnumberedLaunch, setConfirmOutnumberedLaunch] = useState<boolean>(false);
+  const [conscriptTroopType, setConscriptTroopType] = useState<TroopType>("sword_shield");
+  const recruitableTroops = useMemo(
+    () => getRecruitableTroopTypes(state, location.id),
+    [state, location.id]
+  );
   const dragRef = useRef<{ dragging: boolean; startX: number; startScroll: number; moved: boolean }>({
     dragging: false,
     startX: 0,
@@ -1256,6 +1269,39 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       </button>
                     );
                   })()}
+                  {player &&
+                    (player.rank >= 3 ||
+                      player.arts.combat >= 4 ||
+                      (player.orgId && state.organizations[player.orgId]?.leaderId === player.id)) &&
+                    !hasVerticalKinOrMentorBond(player, selectedNpc) &&
+                    !isSwornSiblingPair(player, selectedNpc) && (
+                      <button
+                        type="button"
+                        className="ir-plaque-btn"
+                        disabled={selectedNpc.affinityToPlayer < 50}
+                        title={
+                          selectedNpc.affinityToPlayer < 50
+                            ? t("sim:career.discipleNeedAffinity", { min: 50 })
+                            : undefined
+                        }
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const res = recruitDisciple(draft, selectedNpc.id, draft.playerCharId);
+                            playCue(res.ok ? "seal_stamp" : "alert");
+                            setNpcSpeech({
+                              charId: selectedNpc.id,
+                              text: res.message,
+                              tone: res.ok ? "good" : "warn",
+                            });
+                            setFeedbackMsg(null);
+                            return null;
+                          });
+                        }}
+                        data-testid="npc-recruit-disciple-btn"
+                      >
+                        {t("cityScroll.npc.recruitDiscipleBtn")}
+                      </button>
+                    )}
 
                   <div
                     style={{ display: "flex", gap: 4, flexWrap: "wrap" }}
@@ -1373,6 +1419,48 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           }}
                           testId="npc-duel-btn"
                         />
+                        {selectedNpc.orgId &&
+                          selectedNpc.orgId !== player?.orgId &&
+                          state.organizations[selectedNpc.orgId]?.track === "sect" &&
+                          state.organizations[selectedNpc.orgId]?.leaderId === selectedNpc.id && (
+                            <button
+                              type="button"
+                              className="ir-plaque-btn"
+                              style={{ borderColor: "#c89d42", color: "#5e3c11", fontWeight: 700 }}
+                              disabled={!npcDuelCheck.ok}
+                              title={npcDuelCheck.reason ?? t("cityScroll.npc.sectChallengeHint")}
+                              onClick={() => {
+                                onMutateState((draft) => {
+                                  const res = initiateVoluntaryDuel(
+                                    draft,
+                                    {
+                                      enemyCharIds: [selectedNpc.id],
+                                      mode: "duel",
+                                      locationId: location.id,
+                                      isSparring: false,
+                                    },
+                                    undefined,
+                                    defaultNarrativeProvider
+                                  );
+                                  if (!res.ok) {
+                                    playCue("alert");
+                                    setNpcSpeech({
+                                      charId: selectedNpc.id,
+                                      text: res.message,
+                                      tone: "warn",
+                                    });
+                                    setFeedbackMsg(null);
+                                    return null;
+                                  }
+                                  playCue("blade_clash");
+                                  return null;
+                                });
+                              }}
+                              data-testid="npc-sect-challenge-btn"
+                            >
+                              {t("cityScroll.npc.sectChallengeBtn")}
+                            </button>
+                          )}
                         <button
                           type="button"
                           className="ir-plaque-btn"
@@ -1496,28 +1584,83 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 )}
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="ir-plaque-btn"
-                  style={{ borderColor: "#c89d42" }}
-                  disabled={hasConscriptedAtToday(state, location.id)}
-                  title={
-                    hasConscriptedAtToday(state, location.id)
-                      ? t("sim:time.conscriptAlreadyToday", { loc: location.name })
-                      : undefined
-                  }
-                  onClick={() => {
-                    onMutateState((draft) => {
-                      const res = playerConscriptTroops(draft, location.id, 200);
-                      playCue(res.ok ? "war_drum" : "alert");
-                      setFeedbackMsg(res.message);
-                      return res.ok && res.springWarning ? res.message : null;
-                    });
-                  }}
-                  data-testid="gov-conscript-btn"
-                >
-                  {t("cityScroll.gov.conscriptBtn")}
-                </button>
+                {!player?.orgId && ownerOrg && (
+                  <SealStampButton
+                    label={t("cityScroll.gov.joinOrgBtn", { org: ownerOrg.name })}
+                    onClick={() => {
+                      onMutateState((draft) => {
+                        const res = changeTrack(
+                          draft,
+                          draft.playerCharId,
+                          ownerOrg.track,
+                          ownerOrg.id,
+                          { mode: "switch", targetRank: 0 }
+                        );
+                        playCue(res.ok ? "seal_stamp" : "alert");
+                        setFeedbackMsg(res.message);
+                        return res.ok ? res.message : null;
+                      });
+                    }}
+                    testId="gov-join-org-btn"
+                  />
+                )}
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <InkSelect
+                    value={recruitableTroops.includes(conscriptTroopType) ? conscriptTroopType : "sword_shield"}
+                    options={recruitableTroops.map((tt) => ({
+                      value: tt,
+                      label: state.troopTypes[tt]?.name ?? tt,
+                    }))}
+                    onChange={(v) => setConscriptTroopType(v as TroopType)}
+                    style={{ minWidth: 112 }}
+                    testId="gov-conscript-troop-select"
+                  />
+                  <button
+                    type="button"
+                    className="ir-plaque-btn"
+                    style={{ borderColor: "#c89d42" }}
+                    disabled={hasConscriptedAtToday(state, location.id)}
+                    title={
+                      hasConscriptedAtToday(state, location.id)
+                        ? t("sim:time.conscriptAlreadyToday", { loc: location.name })
+                        : undefined
+                    }
+                    onClick={() => {
+                      onMutateState((draft) => {
+                        const chosen = recruitableTroops.includes(conscriptTroopType)
+                          ? conscriptTroopType
+                          : "sword_shield";
+                        const res = playerConscriptTroops(draft, location.id, 200, chosen);
+                        playCue(res.ok ? "war_drum" : "alert");
+                        setFeedbackMsg(res.message);
+                        return res.ok && res.springWarning ? res.message : null;
+                      });
+                    }}
+                    data-testid="gov-conscript-btn"
+                  >
+                    {t("cityScroll.gov.conscriptBtn")}
+                  </button>
+                </div>
+                {player &&
+                  (!player.orgId || location.ownerOrgId !== player.orgId) &&
+                  (player.track === "outlaw" || player.arts.stealth >= 3) && (
+                    <button
+                      type="button"
+                      className="ir-plaque-btn"
+                      style={{ borderColor: "#7B3F2D" }}
+                      onClick={() => {
+                        onMutateState((draft) => {
+                          const res = infiltrateCityUnrest(draft, location.id, draft.playerCharId);
+                          playCue(res.ok ? "wood_clack" : "alert");
+                          setFeedbackMsg(res.message);
+                          return res.ok ? res.message : null;
+                        });
+                      }}
+                      data-testid="gov-infiltrate-btn"
+                    >
+                      {t("cityScroll.gov.infiltrateBtn")}
+                    </button>
+                  )}
                 {DOMESTIC_QUICK_SPECS.map((btn) => {
                   const doneToday = hasExecutedDomesticToday(state, location.id, btn.kind);
                   return (

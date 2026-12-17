@@ -137,7 +137,9 @@
       "nextChallenger": "{{defeated}}を撃破！すかさず{{next}}が立ちはだかる！",
       "boutSummary": "第 {{bout}} 合：自【{{playerPolicy}}】 vs 敵【{{enemyPolicy}}】（与 {{playerDmg}} / 被 {{enemyDmg}}）",
       "companionAssistSkill": "{{companion}}の援護連撃",
-      "companionAssistHit": "同行の{{companion}}が割って入り、{{target}}に {{damage}} の援護打撃！"
+      "companionAssistHit": "同行の{{companion}}が割って入り、{{target}}に {{damage}} の援護打撃！",
+      "tellBasic": "気配察知：敵は【{{primary}}】の構えか",
+      "tellDetailed": "気配見切り：敵は【{{primary}}／{{secondary}}】の公算大、【{{unlikely}}】は稀"
     }
   },
   "battleSim": {
@@ -256,7 +258,10 @@
     "cannotCastFireTroop": "火計を放てるのは弩兵または武将率いる部隊のみです。",
     "duelDeclinedLog": "{{target}}は城壁に籠もり一騎討ちを拒絶、敵軍の士気が揺らいだ（士気 -10）！",
     "duelDeclinedMsg": "{{target}}は怯えて出陣を拒み、敵軍士気 -10！",
-    "campaignDailyLimit": "本日はすでに出陣済みです。明日まで軍を整えてください。"
+    "campaignDailyLimit": "本日はすでに出陣済みです。明日まで軍を整えてください。",
+    "campaignAlliedTarget": "{{org}}は現在の同盟国です。開戦するには先に同盟を破棄してください。",
+    "alreadyActedMove": "{{name}}は今ターン行動済みのため、これ以上移動できません。",
+    "deepRiverBlocked": "深川は渡河できません。浅瀬・渡津を迂回してください。"
   },
   "duelView": {
     "modes": {

@@ -6,6 +6,7 @@ import {
   calculateTradeProfit,
   dispatchCaravanSquad,
   executeDomesticAction,
+  getVisibleMarketLocationIds,
   type DomesticActionKind,
 } from "../../sim/economy";
 import { defaultNarrativeProvider } from "../../sim/narrative";
@@ -91,10 +92,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
       distance: number;
     }> = [];
 
+    const visibleSet = new Set(getVisibleMarketLocationIds(state, player.id));
     const itemIds = Object.keys(originLoc.marketPrices).filter(
       (id) => (originLoc.marketStock[id] ?? 0) > 0
     );
     for (const loc of otherLocations) {
+      if (!visibleSet.has(loc.id)) continue;
       for (const itemId of itemIds) {
         const est = calculateTradeProfit(state, originLoc.id, loc.id, itemId, 1, player.id);
         if (est.routeExists && est.netProfit > 0) {

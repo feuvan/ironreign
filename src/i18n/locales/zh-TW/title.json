@@ -127,10 +127,19 @@
     "traits": {
       "scar_face": "刀疤威懾",
       "broken_arm": "獨臂奇俠",
-      "internal_wound": "內傷宿疾"
+      "internal_wound": "內傷宿疾",
+      "sect_prodigy": "宗門麒麟",
+      "imperial_heir": "天潢貴冑",
+      "salt_tycoon": "鹽鐵巨賈",
+      "shadow_blade": "無影死士",
+      "iron_will": "鐵血孤忠"
     },
     "nameRequired": "請先輸入姓氏與名字。",
-    "deletedCustom": "已刪除自建豪傑「{{name}}」。"
+    "deletedCustom": "已刪除自建豪傑「{{name}}」。",
+    "statsBudget": "天命預算 {{total}} / {{budget}}",
+    "artsBudget": "六藝點 {{total}} / {{budget}}",
+    "sandboxOn": "無拘沙盒：開",
+    "sandboxOff": "天命點數制"
   },
   "mods": {
     "ariaLabel": "劇本卷宗與模組",

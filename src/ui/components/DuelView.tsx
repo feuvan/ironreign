@@ -18,6 +18,7 @@ import {
   ensureSan9State,
   fastResolveSan9Duel,
   getActiveDuel,
+  getSan9EnemyTell,
   getSan9FinisherOptions,
   queueDuelFinisher,
   resolveDuelBout,
@@ -1068,6 +1069,25 @@ export const DuelView: React.FC<DuelViewProps> = ({
                           })}
                         </span>
                       )}
+                      {(() => {
+                        const tell = getSan9EnemyTell(state);
+                        if (!tell || duel.outcome !== "ongoing") return null;
+                        return (
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 600,
+                              padding: "1px 7px",
+                              borderRadius: 3,
+                              background: "rgba(46,91,136,0.12)",
+                              color: "#2E5B88",
+                            }}
+                            data-testid="duel-enemy-tell"
+                          >
+                            {tell.hintText}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
                   <div className="ir-san9-policy-grid">

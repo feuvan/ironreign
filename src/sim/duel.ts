@@ -767,8 +767,22 @@ export function applyDuelFateChoice(
       // execute
       primaryEnemy.alive = false;
       primaryEnemy.health = 0;
-      player.infamy = clamp(player.infamy + 28, 0, 10_000);
-      player.fame = clamp(player.fame + 20, 0, 10_000);
+      const silentNightRaid =
+        duel.mode === "night_raid" &&
+        duel.alertLevel < duel.alertThreshold &&
+        (getEffectiveArts(state, player).stealth >= 3 ||
+          activeRng.next() < 0.35 + getEffectiveArts(state, player).stealth * 0.12);
+      player.infamy = clamp(player.infamy + (silentNightRaid ? 12 : 28), 0, 10_000);
+      player.fame = clamp(player.fame + (silentNightRaid ? 8 : 20), 0, 10_000);
+      if (duel.mode === "night_raid") {
+        player.artXp = player.artXp ?? {};
+        let sXp = (player.artXp.stealth ?? 0) + 35;
+        if (sXp >= 100 && player.arts.stealth < 5) {
+          sXp -= 100;
+          player.arts.stealth = clamp(player.arts.stealth + 1, 1, 5);
+        }
+        player.artXp.stealth = sXp;
+      }
 
       // Loot weapon or treasure
       const lootable =
@@ -790,33 +804,35 @@ export function applyDuelFateChoice(
         player.wealth = clamp(player.wealth + silverLooted, 0, 10_000_000);
       }
 
-      // Spawn slain_kin_or_master vendetta edges on target's kin & org mates
-      const avengerIds = new Set<string>([
-        ...(primaryEnemy.swornSiblings ?? []),
-        ...(primaryEnemy.heirIds ?? []),
-        ...(primaryEnemy.discipleIds ?? []),
-      ]);
-      if (primaryEnemy.masterId) avengerIds.add(primaryEnemy.masterId);
-      for (const c of Object.values(state.characters)) {
-        if (!c.alive || c.id === player.id || c.id === primaryEnemy.id) continue;
-        if (
-          c.masterId === primaryEnemy.id ||
-          c.swornSiblings?.includes(primaryEnemy.id) ||
-          (primaryEnemy.orgId && c.orgId === primaryEnemy.orgId && c.rank >= 2)
-        ) {
-          avengerIds.add(c.id);
+      // Spawn slain_kin_or_master vendetta edges unless the night raid remained completely anonymous
+      if (!silentNightRaid) {
+        const avengerIds = new Set<string>([
+          ...(primaryEnemy.swornSiblings ?? []),
+          ...(primaryEnemy.heirIds ?? []),
+          ...(primaryEnemy.discipleIds ?? []),
+        ]);
+        if (primaryEnemy.masterId) avengerIds.add(primaryEnemy.masterId);
+        for (const c of Object.values(state.characters)) {
+          if (!c.alive || c.id === player.id || c.id === primaryEnemy.id) continue;
+          if (
+            c.masterId === primaryEnemy.id ||
+            c.swornSiblings?.includes(primaryEnemy.id) ||
+            (primaryEnemy.orgId && c.orgId === primaryEnemy.orgId && c.rank >= 2)
+          ) {
+            avengerIds.add(c.id);
+          }
         }
-      }
-      for (const avengerId of Array.from(avengerIds).slice(0, 6)) {
-        recordMemoryEdge(
-          state,
-          avengerId,
-          player.id,
-          "slain_kin_or_master",
-          75,
-          "memory.blood_feud",
-          { detail: primaryEnemy.name }
-        );
+        for (const avengerId of Array.from(avengerIds).slice(0, 6)) {
+          recordMemoryEdge(
+            state,
+            avengerId,
+            player.id,
+            "slain_kin_or_master",
+            75,
+            "memory.blood_feud",
+            { detail: primaryEnemy.name }
+          );
+        }
       }
 
       summary = t("combat:duelSim.fateExecute", {
@@ -1257,12 +1273,12 @@ export function evaluatePolicyMatchup(
     };
   }
 
-  // Diagonal A: Aggressive vs Focus (immediate HP pressure vs Spirit banking)
+  // Diagonal A: Aggressive vs Focus (symmetric neutral trade-off: immediate HP pressure vs uninterrupted Spirit + FocusCharge)
   if (playerPolicy === "aggressive" && enemyPolicy === "focus") {
     return {
-      advantage: "player",
-      playerAtkMult: 1.2,
-      enemyAtkMult: 0.84,
+      advantage: "even",
+      playerAtkMult: 1.15,
+      enemyAtkMult: 0.85,
       playerParryCounter: false,
       enemyParryCounter: false,
       playerInterrupt: false,
@@ -1271,9 +1287,9 @@ export function evaluatePolicyMatchup(
   }
   if (enemyPolicy === "aggressive" && playerPolicy === "focus") {
     return {
-      advantage: "enemy",
-      playerAtkMult: 0.84,
-      enemyAtkMult: 1.2,
+      advantage: "even",
+      playerAtkMult: 0.85,
+      enemyAtkMult: 1.15,
       playerParryCounter: false,
       enemyParryCounter: false,
       playerInterrupt: false,
@@ -1416,8 +1432,10 @@ function computeSan9StrikeDamage(
   if (!opts.pierceGuard) {
     if (defender.passives.includes("huti")) {
       dmg = Math.round(dmg * 0.85);
-    } else if (defender.passives.includes("counter_guard")) {
+    } else if (defender.passives.includes("bati")) {
       dmg = Math.round(dmg * 0.9);
+    } else if (defender.passives.includes("counter_guard")) {
+      dmg = Math.round(dmg * 0.92);
     }
   }
 
@@ -1524,28 +1542,92 @@ export function queueDuelFinisher(state: WorldState, cardId: string | null): boo
   return true;
 }
 
-function chooseAiSan9Policy(
+function computeAiSan9PolicyWeights(
+  state: WorldState,
   enemy: DuelUnit,
   player: DuelUnit,
-  san9: DuelSan9State,
-  rng: DeterministicRNG
-): DuelPolicy {
+  san9: DuelSan9State
+): Record<DuelPolicy, number> {
   const enemyHpRatio = enemy.hp / Math.max(1, enemy.maxHp);
+  const enemyChar = enemy.charId ? state.characters[enemy.charId] : undefined;
+  const pers = enemyChar?.personality;
   const weights: Record<DuelPolicy, number> = {
-    aggressive: enemy.martial >= player.martial ? 30 : 22,
-    defensive: enemyHpRatio < 0.45 ? 32 : 22,
-    focus: san9.enemySpirit < 55 ? 26 : 14,
-    feint: enemy.intellect >= 72 ? 28 : 22,
+    aggressive:
+      (enemy.martial >= player.martial ? 26 : 18) +
+      Math.round(((pers?.martial ?? 50) + (pers?.hegemon ?? 50) - 100) * 0.16),
+    defensive:
+      (enemyHpRatio < 0.45 ? 30 : 18) +
+      Math.round(((pers?.cautious ?? 50) - 50) * 0.28),
+    focus:
+      (san9.enemySpirit < 55 ? 28 : 12) +
+      Math.round(((pers?.kingly ?? 50) - 50) * 0.14),
+    feint:
+      (enemy.intellect >= 72 ? 26 : 18) +
+      Math.round(((pers?.vengeful ?? 50) - 50) * 0.14),
   };
-  // Tactical read adaptation following the 4-policy counter cycle:
-  // defensive > aggressive, focus > defensive, feint > focus, aggressive > feint
   if (san9.lastBout) {
-    const adaptBonus = enemy.intellect >= 75 ? 14 : 10;
+    const adaptBonus = enemy.intellect >= 75 ? 16 : 11;
     if (san9.lastBout.playerPolicy === "aggressive") weights.defensive += adaptBonus;
     if (san9.lastBout.playerPolicy === "defensive") weights.focus += adaptBonus;
     if (san9.lastBout.playerPolicy === "focus") weights.feint += adaptBonus;
     if (san9.lastBout.playerPolicy === "feint") weights.aggressive += adaptBonus;
   }
+  return {
+    aggressive: Math.max(6, weights.aggressive),
+    defensive: Math.max(6, weights.defensive),
+    focus: Math.max(6, weights.focus),
+    feint: Math.max(6, weights.feint),
+  };
+}
+
+export interface DuelEnemyTell {
+  topPolicies: DuelPolicy[];
+  unlikelyPolicy: DuelPolicy | null;
+  hintText: string;
+}
+
+/**
+ * Pure deterministic telegraph reading enemy personality, spirit, HP, and player martial/intellect insight.
+ * Turns SAN9 duels from blind RPS RNG into readable mind-games.
+ */
+export function getSan9EnemyTell(state: WorldState): DuelEnemyTell | null {
+  const duel = getActiveDuel(state);
+  if (!duel || duel.outcome !== "ongoing") return null;
+  const san9 = ensureSan9State(duel);
+  const player = duel.units.find((u) => u.isPlayer && u.alive);
+  const enemy = duel.units.find(
+    (u) => u.id === san9.activeEnemyUnitId && u.team === "enemy" && u.alive
+  );
+  if (!player || !enemy) return null;
+
+  const weights = computeAiSan9PolicyWeights(state, enemy, player, san9);
+  const sorted = (["aggressive", "defensive", "focus", "feint"] as DuelPolicy[]).sort(
+    (a, b) => weights[b] - weights[a]
+  );
+  const highInsight = player.combatArt >= 3 || player.intellect >= 75;
+  const topPolicies = highInsight ? sorted.slice(0, 2) : [sorted[0]!];
+  const unlikelyPolicy = highInsight ? sorted[3]! : null;
+  const hintText = highInsight
+    ? t("combat:duelSim.san9.tellDetailed", {
+        primary: t(`combat:duelView.policies.${sorted[0]!}.short`),
+        secondary: t(`combat:duelView.policies.${sorted[1]!}.short`),
+        unlikely: t(`combat:duelView.policies.${sorted[3]!}.short`),
+      })
+    : t("combat:duelSim.san9.tellBasic", {
+        primary: t(`combat:duelView.policies.${sorted[0]!}.short`),
+      });
+
+  return { topPolicies, unlikelyPolicy, hintText };
+}
+
+function chooseAiSan9Policy(
+  state: WorldState,
+  enemy: DuelUnit,
+  player: DuelUnit,
+  san9: DuelSan9State,
+  rng: DeterministicRNG
+): DuelPolicy {
+  const weights = computeAiSan9PolicyWeights(state, enemy, player, san9);
   const total = weights.aggressive + weights.defensive + weights.focus + weights.feint;
   let roll = rng.next() * total;
   const order: DuelPolicy[] = ["aggressive", "defensive", "focus", "feint"];
@@ -1589,11 +1671,11 @@ function applyOnHitPassivesAndCardEffects(
 
   const isFinisher = cardDef !== null;
   if (attacker.passives.includes("qi_leech")) {
-    adjustDefenderSpirit(isFinisher ? -10 : -6);
-    adjustAttackerSpirit(isFinisher ? 14 : 10);
+    adjustDefenderSpirit(isFinisher ? -8 : -5);
+    adjustAttackerSpirit(isFinisher ? 10 : 7);
   }
   if (attacker.passives.includes("frost_slow")) {
-    adjustDefenderSpirit(isFinisher ? -10 : -8);
+    adjustDefenderSpirit(isFinisher ? -8 : -5);
     defender.frostSlowTurns = Math.max(defender.frostSlowTurns, 1);
   }
 
@@ -1613,7 +1695,21 @@ function applyOnHitPassivesAndCardEffects(
       );
     }
     if (eff === "gain_qi_2") {
-      adjustAttackerSpirit(18);
+      adjustAttackerSpirit(10);
+    }
+    if (eff === "knockback") {
+      san9.momentum = clamp(
+        san9.momentum + (isPlayerAttacker ? 18 : -18),
+        -100,
+        100
+      );
+    }
+    if (eff === "retreat") {
+      attacker.guard += 12;
+    }
+    if (eff === "flip_prop") {
+      attacker.guard += 8;
+      defender.guard = Math.max(0, defender.guard - 12);
     }
     if (eff.includes("bleed")) {
       defender.bleedTurns = Math.max(defender.bleedTurns, 2);
@@ -1666,7 +1762,7 @@ export function resolveDuelBout(
 
   const playerPolicy = options.policy ?? san9.playerPolicy;
   san9.playerPolicy = playerPolicy;
-  const enemyPolicy = chooseAiSan9Policy(enemy, player, san9, activeRng);
+  const enemyPolicy = chooseAiSan9Policy(state, enemy, player, san9, activeRng);
   san9.enemyPolicy = enemyPolicy;
 
   san9.bout += 1;
@@ -1788,12 +1884,20 @@ export function resolveDuelBout(
       ? 20
       : 16;
 
-  if (playerPolicy === "focus" && !matchup.enemyInterrupt && enemyPolicy !== "aggressive") {
+  if (playerPolicy === "focus" && !matchup.enemyInterrupt) {
     san9.playerFocusCharge = true;
   }
-  if (enemyPolicy === "focus" && !matchup.playerInterrupt && playerPolicy !== "aggressive") {
+  if (enemyPolicy === "focus" && !matchup.playerInterrupt) {
     san9.enemyFocusCharge = true;
   }
+
+  // Real Momentum Combat Scaling (no longer purely cosmetic)
+  const playerMomCrit = san9.momentum >= 70 ? 0.12 : san9.momentum >= 35 ? 0.06 : 0;
+  const enemyMomCrit = san9.momentum <= -70 ? 0.12 : san9.momentum <= -35 ? 0.06 : 0;
+  const playerMomDmg = san9.momentum >= 70 ? 1.08 : 1.0;
+  const enemyMomDmg = san9.momentum <= -70 ? 1.08 : 1.0;
+  const playerMomSpirit = san9.momentum >= 70 ? 6 : san9.momentum >= 35 ? 3 : 0;
+  const enemyMomSpirit = san9.momentum <= -70 ? 6 : san9.momentum <= -35 ? 3 : 0;
 
   if (matchup.playerInterrupt) {
     san9.enemySpirit = clamp(san9.enemySpirit - 18, 0, maxESpirit);
@@ -1859,13 +1963,13 @@ export function resolveDuelBout(
       const critRate = eff.includes("crit") ? 0.52 : 0.22;
       const isCrit = activeRng.next() < critRate;
       const effAtkMult = pierceGuard
-        ? Math.max(1.12, matchup.playerAtkMult)
-        : Math.max(1.02, matchup.playerAtkMult);
+        ? Math.max(1.05, matchup.playerAtkMult)
+        : Math.max(0.85, matchup.playerAtkMult);
       const rawDmg = computeSan9StrikeDamage(
         state,
         player,
         enemy,
-        effAtkMult * nightRaidAmbushMult,
+        effAtkMult * nightRaidAmbushMult * playerMomDmg,
         isCrit,
         matchup.advantage === "player",
         {
@@ -1914,11 +2018,12 @@ export function resolveDuelBout(
   } else {
     const critChance = clamp(
       0.1 +
+        playerMomCrit +
         (player.martial - enemy.martial) * 0.002 +
         (playerPolicy === "aggressive" ? 0.08 : 0) +
         (playerPolicy === "feint" ? (player.intellect - 55) * 0.0015 : 0),
       0.05,
-      0.34
+      0.42
     );
     const isCrit = activeRng.next() < critChance;
     const jitter = 0.93 + activeRng.next() * 0.14;
@@ -1926,7 +2031,7 @@ export function resolveDuelBout(
       state,
       player,
       enemy,
-      matchup.playerAtkMult * nightRaidAmbushMult * playerIntellectFeintMult * jitter,
+      matchup.playerAtkMult * nightRaidAmbushMult * playerIntellectFeintMult * playerMomDmg * jitter,
       isCrit,
       matchup.advantage === "player",
       { focusCharged: playerWasFocusCharged }
@@ -2014,13 +2119,13 @@ export function resolveDuelBout(
         const critRate = eff.includes("crit") ? 0.48 : 0.2;
         const isCrit = activeRng.next() < critRate;
         const effAtkMult = pierceGuard
-          ? Math.max(1.12, matchup.enemyAtkMult)
-          : Math.max(1.02, matchup.enemyAtkMult);
+          ? Math.max(1.05, matchup.enemyAtkMult)
+          : Math.max(0.85, matchup.enemyAtkMult);
         const rawDmg = computeSan9StrikeDamage(
           state,
           enemy,
           player,
-          effAtkMult,
+          effAtkMult * enemyMomDmg,
           isCrit,
           matchup.advantage === "enemy",
           {
@@ -2069,11 +2174,12 @@ export function resolveDuelBout(
     } else {
       const critChance = clamp(
         0.1 +
+          enemyMomCrit +
           (enemy.martial - player.martial) * 0.002 +
           (enemyPolicy === "aggressive" ? 0.08 : 0) +
           (enemyPolicy === "feint" ? (enemy.intellect - 55) * 0.0015 : 0),
         0.05,
-        0.34
+        0.42
       );
       const isCrit = activeRng.next() < critChance;
       const jitter = 0.93 + activeRng.next() * 0.14;
@@ -2081,7 +2187,7 @@ export function resolveDuelBout(
         state,
         enemy,
         player,
-        matchup.enemyAtkMult * enemyIntellectFeintMult * jitter,
+        matchup.enemyAtkMult * enemyIntellectFeintMult * enemyMomDmg * jitter,
         isCrit,
         matchup.advantage === "enemy",
         { focusCharged: enemyWasFocusCharged }
@@ -2199,11 +2305,19 @@ export function resolveDuelBout(
     });
   }
 
-  // Escort VIP Mode Mechanic: losing a policy clash while NOT guarding exposes the VIP to splash pressure
+  // Escort VIP Mode Mechanic: losing a clash OR letting enemy Focus break through passive Defensive turtling splashes the VIP
   if (duel.mode === "escort_vip" && player.hp > 0 && enemy.hp > 0) {
     const vipUnit = duel.units.find((u) => u.isVip && u.alive);
-    if (vipUnit && matchup.advantage === "enemy" && playerPolicy !== "defensive") {
-      const vipSplash = Math.max(10, Math.round(totalEnemyDmg * 0.45));
+    const focusBreakGuard = playerPolicy === "defensive" && enemyPolicy === "focus";
+    if (
+      vipUnit &&
+      matchup.advantage === "enemy" &&
+      (playerPolicy !== "defensive" || focusBreakGuard)
+    ) {
+      const vipSplash = Math.max(
+        focusBreakGuard ? 8 : 10,
+        Math.round(totalEnemyDmg * (focusBreakGuard ? 0.35 : 0.45))
+      );
       vipUnit.hp = Math.max(0, vipUnit.hp - vipSplash);
       if (vipUnit.hp <= 0) {
         vipUnit.alive = false;
@@ -2286,14 +2400,14 @@ export function resolveDuelBout(
     }
   }
 
-  // Apply end-of-bout Spirit gain and sync unit.qi & shields for HUD/save parity
+  // Apply end-of-bout Spirit gain (+ real momentum bonus) and sync unit.qi & shields for HUD/save parity
   san9.playerSpirit = clamp(
-    san9.playerSpirit + playerPolicySpirit + playerQiRegenBonus,
+    san9.playerSpirit + playerPolicySpirit + playerQiRegenBonus + playerMomSpirit,
     0,
     maxPSpirit
   );
   san9.enemySpirit = clamp(
-    san9.enemySpirit + enemyPolicySpirit + enemyQiRegenBonus,
+    san9.enemySpirit + enemyPolicySpirit + enemyQiRegenBonus + enemyMomSpirit,
     0,
     maxESpirit
   );
@@ -2381,11 +2495,15 @@ export function resolveDuelBout(
       const pRatio = pHpSum / pMaxSum;
       const eRatio = eHpSum / eMaxSum;
       if (Math.abs(pRatio - eRatio) < 0.03) {
-        duel.outcome = duel.isSparring
-          ? player.martial >= enemy.martial
-            ? "win"
-            : "lose"
-          : "draw";
+        if (Math.abs(san9.momentum) >= 20) {
+          duel.outcome = san9.momentum > 0 ? "win" : "lose";
+        } else {
+          duel.outcome = duel.isSparring
+            ? player.martial >= enemy.martial
+              ? "win"
+              : "lose"
+            : "draw";
+        }
       } else {
         duel.outcome = pRatio > eRatio ? "win" : "lose";
       }

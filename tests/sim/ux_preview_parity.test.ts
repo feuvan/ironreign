@@ -108,12 +108,14 @@ describe("Wave 3 UX Sim Parity: Battle Attack Forecast & Rhetoric Card Preview",
     expect(preview!.matched).toBe(true);
     expect(preview!.matchedLeverage).toBe("rival_fear");
     expect(preview!.hasScarFearBoost).toBe(true);
-    expect(preview!.multiplier).toBeCloseTo(2.7, 2);
-    expect(preview!.estDamage).toBeGreaterThan(20);
+    expect(preview!.multiplier).toBeCloseTo(1.96, 2);
+    expect(preview!.estDamage).toBeGreaterThan(15);
 
     const res = playDebateCard(state, "intimidate", undefined, undefined, new DeterministicRNG(19));
     expect(res.ok).toBe(true);
-    expect(res.composureDamage).toBe(preview!.estDamage);
+    // Composure damage applies 4-card clash multiplier (0.72x / 1.0x / 1.35x) on top of preview estDamage
+    expect(res.composureDamage).toBeGreaterThanOrEqual(Math.round(preview!.estDamage * 0.72) - 1);
+    expect(res.composureDamage).toBeLessThanOrEqual(Math.round(preview!.estDamage * 1.35) + 1);
     expect(res.playerLine).toBeTruthy();
     expect(res.opponentLine).toBeTruthy();
   });

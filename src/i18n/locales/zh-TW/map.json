@@ -49,7 +49,9 @@
     "quickSave": "快存",
     "quickSaveTitle": "快捷存檔 (F5) · 快捷讀檔 (F9)",
     "diplomacy": "會盟",
-    "diplomacyTitle": "九州外交與盟約 (D)"
+    "diplomacyTitle": "九州外交與盟約 (D)",
+    "ledger": "勢勝錄",
+    "ledgerTitle": "查閱四軌終局達成進度與九州十八勢力實力榜"
   },
   "travel": {
     "statusMarching": "行軍赴途：前往「{{dest}}」（{{mode}}）",
@@ -382,5 +384,21 @@
     "ready": "可覆命",
     "reportBtn": "前往覆命",
     "daysLeft": "餘{{days}}日"
+  },
+  "defenseAlert": {
+    "title": "軍情急報 · 敵軍兵臨城下",
+    "body": "{{attacker}} 率 {{troops}} 兵馬直撲 {{loc}}！是否親自登陴督戰（進入 14×10 守城沙盤），或交由守將自行迎敵？",
+    "defendBtn": "親自登陴督戰",
+    "delegateBtn": "委任守將迎敵"
+  },
+  "ledgerModal": {
+    "title": "九州勢勝錄 · 終局進度與天下大勢",
+    "victoryTab": "四軌終局進度",
+    "factionsTab": "九州勢力實力榜",
+    "achieved": "已成大業",
+    "statCities": "轄城 {{count}}",
+    "statTroops": "總兵 {{count}}",
+    "statTreasury": "府庫 {{count}}兩",
+    "statWars": "戰事 {{count}}"
   }
 }

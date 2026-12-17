@@ -115,6 +115,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [compassCollapsed, setCompassCollapsed] = useState(true);
   const [showHelpPopover, setShowHelpPopover] = useState(false);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
+  const [showWorldLedger, setShowWorldLedger] = useState(false);
+  const [ledgerTab, setLedgerTab] = useState<"victory" | "factions">("victory");
   const [confirmReturnTitle, setConfirmReturnTitle] = useState(false);
   const [confirmOutnumberedAttack, setConfirmOutnumberedAttack] = useState(false);
 
@@ -261,7 +263,10 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const interception = state.pendingInterception;
   const interceptChar = interception ? state.characters[interception.targetCharId] : undefined;
 
-  const endgameEval = useMemo(() => evaluateCareerEndgame(state), [state]);
+  const endgameEval = useMemo(
+    () => evaluateCareerEndgame(state, state.playerCharId, { syncVars: false }),
+    [state]
+  );
 
   // Compute live floating hover tooltip content (location ETA via real pathfind or squad info)
   const hoverTooltipData = useMemo(() => {
@@ -845,6 +850,19 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         >
           {t("map:dock.memory")}
           <span className="ir-dock-kbd" aria-hidden="true">M</span>
+        </button>
+
+        <button
+          type="button"
+          className="ir-plaque-btn"
+          onClick={() => {
+            playCue("paper_unfurl");
+            setShowWorldLedger(true);
+          }}
+          data-testid="open-world-ledger-btn"
+          title={t("map:dock.ledgerTitle")}
+        >
+          {t("map:dock.ledger")}
         </button>
 
         {(state.endgameResult || endgameEval.achieved) && (
@@ -1701,6 +1719,155 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           <span style={{ color: "#8ae0ff", fontWeight: 700 }}>{t("map:legend.iceTag")}</span> {t("map:legend.winterFord")}
         </div>
       </div>
+
+      {/* World Power & Victory Progress Ledger Modal (Always Accessible) */}
+      {showWorldLedger && (
+        <div
+          className="ir-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          data-testid="world-ledger-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              playCue("wood_clack");
+              setShowWorldLedger(false);
+            }
+          }}
+        >
+          <div className="ir-woodblock-panel ir-modal-card" style={{ maxWidth: 760 }}>
+            <div className="ir-modal-header">
+              <h2 className="ir-modal-title">{t("map:ledgerModal.title")}</h2>
+              <button
+                type="button"
+                className="ir-ink-btn"
+                onClick={() => {
+                  playCue("wood_clack");
+                  setShowWorldLedger(false);
+                }}
+              >
+                {t("common:actions.close")}
+              </button>
+            </div>
+            <div style={{ display: "flex", gap: 8, padding: "0 16px 10px" }}>
+              <button
+                type="button"
+                className={`ir-ink-btn ${ledgerTab === "victory" ? "active" : ""}`}
+                onClick={() => {
+                  playCue("bamboo_tick");
+                  setLedgerTab("victory");
+                }}
+                data-testid="ledger-tab-victory"
+              >
+                {t("map:ledgerModal.victoryTab")}
+              </button>
+              <button
+                type="button"
+                className={`ir-ink-btn ${ledgerTab === "factions" ? "active" : ""}`}
+                onClick={() => {
+                  playCue("bamboo_tick");
+                  setLedgerTab("factions");
+                }}
+                data-testid="ledger-tab-factions"
+              >
+                {t("map:ledgerModal.factionsTab")}
+              </button>
+            </div>
+            <div style={{ padding: "0 16px 16px", maxHeight: "62vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
+              {ledgerTab === "victory" ? (
+                (["court", "sect", "merchant", "outlaw"] as const).map((tr) => {
+                  const st = endgameEval.tracks[tr];
+                  const pct = Math.min(
+                    100,
+                    Math.round((st.progressValue / Math.max(1, st.thresholdValue)) * 100)
+                  );
+                  return (
+                    <div
+                      key={tr}
+                      className="ir-aged-card"
+                      style={{
+                        padding: 12,
+                        borderLeft: `4px solid ${st.eligible ? "#B8312A" : "#4B6D5B"}`,
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <strong style={{ fontSize: 14.5, color: "#2B251F" }}>
+                          {state.tracks[tr]?.name ?? tr} · {st.endingTitle}
+                        </strong>
+                        <span
+                          className="ir-badge"
+                          style={{
+                            color: st.eligible ? "#B8312A" : "#4E463D",
+                            borderColor: st.eligible ? "#B8312A" : "rgba(43,37,31,0.3)",
+                          }}
+                        >
+                          {st.eligible
+                            ? t("map:ledgerModal.achieved")
+                            : `${pct}%`}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 12.5, color: "#4E463D", margin: "4px 0 6px" }}>
+                        {st.progressText}
+                      </div>
+                      <div style={{ height: 6, background: "rgba(43,37,31,0.12)", borderRadius: 3, overflow: "hidden" }}>
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: "100%",
+                            background: st.eligible ? "#B8312A" : "#2E5B88",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                Object.values(state.organizations)
+                  .map((org) => {
+                    const locs = Object.values(state.locations).filter(
+                      (l) => l.ownerOrgId === org.id
+                    );
+                    const totalGarrison = locs.reduce((s, l) => s + l.totalGarrison, 0);
+                    return {
+                      org,
+                      locCount: locs.length,
+                      totalGarrison,
+                      score: totalGarrison + locs.length * 400 + Math.round(org.treasury * 0.2),
+                    };
+                  })
+                  .sort((a, b) => b.score - a.score)
+                  .map(({ org, locCount, totalGarrison }) => (
+                    <div
+                      key={org.id}
+                      className="ir-aged-card"
+                      style={{
+                        padding: "9px 12px",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 8,
+                        borderLeft: `4px solid ${org.color}`,
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: 14, color: "#2B251F" }}>{org.name}</strong>
+                        <span style={{ fontSize: 12, color: "#5B5146", marginLeft: 8 }}>
+                          {state.tracks[org.track]?.name ?? org.track}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 12, color: "#3d3328", display: "flex", gap: 10, flexWrap: "wrap" }}>
+                        <span>{t("map:ledgerModal.statCities", { count: locCount })}</span>
+                        <span>{t("map:ledgerModal.statTroops", { count: totalGarrison })}</span>
+                        <span>{t("map:ledgerModal.statTreasury", { count: org.treasury })}</span>
+                        <span>{t("map:ledgerModal.statWars", { count: org.atWarWith.length })}</span>
+                      </div>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Roster Directory Modal */}
       {showRosterModal && (

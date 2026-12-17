@@ -424,11 +424,11 @@
   "innerArts": {
     "ia_jiuyang": {
       "name": "九陽神功",
-      "description": "至陽至剛內功心法，周身真氣如烈日護體，免疫擊退並大幅提升真氣上限。"
+      "description": "至陽至剛內功心法，周身真氣如烈日護體，免疫暈眩並減免外傷、大幅提升鬥志上限。"
     },
     "ia_xuanming": {
       "name": "玄冥寒訣",
-      "description": "至陰寒煞內力，掌劍所及透骨奇寒，命中後令敵軍行動滯緩。"
+      "description": "至陰寒煞內力，掌劍交鋒透骨奇寒，每合削減敵手鬥志並滯緩其攻勢。"
     },
     "ia_beiming": {
       "name": "北冥吸星",
@@ -448,7 +448,7 @@
     },
     "ia_taiji_tu": {
       "name": "太虛吐納術",
-      "description": "江湖流傳最廣的調息根基，立玄武卸力勢時震傷來犯之敵。"
+      "description": "江湖流傳最廣的調息根基，取固守方針交鋒時凝盾卸力並震傷來犯之敵。"
     },
     "ia_duanbi_jue": {
       "name": "獨臂殘陽功",
@@ -462,11 +462,11 @@
     },
     "mc_tujin_ci": {
       "name": "長驅突進",
-      "description": "踏步急掠二格，槍鋒如電直取敵胸。"
+      "description": "疾步搶攻直取中門，槍鋒如電破開敵手招架。"
     },
     "mc_zhentui_zhang": {
       "name": "震岳推山掌",
-      "description": "渾厚掌力震退敵手一格，若背後為懸崖女牆可致墜落。"
+      "description": "渾厚掌力震退敵手，強力挫動對方氣勢並奪回主動。"
     },
     "mc_kuangdao_liuduan": {
       "name": "狂風絕刃",
@@ -474,7 +474,7 @@
     },
     "mc_duanliang_chui": {
       "name": "撼柱裂石",
-      "description": "剛猛重擊，可震塌廳堂梁柱並使敵暈眩。"
+      "description": "剛猛無匹之重擊，震盪敵手臟腑令其下合失神無法發招。"
     },
     "mc_duanbi_canyang": {
       "name": "斷臂殘陽斬",
@@ -486,11 +486,11 @@
     },
     "mc_feibiao_anqi": {
       "name": "袖箭飛蝗",
-      "description": "遠程暗器牽制，若隔桌案則可被掀桌擋下。"
+      "description": "袖箭齊發先聲奪人，低耗鬥志快速消耗敵手氣血。"
     },
     "mc_huima_qiang": {
       "name": "回馬流星刺",
-      "description": "佯敗誘敵回身一刺，隨即輕功後撤拉開身位。"
+      "description": "佯敗誘敵回身一刺，隨即斂身護體凝聚護盾。"
     },
     "mc_qinna_fengxue": {
       "name": "分筋錯骨手",
@@ -498,7 +498,7 @@
     },
     "mc_lingshe_chan": {
       "name": "靈蛇纏絲步",
-      "description": "遊走蓄氣身法，近身掠擊並恢復兩點真氣。"
+      "description": "游走纏絲身法，輕靈掠擊並回聚鬥志以待後招。"
     },
     "mc_dupo_zhen": {
       "name": "幽谷毒蒺藜",
@@ -534,11 +534,11 @@
     },
     "mc_taiyue_zhenshan": {
       "name": "泰岳鎮山印",
-      "description": "泰岳正宗鎮派絕學，重印落下震退敵手二格並使其失神。"
+      "description": "泰岳正宗鎮派絕學，重印落下震懾心神令敵失神並大幅壓制氣勢。"
     },
     "mc_fan_zhuo": {
       "name": "掀案借勢",
-      "description": "借身旁桌案火盆為掩體，掀翻重物阻箭推敵。"
+      "description": "借勢拆招的江湖巧勁，削去敵手護體真氣並順勢立盾自保。"
     }
   },
   "troopTypes": {

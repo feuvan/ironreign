@@ -750,11 +750,24 @@ export function resolveDefeatAdventure(
     setCharacterImprisoned(state, char.id, true);
     incrementCharacterJailbreakBonus(state, char.id);
 
-    // Prison mentor / escape growth (capped at Tier <= 2 escape technique; no repeatable intellect inflation)
+    // Prison mentor / escape growth: prefer a local or non-ruler wandering master (never teleport an emperor into your cell)
     char.arts.stealth = clamp(char.arts.stealth + 1, 1, 5);
-    const mentor = Object.values(state.characters)
-      .filter((c) => c.alive && c.id !== char.id && c.id !== victor?.id && c.arts.combat >= 3)
-      .sort((a, b) => b.stats.martial - a.stats.martial)[0];
+    const leaderIds = new Set(
+      Object.values(state.organizations)
+        .map((o) => o.leaderId)
+        .filter((x): x is string => Boolean(x))
+    );
+    const eligibleMentors = Object.values(state.characters).filter(
+      (c) =>
+        c.alive &&
+        c.id !== char.id &&
+        c.id !== victor?.id &&
+        c.arts.combat >= 3 &&
+        !leaderIds.has(c.id)
+    );
+    const localMentors = eligibleMentors.filter((c) => c.locationId === char.locationId);
+    const mentorPool = localMentors.length > 0 ? localMentors : eligibleMentors;
+    const mentor = mentorPool.sort((a, b) => b.stats.martial - a.stats.martial)[0];
     if (mentor) {
       const mentorCard = mentor.martialCards.find(
         (cid) => !char.martialCards.includes(cid) && (state.martialCards[cid]?.tier ?? 1) <= 2
@@ -1256,6 +1269,16 @@ export function applyLegacyInheritance(
     if (succLoc) {
       pSquad.pos = { x: succLoc.x, y: succLoc.y };
     }
+  }
+
+  // Clean up companion queue (never keep the new player as their own companion) and dead predecessor's missions
+  if (Array.isArray(state.playerCompanions)) {
+    state.playerCompanions = state.playerCompanions.filter(
+      (cid) => cid !== successor.id && cid !== deceased.id && state.characters[cid]?.alive
+    );
+  }
+  if (state.activeMissions && state.activeMissions[deceased.id]) {
+    delete state.activeMissions[deceased.id];
   }
 
   state.pendingInheritance = null;

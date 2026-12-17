@@ -132,7 +132,10 @@
       "duelBtn": "一騎討ち・立会",
       "assassinateBtn": "夜襲暗殺",
       "memoryBtn": "恩怨図譜を見る",
-      "backToSpecificBuilding": "{{building}}へ戻る"
+      "backToSpecificBuilding": "{{building}}へ戻る",
+      "sectChallengeBtn": "道場破り・正式立会",
+      "sectChallengeHint": "他派掌門に正式な立会を挑み、勝利すればその門派を服属させられます。",
+      "recruitDiscipleBtn": "直伝弟子に迎える"
     },
     "gov": {
       "heading": "{{label}} · 軍政総覧",
@@ -158,7 +161,9 @@
       "campaignWinterWarn": "厳冬出陣は兵糧維持費 2×",
       "forceDisparityBadge": "兵力劣勢 ({{ours}} vs {{theirs}})",
       "confirmOutnumberedBtn": "劣勢承知で強攻",
-      "cancelOutnumberedBtn": "見送る"
+      "cancelOutnumberedBtn": "見送る",
+      "joinOrgBtn": "{{org}}に仕官・入門",
+      "infiltrateBtn": "潜入・治安攪乱 (120両)"
     },
     "tavern": {
       "heading": "酒楼 · 噂話と九州邸報",
@@ -415,7 +420,13 @@
       "persuade": "対象人物と交談・舌戦するか、その滞在拠点へ赴く。",
       "espionage": "対象拠点へ潜入するか、対象人物と交談・舌戦を行う。"
     },
-    "missionHasActive": "主命を進行中"
+    "missionHasActive": "主命を進行中",
+    "trackCommandTitle": "高階権柄・独立大策",
+    "openBranchBtn": "支店・道場を開設",
+    "bidMonopolyBtn": "本州専売引票を落札 (900両)",
+    "transferGarrisonBtn": "後方から前線へ増援 (+400)",
+    "usurpBtn": "譲位を迫り実権掌握",
+    "foundFactionBtn": "旗揚げ独立 (1000両)"
   },
   "market": {
     "title": "商市・交易と内政 · {{location}}",
@@ -540,7 +551,8 @@
         "cautious": "慎重",
         "proud": "気位高い",
         "benevolent": "仁厚"
-      }
+      },
+      "counterCycleHint": "四策相性：大義 ▶ 利誘 ▶ 威圧 ▶ 人情 ▶ 大義"
     },
     "winRuleHint": "勝敗条件：敵の心防を0にするか、3合後に弁勢 > 0 で勝利",
     "cardDepletedTag": "残0",

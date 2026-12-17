@@ -132,7 +132,10 @@
       "duelBtn": "Martial Duel",
       "assassinateBtn": "Night Assassination",
       "memoryBtn": "View Bond & Feud Ledger",
-      "backToSpecificBuilding": "Back to {{building}}"
+      "backToSpecificBuilding": "Back to {{building}}",
+      "sectChallengeBtn": "Formal Sect Duel",
+      "sectChallengeHint": "Issue an honorable formal challenge to a rival Sect Master to earn their sect submission.",
+      "recruitDiscipleBtn": "Recruit Disciple"
     },
     "gov": {
       "heading": "{{label}} · Local Administration & Garrison",
@@ -158,7 +161,9 @@
       "campaignWinterWarn": "Winter Campaign Upkeep 2×",
       "forceDisparityBadge": "Outnumbered ({{ours}} vs {{theirs}})",
       "confirmOutnumberedBtn": "Confirm Risky Assault",
-      "cancelOutnumberedBtn": "Hold Off"
+      "cancelOutnumberedBtn": "Hold Off",
+      "joinOrgBtn": "Join {{org}}",
+      "infiltrateBtn": "Infiltrate & Incite (120s)"
     },
     "tavern": {
       "heading": "Tavern · Local Rumors & Provincial Gazette",
@@ -415,7 +420,13 @@
       "persuade": "Talk or debate with the target character, or visit their city.",
       "espionage": "Travel to the target stronghold, or talk/debate with the target."
     },
-    "missionHasActive": "Mission Active"
+    "missionHasActive": "Mission Active",
+    "trackCommandTitle": "High-Rank Decrees & Independence",
+    "openBranchBtn": "Establish Branch / Dojo",
+    "bidMonopolyBtn": "Bid Regional Monopoly (900s)",
+    "transferGarrisonBtn": "Transfer Troops to Front (+400)",
+    "usurpBtn": "Claim Faction Leadership",
+    "foundFactionBtn": "Raise Independent Banner (1000s)"
   },
   "market": {
     "title": "Inter-Provincial Trade & Governance · {{location}}",
@@ -540,7 +551,8 @@
         "cautious": "Cautious",
         "proud": "Proud",
         "benevolent": "Benevolent"
-      }
+      },
+      "counterCycleHint": "Counter Cycle: Principle ▶ Bribe ▶ Intimidate ▶ Favor ▶ Principle"
     },
     "winRuleHint": "Win: Break enemy composure to 0, or hold Momentum > 0 after 3 rounds",
     "cardDepletedTag": "Empty",

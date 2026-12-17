@@ -11,7 +11,11 @@ import {
   type MapViewport,
 } from "../ink/worldMapCanvas";
 import { platformBridge, type PackSourceInfo } from "../platform/bridge";
-import { runDailyAiTick, runMonthlyAiTick } from "../sim/agentAi";
+import {
+  resolvePendingDefenseBattle,
+  runDailyAiTick,
+  runMonthlyAiTick,
+} from "../sim/agentAi";
 import {
   getActiveBattle,
   launchPlayerCampaign,
@@ -2167,6 +2171,64 @@ export const App: React.FC = () => {
           }}
           onDismissSummary={() => setDebateSummary(null)}
         />
+      )}
+
+      {worldState && worldState.pendingDefenseBattle && !worldState.pendingBattle && (
+        <div className="ir-modal-backdrop" style={{ zIndex: 1080 }} data-testid="defense-battle-modal">
+          <div className="ir-scroll-panel" style={{ maxWidth: 460, width: "92%", padding: 18 }}>
+            <h3 style={{ margin: "0 0 8px", color: "#8F221D", fontSize: 18 }}>
+              {t("map:defenseAlert.title")}
+            </h3>
+            <p style={{ margin: "0 0 14px", fontSize: 13.5, lineHeight: 1.6, color: "#2B251F" }}>
+              {t("map:defenseAlert.body", {
+                attacker:
+                  worldState.organizations[worldState.pendingDefenseBattle.attackerOrgId]?.name ??
+                  worldState.pendingDefenseBattle.attackerOrgId,
+                loc:
+                  worldState.locations[worldState.pendingDefenseBattle.locationId]?.name ??
+                  worldState.pendingDefenseBattle.locationId,
+                troops: worldState.pendingDefenseBattle.troops.reduce(
+                  (s, st) => s + st.count,
+                  0
+                ),
+              })}
+            </p>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="ir-plaque-btn"
+                onClick={() => {
+                  const cur = worldStateRef.current;
+                  if (!cur) return;
+                  const next = cloneWorld(cur);
+                  const res = resolvePendingDefenseBattle(next, "delegate");
+                  playCue("war_drum");
+                  commitWorldState(next);
+                  if (res.message) setTravelNotice(res.message);
+                }}
+                data-testid="defense-delegate-btn"
+              >
+                {t("map:defenseAlert.delegateBtn")}
+              </button>
+              <button
+                type="button"
+                className="ir-seal-btn"
+                onClick={() => {
+                  const cur = worldStateRef.current;
+                  if (!cur) return;
+                  const next = cloneWorld(cur);
+                  const res = resolvePendingDefenseBattle(next, "defend");
+                  playCue("war_drum");
+                  commitWorldState(next);
+                  if (res.message) setTravelNotice(res.message);
+                }}
+                data-testid="defense-command-btn"
+              >
+                {t("map:defenseAlert.defendBtn")}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {worldState && (worldState.pendingBattle || battleSummary) && (

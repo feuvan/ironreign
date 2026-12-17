@@ -1393,26 +1393,28 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         >
                           {t("battleView.sidebar.recStandDownBtn")}
                         </button>
-                        <button
-                          type="button"
-                          className="ir-seal-btn"
-                          style={{ fontSize: 11, padding: "3px 8px" }}
-                          onClick={() => {
-                            onMutateState((draft) => {
-                              const res = resolveBattleRecognition(
-                                draft,
-                                offer.officerCharId,
-                                "defect"
-                              );
-                              playCue(res.ok ? "war_drum" : "alert");
-                              setActionHint(res.message);
-                              return {};
-                            });
-                          }}
-                          data-testid={`battle-rec-defect-${offer.officerCharId}`}
-                        >
-                          {t("battleView.sidebar.recDefectBtn")}
-                        </button>
+                        {offer.recognition.action === "defect" && (
+                          <button
+                            type="button"
+                            className="ir-seal-btn"
+                            style={{ fontSize: 11, padding: "3px 8px" }}
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                const res = resolveBattleRecognition(
+                                  draft,
+                                  offer.officerCharId,
+                                  "defect"
+                                );
+                                playCue(res.ok ? "war_drum" : "alert");
+                                setActionHint(res.message);
+                                return {};
+                              });
+                            }}
+                            data-testid={`battle-rec-defect-${offer.officerCharId}`}
+                          >
+                            {t("battleView.sidebar.recDefectBtn")}
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -1557,8 +1559,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                           battle.gateOpen ||
                           battle.awaitingDuelCutIn ||
                           isAiAnimating ||
-                          (activeUnit?.troopType !== "sword_shield" &&
-                            activeUnit?.troopType !== "halberd")
+                          activeUnit?.troopType !== "sword_shield"
                         }
                         onClick={() => {
                           playCue("wood_clack");
@@ -1576,8 +1577,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                           battle.outcome !== "ongoing" ||
                           battle.awaitingDuelCutIn ||
                           isAiAnimating ||
-                          (activeUnit?.troopType !== "halberd" &&
-                            activeUnit?.troopType !== "sword_shield")
+                          activeUnit?.troopType !== "halberd"
                         }
                         onClick={() => {
                           playCue("wood_clack");

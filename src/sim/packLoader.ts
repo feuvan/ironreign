@@ -724,8 +724,29 @@ export function injectCustomCharacter(
     charId = `${charId}_${suffix}`;
   }
 
-  const defaultCards = Object.keys(state.martialCards).slice(0, 4);
-  const defaultInner = Object.keys(state.innerArts).slice(0, 1);
+  // Assign balanced Tier-1 starter martial kit purely from pack catalog (mod-agnostic, no Day-1 Tier-3 supreme arts)
+  const tier1Inner =
+    Object.values(state.innerArts).find((ia) => (ia.tier ?? 1) <= 1)?.id ??
+    Object.keys(state.innerArts).slice(-1)[0];
+  const defaultInner = tier1Inner ? [tier1Inner] : [];
+  const tier1Cards = Object.values(state.martialCards)
+    .filter((mc) => (mc.tier ?? 1) <= 1)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const trackOrderOffset: Record<TrackId, number> = {
+    court: 0,
+    sect: 1,
+    merchant: 2,
+    outlaw: 3,
+  };
+  const offset = trackOrderOffset[d.track] ?? 0;
+  const defaultCards: string[] = [];
+  if (tier1Cards.length > 0) {
+    for (let i = 0; i < Math.min(2, tier1Cards.length); i++) {
+      defaultCards.push(tier1Cards[(offset + i) % tier1Cards.length]!.id);
+    }
+  } else {
+    defaultCards.push(...Object.keys(state.martialCards).slice(0, 2));
+  }
 
   const character: Character = {
     id: charId,

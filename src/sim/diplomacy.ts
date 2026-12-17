@@ -257,10 +257,30 @@ export function evaluateDiplomacyAcceptance(
     }
   }
 
+  const peaceScore = Math.round(
+    rel +
+      (powerRatio - 1) * 45 +
+      (eff.charm - 60) * 0.35 +
+      (costSilver >= 300 ? 25 : 0)
+  );
+  const requiredPeaceScore = -78;
+  if (peaceScore < requiredPeaceScore) {
+    return {
+      accepted: false,
+      score: peaceScore,
+      requiredScore: requiredPeaceScore,
+      costSilver,
+      powerRatio,
+      hasBloodFeud,
+      courtOutlawConflict,
+      reason: t("sim:diplomacy.rejectHegemonAdvantage", { target: targetOrg.name }),
+    };
+  }
+
   return {
     accepted: true,
-    score: Math.round(rel + (powerRatio - 1) * 30),
-    requiredScore: -60,
+    score: peaceScore,
+    requiredScore: requiredPeaceScore,
     costSilver,
     powerRatio,
     hasBloodFeud,
@@ -450,8 +470,33 @@ export function canExecuteDiplomacy(
   return { ok: true, costSilver };
 }
 
-function deductSilver(actor: { wealth: number }, org: Organization, amount: number): void {
+export function isOrgEmbargoedBy(
+  state: WorldState,
+  targetOrgId: string,
+  byOrgId: string
+): boolean {
+  const targetOrg = state.organizations[targetOrgId];
+  const expiry = targetOrg?.embargoedBy?.[byOrgId];
+  return typeof expiry === "number" && expiry >= state.totalDays;
+}
+
+function deductSilver(
+  actor: { wealth: number },
+  org: Organization,
+  amount: number,
+  preferOrgTreasury = false
+): void {
   if (amount <= 0) return;
+  if (preferOrgTreasury) {
+    if (org.treasury >= amount) {
+      org.treasury = Math.max(0, org.treasury - amount);
+      return;
+    }
+    const fromOrg = Math.max(0, org.treasury);
+    org.treasury = 0;
+    actor.wealth = Math.max(0, actor.wealth - (amount - fromOrg));
+    return;
+  }
   if (actor.wealth >= amount) {
     actor.wealth -= amount;
   } else {
@@ -510,7 +555,7 @@ export function proposePeace(
   const myOrg = state.organizations[actor.orgId!]!;
   const targetOrg = state.organizations[targetOrgId]!;
 
-  deductSilver(actor, myOrg, check.costSilver);
+  deductSilver(actor, myOrg, check.costSilver, true);
   if (check.costSilver > 0) {
     targetOrg.treasury = clamp(targetOrg.treasury + check.costSilver, 0, 2_000_000);
   }
@@ -549,7 +594,7 @@ export function proposeAlliance(
   const myOrg = state.organizations[actor.orgId!]!;
   const targetOrg = state.organizations[targetOrgId]!;
 
-  deductSilver(actor, myOrg, check.costSilver);
+  deductSilver(actor, myOrg, check.costSilver, true);
   if (check.costSilver > 0) {
     targetOrg.treasury = clamp(targetOrg.treasury + check.costSilver, 0, 2_000_000);
   }
@@ -641,9 +686,11 @@ export function embargoOrganization(
   const myOrg = state.organizations[actor.orgId!]!;
   const targetOrg = state.organizations[targetOrgId]!;
 
-  actor.wealth = Math.max(0, actor.wealth - check.costSilver);
+  deductSilver(actor, myOrg, check.costSilver, true);
   const loss = Math.min(targetOrg.treasury, 220);
   targetOrg.treasury = Math.max(0, targetOrg.treasury - loss);
+  targetOrg.embargoedBy = targetOrg.embargoedBy ?? {};
+  targetOrg.embargoedBy[myOrg.id] = state.totalDays + 90;
   const relAfter = syncRelation(myOrg, targetOrg, (myOrg.relations[targetOrg.id] ?? 0) - 20);
   setActionDay(state, `dip_embargo_org_day_${targetOrg.id}`, state.totalDays);
 
@@ -681,11 +728,12 @@ export function resolveAiPeaceTreaties(state: WorldState, rng: DeterministicRNG)
       seenPairs.add(pairKey);
 
       const exhausted = a.treasury < 650 || b.treasury < 650;
-      const peaceChance = exhausted ? 0.28 : 0.12;
+      const peaceChance = exhausted ? 0.24 : 0.11;
       if (rng.next() < peaceChance) {
         removeFromList(a.atWarWith, b.id);
         removeFromList(b.atWarWith, a.id);
-        syncRelation(a, b, Math.max(-20, (a.relations[b.id] ?? -60) + 30));
+        // Settle into an uneasy truce (-26) so future border friction can reignite wars organically
+        syncRelation(a, b, Math.max(-26, (a.relations[b.id] ?? -60) + 26));
         treatiesSigned += 1;
 
         const text = t("sim:diplomacy.aiPeaceTreaty", { orgA: a.name, orgB: b.name });

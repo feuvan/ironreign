@@ -6,7 +6,7 @@
       "qiRegen": 3,
       "maxQiBonus": 4,
       "passive": "bati",
-      "description": "至阳至刚内功心法，周身真气如烈日护体，免疫击退并大幅提升真气上限。",
+      "description": "至阳至刚内功心法，周身真气如烈日护体，免疫晕眩并减免外伤、大幅提升斗志上限。",
       "tier": 3
     },
     {
@@ -15,7 +15,7 @@
       "qiRegen": 2,
       "maxQiBonus": 3,
       "passive": "frost_slow",
-      "description": "至阴寒煞内力，掌剑所及透骨奇寒，命中后令敌军行动滞缓。",
+      "description": "至阴寒煞内力，掌剑交锋透骨奇寒，每合削减敌手斗志并滞缓其攻势。",
       "tier": 3
     },
     {
@@ -60,7 +60,7 @@
       "qiRegen": 2,
       "maxQiBonus": 2,
       "passive": "counter_guard",
-      "description": "江湖流传最广的调息根基，立玄武卸力势时震伤来犯之敌。",
+      "description": "江湖流传最广的调息根基，取固守方针交锋时凝盾卸力并震伤来犯之敌。",
       "tier": 1
     },
     {
@@ -97,7 +97,7 @@
       "damage": 22,
       "knockback": 0,
       "effect": "dash",
-      "description": "踏步急掠二格，枪锋如电直取敌胸。",
+      "description": "疾步抢攻直取中门，枪锋如电破开敌手招架。",
       "tier": 1
     },
     {
@@ -110,7 +110,7 @@
       "damage": 20,
       "knockback": 1,
       "effect": "knockback",
-      "description": "浑厚掌力震退敌手一格，若背后为悬崖女墙可致坠落。",
+      "description": "浑厚掌力震退敌手，强力挫动对方气势并夺回主动。",
       "tier": 2
     },
     {
@@ -136,7 +136,7 @@
       "damage": 32,
       "knockback": 1,
       "effect": "stun",
-      "description": "刚猛重击，可震塌厅堂梁柱并使敌晕眩。",
+      "description": "刚猛无匹之重击，震荡敌手脏腑令其下合失神无法发招。",
       "tier": 2
     },
     {
@@ -175,7 +175,7 @@
       "damage": 14,
       "knockback": 0,
       "effect": "ranged",
-      "description": "远程暗器牵制，若隔桌案则可被掀桌挡下。",
+      "description": "袖箭齐发先声夺人，低耗斗志快速消耗敌手气血。",
       "tier": 1
     },
     {
@@ -188,7 +188,7 @@
       "damage": 20,
       "knockback": 0,
       "effect": "retreat",
-      "description": "佯败诱敌回身一刺，随即轻功后撤拉开身位。",
+      "description": "佯败诱敌回身一刺，随即敛身护体凝聚护盾。",
       "tier": 2
     },
     {
@@ -214,7 +214,7 @@
       "damage": 12,
       "knockback": 0,
       "effect": "gain_qi_2",
-      "description": "游走蓄气身法，近身掠击并恢复两点真气。",
+      "description": "游走缠丝身法，轻灵掠击并回聚斗志以待后招。",
       "tier": 1
     },
     {
@@ -331,7 +331,7 @@
       "damage": 34,
       "knockback": 2,
       "effect": "stun_guard",
-      "description": "泰岳正宗镇派绝学，重印落下震退敌手二格并使其失神。",
+      "description": "泰岳正宗镇派绝学，重印落下震慑心神令敌失神并大幅压制气势。",
       "tier": 3
     },
     {
@@ -344,7 +344,7 @@
       "damage": 14,
       "knockback": 1,
       "effect": "flip_prop",
-      "description": "借身旁桌案火盆为掩体，掀翻重物阻箭推敌。",
+      "description": "借势拆招的江湖巧劲，削去敌手护体真气并顺势立盾自保。",
       "tier": 1
     }
   ],

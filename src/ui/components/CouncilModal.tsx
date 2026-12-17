@@ -4,11 +4,13 @@ import { useTranslation } from "../../i18n";
 import {
   abandonCouncilMission,
   acceptCouncilMission,
+  bidRegionalMonopoly,
   canPromote,
   changeTrack,
   checkCouncilMissionStatus,
   closeCouncil,
   completeCouncilMission,
+  declareIndependenceOrUsurp,
   estimateCouncilMission,
   getActiveCouncilMission,
   getCharacterMerit,
@@ -19,9 +21,11 @@ import {
   grantConcurrentTitle,
   issueDelegationPolicy,
   openCouncil,
+  openOrgBranch,
   previewConcurrentTitle,
   previewTrackTransition,
   promoteCharacter,
+  transferCityGarrison,
   type CouncilSession,
   type TrackTransitionMode,
 } from "../../sim/career";
@@ -101,6 +105,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
   );
   const [targetTrack, setTargetTrack] = useState<TrackId>(() => {
     if (!player) return "court";
+    if (!player.orgId) return player.track;
     const order: TrackId[] = ["court", "sect", "merchant", "outlaw"];
     return order.find((t) => t !== player.track) ?? "sect";
   });
@@ -812,6 +817,138 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                     })}
                   </div>
                 )}
+              </div>
+
+              {/* Track-Specific Strategic Authority Actions (Monopoly, Branch, Transfer, Usurp/Found Banner) */}
+              <div className="ir-aged-card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                <strong style={{ fontSize: 13.5, color: "#2B251F" }}>
+                  {t("council.trackCommandTitle")}
+                </strong>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {playerOrg && (player.track === "merchant" || player.track === "sect") && (
+                    <button
+                      type="button"
+                      className="ir-plaque-btn"
+                      onClick={() => {
+                        onMutateState((draft) => {
+                          const p = draft.characters[draft.playerCharId]!;
+                          const res = openOrgBranch(draft, p.locationId, p.id);
+                          playCue(res.ok ? "seal_stamp" : "alert");
+                          setFeedbackError(!res.ok);
+                          setFeedback(res.message);
+                          return res.ok ? res.message : null;
+                        });
+                      }}
+                      data-testid="council-open-branch-btn"
+                    >
+                      {t("council.openBranchBtn")}
+                    </button>
+                  )}
+                  {playerOrg && player.track === "merchant" && (
+                    <button
+                      type="button"
+                      className="ir-plaque-btn"
+                      onClick={() => {
+                        onMutateState((draft) => {
+                          const p = draft.characters[draft.playerCharId]!;
+                          const curLoc = draft.locations[p.locationId];
+                          const res = bidRegionalMonopoly(
+                            draft,
+                            curLoc?.regionId ?? Object.keys(draft.regions)[0]!,
+                            p.id
+                          );
+                          playCue(res.ok ? "abacus" : "alert");
+                          setFeedbackError(!res.ok);
+                          setFeedback(res.message);
+                          return res.ok ? res.message : null;
+                        });
+                      }}
+                      data-testid="council-bid-monopoly-btn"
+                    >
+                      {t("council.bidMonopolyBtn")}
+                    </button>
+                  )}
+                  {playerOrg &&
+                    session &&
+                    session.ownedLocationIds.length >= 2 &&
+                    (isLeader || player.rank >= 3) && (
+                      <button
+                        type="button"
+                        className="ir-plaque-btn"
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const owned = session.ownedLocationIds
+                              .map((id) => draft.locations[id])
+                              .filter((l): l is NonNullable<typeof l> => Boolean(l))
+                              .sort((a, b) => b.totalGarrison - a.totalGarrison);
+                            const from = owned[0];
+                            const to = owned[owned.length - 1];
+                            if (!from || !to) return null;
+                            const res = transferCityGarrison(
+                              draft,
+                              from.id,
+                              to.id,
+                              400,
+                              draft.playerCharId
+                            );
+                            playCue(res.ok ? "war_drum" : "alert");
+                            setFeedbackError(!res.ok);
+                            setFeedback(res.message);
+                            return res.ok ? res.message : null;
+                          });
+                        }}
+                        data-testid="council-transfer-garrison-btn"
+                      >
+                        {t("council.transferGarrisonBtn")}
+                      </button>
+                    )}
+                  {playerOrg && !isLeader && player.rank >= 3 && (
+                    <button
+                      type="button"
+                      className="ir-plaque-btn"
+                      style={{ borderColor: "#B8312A" }}
+                      onClick={() => {
+                        onMutateState((draft) => {
+                          const res = declareIndependenceOrUsurp(
+                            draft,
+                            "usurp",
+                            undefined,
+                            draft.playerCharId
+                          );
+                          playCue(res.ok ? "seal_stamp" : "alert");
+                          setFeedbackError(!res.ok);
+                          setFeedback(res.message);
+                          return res.ok ? res.message : null;
+                        });
+                      }}
+                      data-testid="council-usurp-btn"
+                    >
+                      {t("council.usurpBtn")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="ir-plaque-btn"
+                    style={{ borderColor: "#c89d42" }}
+                    onClick={() => {
+                      onMutateState((draft) => {
+                        const res = declareIndependenceOrUsurp(
+                          draft,
+                          "found_faction",
+                          undefined,
+                          draft.playerCharId
+                        );
+                        playCue(res.ok ? "war_drum" : "alert");
+                        setFeedbackError(!res.ok);
+                        setFeedback(res.message);
+                        return res.ok ? res.message : null;
+                      });
+                    }}
+                    data-testid="council-found-faction-btn"
+                  >
+                    {t("council.foundFactionBtn")}
+                  </button>
+                </div>
               </div>
             </div>
           ) : (

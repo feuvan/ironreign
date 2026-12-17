@@ -205,7 +205,35 @@
     "missionExpired": "主命「{{title}}」は期限切れにより失敗となった。",
     "missionNotReady": "主命「{{title}}」の目標はまだ未達成である（残り {{days}} 日）。現地で任務を遂行せよ！",
     "missionAbandonedNoPenalty": "主君へ上申：主命「{{title}}」は道程困難または期限超過のため、無罰にて返上した。",
-    "missionAbandonedPenalty": "主命「{{title}}」を辞退した（功績 -{{penalty}}）。"
+    "missionAbandonedPenalty": "主命「{{title}}」を辞退した（功績 -{{penalty}}）。",
+    "concurrentCapReached": "兼任役職は上限（最大{{max}}席）に達しており、これ以上は受けられません。",
+    "concurrentAlreadyHeld": "すでに{{org}}の兼任役職を帯びています。",
+    "concurrentHostileOrg": "{{org}}とは敵対または交戦中のため、兼任は認められません。",
+    "concurrentNeedPrestige": "一階以上または名声{{fame}}以上でなければ客卿兼任は受けられません。",
+    "transitionAtWarBlocked": "{{org}}と交戦中のため、直接鞍替えすることはできません。",
+    "commandInvalidTarget": "対象または拠点が無効のため命令を下せません。",
+    "commandWrongOrg": "自勢力の管轄外のため権限がありません。",
+    "commandNeedRank": "階位{{rank}}以上または勢力首領でなければ行使できません。",
+    "commandInsufficientSilver": "府庫・私財ともに{{cost}}両不足しています。",
+    "governorAppointed": "{{officer}}を{{loc}}の太守に任じ、徴税と治安を委ねました。",
+    "transferNoTroops": "送り元の残存兵力不足、または送り先の駐屯上限です。",
+    "garrisonTransferred": "{{from}}より精兵{{count}}名を{{to}}へ転属しました。",
+    "subordinateExpeditionSent": "配下の{{officer}}に精兵{{count}}を授け、{{target}}攻略へ派遣しました！",
+    "discipleEthicsBlocked": "師弟・血縁・義兄弟の礼法上、弟子入りは認められません。",
+    "discipleNeedAffinity": "入門には好感度{{min}}以上が必要です。",
+    "discipleCapReached": "直伝弟子はすでに上限（{{max}}名）です。",
+    "discipleRecruited": "{{disciple}}が礼を尽くして入門し、{{master}}の直伝弟子となりました！",
+    "manualBestowed": "{{actor}}が秘伝【{{skill}}】を{{recipient}}へ伝授しました！",
+    "monopolyWon": "{{org}}が{{cost}}両で{{region}}の専売引票を落札（180日間の配当と交易優遇）！",
+    "branchAlreadyExists": "{{loc}}にはすでに支店・道場が開設されています。",
+    "branchOpened": "{{org}}が{{cost}}両で{{loc}}に支店・道場を開設し、商圏視野と月収を広げました！",
+    "infiltrateNeedStealth": "緑林暗影または暗影三階以上でなければ潜入工作はできません。",
+    "infiltrateSuccess": "{{loc}}へ潜入して流言を放ち兵糧を焼き、治安を{{order}}まで低下させました！",
+    "independenceRequirements": "名声{{fame}}および軍資金{{cost}}両が必要です。",
+    "alreadyLeader": "すでに本勢力の首領です。",
+    "usurpSuccess": "{{actor}}の威望が主を凌ぎ、評定で譲位を迫り{{org}}の実権を掌握しました！",
+    "defaultBannerName": "{{name}}党",
+    "factionFounded": "{{actor}}が{{loc}}にて【{{org}}】の旗を揚げ、独立を果たしました！"
   },
   "economy": {
     "caravanInvalidRoute": "商隊の出発地または目的地が無効である。",
@@ -228,7 +256,8 @@
     "domesticPatrolOrder": "{{actor}}は兵を率いて{{loc}}の城下四方を巡察し、治安を {{order}} まで大いに高めた。",
     "domesticNoAuthority": "他勢力の拠点「{{loc}}」の内政には干渉できぬ。",
     "domesticAlreadyToday": "本日はすでに{{loc}}でこの内政を執行した。明日改めて議せよ。",
-    "domesticRankTooLow": "階位1未満かつ城主でもないため、{{loc}}の官署政務を執り行う権限がない。"
+    "domesticRankTooLow": "階位1未満かつ城主でもないため、{{loc}}の官署政務を執り行う権限がない。",
+    "caravanEmbargoBlocked": "{{org}}が当勢力に通商禁輸を敷いており、商隊は入港決済できません。"
   },
   "rhetoric": {
     "card": {
@@ -267,7 +296,9 @@
     "debateRoundMismatched": "第{{round}}合：{{player}}の【{{card}}】は的を外した（0.5倍減衰）。{{target}}への動揺は {{damage}} に留まり（残 {{remaining}}）、相手は機に乗じて【{{oppCard}}】で {{counter}} 切り返した。",
     "alreadyScoutedToday": "本日すでに{{name}}の内情を探り終えている。",
     "alreadyDebatedTargetToday": "本日すでに{{name}}とは舌戦を交えた。相手は門を閉ざしており、明日改めて論じよう。",
-    "dailyDebateLimitReached": "本日はすでに舌戦を {{max}} 度交え喉も枯れ果てた。休養して明日また論じよ。"
+    "dailyDebateLimitReached": "本日はすでに舌戦を {{max}} 度交え喉も枯れ果てた。休養して明日また論じよ。",
+    "unscoutedHint": "相手の弱点は未調査（城で内偵するか、初合の探りで弱点を見抜けます）。",
+    "probedInDebate": "初合の探りが奏功し、{{name}}の弱点【{{leverage}}】を見抜いた！"
   },
   "memory": {
     "battleRecDefect": "{{officer}}は陣前にてかつての恩人{{opponent}}を認め、即座に戈を返して帰順を誓った！",
@@ -347,7 +378,12 @@
     "armySquadName": "{{org}}征伐軍",
     "fallbackSectGate": "山門",
     "vendettaSquadName": "{{name}}仇討隊",
-    "npcRoamRumor": "【江湖の風聞】{{actor}}が{{location}}に姿を見せ、各地の豪傑と交わったとの噂が広まった。"
+    "npcRoamRumor": "【江湖の風聞】{{actor}}が{{location}}に姿を見せ、各地の豪傑と交わったとの噂が広まった。",
+    "defenseBattleStarted": "{{attacker}}の大軍が{{loc}}に迫り、自ら城壁に登って迎撃を指揮します！",
+    "defenseDelegateHeld": "{{loc}}の守備隊が奮戦し、{{attacker}}の攻勢を撃退しました！",
+    "defenseDelegateFell": "{{loc}}の守備隊は衆寡敵せず、{{attacker}}の手に落ちました！",
+    "caravanEscortRepelled": "護衛の{{guard}}が{{loc}}付近で野盗を撃退し、積荷を守り抜きました！",
+    "caravanRaidedInTransit": "護衛なしの{{owner}}商隊が{{loc}}付近で襲撃され、銀貨と積荷を一部奪われました！"
   },
   "saveLoad": {
     "nameless": "無名氏",

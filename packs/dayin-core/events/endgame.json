@@ -1276,6 +1276,13 @@
                   "delta": 30
                 },
                 {
+                  "op": "change_track",
+                  "target": "$oldAcquaintance",
+                  "track": "court",
+                  "orgRef": "player_org",
+                  "mode": "direct"
+                },
+                {
                   "op": "modify_stat",
                   "target": "player",
                   "stat": "charm",

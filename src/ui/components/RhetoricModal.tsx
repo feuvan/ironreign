@@ -279,8 +279,20 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                 </span>
               </div>
 
-              {/* Diegetic Temperament Seals (no raw personality telemetry numbers) */}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {/* Diegetic Temperament Seals & 4-Stance Rhetoric Counter Cycle */}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                <span
+                  className="ir-badge"
+                  style={{
+                    borderColor: "rgba(45,76,62,0.5)",
+                    color: "#2D4C3E",
+                    background: "rgba(45,76,62,0.08)",
+                    fontWeight: 700,
+                  }}
+                  data-testid="rhetoric-counter-ring"
+                >
+                  {t("rhetoric.theatre.counterCycleHint")}
+                </span>
                 {temperamentSeals.map((sealKey) => (
                   <span
                     key={sealKey}

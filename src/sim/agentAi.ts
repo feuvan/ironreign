@@ -15,9 +15,14 @@ import {
   recalculateMarketPrices,
   settleCaravan,
 } from "./economy";
+import { startBattle } from "./battle";
 import { executeMonthlyDelegations } from "./career";
 import { resolveAiPeaceTreaties } from "./diplomacy";
-import { compactMemoryGraph, recordMemoryEdge } from "./memoryGraph";
+import {
+  compactMemoryGraph,
+  prepareLegacyInheritance,
+  recordMemoryEdge,
+} from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import { pruneExpiredCooldowns } from "./stateStore";
@@ -99,12 +104,14 @@ function runLivingNpcRoamingAndGrowth(
 
   if (candidates.length === 0) return;
 
-  const roamPoolSize = Math.min(candidates.length, 32);
-  const activeCount = Math.min(8, roamPoolSize);
+  const roamPoolSize = candidates.length;
+  const activeCount = Math.min(12, roamPoolSize);
   let rumorWritten = false;
 
   for (let i = 0; i < activeCount; i++) {
-    const idx = Math.floor(rng.next() * roamPoolSize);
+    // Broaden roaming across the entire non-ruler roster (gentle bias toward top half, never locking out lower-fame NPCs)
+    const u = rng.next();
+    const idx = Math.min(roamPoolSize - 1, Math.floor(Math.pow(u, 1.35) * roamPoolSize));
     const npc = candidates[idx];
     if (!npc) continue;
 
@@ -171,7 +178,27 @@ function resolveAiArmyAssault(
   const defenderOrg = destLoc.ownerOrgId
     ? state.organizations[destLoc.ownerOrgId]
     : undefined;
-  if (!attackerOrg || !destLoc.ownerOrgId || destLoc.ownerOrgId === attackerOrg.id) {
+  if (!attackerOrg || !destLoc.ownerOrgId) {
+    delete state.squads[squad.id];
+    return;
+  }
+  if (destLoc.ownerOrgId === attackerOrg.id) {
+    // Properly merge reinforcing squads into friendly garrison instead of deleting them
+    if (squad.intent === "reinforce" && squad.troops && squad.troops.length > 0) {
+      const maxGarrison = Math.min(
+        MAX_TROOPS_CAP,
+        Math.floor(destLoc.population * 0.25)
+      );
+      for (const stack of squad.troops) {
+        const room = Math.max(0, maxGarrison - destLoc.totalGarrison);
+        const add = Math.min(room, Math.max(0, stack.count));
+        if (add > 0) {
+          destLoc.garrisonTroops[stack.type] =
+            (destLoc.garrisonTroops[stack.type] ?? 0) + add;
+          destLoc.totalGarrison += add;
+        }
+      }
+    }
     delete state.squads[squad.id];
     return;
   }
@@ -192,6 +219,36 @@ function resolveAiArmyAssault(
 
   const atkTroops = (squad.troops ?? []).reduce((s, t) => s + t.count, 0);
   if (atkTroops <= 0) {
+    delete state.squads[squad.id];
+    return;
+  }
+
+  // If AI army assaults the player's current location or directly governed city and no modal/battle is active, queue interactive defensive battle prompt
+  const player = state.characters[state.playerCharId];
+  const playerCanDefend = Boolean(
+    player &&
+      player.alive &&
+      !player.imprisoned &&
+      !state.pendingBattle &&
+      !state.pendingDuel &&
+      !state.pendingDebate &&
+      !state.pendingEvent &&
+      !state.pendingDefenseBattle &&
+      destLoc.ownerOrgId &&
+      ((player.orgId && destLoc.ownerOrgId === player.orgId && player.locationId === destLoc.id) ||
+        destLoc.rulerCharId === player.id)
+  );
+  if (playerCanDefend && squad.troops && squad.troops.length > 0) {
+    state.pendingDefenseBattle = {
+      attackerOrgId: attackerOrg.id,
+      defenderOrgId: destLoc.ownerOrgId,
+      locationId: destLoc.id,
+      attackerSquadId: squad.id,
+      attackerCharId: squad.ownerCharId,
+      troops: squad.troops.map((st) => ({ ...st })),
+    };
+    state.speed = "paused";
+    state.autoPauseReason = "defense_battle";
     delete state.squads[squad.id];
     return;
   }
@@ -298,6 +355,13 @@ function resolveAiAssassinOrDuelSquad(
   rng: DeterministicRNG
 ): void {
   const actor = state.characters[squad.ownerCharId];
+  const explicitTarget =
+    squad.targetCharId &&
+    state.characters[squad.targetCharId]?.alive &&
+    state.characters[squad.targetCharId]?.locationId === destLoc.id &&
+    squad.targetCharId !== state.playerCharId
+      ? state.characters[squad.targetCharId]
+      : undefined;
   const candidates = Object.values(state.characters)
     .filter(
       (c) =>
@@ -308,7 +372,7 @@ function resolveAiAssassinOrDuelSquad(
         c.orgId !== squad.orgId
     )
     .sort((a, b) => a.id.localeCompare(b.id));
-  const target = rng.pick(candidates);
+  const target = explicitTarget ?? rng.pick(candidates);
   if (actor && target) {
     state.statsCounters.duelsFought += 1;
     const actorPower = actor.stats.martial + actor.arts.stealth * 10 + rng.int(0, 20);
@@ -327,6 +391,98 @@ function resolveAiAssassinOrDuelSquad(
     }
   }
   delete state.squads[squad.id];
+}
+
+export function resolvePendingDefenseBattle(
+  state: WorldState,
+  choice: "defend" | "delegate",
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): { ok: boolean; startedBattle: boolean; message: string } {
+  const pending = state.pendingDefenseBattle;
+  if (!pending) {
+    return { ok: false, startedBattle: false, message: "" };
+  }
+  state.pendingDefenseBattle = null;
+  if (state.autoPauseReason === "defense_battle") {
+    state.autoPauseReason = null;
+  }
+
+  const destLoc = state.locations[pending.locationId];
+  const attackerOrg = state.organizations[pending.attackerOrgId];
+  if (!destLoc || !attackerOrg) {
+    return { ok: false, startedBattle: false, message: "" };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+
+  if (choice === "defend") {
+    const isSiege =
+      destLoc.type === "city" ||
+      destLoc.type === "pass" ||
+      destLoc.type === "stronghold";
+    startBattle(
+      state,
+      {
+        attackerOrgId: pending.attackerOrgId,
+        defenderOrgId: pending.defenderOrgId,
+        locationId: pending.locationId,
+        isSiege,
+        attackerCharId: pending.attackerCharId,
+        defenderCharId: state.playerCharId,
+      },
+      null,
+      activeRng,
+      narrative,
+      {
+        playerTeam: "defender",
+        attackerStacks: pending.troops.map((st) => ({ ...st })),
+      }
+    );
+    state.rngState = activeRng.getState();
+    return {
+      ok: true,
+      startedBattle: true,
+      message: t("sim:agentAi.defenseBattleStarted", {
+        loc: destLoc.name,
+        attacker: attackerOrg.name,
+      }),
+    };
+  }
+
+  // Delegate: resolve via standard auto-siege
+  const syntheticSquad: Squad = {
+    id: pending.attackerSquadId,
+    ownerCharId: pending.attackerCharId,
+    orgId: pending.attackerOrgId,
+    kind: "army",
+    mode: "regular",
+    path: [pending.locationId],
+    edgeIndex: 0,
+    edgeProgress: 1,
+    pos: { x: destLoc.x, y: destLoc.y },
+    destinationId: pending.locationId,
+    troops: pending.troops,
+    intent: "raid",
+  };
+  const savedPlayer = state.characters[state.playerCharId];
+  const origLoc = savedPlayer?.locationId;
+  // Temporarily avoid re-triggering pendingDefenseBattle inside resolveAiArmyAssault
+  state.pendingDefenseBattle = pending;
+  resolveAiArmyAssault(state, syntheticSquad, destLoc, activeRng, narrative);
+  state.pendingDefenseBattle = null;
+  if (savedPlayer && origLoc) {
+    savedPlayer.locationId = origLoc;
+  }
+  state.rngState = activeRng.getState();
+  const held = destLoc.ownerOrgId === pending.defenderOrgId;
+  return {
+    ok: true,
+    startedBattle: false,
+    message: held
+      ? t("sim:agentAi.defenseDelegateHeld", { loc: destLoc.name, attacker: attackerOrg.name })
+      : t("sim:agentAi.defenseDelegateFell", { loc: destLoc.name, attacker: attackerOrg.name }),
+  };
 }
 
 export function runDailyAiTick(
@@ -358,7 +514,59 @@ export function runDailyAiTick(
         sq.path.length <= 1 ||
         sq.edgeProgress >= 0.999);
 
-    if (!arrivedAtDest) continue;
+    if (!arrivedAtDest) {
+      // In-transit caravan bandit ambush check when crossing disorderly or war-torn roads
+      if (sq.kind === "caravan" && sq.cargo && Object.keys(sq.cargo.goods).length > 0) {
+        const curNodeId = sq.path[sq.edgeIndex];
+        const curLoc = curNodeId ? state.locations[curNodeId] : undefined;
+        const curOrg = curLoc?.ownerOrgId ? state.organizations[curLoc.ownerOrgId] : undefined;
+        const dangerous =
+          Boolean(curLoc && curLoc.order < 45) || Boolean(curOrg && curOrg.atWarWith.length > 0);
+        if (dangerous && activeRng.next() < 0.04) {
+          const escorts = (sq.escortCharIds ?? [])
+            .map((cid) => state.characters[cid])
+            .filter((c): c is Character => Boolean(c && c.alive));
+          const bestGuardMartial = escorts.reduce((m, c) => Math.max(m, c.stats.martial), 0);
+          if (bestGuardMartial >= 65) {
+            const guard = escorts[0]!;
+            guard.fame = clamp(guard.fame + 10, 0, 100_000);
+            state.chronicleLog.push({
+              year: state.year,
+              month: state.month,
+              day: state.day,
+              text: t("sim:agentAi.caravanEscortRepelled", {
+                guard: guard.name,
+                loc: curLoc?.name ?? destLoc.name,
+              }),
+            });
+          } else {
+            for (const gId of Object.keys(sq.cargo.goods)) {
+              const qty = sq.cargo.goods[gId] ?? 0;
+              if (qty > 1) {
+                sq.cargo.goods[gId] = Math.max(1, Math.floor(qty * 0.78));
+              }
+            }
+            sq.cargo.silver = Math.floor(sq.cargo.silver * 0.75);
+            state.gazette.push({
+              id: `gaz_bandit_caravan_${state.totalDays}_${state.gazette.length + 1}`,
+              year: state.year,
+              month: state.month,
+              day: state.day,
+              regionId: curLoc?.regionId,
+              locationId: curLoc?.id,
+              category: "economy",
+              templateKey: "agentAi.caravanRaided",
+              params: { loc: curLoc?.name ?? destLoc.name },
+              text: t("sim:agentAi.caravanRaidedInTransit", {
+                owner: state.characters[sq.ownerCharId]?.name ?? sq.name ?? "",
+                loc: curLoc?.name ?? destLoc.name,
+              }),
+            });
+          }
+        }
+      }
+      continue;
+    }
 
     if (
       sq.kind === "caravan" &&
@@ -425,11 +633,17 @@ function ensureSuccessorsAndRulers(
     if (successor) {
       org.leaderId = successor.id;
       successor.rank = 4;
-      successor.locationId = org.hqLocationId;
       const hq = state.locations[org.hqLocationId];
-      if (hq) {
-        hq.ownerOrgId = org.id;
+      if (hq && hq.ownerOrgId === org.id) {
+        successor.locationId = org.hqLocationId;
         hq.rulerCharId = successor.id;
+      } else {
+        const ownedLoc = Object.values(state.locations).find(
+          (l) => l.ownerOrgId === org.id
+        );
+        if (ownedLoc) {
+          successor.locationId = ownedLoc.id;
+        }
       }
       state.chronicleLog.push({
         year: state.year,
@@ -628,7 +842,30 @@ function maintainWorldPopulationAndRoster(
   for (const ch of Object.values(state.characters).sort((a, b) =>
     a.id.localeCompare(b.id)
   )) {
-    if (!ch.alive || ch.id === state.playerCharId) continue;
+    if (!ch.alive) continue;
+    if (ch.id === state.playerCharId) {
+      // Natural old-age mortality for elderly protagonists (age >= 72, checked annually in Month 1) triggers Legacy Inheritance organically
+      if (
+        state.month === 1 &&
+        ch.age >= 72 &&
+        !state.pendingInheritance &&
+        !state.endgameResult
+      ) {
+        const playerDeathChance = clamp((ch.age - 71) * 0.08, 0.05, 0.45);
+        if (rng.next() < playerDeathChance) {
+          ch.alive = false;
+          ch.health = 0;
+          state.chronicleLog.push({
+            year: state.year,
+            month: state.month,
+            day: state.day,
+            text: t("sim:agentAi.leaderNaturalDeath", { name: ch.name }),
+          });
+          prepareLegacyInheritance(state, ch.id);
+        }
+      }
+      continue;
+    }
     if (ch.age >= 72) {
       const deathChance = clamp((ch.age - 70) * 0.015, 0.02, 0.25);
       if (rng.next() < deathChance) {
@@ -723,7 +960,27 @@ function evaluateMemoryDrivenDiplomacyAndGrudges(
           -100,
           100
         );
+        const courtOutlawConflict =
+          (org.track === "court" && other.track === "outlaw") ||
+          (org.track === "outlaw" && other.track === "court");
+        const hasBloodFeud = state.memoryGraph.some((edge) => {
+          if (
+            (edge.type !== "slain_kin_or_master" || edge.weight < 45) &&
+            (edge.type !== "betrayal" || edge.weight < 50)
+          ) {
+            return false;
+          }
+          const fc = state.characters[edge.fromCharId];
+          const tc = state.characters[edge.toCharId];
+          if (!fc?.alive || !tc?.alive) return false;
+          return (
+            (fc.orgId === org.id && tc.orgId === other.id) ||
+            (fc.orgId === other.id && tc.orgId === org.id)
+          );
+        });
         if (
+          !courtOutlawConflict &&
+          !hasBloodFeud &&
           (org.relations[other.id] ?? 0) >= 60 &&
           !org.allies.includes(other.id) &&
           !org.atWarWith.includes(other.id)
@@ -918,7 +1175,16 @@ function runFactionMilitaryAndTradeAi(
     a.id.localeCompare(b.id)
   );
 
-  // 1. Court / Outlaw war declarations & army dispatches (avoiding suicidal garrison depletion)
+  // Build road/trail adjacency map for border-aware diplomacy & war staging
+  const adjLocs = new Map<string, Set<string>>();
+  for (const edge of [...state.roads, ...state.trails]) {
+    if (!adjLocs.has(edge.from)) adjLocs.set(edge.from, new Set());
+    if (!adjLocs.has(edge.to)) adjLocs.set(edge.to, new Set());
+    adjLocs.get(edge.from)!.add(edge.to);
+    adjLocs.get(edge.to)!.add(edge.from);
+  }
+
+  // 1. Court / Outlaw war declarations & army dispatches (border-aware concentration)
   const militaryOrgs = orgList.filter(
     (o) => o.track === "court" || o.track === "outlaw"
   );
@@ -950,11 +1216,37 @@ function runFactionMilitaryAndTradeAi(
       }
     }
 
-    // Evaluate war declaration against hostile neighbors
+    // Identify bordering rival military orgs and apply natural territorial friction
+    const neighborOrgIds = new Set<string>();
+    for (const loc of ownedLocs) {
+      for (const nId of adjLocs.get(loc.id) ?? []) {
+        const nLoc = state.locations[nId];
+        if (nLoc?.ownerOrgId && nLoc.ownerOrgId !== org.id) {
+          neighborOrgIds.add(nLoc.ownerOrgId);
+        }
+      }
+    }
+    for (const nOrgId of neighborOrgIds) {
+      const nOrg = state.organizations[nOrgId];
+      if (
+        nOrg &&
+        (nOrg.track === "court" || nOrg.track === "outlaw") &&
+        !org.allies.includes(nOrg.id) &&
+        !org.atWarWith.includes(nOrg.id) &&
+        leader.personality.hegemon >= 60 &&
+        (org.relations[nOrg.id] ?? 0) <= 5
+      ) {
+        const nextRel = clamp((org.relations[nOrg.id] ?? 0) - 2, -100, 100);
+        org.relations[nOrg.id] = nextRel;
+        nOrg.relations[org.id] = nextRel;
+      }
+    }
+
+    // Evaluate war declaration against hostile neighbors (bordering rivals prioritized)
     const warDrive =
       ((leader.personality.hegemon + leader.personality.vengeful) / 200) *
       expeditionWeight *
-      0.18;
+      0.22;
 
     if (org.atWarWith.length < 2 && rng.next() < warDrive) {
       const candidates = orgList.filter(
@@ -965,7 +1257,8 @@ function runFactionMilitaryAndTradeAi(
           (org.relations[other.id] ?? 0) < -20 &&
           locList.some((l) => l.ownerOrgId === other.id)
       );
-      const enemy = rng.pick(candidates);
+      const borderCandidates = candidates.filter((c) => neighborOrgIds.has(c.id));
+      const enemy = rng.pick(borderCandidates.length > 0 ? borderCandidates : candidates);
       if (enemy) {
         org.atWarWith.push(enemy.id);
         if (!enemy.atWarWith.includes(org.id)) {
@@ -993,20 +1286,41 @@ function runFactionMilitaryAndTradeAi(
       }
     }
 
-    // Dispatch capped army squad against an enemy location
+    // Dispatch concentrated border expedition against a reachable enemy location
     const activeSquadCount = Object.keys(state.squads).length;
     if (
       activeSquadCount < MAX_ACTIVE_AI_SQUADS &&
       org.atWarWith.length > 0 &&
-      rng.next() < 0.35 * expeditionWeight
+      rng.next() < 0.42 * expeditionWeight
     ) {
-      const staging = ownedLocs
-        .filter((l) => l.totalGarrison >= 1400)
-        .sort((a, b) => b.totalGarrison - a.totalGarrison)[0];
       const enemyLocs = locList.filter(
         (l) => l.ownerOrgId && org.atWarWith.includes(l.ownerOrgId)
       );
-      const targetLoc = rng.pick(enemyLocs);
+      // Prefer adjacent (staging, enemyTarget) pairs where concentrated force has realistic win odds
+      let staging: Location | undefined;
+      let targetLoc: Location | undefined;
+      let bestPairScore = -Infinity;
+      for (const sLoc of ownedLocs) {
+        if (sLoc.totalGarrison < 900) continue;
+        const adjSet = adjLocs.get(sLoc.id) ?? new Set<string>();
+        for (const eLoc of enemyLocs) {
+          const isAdj = adjSet.has(eLoc.id);
+          const ratio = (sLoc.totalGarrison * 0.48) / Math.max(300, eLoc.totalGarrison);
+          const score = (isAdj ? 10 : 0) + ratio * 6;
+          if (score > bestPairScore) {
+            bestPairScore = score;
+            staging = sLoc;
+            targetLoc = eLoc;
+          }
+        }
+      }
+      if (!staging || !targetLoc) {
+        staging = ownedLocs
+          .filter((l) => l.totalGarrison >= 1200)
+          .sort((a, b) => b.totalGarrison - a.totalGarrison)[0];
+        targetLoc = rng.pick(enemyLocs);
+      }
+
       if (staging && targetLoc) {
         const pathRes = pathfind(
           state,
@@ -1017,22 +1331,45 @@ function runFactionMilitaryAndTradeAi(
           org.id
         );
         if (pathRes && pathRes.path.length >= 2) {
-          // Send at most 30% of staging garrison, always preserving >= 70% home defense
-          const sendRatio = 0.3;
-          const sentStacks: TroopStack[] = [];
+          // Commit 48% of staging garrison (preserving 52% home defense), optionally reinforced by 1 adjacent friendly city
+          const sendRatio = 0.48;
+          const sentMap: Partial<Record<TroopType, number>> = {};
           let totalSent = 0;
-          for (const key of Object.keys(staging.garrisonTroops) as TroopType[]) {
-            const avail = staging.garrisonTroops[key] ?? 0;
-            const take = Math.floor(avail * sendRatio);
-            if (take > 0) {
-              staging.garrisonTroops[key] = avail - take;
-              sentStacks.push({ type: key, count: take, morale: 85 });
-              totalSent += take;
+          const drawFrom = (loc: Location, ratio: number) => {
+            let drawn = 0;
+            for (const key of Object.keys(loc.garrisonTroops) as TroopType[]) {
+              const avail = loc.garrisonTroops[key] ?? 0;
+              const take = Math.floor(avail * ratio);
+              if (take > 0) {
+                loc.garrisonTroops[key] = avail - take;
+                sentMap[key] = (sentMap[key] ?? 0) + take;
+                drawn += take;
+              }
+            }
+            loc.totalGarrison = Math.max(0, loc.totalGarrison - drawn);
+            totalSent += drawn;
+          };
+
+          drawFrom(staging, sendRatio);
+          if (totalSent < targetLoc.totalGarrison * 1.05) {
+            const supportLoc = ownedLocs.find(
+              (l) =>
+                l.id !== staging!.id &&
+                l.totalGarrison >= 1200 &&
+                (adjLocs.get(staging!.id)?.has(l.id) ?? false)
+            );
+            if (supportLoc) {
+              drawFrom(supportLoc, 0.35);
             }
           }
-          staging.totalGarrison = Math.max(0, staging.totalGarrison - totalSent);
 
-          if (totalSent > 0) {
+          const sentStacks: TroopStack[] = (
+            Object.entries(sentMap) as Array<[TroopType, number]>
+          )
+            .filter(([, count]) => count > 0)
+            .map(([type, count]) => ({ type, count, morale: 86 }));
+
+          if (totalSent > 0 && sentStacks.length > 0) {
             const officers = Object.values(state.characters).filter(
               (c) => c.alive && c.orgId === org.id && c.id !== state.playerCharId
             );
@@ -1163,7 +1500,7 @@ function runFactionMilitaryAndTradeAi(
       });
     }
 
-    // Vendetta-driven martial duel or assassin contract (weighted MemoryGraph sampling)
+    // Vendetta-driven martial duel or assassin contract (scoped to this sect's members and targeted explicitly)
     if (Object.keys(state.squads).length < MAX_ACTIVE_AI_SQUADS && rng.next() < 0.2) {
       const grudgeCandidates = state.memoryGraph.filter(
         (m) =>
@@ -1171,6 +1508,7 @@ function runFactionMilitaryAndTradeAi(
             m.type === "crippled" ||
             m.type === "slain_kin_or_master") &&
           state.characters[m.fromCharId]?.alive &&
+          state.characters[m.fromCharId]?.orgId === sOrg.id &&
           state.characters[m.toCharId]?.alive &&
           m.fromCharId !== state.playerCharId &&
           m.toCharId !== state.playerCharId
@@ -1203,6 +1541,7 @@ function runFactionMilitaryAndTradeAi(
             pos: { x: startLoc.x, y: startLoc.y },
             destinationId: target.locationId,
             intent: avenger.track === "outlaw" ? "assassinate" : "raid",
+            targetCharId: target.id,
           };
         }
       }

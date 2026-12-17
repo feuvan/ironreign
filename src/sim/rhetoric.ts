@@ -95,7 +95,7 @@ function computeDebateCardMetrics(
     return false;
   });
 
-  let multiplier = matched ? 2.0 : 0.5;
+  let multiplier = matched ? 1.45 : 0.85;
   let hasScarFearBoost = false;
   if (card === "intimidate") {
     const scarIntim = getCharacterIntimidationBonus(state, player.id);
@@ -548,20 +548,41 @@ export function startDebate(
   const player = state.characters[state.playerCharId];
   const target = state.characters[spec.targetCharId];
 
-  // Use pre-scouted intel if available, otherwise run scouting automatically
-  let discoveredLeverage: DebateLeverage[] = getScoutedDebateLeverage(state, spec.targetCharId);
+  // Use pre-scouted intel or direct MemoryGraph intuition; do NOT auto-scout for free if player skipped manual scouting
+  const discoveredLeverage: DebateLeverage[] = getScoutedDebateLeverage(
+    state,
+    spec.targetCharId
+  );
   let intelNotes: string[] = [];
-  if (discoveredLeverage.length === 0) {
-    const scouted = scoutDebateTarget(state, spec.targetCharId, activeRng);
-    discoveredLeverage = scouted.discoveredLeverage;
-    intelNotes = scouted.notes;
-  } else {
+  if (discoveredLeverage.length > 0) {
     intelNotes = discoveredLeverage.map((l) =>
       t("sim:rhetoric.cachedIntelNote", {
         name: target?.name ?? t("sim:rhetoric.defaultOpponent"),
         leverage: getLeverageLabel(l),
       })
     );
+  } else {
+    // Only obvious direct player-target memory bonds surface without pre-scouting
+    if (player && target) {
+      const hasDirectFavor = state.memoryGraph.some(
+        (m) =>
+          ((m.fromCharId === target.id && m.toCharId === player.id) ||
+            (m.fromCharId === player.id && m.toCharId === target.id)) &&
+          (m.type === "saved_life" || m.type === "mentored" || m.type === "generous_gift")
+      );
+      if (hasDirectFavor) {
+        discoveredLeverage.push("old_favor");
+        intelNotes.push(
+          t("sim:rhetoric.cachedIntelNote", {
+            name: target.name,
+            leverage: getLeverageLabel("old_favor"),
+          })
+        );
+      }
+    }
+    if (intelNotes.length === 0) {
+      intelNotes.push(t("sim:rhetoric.unscoutedHint"));
+    }
   }
 
   const baseHand: DebateCardType[] = [
@@ -752,7 +773,7 @@ export function resolveDebateOutcome(
     if (won) {
       ensurePlayerCareerStats(state).debatesWon += 1;
       player.fame = clamp(player.fame + 20, 0, 10_000);
-      addCharacterMerit(state, player.id, 45);
+      addCharacterMerit(state, player.id, 28);
     }
   }
 
@@ -792,10 +813,14 @@ export function resolveDebateOutcome(
           m.type === "slain_kin_or_master" &&
           m.weight >= 50
       );
+      const effPlayerCharm = getEffectiveStats(state, player).charm;
+      const recruitAffinityGate =
+        player.rank >= 2 || effPlayerCharm >= 80 ? -5 : 15;
       if (
         (!targetOrg || targetOrg.leaderId !== target.id) &&
         !hasSevereBloodFeud &&
-        target.affinityToPlayer >= -15
+        (player.rank >= 1 || player.fame >= 120) &&
+        target.affinityToPlayer >= recruitAffinityGate
       ) {
         target.orgId = player.orgId;
         target.track = player.track;
@@ -957,7 +982,15 @@ export function playDebateCard(
   );
   const matched = metrics.matched;
   const multiplier = metrics.multiplier;
-  const composureDamage = metrics.estDamage;
+
+  // Playing "bribe" in real persuasion spends modest silver (reduced by Commerce art)
+  if (cardType === "bribe" && player.wealth > 0) {
+    const commerceLvl = getEffectiveArts(state, player).commerce;
+    const bribeCost = Math.max(15, 45 - commerceLvl * 6);
+    if (player.wealth >= bribeCost) {
+      player.wealth -= bribeCost;
+    }
+  }
 
   const tEffStats = getEffectiveStats(state, target);
   const tEffArts = getEffectiveArts(state, target);
@@ -969,17 +1002,36 @@ export function playDebateCard(
     activeRng
   );
   const clash = evaluateDebateCardClash(cardType, opponentCard);
+  const playerClashMult = clash === "player" ? 1.35 : clash === "opponent" ? 0.72 : 1.0;
+  const composureDamage = Math.max(
+    4,
+    Math.round(metrics.estDamage * playerClashMult)
+  );
   const clashMult = clash === "player" ? 0.75 : clash === "opponent" ? 1.25 : 1.0;
   const playerDefResist = 1 - Math.min(0.32, pEffStats.intellect / 340);
   const oppBase =
     11 +
     Math.round(tEffStats.intellect * 0.09 + tEffStats.charm * 0.08) +
     tEffArts.rhetoric * 3.5;
-  const baseCounterMult = matched ? 0.72 : 1.15;
+  const baseCounterMult = matched ? 0.78 : 1.1;
   const opponentCounterDamage = Math.max(
     4,
     Math.round(oppBase * baseCounterMult * clashMult * playerDefResist)
   );
+
+  // Mid-debate probing: if opponent wasn't pre-scouted, Round 1 reveals 1 leverage organically
+  if (discovered.length === 0 && debate.round === 1) {
+    const probe = scoutDebateTarget(state, target.id, activeRng);
+    if (probe.discoveredLeverage[0]) {
+      debate.discoveredLeverage = [probe.discoveredLeverage[0]];
+      debate.intelNotes = [
+        t("sim:rhetoric.probedInDebate", {
+          name: target.name,
+          leverage: getLeverageLabel(probe.discoveredLeverage[0]),
+        }),
+      ];
+    }
+  }
 
   debate.composure = clamp(debate.composure - composureDamage, 0, debate.maxComposure);
   debate.playerMomentum += composureDamage - opponentCounterDamage;

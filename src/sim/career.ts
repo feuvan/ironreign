@@ -4,7 +4,9 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
-import { generateBiographyScroll } from "./memoryGraph";
+import { hasRankAuthority } from "./characterStats";
+import { hasVerticalKinOrMentorBond, isSwornSiblingPair } from "./honorifics";
+import { generateBiographyScroll, recordMemoryEdge } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import { ensurePlayerCareerStats, pushSimNotice } from "./stateStore";
@@ -24,13 +26,17 @@ import type {
   Location,
   NarrativeProvider,
   Organization,
+  Squad,
   TrackId,
+  TroopStack,
+  TroopType,
   WorldState,
 } from "./types";
 
 export type { CouncilMission, CouncilMissionCategory, CouncilSession };
 
 const MERIT_THRESHOLDS = [100, 250, 500, 900] as const;
+export const MAX_CONCURRENT_TITLES = 2;
 
 export interface PromotionCheckResult {
   eligible: boolean;
@@ -325,6 +331,25 @@ export function promoteCharacter(
   ch.fame = clamp(ch.fame + 25 * nextRank, 0, 10_000);
 
   const org = ch.orgId ? state.organizations[ch.orgId] : undefined;
+  if (nextRank === 4 && org) {
+    const incumbent = org.leaderId ? state.characters[org.leaderId] : undefined;
+    if (
+      !incumbent ||
+      !incumbent.alive ||
+      incumbent.orgId !== org.id ||
+      ch.fame >= incumbent.fame
+    ) {
+      if (incumbent && incumbent.id !== ch.id && incumbent.alive && incumbent.orgId === org.id) {
+        incumbent.rank = 3;
+        incumbent.title = getRankTitle(state, incumbent.track, 3);
+      }
+      org.leaderId = ch.id;
+      const hq = state.locations[org.hqLocationId];
+      if (hq && hq.ownerOrgId === org.id) {
+        hq.rulerCharId = ch.id;
+      }
+    }
+  }
   const msg = org
     ? t("sim:career.promotedWithOrg", {
         name: ch.name,
@@ -471,6 +496,39 @@ export function grantConcurrentTitle(
     };
   }
 
+  const existingIdx = ch.concurrentTitles.findIndex((ct) => ct.orgId === targetOrg.id);
+  if (existingIdx >= 0 && options.bypassCost !== true) {
+    return {
+      ok: false,
+      costPaid: 0,
+      message: t("sim:career.concurrentAlreadyHeld", { org: targetOrg.name }),
+    };
+  }
+  if (
+    existingIdx < 0 &&
+    ch.concurrentTitles.length >= MAX_CONCURRENT_TITLES &&
+    options.bypassCost !== true
+  ) {
+    return {
+      ok: false,
+      costPaid: 0,
+      message: t("sim:career.concurrentCapReached", { max: MAX_CONCURRENT_TITLES }),
+    };
+  }
+  const ownOrgForCheck = ch.orgId ? state.organizations[ch.orgId] : undefined;
+  if (
+    options.bypassCost !== true &&
+    ownOrgForCheck &&
+    (ownOrgForCheck.atWarWith.includes(targetOrg.id) ||
+      (ownOrgForCheck.relations[targetOrg.id] ?? 0) < -25)
+  ) {
+    return {
+      ok: false,
+      costPaid: 0,
+      message: t("sim:career.concurrentHostileOrg", { org: targetOrg.name }),
+    };
+  }
+
   // Match an applicable concurrent cross-track rule from pack rules
   const concurrentRules = state.crossTrackRules.filter((r) => r.isConcurrent);
   const matchedRule =
@@ -520,6 +578,19 @@ export function grantConcurrentTitle(
       ? 600
       : 0;
 
+  if (
+    options.bypassCost !== true &&
+    !isPurchasedTitle &&
+    ch.rank < 1 &&
+    ch.fame < 150
+  ) {
+    return {
+      ok: false,
+      costPaid: 0,
+      message: t("sim:career.concurrentNeedPrestige", { fame: 150 }),
+    };
+  }
+
   if (cost > 0 && ch.wealth < cost) {
     return {
       ok: false,
@@ -558,14 +629,14 @@ export function grantConcurrentTitle(
   };
 
   // Replace existing concurrent title at the same org, preserving primary track/orgId/rank
-  const existingIdx = ch.concurrentTitles.findIndex((t) => t.orgId === targetOrg.id);
+  const isNewGrant = existingIdx < 0;
   if (existingIdx >= 0) {
     ch.concurrentTitles[existingIdx] = newTitle;
   } else {
     ch.concurrentTitles.push(newTitle);
   }
 
-  if (ch.orgId && ch.orgId !== targetOrg.id && state.organizations[ch.orgId]) {
+  if (isNewGrant && ch.orgId && ch.orgId !== targetOrg.id && state.organizations[ch.orgId]) {
     const ownOrg = state.organizations[ch.orgId]!;
     targetOrg.relations[ch.orgId] = clamp(
       (targetOrg.relations[ch.orgId] ?? 0) + 10,
@@ -604,7 +675,7 @@ export function changeTrack(
   charId: string,
   targetTrack: TrackId,
   targetOrgId: string | null,
-  options: { mode?: TrackTransitionMode; targetRank?: number } = {}
+  options: { mode?: TrackTransitionMode; targetRank?: number; force?: boolean } = {}
 ): TrackTransitionResult {
   const ch = state.characters[charId];
   if (!ch || !ch.alive) {
@@ -647,6 +718,31 @@ export function changeTrack(
           .sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
 
   const finalOrgId = resolvedOrg ? resolvedOrg.id : targetOrgId;
+  // Block unilateral wartime defection to a hostile org unless forced by an amnesty/event
+  if (
+    !options.force &&
+    mode !== "zhaoan" &&
+    mode !== "outlaw" &&
+    prevOrgId &&
+    finalOrgId &&
+    prevOrgId !== finalOrgId &&
+    state.organizations[prevOrgId]?.atWarWith.includes(finalOrgId)
+  ) {
+    return {
+      ok: false,
+      mode,
+      previousTrack: prevTrack,
+      newTrack: prevTrack,
+      previousRank: prevRank,
+      newRank: prevRank,
+      newOrgId: prevOrgId,
+      newTitle: ch.title ?? getRankTitle(state, prevTrack, prevRank),
+      preservedTroops: 0,
+      message: t("sim:career.transitionAtWarBlocked", {
+        org: resolvedOrg?.name ?? finalOrgId,
+      }),
+    };
+  }
   let newRank = 0;
   let preservedTroops = 0;
 
@@ -718,15 +814,42 @@ export function changeTrack(
     ? t("sim:career.orgTitleFormat", { org: resolvedOrg.name, title: newTitle })
     : newTitle;
 
-  // Clear stale leader pointer on previous org if character left it
+  // Clear stale leader pointer on previous org & record betrayal grudge on high-rank defection
   if (prevOrgId && prevOrgId !== finalOrgId) {
     const prevOrg = state.organizations[prevOrgId];
-    if (prevOrg && prevOrg.leaderId === ch.id) {
-      const replacement = Object.values(state.characters)
-        .filter((c) => c.alive && c.orgId === prevOrgId && c.id !== ch.id)
-        .sort((a, b) => b.rank - a.rank || b.fame - a.fame)[0];
-      prevOrg.leaderId = replacement ? replacement.id : null;
-      if (replacement) replacement.rank = 4;
+    if (prevOrg) {
+      if (
+        prevRank >= 2 &&
+        mode !== "retire" &&
+        mode !== "zhaoan" &&
+        prevOrg.leaderId &&
+        prevOrg.leaderId !== ch.id
+      ) {
+        const formerLord = state.characters[prevOrg.leaderId];
+        if (formerLord?.alive) {
+          formerLord.affinityToPlayer = clamp(
+            formerLord.affinityToPlayer - 35,
+            -100,
+            100
+          );
+          recordMemoryEdge(
+            state,
+            formerLord.id,
+            ch.id,
+            "betrayal",
+            35,
+            "memory.defection",
+            { org: prevOrg.name }
+          );
+        }
+      }
+      if (prevOrg.leaderId === ch.id) {
+        const replacement = Object.values(state.characters)
+          .filter((c) => c.alive && c.orgId === prevOrgId && c.id !== ch.id)
+          .sort((a, b) => b.rank - a.rank || b.fame - a.fame)[0];
+        prevOrg.leaderId = replacement ? replacement.id : null;
+        if (replacement) replacement.rank = 4;
+      }
     }
   }
 
@@ -1192,7 +1315,7 @@ function generateCouncilMissions(
     missions.push({
       id: `${prefix}_raid`,
       orgId: org.id,
-      category: "trade",
+      category: "bandit_hunt",
       title: t("sim:career.mission.outlawRaidTitle", {
         loc: tradeDest?.name ?? t("sim:career.fallbackLoc.tradeRoad"),
       }),
@@ -1472,7 +1595,10 @@ export function recordCouncilMissionProgress(
       break;
     case "bandit_hunt":
     case "sect_trial":
-      matched = eventKind === "duel" || eventKind === "battle";
+      matched =
+        eventKind === "duel" ||
+        eventKind === "battle" ||
+        (active.id.endsWith("_escort") && eventKind === "trade");
       break;
     case "expedition":
       matched = eventKind === "battle" || eventKind === "duel";
@@ -1931,7 +2057,8 @@ function getEndgameTitle(track: TrackId): string {
 
 export function evaluateCareerEndgame(
   state: WorldState,
-  actorId: string = state.playerCharId
+  actorId: string = state.playerCharId,
+  options: { syncVars?: boolean } = {}
 ): CareerEndgameEvaluation {
   const actor = state.characters[actorId] ?? state.characters[state.playerCharId];
   const resolvedId = actor?.id ?? actorId;
@@ -2048,11 +2175,20 @@ export function evaluateCareerEndgame(
       l.tags.includes("trade_hub") ||
       l.tags.includes("river_port")
   );
-  const directTradeLocs = tradeLocs.filter(isControlledByActor);
+  const directTradeLocs = tradeLocs.filter(
+    (l) =>
+      isControlledByActor(l) ||
+      Boolean(actorOrg?.branches?.includes(l.id))
+  );
+  const activeMonopolyCount = Object.values(actorOrg?.monopolies ?? {}).filter(
+    (exp) => typeof exp === "number" && exp >= state.totalDays
+  ).length;
   const alliedOnlyTradeLocs = tradeLocs.filter((l) => isFormallyAlliedLoc(l));
   const maxTradeAlliedCredit = Math.floor(Math.max(1, tradeLocs.length) * 0.25);
   const creditedTradeCount =
-    directTradeLocs.length + Math.min(alliedOnlyTradeLocs.length, maxTradeAlliedCredit);
+    directTradeLocs.length +
+    Math.min(alliedOnlyTradeLocs.length, maxTradeAlliedCredit) +
+    Math.min(2, activeMonopolyCount);
   const computedRouteShare =
     tradeLocs.length > 0
       ? Math.round((creditedTradeCount / tradeLocs.length) * 100)
@@ -2137,8 +2273,8 @@ export function evaluateCareerEndgame(
         (directOutlawMap.size >= 4 && outlawNodesCount >= 6))
   );
 
-  // Sync dynamic IronScript progress vars for player (kept 100% aligned with endgame.json thresholds)
-  if (actor && actor.id === state.playerCharId) {
+  // Sync dynamic IronScript progress vars for player only when explicitly allowed (never during pure React renders)
+  if (options.syncVars !== false && actor && actor.id === state.playerCharId) {
     state.vars.player_controlled_cities = courtEligible
       ? Math.max(20, controlledLocs.length)
       : controlledLocs.length;
@@ -2303,4 +2439,451 @@ export function triggerCareerEndgame(
   });
 
   return result;
+}
+
+// ============================================================================
+// Phase 2: Asymmetric Four-Track Strategic Verbs & High-Rank Leadership Agency
+// ============================================================================
+
+export function appointLocationGovernor(
+  state: WorldState,
+  locationId: string,
+  officerCharId: string,
+  actorCharId: string = state.playerCharId
+): { ok: boolean; message: string } {
+  const actor = state.characters[actorCharId];
+  const officer = state.characters[officerCharId];
+  const loc = state.locations[locationId];
+  if (!actor || !officer || !officer.alive || !loc || !actor.orgId) {
+    return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  }
+  const org = state.organizations[actor.orgId];
+  if (!org || loc.ownerOrgId !== org.id || officer.orgId !== org.id) {
+    return { ok: false, message: t("sim:career.commandWrongOrg") };
+  }
+  const isLeader = org.leaderId === actor.id;
+  if (!isLeader && actor.rank < 3 && !hasRankAuthority(state, actor, "appoint_rank")) {
+    return { ok: false, message: t("sim:career.commandNeedRank", { rank: 3 }) };
+  }
+  loc.rulerCharId = officer.id;
+  officer.locationId = loc.id;
+  officer.affinityToPlayer = clamp(officer.affinityToPlayer + 10, -100, 100);
+  const msg = t("sim:career.governorAppointed", { officer: officer.name, loc: loc.name });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, message: msg };
+}
+
+export function transferCityGarrison(
+  state: WorldState,
+  fromLocId: string,
+  toLocId: string,
+  amount: number,
+  actorCharId: string = state.playerCharId
+): { ok: boolean; transferred: number; message: string } {
+  const actor = state.characters[actorCharId];
+  const fromLoc = state.locations[fromLocId];
+  const toLoc = state.locations[toLocId];
+  if (!actor || !actor.orgId || !fromLoc || !toLoc || fromLocId === toLocId || amount <= 0) {
+    return { ok: false, transferred: 0, message: t("sim:career.commandInvalidTarget") };
+  }
+  const org = state.organizations[actor.orgId];
+  if (!org || fromLoc.ownerOrgId !== org.id || toLoc.ownerOrgId !== org.id) {
+    return { ok: false, transferred: 0, message: t("sim:career.commandWrongOrg") };
+  }
+  const isLeader = org.leaderId === actor.id;
+  if (!isLeader && actor.rank < 3 && !hasRankAuthority(state, actor, "command_army")) {
+    return { ok: false, transferred: 0, message: t("sim:career.commandNeedRank", { rank: 3 }) };
+  }
+  const maxDrawable = Math.max(0, fromLoc.totalGarrison - 200);
+  const maxToCap = Math.max(0, Math.floor(toLoc.population * 0.25) - toLoc.totalGarrison);
+  const actual = Math.min(Math.floor(amount), maxDrawable, maxToCap);
+  if (actual <= 0) {
+    return { ok: false, transferred: 0, message: t("sim:career.transferNoTroops") };
+  }
+  let remaining = actual;
+  for (const tType of Object.keys(fromLoc.garrisonTroops) as TroopType[]) {
+    if (remaining <= 0) break;
+    const avail = fromLoc.garrisonTroops[tType] ?? 0;
+    const take = Math.min(avail, remaining);
+    if (take > 0) {
+      fromLoc.garrisonTroops[tType] = avail - take;
+      toLoc.garrisonTroops[tType] = (toLoc.garrisonTroops[tType] ?? 0) + take;
+      remaining -= take;
+    }
+  }
+  const moved = actual - remaining;
+  fromLoc.totalGarrison = Math.max(0, fromLoc.totalGarrison - moved);
+  toLoc.totalGarrison += moved;
+  const msg = t("sim:career.garrisonTransferred", {
+    count: moved,
+    from: fromLoc.name,
+    to: toLoc.name,
+  });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, transferred: moved, message: msg };
+}
+
+export function dispatchSubordinateExpedition(
+  state: WorldState,
+  stagingLocId: string,
+  targetLocId: string,
+  officerCharId: string,
+  actorCharId: string = state.playerCharId
+): { ok: boolean; squad?: Squad; message: string } {
+  const actor = state.characters[actorCharId];
+  const officer = state.characters[officerCharId];
+  const staging = state.locations[stagingLocId];
+  const target = state.locations[targetLocId];
+  if (!actor || !actor.orgId || !officer || !officer.alive || !staging || !target) {
+    return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  }
+  const org = state.organizations[actor.orgId];
+  if (!org || staging.ownerOrgId !== org.id || officer.orgId !== org.id || target.ownerOrgId === org.id) {
+    return { ok: false, message: t("sim:career.commandWrongOrg") };
+  }
+  const isLeader = org.leaderId === actor.id;
+  if (!isLeader && actor.rank < 3 && !hasRankAuthority(state, actor, "command_army")) {
+    return { ok: false, message: t("sim:career.commandNeedRank", { rank: 3 }) };
+  }
+  if (target.ownerOrgId && org.allies.includes(target.ownerOrgId)) {
+    return { ok: false, message: t("combat:battleSim.campaignAlliedTarget", { org: state.organizations[target.ownerOrgId]?.name ?? target.ownerOrgId }) };
+  }
+  if (staging.totalGarrison < 600) {
+    return { ok: false, message: t("sim:career.transferNoTroops") };
+  }
+  const pathRes = pathfind(state, staging.id, target.id, "regular", state.season, org.id);
+  if (!pathRes || pathRes.path.length < 2) {
+    return { ok: false, message: t("sim:economy.caravanInvalidRoute") };
+  }
+  const stacks: TroopStack[] = [];
+  let totalSent = 0;
+  for (const key of Object.keys(staging.garrisonTroops) as TroopType[]) {
+    const avail = staging.garrisonTroops[key] ?? 0;
+    const take = Math.floor(avail * 0.45);
+    if (take > 0) {
+      staging.garrisonTroops[key] = avail - take;
+      stacks.push({ type: key, count: take, morale: 88 });
+      totalSent += take;
+    }
+  }
+  staging.totalGarrison = Math.max(0, staging.totalGarrison - totalSent);
+  if (target.ownerOrgId && !org.atWarWith.includes(target.ownerOrgId)) {
+    org.atWarWith.push(target.ownerOrgId);
+    const enemyOrg = state.organizations[target.ownerOrgId];
+    if (enemyOrg && !enemyOrg.atWarWith.includes(org.id)) {
+      enemyOrg.atWarWith.push(org.id);
+    }
+  }
+  const sqId = `sq_sub_army_${state.totalDays}_${Object.keys(state.squads).length + 1}`;
+  const squad: Squad = {
+    id: sqId,
+    name: t("sim:agentAi.armySquadName", { org: org.name }),
+    ownerCharId: officer.id,
+    orgId: org.id,
+    kind: "army",
+    mode: "regular",
+    path: pathRes.path.slice(),
+    edgeIndex: 0,
+    edgeProgress: 0,
+    pos: { x: staging.x, y: staging.y },
+    destinationId: target.id,
+    troops: stacks,
+    intent: "raid",
+  };
+  state.squads[sqId] = squad;
+  const msg = t("sim:career.subordinateExpeditionSent", {
+    officer: officer.name,
+    count: totalSent,
+    target: target.name,
+  });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, squad, message: msg };
+}
+
+export function recruitDisciple(
+  state: WorldState,
+  discipleCharId: string,
+  masterCharId: string = state.playerCharId
+): { ok: boolean; message: string } {
+  const master = state.characters[masterCharId];
+  const disciple = state.characters[discipleCharId];
+  if (!master || !disciple || !disciple.alive || master.id === disciple.id) {
+    return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  }
+  const isLeader = Boolean(master.orgId && state.organizations[master.orgId]?.leaderId === master.id);
+  const canRecruit =
+    isLeader ||
+    master.rank >= 3 ||
+    hasRankAuthority(state, master, "recruit_disciple") ||
+    master.arts.combat >= 4;
+  if (!canRecruit) {
+    return { ok: false, message: t("sim:career.commandNeedRank", { rank: 3 }) };
+  }
+  if (
+    hasVerticalKinOrMentorBond(master, disciple) ||
+    isSwornSiblingPair(master, disciple)
+  ) {
+    return { ok: false, message: t("sim:career.discipleEthicsBlocked") };
+  }
+  if (disciple.affinityToPlayer < 50 && master.id === state.playerCharId) {
+    return { ok: false, message: t("sim:career.discipleNeedAffinity", { min: 50 }) };
+  }
+  master.discipleIds = master.discipleIds ?? [];
+  if (master.discipleIds.length >= 4) {
+    return { ok: false, message: t("sim:career.discipleCapReached", { max: 4 }) };
+  }
+  disciple.masterId = master.id;
+  if (!master.discipleIds.includes(disciple.id)) {
+    master.discipleIds.push(disciple.id);
+  }
+  disciple.affinityToPlayer = clamp(disciple.affinityToPlayer + 12, -100, 100);
+  if (master.orgId && !disciple.orgId) {
+    disciple.orgId = master.orgId;
+    disciple.track = master.track;
+  }
+  recordMemoryEdge(state, disciple.id, master.id, "mentored", 40, "memory.mentored", {
+    master: master.name,
+  });
+  const msg = t("sim:career.discipleRecruited", { master: master.name, disciple: disciple.name });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, message: msg };
+}
+
+export function bestowManualToMember(
+  state: WorldState,
+  recipientCharId: string,
+  cardId: string,
+  actorCharId: string = state.playerCharId
+): { ok: boolean; message: string } {
+  const actor = state.characters[actorCharId];
+  const recipient = state.characters[recipientCharId];
+  const cardDef = state.martialCards[cardId];
+  if (!actor || !recipient || !recipient.alive || !cardDef || !actor.martialCards.includes(cardId)) {
+    return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  }
+  const isLeader = Boolean(actor.orgId && state.organizations[actor.orgId]?.leaderId === actor.id);
+  if (!isLeader && actor.rank < 3 && !hasRankAuthority(state, actor, "grant_manual")) {
+    return { ok: false, message: t("sim:career.commandNeedRank", { rank: 3 }) };
+  }
+  if (!recipient.martialCards.includes(cardId)) {
+    recipient.martialCards.push(cardId);
+  }
+  recipient.stats.martial = clamp(recipient.stats.martial + 2, 1, 100);
+  recipient.affinityToPlayer = clamp(recipient.affinityToPlayer + 15, -100, 100);
+  const msg = t("sim:career.manualBestowed", {
+    actor: actor.name,
+    recipient: recipient.name,
+    skill: cardDef.name,
+  });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, message: msg };
+}
+
+export function bidRegionalMonopoly(
+  state: WorldState,
+  regionId: string,
+  actorCharId: string = state.playerCharId
+): { ok: boolean; costPaid: number; message: string } {
+  const actor = state.characters[actorCharId];
+  const region = state.regions[regionId];
+  if (!actor || !actor.orgId || !region) {
+    return { ok: false, costPaid: 0, message: t("sim:career.commandInvalidTarget") };
+  }
+  const org = state.organizations[actor.orgId];
+  if (!org) return { ok: false, costPaid: 0, message: t("sim:career.commandInvalidTarget") };
+  const isLeader = org.leaderId === actor.id;
+  if (
+    !isLeader &&
+    actor.rank < 2 &&
+    !hasRankAuthority(state, actor, "monopoly_bid") &&
+    !hasRankAuthority(state, actor, "control_routes")
+  ) {
+    return { ok: false, costPaid: 0, message: t("sim:career.commandNeedRank", { rank: 2 }) };
+  }
+  const cost = 900;
+  if (actor.wealth < cost && org.treasury < cost) {
+    return { ok: false, costPaid: 0, message: t("sim:career.commandInsufficientSilver", { cost }) };
+  }
+  if (actor.wealth >= cost) {
+    actor.wealth -= cost;
+  } else {
+    org.treasury -= cost;
+  }
+  org.monopolies = org.monopolies ?? {};
+  org.monopolies[regionId] = state.totalDays + 180;
+  addCharacterMerit(state, actor.id, 65);
+  actor.fame = clamp(actor.fame + 30, 0, 100_000);
+  const msg = t("sim:career.monopolyWon", {
+    org: org.name,
+    region: region.name,
+    cost,
+  });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, costPaid: cost, message: msg };
+}
+
+export function openOrgBranch(
+  state: WorldState,
+  locationId: string,
+  actorCharId: string = state.playerCharId
+): { ok: boolean; costPaid: number; message: string } {
+  const actor = state.characters[actorCharId];
+  const loc = state.locations[locationId];
+  if (!actor || !actor.orgId || !loc) {
+    return { ok: false, costPaid: 0, message: t("sim:career.commandInvalidTarget") };
+  }
+  const org = state.organizations[actor.orgId];
+  if (!org) return { ok: false, costPaid: 0, message: t("sim:career.commandInvalidTarget") };
+  org.branches = org.branches ?? [];
+  if (org.branches.includes(loc.id)) {
+    return { ok: false, costPaid: 0, message: t("sim:career.branchAlreadyExists", { loc: loc.name }) };
+  }
+  const cost = org.track === "merchant" ? 650 : 450;
+  if (actor.wealth < cost && org.treasury < cost) {
+    return { ok: false, costPaid: 0, message: t("sim:career.commandInsufficientSilver", { cost }) };
+  }
+  if (actor.wealth >= cost) {
+    actor.wealth -= cost;
+  } else {
+    org.treasury -= cost;
+  }
+  org.branches.push(loc.id);
+  state.knownMarketRegions = state.knownMarketRegions ?? {};
+  state.knownMarketRegions[loc.regionId] = state.totalDays + 365;
+  addCharacterMerit(state, actor.id, 45);
+  const msg = t("sim:career.branchOpened", { org: org.name, loc: loc.name, cost });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, costPaid: cost, message: msg };
+}
+
+export function infiltrateCityUnrest(
+  state: WorldState,
+  locationId: string,
+  actorCharId: string = state.playerCharId
+): { ok: boolean; message: string } {
+  const actor = state.characters[actorCharId];
+  const loc = state.locations[locationId];
+  if (!actor || !loc || (actor.orgId && loc.ownerOrgId === actor.orgId)) {
+    return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  }
+  if (
+    actor.track !== "outlaw" &&
+    actor.arts.stealth < 3 &&
+    !hasRankAuthority(state, actor, "infiltrate")
+  ) {
+    return { ok: false, message: t("sim:career.infiltrateNeedStealth") };
+  }
+  const cost = 120;
+  if (actor.health < 18 || actor.wealth < cost) {
+    return { ok: false, message: t("sim:career.commandInsufficientSilver", { cost }) };
+  }
+  actor.wealth -= cost;
+  actor.health = clamp(actor.health - 14, 1, actor.maxHealth);
+  const impact = 16 + actor.arts.stealth * 3;
+  loc.order = clamp(loc.order - impact, 5, 100);
+  loc.granary = Math.max(0, loc.granary - 350);
+  actor.infamy = clamp(actor.infamy + 12, 0, 10_000);
+  actor.artXp = actor.artXp ?? {};
+  let sXp = (actor.artXp.stealth ?? 0) + 35;
+  if (sXp >= 100 && actor.arts.stealth < 5) {
+    sXp -= 100;
+    actor.arts.stealth = clamp(actor.arts.stealth + 1, 1, 5);
+  }
+  actor.artXp.stealth = sXp;
+  recordCouncilMissionProgress(state, actor.id, "scout", loc.id);
+  const msg = t("sim:career.infiltrateSuccess", { loc: loc.name, order: loc.order });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, message: msg };
+}
+
+export function declareIndependenceOrUsurp(
+  state: WorldState,
+  mode: "usurp" | "found_faction",
+  customName?: string,
+  actorCharId: string = state.playerCharId
+): { ok: boolean; orgId?: string; message: string } {
+  const actor = state.characters[actorCharId];
+  if (!actor || !actor.alive) {
+    return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  }
+  const cost = 1000;
+  if (actor.fame < 400 || actor.wealth < cost) {
+    return { ok: false, message: t("sim:career.independenceRequirements", { fame: 400, cost }) };
+  }
+
+  if (mode === "usurp") {
+    if (!actor.orgId || !state.organizations[actor.orgId]) {
+      return { ok: false, message: t("sim:career.commandWrongOrg") };
+    }
+    const org = state.organizations[actor.orgId]!;
+    if (org.leaderId === actor.id) {
+      return { ok: false, message: t("sim:career.alreadyLeader") };
+    }
+    if (actor.rank < 3) {
+      return { ok: false, message: t("sim:career.commandNeedRank", { rank: 3 }) };
+    }
+    actor.wealth -= cost;
+    const prevLeader = org.leaderId ? state.characters[org.leaderId] : undefined;
+    if (prevLeader && prevLeader.alive) {
+      prevLeader.rank = 3;
+      prevLeader.title = getRankTitle(state, prevLeader.track, 3);
+      prevLeader.affinityToPlayer = clamp(prevLeader.affinityToPlayer - 45, -100, 100);
+      recordMemoryEdge(state, prevLeader.id, actor.id, "betrayal", 55, "memory.usurped", {
+        org: org.name,
+      });
+    }
+    org.leaderId = actor.id;
+    actor.rank = 4;
+    actor.title = getRankTitle(state, actor.track, 4);
+    const hq = state.locations[org.hqLocationId];
+    if (hq && hq.ownerOrgId === org.id) hq.rulerCharId = actor.id;
+    const msg = t("sim:career.usurpSuccess", { actor: actor.name, org: org.name });
+    state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+    return { ok: true, orgId: org.id, message: msg };
+  }
+
+  // found_faction: raise a brand-new independent banner at actor's current location
+  const loc = state.locations[actor.locationId];
+  if (!loc) return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  actor.wealth -= cost;
+  const newOrgId = `org_banner_${state.totalDays}_${Object.keys(state.organizations).length + 1}`;
+  const bannerName =
+    customName?.trim() || t("sim:career.defaultBannerName", { name: actor.name });
+  const newOrg: Organization = {
+    id: newOrgId,
+    name: bannerName,
+    track: actor.track,
+    leaderId: actor.id,
+    hqLocationId: loc.id,
+    color: "#B8312A",
+    bannerSymbol: actor.name.slice(0, 1),
+    description: bannerName,
+    treasury: 1500,
+    granary: 2000,
+    relations: {},
+    atWarWith: [],
+    allies: [],
+    branches: [loc.id],
+  };
+  state.organizations[newOrgId] = newOrg;
+  const prevOrgId = actor.orgId;
+  actor.orgId = newOrgId;
+  actor.rank = 4;
+  actor.title = getRankTitle(state, actor.track, 4);
+  if (loc.rulerCharId === actor.id || !loc.ownerOrgId) {
+    loc.ownerOrgId = newOrgId;
+    loc.rulerCharId = actor.id;
+  }
+  if (prevOrgId && state.organizations[prevOrgId]) {
+    const prevOrg = state.organizations[prevOrgId]!;
+    prevOrg.relations[newOrgId] = -50;
+    newOrg.relations[prevOrgId] = -50;
+  }
+  const pSquad = state.squads[state.playerSquadId];
+  if (pSquad && actor.id === state.playerCharId) {
+    pSquad.orgId = newOrgId;
+  }
+  const msg = t("sim:career.factionFounded", { actor: actor.name, org: bannerName, loc: loc.name });
+  state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+  return { ok: true, orgId: newOrgId, message: msg };
 }
