@@ -380,8 +380,7 @@
       "sourceProcedural": "丝竹拟音"
     },
     "confirmReturnTitle": "确认返回题首？（请先存档）",
-    "ambienceVolLabel": "环境音量",
-    "openJukeboxBtn": "乐府赏音 · 全曲目试听"
+    "ambienceVolLabel": "环境音量"
   },
   "missionChip": {
     "prefix": "主命：",
@@ -422,6 +421,6 @@
     "chapter_cities": "卷三 · 城邑五境",
     "chapter_conflict": "卷四 · 锋镝机锋",
     "chapter_finale": "卷五 · 薪火终章",
-    "footerHint": "空格键播放/暂歇 · 方向键切曲 · 关闭后自动恢复当前场景配乐"
+    "footerHint": "空格键播放/暂歇 · 方向键切曲 · 关闭后恢复首页雅乐"
   }
 }

@@ -25,7 +25,8 @@
     "changelogBtn": "v{{version}} · Changelog",
     "quickContinueBtn": "Resume",
     "quickContinueTitle": "Load the latest save immediately",
-    "jukeboxBtn": "Sound Room"
+    "jukeboxBtn": "Sound Room",
+    "jukeboxSub": "18-Track Huangzhong OST"
   },
   "setup": {
     "chop": "IR",

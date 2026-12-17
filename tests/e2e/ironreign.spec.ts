@@ -213,6 +213,19 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await page.locator('[data-testid="credits-close-btn"]').click();
     await expect(page.locator('[data-testid="credits-modal"]')).toHaveCount(0);
 
+    // Verify Sound Room ("乐府赏音") BGM player directly from Title main menu (before entering map)
+    await expect(
+      page.locator('[data-testid="title-game-menu"] [data-testid="title-open-jukebox-btn"]')
+    ).toBeVisible();
+    await page.locator('[data-testid="title-open-jukebox-btn"]').click();
+    await expect(page.locator('[data-testid="music-player-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="jukebox-track-list"] button')).toHaveCount(18);
+    await page.locator('[data-testid="jukebox-track-map_spring"]').click();
+    await page.locator('[data-testid="jukebox-loop-btn"]').click();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01d_sound_room_jukebox.png") });
+    await page.locator('[data-testid="jukebox-close-btn"]').click();
+    await expect(page.locator('[data-testid="music-player-modal"]')).toBeHidden();
+
     // Enter Guided Campaign Setup ("踏入九州")
     await page.locator('[data-testid="title-new-campaign-btn"]').click();
     await expect(page.locator('[data-testid="campaign-setup-stage"]')).toBeVisible();
@@ -323,16 +336,8 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     await expect(page.locator('[data-testid="settings-drawer"]')).toBeVisible();
     await expect(page.locator('[data-testid="settings-ambience-slider"]')).toBeVisible();
     await expect(page.locator('[data-testid="settings-active-score"]')).toBeVisible();
+    await expect(page.locator('[data-testid="settings-open-jukebox-btn"]')).toHaveCount(0);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "02a_settings_active_score.png") });
-    await page.locator('[data-testid="settings-open-jukebox-btn"]').click();
-    await expect(page.locator('[data-testid="music-player-modal"]')).toBeVisible();
-    await expect(page.locator('[data-testid="jukebox-track-list"] button')).toHaveCount(18);
-    await page.locator('[data-testid="jukebox-track-map_spring"]').click();
-    await page.locator('[data-testid="jukebox-loop-btn"]').click();
-    await page.locator('[data-testid="jukebox-close-btn"]').click();
-    await expect(page.locator('[data-testid="music-player-modal"]')).toBeHidden();
-    await page.locator('[data-testid="settings-drawer-btn"]').click();
-    await expect(page.locator('[data-testid="settings-drawer"]')).toBeVisible();
     const seasonShots: Array<{ season: string; badge: string; file: string }> = [
       { season: "spring", badge: "春", file: "02_map_spring.png" },
       { season: "summer", badge: "夏", file: "03_map_summer.png" },

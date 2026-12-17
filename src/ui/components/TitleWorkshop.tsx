@@ -895,6 +895,22 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                       {bundle?.manifest.name ?? activePackMeta?.name ?? t("title:landing.modsArchiveFallbackSub")}
                     </span>
                   </button>
+
+                  {onOpenJukebox && (
+                    <button
+                      type="button"
+                      className="ir-game-menu-btn"
+                      onClick={() => {
+                        playCue("page_turn");
+                        pentatonicSynth.startAmbient();
+                        onOpenJukebox();
+                      }}
+                      data-testid="title-open-jukebox-btn"
+                    >
+                      <span>{t("title:landing.jukeboxBtn")}</span>
+                      <span className="ir-menu-sub">{t("title:landing.jukeboxSub")}</span>
+                    </button>
+                  )}
                 </nav>
 
                 <button
@@ -941,20 +957,6 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 >
                   {muted ? t("common:audio.titleOff") : t("common:audio.titleOn")}
                 </button>
-                {onOpenJukebox && (
-                  <button
-                    type="button"
-                    className="ir-whisper-btn"
-                    onClick={() => {
-                      playCue("page_turn");
-                      pentatonicSynth.startAmbient();
-                      onOpenJukebox();
-                    }}
-                    data-testid="title-open-jukebox-btn"
-                  >
-                    {t("title:landing.jukeboxBtn")}
-                  </button>
-                )}
                 <div
                   className="ir-locale-bar"
                   role="group"

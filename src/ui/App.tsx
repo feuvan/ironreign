@@ -2038,7 +2038,6 @@ export const App: React.FC = () => {
             onQuickSpar={handleQuickSpar}
             onOpenChangelog={() => setShowChangelog(true)}
             onOpenCredits={() => setShowCredits(true)}
-            onOpenJukebox={() => setShowMusicPlayer(true)}
             onReturnTitle={() => {
               pentatonicSynth.startAmbient();
               setShowRosterModal(false);

@@ -25,7 +25,8 @@
     "changelogBtn": "v{{version}}・更新履歴",
     "quickContinueBtn": "即再開",
     "quickContinueTitle": "最新の記録を直接ロード",
-    "jukeboxBtn": "楽府鑑賞"
+    "jukeboxBtn": "楽府鑑賞",
+    "jukeboxSub": "全 18 曲・黄鐘五調原声鑑賞"
   },
   "setup": {
     "chop": "択主",

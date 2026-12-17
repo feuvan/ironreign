@@ -380,8 +380,7 @@
       "sourceProcedural": "Synth"
     },
     "confirmReturnTitle": "Return to Title? (Save first)",
-    "ambienceVolLabel": "Ambience",
-    "openJukeboxBtn": "Sound Room · Full OST"
+    "ambienceVolLabel": "Ambience"
   },
   "missionChip": {
     "prefix": "Mission:",
@@ -422,6 +421,6 @@
     "chapter_cities": "Vol. III · Five Realms of the City",
     "chapter_conflict": "Vol. IV · Wit & Naked Blades",
     "chapter_finale": "Vol. V · Legacy & Finale",
-    "footerHint": "Space to play/pause · Arrow keys to switch tracks · Closing restores scene score"
+    "footerHint": "Space to play/pause · Arrow keys to switch tracks · Closing restores title theme"
   }
 }

@@ -380,8 +380,7 @@
       "sourceProcedural": "自動合奏"
     },
     "confirmReturnTitle": "タイトルへ戻りますか？（先に保存推奨）",
-    "ambienceVolLabel": "環境音量",
-    "openJukeboxBtn": "楽府鑑賞・全曲試聴"
+    "ambienceVolLabel": "環境音量"
   },
   "missionChip": {
     "prefix": "主命：",
@@ -422,6 +421,6 @@
     "chapter_cities": "巻三・城邑五境",
     "chapter_conflict": "巻四・舌戦と鋒鏑",
     "chapter_finale": "巻五・継承と終章",
-    "footerHint": "Spaceで再生/停止・矢印キーで選曲・閉じると現在の場面音楽へ戻ります"
+    "footerHint": "Spaceで再生/停止・矢印キーで選曲・閉じると表題曲へ戻ります"
   }
 }

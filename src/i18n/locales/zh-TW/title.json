@@ -25,7 +25,8 @@
     "changelogBtn": "v{{version}} · 更新日誌",
     "quickContinueBtn": "一鍵直續",
     "quickContinueTitle": "直接載入最近檔卷，跳過檔卷閣",
-    "jukeboxBtn": "樂府賞音"
+    "jukeboxBtn": "樂府賞音",
+    "jukeboxSub": "雅樂曲庫 · 18 曲原聲鑑賞"
   },
   "setup": {
     "chop": "擇主",

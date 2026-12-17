@@ -68,7 +68,6 @@ export interface MapHUDProps {
   onQuickSpar?: () => void;
   onOpenChangelog?: () => void;
   onOpenCredits?: () => void;
-  onOpenJukebox?: () => void;
   onReturnTitle: () => void;
 }
 
@@ -106,7 +105,6 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onQuickSpar,
   onOpenChangelog,
   onOpenCredits,
-  onOpenJukebox,
   onReturnTitle,
 }) => {
   const { t } = useTranslation(["map", "common", "combat"]);
@@ -618,20 +616,6 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                   : t("map:settings.score.sourceProcedural")}
               </div>
             </div>
-            {onOpenJukebox && (
-              <button
-                type="button"
-                className="ir-ink-btn"
-                onClick={() => {
-                  playCue("page_turn");
-                  setShowSettingsDrawer(false);
-                  onOpenJukebox();
-                }}
-                data-testid="settings-open-jukebox-btn"
-              >
-                {t("map:settings.openJukeboxBtn")}
-              </button>
-            )}
           </div>
 
           {/* Season Preview (View Mode) */}
