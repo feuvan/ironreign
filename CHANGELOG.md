@@ -2,6 +2,26 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，记录《Iron Reign（铁血之治）》每个版本的核心特性、体验优化与工程演进。
 
+## [0.20.0] - 2026-12-17
+
+<!-- theme: 庙堂江湖 · 四轨战略权柄重塑、双层战术深化与宋韵黄钟主题曲 -->
+<!-- summary: 里程碑玩法大修与听觉升级：全面解冻宏观财政与活世界攻伐生态，实装四轨非对称高阶战略权柄（委任太守/后方调兵/遣将远征/收徒传功/商帮分号与盐茶专卖/绿林煽乱/禅让自立）、商情迷雾与押镖护卫、常驻「九州势胜录」及丹青工坊「天命点数制」；深化《三国志9》一骑讨战前气机预判与气势收益、14×10 六类地域战场模板/控制区 ZoC/多兵种整训/交互式守城战及对称四策舌战；实装 Lyria-4 宋韵黄钟五声管弦首页主题曲 BGM。 -->
+
+### 新增
+- **宋韵黄钟五声管弦首页主题曲 BGM（`public/audio/title_theme.mp3` + `src/audio/pentatonicSynth.ts`）**：接入 120 秒 48 kHz / 192 kbps 立体声黄钟宫管弦民乐主题曲，经独立干声母线接入 Web Audio 主混音链（完整联动静音、音乐音量滑块、弹窗聚焦低通与侧链闪避，避免二次混响），首页无缝循环淡入播放，切入大地图/城池/战局时平滑淡出交接给程序化宋韵五声配乐，并具备离线/异常静默回退机制。
+- **四轨非对称高阶战略权柄（`career.ts` / `CouncilModal.tsx` / `CityScrollView.tsx`）**：全面实装**庙堂**太守委任（`appointLocationGovernor`）、后方调兵（`transferCityGarrison`）与遣将远征（`dispatchSubordinateExpedition`）；**武林**开宗收徒与秘籍传功（`recruitDisciple` / `bestowManualToMember`）及城内人物「拜山论剑」正式挑战；**商帮**跨城设分号与区域盐茶专卖竞标（`openOrgBranch` / `bidRegionalMonopoly`，同步计入商帮终局占比）；**绿林**潜入煽动民变（`infiltrateCityUnrest`）；以及满阶「迫令禅让 / 揭竿自立」（`declareIndependenceOrUsurp`）与散人城内政堂「投效入仕」直觉入口。
+- **区域商情迷雾与在途商队押镖机制（`economy.ts` / `MarketModal.tsx` / `agentAi.ts`）**：推出 `getVisibleMarketLocationIds` 动态行情视野网络（随邻城、商帮分号、专卖权、酒楼打探与商算等级扩展），引入同月大宗买卖实时价格弹性 `applyMarketTradePriceImpact`，并为在途商队加入乱境遇劫检定与随行伴当护镖击退机制。
+- **14×10 多域战场模板、多兵种整训与交互式守城战（`battle.ts` / `BattleView.tsx` / `timeEngine.ts` / `App.tsx`）**：基于 `climateZone` 与据点类型生成多套差异化战场地形（水城护城河、草原平野、山地隘口等）；开放城内分兵种整训（`getRecruitableTroopTypes`）与随行伴当领兵参战；AI 攻城时弹出交互式「亲自登陴督战 / 委任迎敌」抉择，并实装深水阻隔、邻格控制区（ZoC）、高地/城墙远程视线加成与守城 AI 守墙护门护营逻辑。
+- **丹青工坊「天命点数制」、自然寿元传承与常驻「九州势胜录」（`TitleWorkshop.tsx` / `MapHUD.tsx` / `memoryGraph.ts`）**：工坊新增「天命点数制」预算与「无拘沙盒」双模式及完整 8 项正负特征池；大地图底栏常驻「势胜录」弹窗随时检视四轨终局进度与九州 18 势力实时国力榜；启用主角 72 岁起自然寿元传承与高魅力（`>= 88`）额外伴当名额。
+
+### 优化
+- **《三国志9》一骑讨对称克制、气势机制与战前气机预判（`duel.ts` / `DuelView.tsx` / `martial_war.json`）**：校准四方针矩阵至严格对称（`猛攻 vs 蓄势` 为中性交换，每方针均严格 1 胜 1 负 2 中性）；激活 `san9.momentum` 气势条的暴击/回志/平局裁定收益；接入人物性格驱动 AI 选策与「战前气机预判（`getSan9EnemyTell`）」；重平衡 `灵蛇缠丝步` / `北冥吸星` / `九阳神功` 并同步重映射旧 7×5 词条（四语剧本包全量对齐）。
+- **四策舌战显式克制环与先探后辩节奏（`rhetoric.ts` / `RhetoricModal.tsx`）**：取消开局免费自动打探（未打探对手须在城内先探虚实或首合试探揭晓破绽）；将「大义 > 利诱 > 威压 > 人情 > 大义」克制环显式呈现于剧场顶栏并直接作用于双方心防伤害（`1.35× / 0.72×`），破绽倍率收敛至 `1.45× / 0.85×`，利诱出牌真实耗银并校准游说登庸门槛。
+- **三级财政平衡、活世界边境攻伐与养成斜率校准（`economy.ts` / `timeEngine.ts` / `agentAi.ts`）**：重构城池月税、太守政治加成、四轨组织月度进项与按库留存发俸机制，终结第 2 年全势力破产僵局；大地图行军每日自动调息恢复 `+6` 体力；升级 AI 接壤摩擦宣战、相邻集结攻城、真实 `reinforce` 增援合并与 90 日持久化 `embargoedBy` 商道禁运；为六艺加入递进经验曲线与高段演武边际递减。
+
+### 修复
+- **宏观沙盘与生涯核心漏洞治理（`agentAi.ts` / `diplomacy.ts` / `career.ts` / `battle.ts` / `duel.ts` / `packs/dayin-core/events/*.json`）**：修复首领老死继任无条件覆写 `hq.ownerOrgId` 暗中夺城、巡逻商队污染真实行商计数、`propose_peace` 漏检评分、AI 结盟漏检血仇与官匪红线、无限兼领 17 势力兼衔刷邦交（现封顶 `MAX_CONCURRENT_TITLES = 2` 且交战禁授）、战时无损跳槽、4 阶晋升未接任 `org.leaderId`、渲染期 `evaluateCareerEndgame` 变异状态、冲车/云梯按钮混用、攻击后残余移动风筝、护卫模式连按 8 合固守零伤、自建角色无效默认据点与白嫖 3 阶绝学、以及「弃暗投明」/阵前劝降未真实改投阵营与伤病第 18 天白嫖残躯宗师等问题；新增 `tests/sim/gameplay_overhaul_regression.test.ts`（全库 29 文件 137 项确定性单测 + Go 宿主校验 + 4 套 Playwright E2E 全绿）。
+
 ## [0.14.1] - 2026-12-16
 
 <!-- theme: 长幼有序 · 古典人际称呼礼法引擎与伦理辈分护栏 -->
