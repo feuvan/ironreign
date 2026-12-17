@@ -41,7 +41,7 @@ export const GazetteModal: React.FC<GazetteModalProps> = ({
       data-testid="gazette-modal"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          playCue("wood_clack");
+          playCue("page_turn");
           onClose();
         }
       }}
@@ -53,7 +53,7 @@ export const GazetteModal: React.FC<GazetteModalProps> = ({
             type="button"
             className="ir-ink-btn"
             onClick={() => {
-              playCue("wood_clack");
+              playCue("page_turn");
               onClose();
             }}
             data-testid="gazette-close-btn"
@@ -70,7 +70,7 @@ export const GazetteModal: React.FC<GazetteModalProps> = ({
                 type="button"
                 className={`ir-ink-btn ${filter === cat ? "active" : ""}`}
                 onClick={() => {
-                  playCue("wood_clack");
+                  playCue("page_turn");
                   setFilter(cat);
                 }}
               >
@@ -125,7 +125,7 @@ export const GazetteModal: React.FC<GazetteModalProps> = ({
                             className="ir-ink-btn"
                             style={{ padding: "1px 7px", fontSize: 11.5 }}
                             onClick={() => {
-                              playCue("wood_clack");
+                              playCue("page_turn");
                               onLocateOnMap(entry.locationId!);
                             }}
                           >

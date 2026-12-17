@@ -375,9 +375,13 @@
         "jiangnan_silk": "River South · Flowing Pipa & Silk Strings",
         "valley_harmonics": "Misty Gorge · Guqin Harmonics & Bamboo Flute",
         "imperial_bells": "Royal Capital · Guqin & Dasheng Bianzhong"
-      }
+      },
+      "sourceMastered": "Orchestral",
+      "sourceProcedural": "Synth"
     },
-    "confirmReturnTitle": "Return to Title? (Save first)"
+    "confirmReturnTitle": "Return to Title? (Save first)",
+    "ambienceVolLabel": "Ambience",
+    "openJukeboxBtn": "Sound Room · Full OST"
   },
   "missionChip": {
     "prefix": "Mission:",
@@ -400,5 +404,24 @@
     "statTroops": "Troops {{count}}",
     "statTreasury": "Treasury {{count}}s",
     "statWars": "Wars {{count}}"
+  },
+  "jukebox": {
+    "ariaLabel": "Sound Room Music Player",
+    "title": "Sound Room",
+    "subtitle": "{{count}} Tracks · Huangzhong Pentatonic OST",
+    "prevBtn": "Prev",
+    "playBtn": "Play",
+    "pauseBtn": "Pause",
+    "nextBtn": "Next",
+    "loopSingle": "Loop: Single",
+    "loopList": "Loop: Sequence",
+    "loading": "Loading...",
+    "progressAria": "Track progress",
+    "chapter_overture": "Vol. I · Overture",
+    "chapter_realm": "Vol. II · Four Seasons of Kyushu",
+    "chapter_cities": "Vol. III · Five Realms of the City",
+    "chapter_conflict": "Vol. IV · Wit & Naked Blades",
+    "chapter_finale": "Vol. V · Legacy & Finale",
+    "footerHint": "Space to play/pause · Arrow keys to switch tracks · Closing restores scene score"
   }
 }

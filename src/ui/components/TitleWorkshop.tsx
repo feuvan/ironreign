@@ -50,6 +50,7 @@ export interface TitleWorkshopProps {
   onQuickContinueLatest?: (slotId: string) => void;
   onOpenChangelog: () => void;
   onOpenCredits: () => void;
+  onOpenJukebox?: () => void;
   saveListVersion?: number;
   onStartCampaign: (opts: {
     scenarioId: string;
@@ -322,6 +323,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   onQuickContinueLatest,
   onOpenChangelog,
   onOpenCredits,
+  onOpenJukebox,
   saveListVersion = 0,
   onStartCampaign,
 }) => {
@@ -939,6 +941,20 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 >
                   {muted ? t("common:audio.titleOff") : t("common:audio.titleOn")}
                 </button>
+                {onOpenJukebox && (
+                  <button
+                    type="button"
+                    className="ir-whisper-btn"
+                    onClick={() => {
+                      playCue("page_turn");
+                      pentatonicSynth.startAmbient();
+                      onOpenJukebox();
+                    }}
+                    data-testid="title-open-jukebox-btn"
+                  >
+                    {t("title:landing.jukeboxBtn")}
+                  </button>
+                )}
                 <div
                   className="ir-locale-bar"
                   role="group"

@@ -375,9 +375,13 @@
         "jiangnan_silk": "清嘉 · 江南絲竹琵琶",
         "valley_harmonics": "空谷 · 古琴泛音與竹簫",
         "imperial_bells": "廟堂 · 古琴按音與編鐘"
-      }
+      },
+      "sourceMastered": "實錄雅樂",
+      "sourceProcedural": "絲竹擬音"
     },
-    "confirmReturnTitle": "確認返回題首？（請先存檔）"
+    "confirmReturnTitle": "確認返回題首？（請先存檔）",
+    "ambienceVolLabel": "環境音量",
+    "openJukeboxBtn": "樂府賞音 · 全曲目試聽"
   },
   "missionChip": {
     "prefix": "主命：",
@@ -400,5 +404,24 @@
     "statTroops": "總兵 {{count}}",
     "statTreasury": "府庫 {{count}}兩",
     "statWars": "戰事 {{count}}"
+  },
+  "jukebox": {
+    "ariaLabel": "樂府賞音播放器",
+    "title": "樂府賞音",
+    "subtitle": "全 {{count}} 曲 · 黃鐘五調原聲",
+    "prevBtn": "上一曲",
+    "playBtn": "奏樂",
+    "pauseBtn": "暫歇",
+    "nextBtn": "下一曲",
+    "loopSingle": "循環：單曲",
+    "loopList": "循環：順序",
+    "loading": "載譜中…",
+    "progressAria": "曲目進度",
+    "chapter_overture": "卷一 · 開卷大雅",
+    "chapter_realm": "卷二 · 九州四季",
+    "chapter_cities": "卷三 · 城邑五境",
+    "chapter_conflict": "卷四 · 鋒鏑機鋒",
+    "chapter_finale": "卷五 · 薪火終章",
+    "footerHint": "空白鍵播放/暫歇 · 方向鍵切曲 · 關閉後自動恢復當前場景配樂"
   }
 }

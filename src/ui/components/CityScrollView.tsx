@@ -845,7 +845,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = resolveImprisonment(draft, "ransom");
-                      playCue(res.escaped ? "abacus" : "alert");
+                      playCue(res.escaped ? "coin_clink" : "alert");
                       setFeedbackMsg(res.message);
                       return res.escaped ? res.message : null;
                     });
@@ -867,7 +867,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = resolveImprisonment(draft, "jailbreak");
-                      playCue(res.escaped ? "blade_clash" : "alert");
+                      playCue(res.escaped ? "stealth_step" : "alert");
                       setFeedbackMsg(res.message);
                       return res.escaped ? res.message : null;
                     });
@@ -1080,7 +1080,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           const res = giftResident(draft, selectedNpc.id, {
                             silver: giftSilverAmount,
                           });
-                          playCue(res.ok ? "abacus" : "alert");
+                          playCue(res.ok ? "coin_clink" : "alert");
                           setNpcSpeech({
                             charId: selectedNpc.id,
                             text: res.message,

@@ -272,7 +272,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
           playerSpirit: ex.playerSpiritAfter,
           enemySpirit: ex.enemySpiritAfter,
         });
-        playCue(ex.kind === "finisher" || ex.kind === "ko" ? "seal_stamp" : "blade_clash");
+        playCue(ex.kind === "finisher" || ex.kind === "ko" ? "finisher_impact" : "blade_clash");
       }, idx * stepMs);
       vfxTimersRef.current.push(tid);
     });

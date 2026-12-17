@@ -375,9 +375,13 @@
         "jiangnan_silk": "清雅・江南糸竹と琵琶",
         "valley_harmonics": "空谷・古琴泛音と竹簫",
         "imperial_bells": "廟堂・古琴按音と編鐘"
-      }
+      },
+      "sourceMastered": "生録雅楽",
+      "sourceProcedural": "自動合奏"
     },
-    "confirmReturnTitle": "タイトルへ戻りますか？（先に保存推奨）"
+    "confirmReturnTitle": "タイトルへ戻りますか？（先に保存推奨）",
+    "ambienceVolLabel": "環境音量",
+    "openJukeboxBtn": "楽府鑑賞・全曲試聴"
   },
   "missionChip": {
     "prefix": "主命：",
@@ -400,5 +404,24 @@
     "statTroops": "総兵 {{count}}",
     "statTreasury": "府庫 {{count}}両",
     "statWars": "交戦 {{count}}"
+  },
+  "jukebox": {
+    "ariaLabel": "楽府鑑賞プレイヤー",
+    "title": "楽府鑑賞",
+    "subtitle": "全 {{count}} 曲・黄鐘五調オリジナル楽曲",
+    "prevBtn": "前の曲",
+    "playBtn": "再生",
+    "pauseBtn": "一時停止",
+    "nextBtn": "次の曲",
+    "loopSingle": "反復：1曲",
+    "loopList": "反復：全曲",
+    "loading": "読込中…",
+    "progressAria": "再生位置",
+    "chapter_overture": "巻一・序曲",
+    "chapter_realm": "巻二・九州四季",
+    "chapter_cities": "巻三・城邑五境",
+    "chapter_conflict": "巻四・舌戦と鋒鏑",
+    "chapter_finale": "巻五・継承と終章",
+    "footerHint": "Spaceで再生/停止・矢印キーで選曲・閉じると現在の場面音楽へ戻ります"
   }
 }

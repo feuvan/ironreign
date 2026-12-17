@@ -24,7 +24,8 @@
     "creditsBtn": "制作録・クレジット",
     "changelogBtn": "v{{version}}・更新履歴",
     "quickContinueBtn": "即再開",
-    "quickContinueTitle": "最新の記録を直接ロード"
+    "quickContinueTitle": "最新の記録を直接ロード",
+    "jukeboxBtn": "楽府鑑賞"
   },
   "setup": {
     "chop": "択主",

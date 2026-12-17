@@ -24,7 +24,8 @@
     "creditsBtn": "Credits",
     "changelogBtn": "v{{version}} · Changelog",
     "quickContinueBtn": "Resume",
-    "quickContinueTitle": "Load the latest save immediately"
+    "quickContinueTitle": "Load the latest save immediately",
+    "jukeboxBtn": "Sound Room"
   },
   "setup": {
     "chop": "IR",

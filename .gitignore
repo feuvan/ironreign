@@ -22,3 +22,7 @@ playwright/.cache/
 .idea/
 *.swp
 *.swo
+
+# Audio generation staging artifacts
+.audio-staging/
+lyria4_response.json

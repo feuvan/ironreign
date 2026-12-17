@@ -68,6 +68,7 @@ export interface MapHUDProps {
   onQuickSpar?: () => void;
   onOpenChangelog?: () => void;
   onOpenCredits?: () => void;
+  onOpenJukebox?: () => void;
   onReturnTitle: () => void;
 }
 
@@ -105,6 +106,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onQuickSpar,
   onOpenChangelog,
   onOpenCredits,
+  onOpenJukebox,
   onReturnTitle,
 }) => {
   const { t } = useTranslation(["map", "common", "combat"]);
@@ -124,6 +126,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
     setConfirmOutnumberedAttack(false);
   }, [selectedLocationId]);
   const [musicVol, setMusicVol] = useState(() => pentatonicSynth.getMusicVolume());
+  const [ambienceVol, setAmbienceVol] = useState(() => pentatonicSynth.getAmbienceVolume());
   const [sfxVol, setSfxVol] = useState(() => pentatonicSynth.getSfxVolume());
   const [scoreDesc, setScoreDesc] = useState(() => pentatonicSynth.getActiveScoreDescriptor());
 
@@ -548,6 +551,22 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               />
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ color: "#e6d8c0" }}>{t("map:settings.ambienceVolLabel")}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(ambienceVol * 100)}
+                onChange={(e) => {
+                  const v = Number(e.target.value) / 100;
+                  setAmbienceVol(v);
+                  pentatonicSynth.setAmbienceVolume(v);
+                }}
+                style={{ width: 130, accentColor: "#7ba38f" }}
+                data-testid="settings-ambience-slider"
+              />
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <span style={{ color: "#e6d8c0" }}>{t("map:settings.sfxVolLabel")}</span>
               <input
                 type="range"
@@ -593,9 +612,26 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 </span>
               </div>
               <div style={{ color: "rgba(230, 216, 192, 0.75)", fontSize: 10.5, textAlign: "right" }}>
-                {t(`map:settings.score.${scoreDesc.ensembleKey}`)}
+                {t(`map:settings.score.${scoreDesc.ensembleKey}`)} ·{" "}
+                {scoreDesc.playbackSource === "mastered"
+                  ? t("map:settings.score.sourceMastered")
+                  : t("map:settings.score.sourceProcedural")}
               </div>
             </div>
+            {onOpenJukebox && (
+              <button
+                type="button"
+                className="ir-ink-btn"
+                onClick={() => {
+                  playCue("page_turn");
+                  setShowSettingsDrawer(false);
+                  onOpenJukebox();
+                }}
+                data-testid="settings-open-jukebox-btn"
+              >
+                {t("map:settings.openJukeboxBtn")}
+              </button>
+            )}
           </div>
 
           {/* Season Preview (View Mode) */}

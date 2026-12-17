@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
 import { platformBridge } from "../../platform/bridge";
@@ -22,6 +22,12 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
   const { t } = useTranslation("city");
   const endgame = state.endgameResult;
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (endgame) {
+      playCue("endgame_fanfare");
+    }
+  }, [endgame]);
 
   const detailedBio = useMemo(() => {
     if (!endgame) return null;

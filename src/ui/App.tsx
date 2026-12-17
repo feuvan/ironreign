@@ -101,6 +101,7 @@ import { InheritanceModal } from "./components/InheritanceModal";
 import { MapHUD } from "./components/MapHUD";
 import { MarketModal } from "./components/MarketModal";
 import { MemoryGraphModal } from "./components/MemoryGraphModal";
+import { MusicPlayerModal } from "./components/MusicPlayerModal";
 import { RhetoricModal } from "./components/RhetoricModal";
 import { SaveLoadModal } from "./components/SaveLoadModal";
 import { TitleWorkshop } from "./components/TitleWorkshop";
@@ -144,6 +145,7 @@ export const App: React.FC = () => {
   const [showSaveLoad, setShowSaveLoad] = useState<boolean>(false);
   const [showChangelog, setShowChangelog] = useState<boolean>(false);
   const [showCredits, setShowCredits] = useState<boolean>(false);
+  const [showMusicPlayer, setShowMusicPlayer] = useState<boolean>(false);
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
   const [showDiplomacyModal, setShowDiplomacyModal] = useState<boolean>(false);
   const [openingCurtain, setOpeningCurtain] = useState<{
@@ -894,6 +896,7 @@ export const App: React.FC = () => {
       showSaveLoad ||
       showChangelog ||
       showCredits ||
+      showMusicPlayer ||
       showRosterModal ||
       showDiplomacyModal ||
       manualCouncilOpen ||
@@ -968,6 +971,7 @@ export const App: React.FC = () => {
     showSaveLoad,
     showChangelog,
     showCredits,
+    showMusicPlayer,
     hasBlockingMapModal,
     memoryGraphCharId,
     screenMode,
@@ -984,6 +988,10 @@ export const App: React.FC = () => {
 
       // Allow Escape to close Credits, Changelog, or Save/Load even on Title screen
       if (e.key === "Escape") {
+        if (showMusicPlayer) {
+          setShowMusicPlayer(false);
+          return;
+        }
         if (showCredits) {
           setShowCredits(false);
           return;
@@ -1093,6 +1101,7 @@ export const App: React.FC = () => {
         showSaveLoad ||
         showChangelog ||
         showCredits ||
+        showMusicPlayer ||
         showRosterModal ||
         showDiplomacyModal ||
         manualCouncilOpen ||
@@ -1252,6 +1261,7 @@ export const App: React.FC = () => {
     showSaveLoad,
     showChangelog,
     showCredits,
+    showMusicPlayer,
     showRosterModal,
     showDiplomacyModal,
     manualCouncilOpen,
@@ -1860,6 +1870,7 @@ export const App: React.FC = () => {
           onQuickContinueLatest={(slotId) => void handleQuickContinueLatest(slotId)}
           onOpenChangelog={() => setShowChangelog(true)}
           onOpenCredits={() => setShowCredits(true)}
+          onOpenJukebox={() => setShowMusicPlayer(true)}
           saveListVersion={saveListVersion}
           onStartCampaign={handleStartCampaign}
         />
@@ -2027,6 +2038,7 @@ export const App: React.FC = () => {
             onQuickSpar={handleQuickSpar}
             onOpenChangelog={() => setShowChangelog(true)}
             onOpenCredits={() => setShowCredits(true)}
+            onOpenJukebox={() => setShowMusicPlayer(true)}
             onReturnTitle={() => {
               pentatonicSynth.startAmbient();
               setShowRosterModal(false);
@@ -2416,6 +2428,10 @@ export const App: React.FC = () => {
 
       {showCredits && (
         <CreditsModal onClose={() => setShowCredits(false)} />
+      )}
+
+      {showMusicPlayer && (
+        <MusicPlayerModal onClose={() => setShowMusicPlayer(false)} />
       )}
     </div>
   );

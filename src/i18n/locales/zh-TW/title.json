@@ -24,7 +24,8 @@
     "creditsBtn": "製作錄 · 鳴謝",
     "changelogBtn": "v{{version}} · 更新日誌",
     "quickContinueBtn": "一鍵直續",
-    "quickContinueTitle": "直接載入最近檔卷，跳過檔卷閣"
+    "quickContinueTitle": "直接載入最近檔卷，跳過檔卷閣",
+    "jukeboxBtn": "樂府賞音"
   },
   "setup": {
     "chop": "擇主",

@@ -24,7 +24,8 @@
     "creditsBtn": "制作录 · 鸣谢",
     "changelogBtn": "v{{version}} · 更新日志",
     "quickContinueBtn": "一键直续",
-    "quickContinueTitle": "直接载入最近档卷，跳过档卷阁"
+    "quickContinueTitle": "直接载入最近档卷，跳过档卷阁",
+    "jukeboxBtn": "乐府赏音"
   },
   "setup": {
     "chop": "择主",

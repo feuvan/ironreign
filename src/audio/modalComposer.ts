@@ -39,6 +39,9 @@ export interface ActiveScoreDescriptor {
   season: AudioSeason;
   pieceKey: string;
   ensembleKey: string;
+  trackId?: string;
+  ambienceId?: string | null;
+  playbackSource?: "mastered" | "procedural";
 }
 
 export type MelodicInstrumentKind = "guqin" | "xiao" | "pipa" | "bell" | "gong";

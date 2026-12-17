@@ -1,0 +1,311 @@
+{
+  "updatedAt": "2026-12-17T11:54:05.109Z",
+  "entries": {
+    "bgm/title": {
+      "id": "title",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/title_theme.mp3",
+      "prompt": "Compose a 2-minute epic Song-dynasty Chinese historical grand-strategy & wuxia RPG main theme (instrumental, no vocals) for Iron Reign. Key of C pentatonic (Huangzhong Gong mode), 88 BPM. Open with atmospheric solo guqin harmonics and breathy dongxiao flute evoking misty ink-wash mountains, then weave in crisp pipa tremolos and solemn bronze bianzhong bells representing imperial court intrigue, building into sweeping erhu strings and thunderous Chinese tanggu war drums for Kyushu upheaval, resolving on a lingering heroic guqin and chime cadence suitable for a title screen loop.",
+      "source": "existing_master",
+      "recordedAt": "2026-12-17T11:40:43.254Z"
+    },
+    "bgm/map_spring": {
+      "id": "map_spring",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/map_spring.mp3",
+      "prompt": "Purely instrumental Song-dynasty Chinese historical grand-strategy soundtrack, no vocals, no singing, no choir. Title: Spring Dawn Journey. Composed in C pentatonic E-Jue mode at 82 BPM. Bright bamboo dizi flute melody, delicate guqin zither harmonics, flowing guzheng arpeggios, soft silk-and-bamboo chamber ensemble with gentle hand percussion. Evokes misty spring mountains, blooming river valleys, and setting forth on a journey. Clean modern studio acoustic mix, natural hall reverb, loop-friendly steady phrasing.",
+      "rawSizeKb": 4635,
+      "elapsedSec": 28,
+      "cliOutput": "Wrote audio to .audio-staging/raw/bgm/map_spring.mp3 (4746660 bytes, audio/mpeg, response ID v1_ChdmOFFqYTUta0p1clptOWNQekltaXdRVRIXZjhRamE1LWtKdXJabTljUHpJbWl3UVU)",
+      "generatedAt": "2026-12-17T19:16:43.000Z"
+    },
+    "bgm/map_summer": {
+      "id": "map_summer",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/map_summer.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Monsoon Expedition. Composed in C pentatonic G-Zhi mode at 96 BPM. Spirited pipa strumming and melodic motifs, sweeping warm erhu strings, shimmering guzheng chords, bamboo flute phrases, and steady light marching tanggu frame drums. Evokes vast sunlit plains, summer clouds, and grand strategic campaigns across China. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 3183,
+      "elapsedSec": 26,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/map_summer.mp3",
+      "generatedAt": "2026-12-17T11:41:09.242Z"
+    },
+    "bgm/map_autumn": {
+      "id": "map_autumn",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/map_autumn.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Autumn Frontier Wind. Composed in C pentatonic D-Shang Qingshang mode at 78 BPM. Expressive breathy dongxiao bamboo flute, poignant solo erhu with subtle slides, resonant low guqin silk strings, and sparse distant frontier garrison drums. Evokes golden autumn steppes, drifting reeds, and northern watchtowers. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4696,
+      "elapsedSec": 40.1,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/map_autumn.mp3",
+      "generatedAt": "2026-12-17T11:41:51.821Z"
+    },
+    "bgm/map_winter": {
+      "id": "map_winter",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/map_winter.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Snow on the Cold River. Composed in C pentatonic A-Yu mode at 64 BPM. Sparse contemplative seven-string guqin with generous ink-wash silence and crystalline harmonics, solitary plaintive dongxiao flute, and delicate jade stone chimes. Evokes falling snow over a frozen river, solitude, and quiet resolve. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 3932,
+      "elapsedSec": 27.2,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/map_winter.mp3",
+      "generatedAt": "2026-12-17T11:42:21.554Z"
+    },
+    "bgm/city_court": {
+      "id": "city_court",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/city_court.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Imperial Court Yayue. Composed in C pentatonic C-Gong mode at 76 BPM. Stately Song-dynasty Dasheng bronze bianzhong bells, dignified seven-string guqin, warm se zither, gentle sheng mouth organ harmony, and refined dongxiao flute. Evokes grand palace halls, imperial magistrates, and scholarly court ritual. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 2936,
+      "elapsedSec": 25.3,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/city_court.mp3",
+      "generatedAt": "2026-12-17T11:42:49.334Z"
+    },
+    "bgm/city_sect": {
+      "id": "city_sect",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/city_sect.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Pines in the Hermit Valley. Composed in C pentatonic E-Jue mode at 70 BPM. Ethereal guqin harmonics and left-hand silk slides, serene vertical dongxiao bamboo flute, subtle bronze temple chimes, and gentle guzheng echoes. Evokes misty mountain martial-arts sects, ancient pine forests, and inner cultivation. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4404,
+      "elapsedSec": 31.7,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/city_sect.mp3",
+      "generatedAt": "2026-12-17T11:43:23.518Z"
+    },
+    "bgm/city_port": {
+      "id": "city_port",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/city_port.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Bustling Harbor Strings. Composed in C pentatonic G-Zhi mode at 104 BPM. Lively Jiangnan silk-and-bamboo chamber ensemble with agile pipa plucking, warm zhongruan bass lute, playful bright bamboo dizi flute, sparkling yangqin dulcimer, and crisp light woodblock rhythms. Evokes thriving Song-dynasty river ports, merchant guilds, and teahouses. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4426,
+      "elapsedSec": 28.2,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/city_port.mp3",
+      "generatedAt": "2026-12-17T11:43:54.191Z"
+    },
+    "bgm/city_frontier": {
+      "id": "city_frontier",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/city_frontier.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Fortress Watchfires. Composed in C pentatonic D-Shang mode at 92 BPM. Gritty driving pipa ostinato, rugged solo erhu, taut frontier war drums, restrained metallic gong accents, and bold wind phrases. Evokes mountain passes, outlaw strongholds, beacon towers, and tense military garrisons. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4628,
+      "elapsedSec": 29.7,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/city_frontier.mp3",
+      "generatedAt": "2026-12-17T11:44:26.345Z"
+    },
+    "bgm/city_dusk": {
+      "id": "city_dusk",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/city_dusk.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Dusk Bell and Night Xiao. Composed in C pentatonic A-Yu mode at 66 BPM. Intimate nocturnal dongxiao bamboo flute melody, warm low-register guqin plucks, soft distant evening temple bell, and gentle muted dusk drum strokes. Evokes lantern-lit Song-dynasty streets at twilight and quiet intrigue. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 3947,
+      "elapsedSec": 70.4,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/city_dusk.mp3",
+      "generatedAt": "2026-12-17T11:45:39.271Z"
+    },
+    "bgm/duel": {
+      "id": "duel",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/duel.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Clash of Naked Blades. Composed in C pentatonic A-Yu mode at 132 BPM. High-energy Chinese wuxia sword-duel music featuring virtuosic rapid pipa lunzhi tremolos, razor-sharp Beijing opera bangu wood drum and clappers, fierce slashing erhu runs, and tense bamboo flute stabs. Relentless martial duel momentum. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 3063,
+      "elapsedSec": 50.5,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/duel.mp3",
+      "generatedAt": "2026-12-17T11:46:32.264Z"
+    },
+    "bgm/battle": {
+      "id": "battle",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/battle.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Song of Breaking Ranks. Composed in C pentatonic G-Zhi shifting to A-Yu martial mode at 124 BPM. Thunderous Chinese tanggu war drums, powerful bronze bianzhong bells and battle gongs, heroic charging erhu and low orchestral strings, driving pipa chords, and commanding brass-like suona highlights. Epic ancient Chinese siege and field battle. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4061,
+      "elapsedSec": 67.3,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/battle.mp3",
+      "generatedAt": "2026-12-17T11:47:42.039Z"
+    },
+    "bgm/rhetoric": {
+      "id": "rhetoric",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/rhetoric.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Guqin Duel in the Pavilion. Composed in C pentatonic D-Shang mode at 86 BPM. Cerebral, suspenseful chamber dialogue led by articulate solo seven-string guqin, incisive secondary pipa counterpoint, and subtle dry bamboo clapper pulses like Go stones placed on a board. Evokes witty court debate and tactical mind games. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 1928,
+      "elapsedSec": 18.9,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/rhetoric.mp3",
+      "generatedAt": "2026-12-17T11:48:03.444Z"
+    },
+    "bgm/inheritance": {
+      "id": "inheritance",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/inheritance.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Elegy of the Torch. Composed in C pentatonic A-Yu mode at 62 BPM. Deeply moving solo erhu lament, mournful breathy dongxiao flute, solemn resonant bronze temple bell, and tender supporting guqin chords that resolve with quiet hope and dignity. Evokes passing down a hero's legacy across generations. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 6166,
+      "elapsedSec": 30.3,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/inheritance.mp3",
+      "generatedAt": "2026-12-17T11:48:36.249Z"
+    },
+    "bgm/endgame_court": {
+      "id": "endgame_court",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/endgame_court.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Grand Unification Hymnal. Composed in C pentatonic C-Gong mode at 90 BPM. Majestic triumphant Song-dynasty imperial orchestra featuring grand Dasheng bronze bianzhong chimes, soaring erhu and string orchestra, ceremonial palace drums, bronze gongs, guzheng flourishes, and noble dizi flute. Evokes uniting the realm in glory. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4136,
+      "elapsedSec": 36.4,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/endgame_court.mp3",
+      "generatedAt": "2026-12-17T11:49:15.200Z"
+    },
+    "bgm/endgame_sect": {
+      "id": "endgame_sect",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/endgame_sect.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Summit of the Martial Way. Composed in C pentatonic E-Jue mode at 80 BPM. Transcendent wuxia grandmaster finale with noble soaring bamboo flute, crystalline guqin and guzheng sweeps, airy high strings, and clear distant mountain bells. Evokes standing atop cloud-shrouded peaks as a legendary martial sage. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4993,
+      "elapsedSec": 28.7,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/endgame_sect.mp3",
+      "generatedAt": "2026-12-17T11:49:46.359Z"
+    },
+    "bgm/endgame_merchant": {
+      "id": "endgame_merchant",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/endgame_merchant.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Four Seas Prosperity. Composed in C pentatonic G-Zhi mode at 106 BPM. Radiant celebratory Chinese orchestral silk-and-bamboo finale with dazzling pipa, sparkling yangqin and guzheng, joyful bamboo flute melodies, warm strings, and festive ceremonial drums. Evokes golden trade routes and unmatched commercial prosperity. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4133,
+      "elapsedSec": 28.6,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/endgame_merchant.mp3",
+      "generatedAt": "2026-12-17T11:50:17.445Z"
+    },
+    "bgm/endgame_outlaw": {
+      "id": "endgame_outlaw",
+      "kind": "bgm",
+      "model": "lyria-4",
+      "targetFile": "public/audio/bgm/endgame_outlaw.mp3",
+      "prompt": "Purely instrumental Chinese historical Song-dynasty soundtrack with NO vocals, NO singing, NO humming, NO choir, NO modern synth pads, NO electric guitar, and NO pop drum kit. Title: Banner of the Righteous. Composed in C pentatonic G-Zhi and D-Shang heroic mode at 112 BPM. Bold chivalrous wuxia brotherhood anthem with passionate sweeping erhu, defiant bamboo dizi flute, thunderous war drums, fiery pipa strums, and resonant bronze gongs. Evokes heroes rising for justice under the open sky. Clean modern studio acoustic production with realistic instrumental separation, warm timber-hall natural reverb, focused stereo image, and steady loop-friendly phrasing.",
+      "rawSizeKb": 4144,
+      "elapsedSec": 27.2,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/bgm/endgame_outlaw.mp3",
+      "generatedAt": "2026-12-17T11:50:47.134Z"
+    },
+    "stingers/gong_victory": {
+      "id": "gong_victory",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/gong_victory.mp3",
+      "prompt": "A short triumphant 3-second Chinese historical orchestral victory stinger in C pentatonic C-Gong mode: one mighty bronze gong strike accompanied by bright ceremonial bianzhong chimes and a crisp ascending martial drum flourish, ending cleanly on a resonant C-G-C cadence. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 372,
+      "elapsedSec": 15.9,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/gong_victory.mp3",
+      "generatedAt": "2026-12-17T11:51:05.508Z"
+    },
+    "stingers/xiao_defeat": {
+      "id": "xiao_defeat",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/xiao_defeat.mp3",
+      "prompt": "A short sorrowful 3-second solo dongxiao bamboo flute defeat stinger in C pentatonic A-Yu mode: three poignant descending breathy notes A-G-E with a gentle low guqin resonance fading into quiet hall reverb. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 583,
+      "elapsedSec": 14,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/xiao_defeat.mp3",
+      "generatedAt": "2026-12-17T11:51:22.030Z"
+    },
+    "stingers/requiem_bell": {
+      "id": "requiem_bell",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/requiem_bell.mp3",
+      "prompt": "A short solemn 3.5-second ancient Chinese temple bronze bell toll in C pentatonic A-Yu mode: one deep resonant strike followed by warm shimmering bronze overtones and a soft distant guqin harmonic fading gently. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 863,
+      "elapsedSec": 15.6,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/requiem_bell.mp3",
+      "generatedAt": "2026-12-17T11:51:40.181Z"
+    },
+    "stingers/night_watch": {
+      "id": "night_watch",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/night_watch.mp3",
+      "prompt": "A short 2.5-second Song-dynasty night watchman chime in C pentatonic A-Yu mode: one mellow distant bronze hand-gong strike followed by two dry crisp hollow bamboo clapper taps in quiet nocturnal reverb. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 714,
+      "elapsedSec": 20.9,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/night_watch.mp3",
+      "generatedAt": "2026-12-17T11:52:03.605Z"
+    },
+    "stingers/guqin_pluck": {
+      "id": "guqin_pluck",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/guqin_pluck.mp3",
+      "prompt": "A crisp 2-second solo Chinese seven-string guqin musical cue in C pentatonic: a single expressive plucked G4 silk string with a subtle upward slide followed by a crystalline high C5 harmonic bell droplet ringing cleanly. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 416,
+      "elapsedSec": 17.6,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/guqin_pluck.mp3",
+      "generatedAt": "2026-12-17T11:52:23.708Z"
+    },
+    "stingers/season_spring": {
+      "id": "season_spring",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/season_spring.mp3",
+      "prompt": "A delicate 2.5-second spring season transition musical chime in C pentatonic E-Jue mode: an ascending bright guzheng harp ripple and airy bamboo flute grace phrase E-G-A, fresh and crystalline. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 713,
+      "elapsedSec": 25.6,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/season_spring.mp3",
+      "generatedAt": "2026-12-17T11:52:51.848Z"
+    },
+    "stingers/season_summer": {
+      "id": "season_summer",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/season_summer.mp3",
+      "prompt": "A vibrant 2.5-second summer season transition musical flourish in C pentatonic G-Zhi mode: a spirited bright pipa chordal strum G-A-C5 with warm wood resonance. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 529,
+      "elapsedSec": 17,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/season_summer.mp3",
+      "generatedAt": "2026-12-17T11:53:11.324Z"
+    },
+    "stingers/season_autumn": {
+      "id": "season_autumn",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/season_autumn.mp3",
+      "prompt": "A poetic 2.5-second autumn season transition musical phrase in C pentatonic D-Shang mode: a brief wistful dongxiao bamboo flute sigh descending A-G-D with a single warm guqin note. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 670,
+      "elapsedSec": 15.6,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/season_autumn.mp3",
+      "generatedAt": "2026-12-17T11:53:29.408Z"
+    },
+    "stingers/season_winter": {
+      "id": "season_winter",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/season_winter.mp3",
+      "prompt": "A crystalline 2.5-second winter season transition musical cue in C pentatonic A-Yu mode: a deep solitary guqin note, a pure frost-like jade chime ring, and a shimmering high harmonic fading into stillness. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 295,
+      "elapsedSec": 13,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/season_winter.mp3",
+      "generatedAt": "2026-12-17T11:53:44.929Z"
+    },
+    "stingers/endgame_fanfare": {
+      "id": "endgame_fanfare",
+      "kind": "stingers",
+      "model": "lyria-4",
+      "targetFile": "public/audio/sfx/endgame_fanfare.mp3",
+      "prompt": "A majestic 3.5-second Song-dynasty imperial coronation fanfare stinger in C pentatonic C-Gong mode: grand Dasheng bronze bianzhong bell triad, deep palace drum roll, and soaring celebratory orchestral chord resolving in noble glory. Purely instrumental, no vocals. Clean acoustic studio recording, zero vocals, no singing.",
+      "rawSizeKb": 821,
+      "elapsedSec": 17.7,
+      "cliOutput": "/Users/feuvan/src/feuvan/ironreign/.audio-staging/raw/sfx/endgame_fanfare.mp3",
+      "generatedAt": "2026-12-17T11:54:05.109Z"
+    }
+  }
+}

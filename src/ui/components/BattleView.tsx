@@ -617,7 +617,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
         const beforeTroops = clickedEnemy.troops;
         onMutateState((draft) => {
           const res = attackBattleUnit(draft, activeUnit.id, cell.x, cell.y);
-          playCue(res.ok ? "blade_clash" : "alert");
+          playCue(
+            res.ok
+              ? activeUnit.troopType === "crossbow"
+                ? "arrow_volley"
+                : "blade_clash"
+              : "alert"
+          );
           if (res.ok) {
             const afterUnit = getActiveBattle(draft)?.units.find((u) => u.id === clickedEnemy.id);
             const lost = Math.max(0, beforeTroops - (afterUnit?.troops ?? 0));
@@ -655,7 +661,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
           spawnFloatingText(juiceRef.current, cell.x, cell.y, t("battleView.floating.ambush"), "#ff8470", 1.2);
           showClashBanner(t("battleView.banner.ambush"), "crimson");
         } else {
-          playCue(res.ok ? "wood_clack" : "alert");
+          playCue(
+            res.ok
+              ? activeUnit.troopType === "heavy_cavalry"
+                ? "march_hooves"
+                : "wood_clack"
+              : "alert"
+          );
         }
         setActionHint(res.message);
         return {};
@@ -668,7 +680,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
       const beforeTroops = targetBefore?.troops ?? 0;
       onMutateState((draft) => {
         const res = attackBattleUnit(draft, activeUnit.id, cell.x, cell.y);
-        playCue(res.ok ? "blade_clash" : "alert");
+        playCue(
+          res.ok
+            ? activeUnit.troopType === "crossbow"
+              ? "arrow_volley"
+              : "blade_clash"
+            : "alert"
+        );
         if (res.ok) {
           const afterUnit = targetBefore
             ? getActiveBattle(draft)?.units.find((u) => u.id === targetBefore.id)
@@ -700,7 +718,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (actionMode === "ram") {
       onMutateState((draft) => {
         const res = ramGate(draft, activeUnit.id, cell.x, cell.y);
-        playCue(res.ok ? "war_drum" : "alert");
+        playCue(res.ok ? "siege_ram" : "alert");
         if (res.ok) {
           spawnInkSplash(splashesRef.current, cell.x, cell.y, res.gateOpen ? "collapse" : "impact");
           triggerCombatStrike(juiceRef.current, {
@@ -753,7 +771,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (actionMode === "fire") {
       onMutateState((draft) => {
         const res = fireAttack(draft, activeUnit.id, cell.x, cell.y);
-        playCue(res.ok && (res.ignitedTiles ?? 0) > 0 ? "war_drum" : "alert");
+        playCue(res.ok && (res.ignitedTiles ?? 0) > 0 ? "fire_ignite" : "alert");
         if (res.ok) {
           spawnInkSplash(splashesRef.current, cell.x, cell.y, "fire");
           triggerBoardShake(juiceRef.current, 8);
@@ -873,7 +891,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           setActionHint(t("battleView.hints.aiTurnReplay"));
           actions.forEach((act, idx) => {
             const tid = window.setTimeout(() => {
-              playCue(act.kind === "ram" ? "war_drum" : "blade_clash");
+              playCue(act.kind === "ram" ? "siege_ram" : "blade_clash");
               triggerCombatStrike(juiceRef.current, {
                 attackerId: act.unitId,
                 targetId: act.targetId,
