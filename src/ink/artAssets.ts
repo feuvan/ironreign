@@ -137,15 +137,27 @@ export function isAccessoryAllowedForGender(
 
 const PORTRAIT_KEY_SET = new Set<string>(ALL_PORTRAIT_KEYS);
 
-const imageCache = new Map<string, HTMLImageElement>();
+interface ArtCacheEntry {
+  img: HTMLImageElement;
+  status: "loading" | "loaded" | "failed";
+  retries: number;
+  nextRetryAt: number;
+  retryTimer: ReturnType<typeof setTimeout> | null;
+}
+
+const MAX_ART_RETRIES = 3;
+const ART_RETRY_BACKOFF_MS = [1200, 3000, 6000] as const;
+
+const imageCache = new Map<string, ArtCacheEntry>();
 const loadListeners = new Set<(relPath: string) => void>();
 
-export function artAssetUrl(relPath: string): string {
+export function artAssetUrl(relPath: string, retryAttempt = 0): string {
   const rawBase =
     (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
   const base = rawBase.replace(/\/+$/, "");
   const clean = relPath.replace(/^\/+/, "");
-  return `${base}/art/${clean}`;
+  const suffix = retryAttempt > 0 ? `?r=${retryAttempt}` : "";
+  return `${base}/art/${clean}${suffix}`;
 }
 
 export function onArtAssetLoaded(listener: (relPath: string) => void): () => void {
@@ -165,23 +177,101 @@ function notifyLoaded(relPath: string): void {
   }
 }
 
+function startArtImageLoad(relPath: string, retries: number): ArtCacheEntry {
+  const img = new Image();
+  img.decoding = "async";
+  const entry: ArtCacheEntry = {
+    img,
+    status: "loading",
+    retries,
+    nextRetryAt: 0,
+    retryTimer: null,
+  };
+  imageCache.set(relPath, entry);
+
+  const markLoaded = () => {
+    if (imageCache.get(relPath) !== entry) return;
+    entry.status = "loaded";
+    entry.nextRetryAt = 0;
+    notifyLoaded(relPath);
+  };
+
+  img.onload = () => {
+    if (imageCache.get(relPath) !== entry) return;
+    if (typeof img.decode === "function") {
+      img
+        .decode()
+        .catch(() => {})
+        .finally(markLoaded);
+    } else {
+      markLoaded();
+    }
+  };
+
+  img.onerror = () => {
+    if (imageCache.get(relPath) !== entry) return;
+    const nextRetries = entry.retries + 1;
+    entry.status = "failed";
+    entry.retries = nextRetries;
+    if (nextRetries <= MAX_ART_RETRIES) {
+      const delayMs =
+        ART_RETRY_BACKOFF_MS[Math.min(nextRetries - 1, ART_RETRY_BACKOFF_MS.length - 1)]!;
+      entry.nextRetryAt = Date.now() + delayMs;
+      if (typeof setTimeout === "function") {
+        entry.retryTimer = setTimeout(() => {
+          entry.retryTimer = null;
+          if (imageCache.get(relPath) === entry && entry.status === "failed") {
+            startArtImageLoad(relPath, nextRetries);
+          }
+        }, delayMs);
+      }
+    } else {
+      // Allow a manual recovery attempt after a 30s cooldown instead of poisoning forever
+      entry.nextRetryAt = Date.now() + 30_000;
+    }
+  };
+
+  img.src = artAssetUrl(relPath, retries);
+  if (img.complete && img.naturalWidth > 0) {
+    entry.status = "loaded";
+  }
+  return entry;
+}
+
 export function getCachedArtImage(relPath: string): HTMLImageElement | null {
   if (typeof Image === "undefined") {
     return null;
   }
   const existing = imageCache.get(relPath);
   if (existing) {
-    return existing.complete && existing.naturalWidth > 0 ? existing : null;
+    if (existing.img.complete && existing.img.naturalWidth > 0) {
+      if (existing.status !== "loaded") {
+        existing.status = "loaded";
+      }
+      return existing.img;
+    }
+    if (existing.status === "failed" && Date.now() >= existing.nextRetryAt) {
+      if (existing.retryTimer) {
+        clearTimeout(existing.retryTimer);
+        existing.retryTimer = null;
+      }
+      const nextAttempt = existing.retries > MAX_ART_RETRIES ? 1 : existing.retries;
+      const fresh = startArtImageLoad(relPath, nextAttempt);
+      return fresh.status === "loaded" ? fresh.img : null;
+    }
+    return null;
   }
-  const img = new Image();
-  img.decoding = "async";
-  img.onload = () => notifyLoaded(relPath);
-  img.onerror = () => {
-    // Keep entry to avoid retry storm; caller falls back gracefully.
-  };
-  img.src = artAssetUrl(relPath);
-  imageCache.set(relPath, img);
-  return img.complete && img.naturalWidth > 0 ? img : null;
+  const created = startArtImageLoad(relPath, 0);
+  return created.status === "loaded" ? created.img : null;
+}
+
+export function resetArtAssetCacheForTest(): void {
+  for (const entry of imageCache.values()) {
+    if (entry.retryTimer) {
+      clearTimeout(entry.retryTimer);
+    }
+  }
+  imageCache.clear();
 }
 
 export function getSceneArt(key: SceneArtKey): HTMLImageElement | null {
@@ -364,21 +454,36 @@ export function getPortraitArtImage(char: Character): HTMLImageElement | null {
   return getCachedArtImage(`portraits/${key}.jpg`);
 }
 
+let corePreloadStarted = false;
+
 export function preloadCoreArtwork(): void {
-  const scenes: SceneArtKey[] = [
-    "title_hero",
-    "kyushu_map",
-    "city_court",
-    "city_sect",
-    "city_port",
-    "city_outlaw",
-    "duel_arena",
-    "battle_field",
+  if (corePreloadStarted) return;
+  corePreloadStarted = true;
+
+  // Priority 1: immediate landing & world map essentials
+  getSceneArt("title_hero");
+  getSceneArt("kyushu_map");
+
+  // Priority 2: stagger portraits & remaining scene paintings in small waves
+  // so the browser HTTP connection pool is never saturated on mobile/CDN networks.
+  const waves: ReadonlyArray<ReadonlyArray<string>> = [
+    ALL_PORTRAIT_KEYS.slice(0, 4).map((p) => `portraits/${p}.jpg`),
+    ALL_PORTRAIT_KEYS.slice(4, 8).map((p) => `portraits/${p}.jpg`),
+    ALL_PORTRAIT_KEYS.slice(8).map((p) => `portraits/${p}.jpg`),
+    ["city_court.jpg", "city_sect.jpg", "city_port.jpg"],
+    ["city_outlaw.jpg", "duel_arena.jpg", "battle_field.jpg"],
   ];
-  for (const s of scenes) {
-    getSceneArt(s);
-  }
-  for (const p of ALL_PORTRAIT_KEYS) {
-    getCachedArtImage(`portraits/${p}.jpg`);
-  }
+
+  waves.forEach((batch, idx) => {
+    const loadWave = () => {
+      for (const relPath of batch) {
+        getCachedArtImage(relPath);
+      }
+    };
+    if (typeof window !== "undefined") {
+      window.setTimeout(loadWave, 160 * (idx + 1));
+    } else {
+      loadWave();
+    }
+  });
 }

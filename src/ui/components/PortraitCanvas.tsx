@@ -50,16 +50,7 @@ const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({
   const artKey = resolvePortraitArtKey(character);
   const portraitPath = `portraits/${artKey}.jpg`;
   const [artTick, setArtTick] = useState(0);
-
-  // Only subscribe to asset load if THIS specific portrait image is not yet decoded.
-  useEffect(() => {
-    if (getCachedArtImage(portraitPath)) return;
-    return onArtAssetLoaded((loadedPath) => {
-      if (loadedPath === portraitPath) {
-        setArtTick((tick) => tick + 1);
-      }
-    });
-  }, [portraitPath]);
+  const drawnWithImageRef = useRef(false);
 
   // Draw synchronously before browser paint and NEVER reallocate canvas backing store
   // unless dimensions actually changed (setting canvas.width unconditionally flashes blank!).
@@ -76,8 +67,25 @@ const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawnWithImageRef.current = Boolean(getCachedArtImage(portraitPath));
     drawPortrait(ctx, character, width, height);
-  }, [character, width, height, artTick, i18n.language]);
+  }, [character, portraitPath, width, height, artTick, i18n.language]);
+
+  // Subscribe to asset load; if the portrait finished decoding in the narrow window
+  // between useLayoutEffect (fallback monogram) and useEffect, trigger an immediate repaint.
+  useEffect(() => {
+    if (getCachedArtImage(portraitPath)) {
+      if (!drawnWithImageRef.current) {
+        setArtTick((tick) => tick + 1);
+      }
+      return;
+    }
+    return onArtAssetLoaded((loadedPath) => {
+      if (loadedPath === portraitPath) {
+        setArtTick((tick) => tick + 1);
+      }
+    });
+  }, [portraitPath, artTick]);
 
   return (
     <canvas

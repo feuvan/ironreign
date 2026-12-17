@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ALL_PORTRAIT_KEYS,
+  getCachedArtImage,
   isOutfitAllowedForGender,
   normalizeOutfitForGender,
+  onArtAssetLoaded,
   PORTRAIT_GENDER,
   PORTRAIT_OUTFIT_STYLE,
+  resetArtAssetCacheForTest,
   resolvePortraitArtKey,
 } from "../../src/ink/artAssets";
 import type { Character, TrackId } from "../../src/sim/types";
@@ -109,5 +112,68 @@ describe("Portrait ↔ Outfit Style (衣冠形制) 1-to-1 Visual Alignment", () 
       portraitGene: { outfitStyle: "court_official" },
     } as unknown as Character;
     expect(resolvePortraitArtKey(partial)).toBe("xiao_jingxuan");
+  });
+
+  it("automatically retries transiently failed art/portrait images with backoff instead of permanently poisoning cache", async () => {
+    vi.useFakeTimers();
+    const origImage = globalThis.Image;
+    const created: Array<{
+      src: string;
+      complete: boolean;
+      naturalWidth: number;
+      decoding: string;
+      onload: (() => void) | null;
+      onerror: (() => void) | null;
+      decode: () => Promise<void>;
+    }> = [];
+
+    class FakeImage {
+      src = "";
+      complete = false;
+      naturalWidth = 0;
+      decoding = "";
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      decode = () => Promise.resolve();
+      constructor() {
+        created.push(this);
+      }
+    }
+
+    (globalThis as unknown as { Image: typeof FakeImage }).Image = FakeImage;
+    resetArtAssetCacheForTest();
+
+    const loadedPaths: string[] = [];
+    const unsub = onArtAssetLoaded((relPath) => loadedPaths.push(relPath));
+    try {
+      // First attempt fails transiently (e.g. CDN/connection blip)
+      expect(getCachedArtImage("portraits/lu_canghai.jpg")).toBeNull();
+      expect(created.length).toBe(1);
+      expect(created[0]!.src).toBe("/art/portraits/lu_canghai.jpg");
+      created[0]!.complete = true;
+      created[0]!.naturalWidth = 0;
+      created[0]!.onerror?.();
+
+      // Advance past first retry backoff (1200ms) -> cache-busted retry fires automatically
+      vi.advanceTimersByTime(1300);
+      expect(created.length).toBe(2);
+      expect(created[1]!.src).toBe("/art/portraits/lu_canghai.jpg?r=1");
+
+      // Second attempt succeeds and decodes
+      created[1]!.complete = true;
+      created[1]!.naturalWidth = 512;
+      created[1]!.onload?.();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(loadedPaths).toEqual(["portraits/lu_canghai.jpg"]);
+      const recovered = getCachedArtImage("portraits/lu_canghai.jpg");
+      expect(recovered).toBe(created[1]);
+    } finally {
+      unsub();
+      resetArtAssetCacheForTest();
+      (globalThis as unknown as { Image: typeof Image | undefined }).Image = origImage;
+      vi.useRealTimers();
+    }
   });
 });

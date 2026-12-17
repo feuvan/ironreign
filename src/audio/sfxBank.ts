@@ -335,10 +335,12 @@ export class SfxBank {
       "abacus",
       "coin_clink",
     ];
+    // Delay & serialize SFX warmup so startup artwork/portraits always win HTTP connection slots first
     this.loader.prefetchIdle(
       ctx,
       "sfx",
-      frequent.map((id) => SFX_CATALOG[id].assetPath)
+      frequent.map((id) => SFX_CATALOG[id].assetPath),
+      1800
     );
   }
 

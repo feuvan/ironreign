@@ -10,6 +10,8 @@ export interface AudioAssetLoaderOptions {
   fetcher?: (url: string) => Promise<ArrayBuffer | null>;
 }
 
+const FAILED_COOLDOWN_MS = 15_000;
+
 export class AudioAssetLoader {
   private readonly maxBgmEntries: number;
   private readonly customFetcher?: (url: string) => Promise<ArrayBuffer | null>;
@@ -20,7 +22,7 @@ export class AudioAssetLoader {
   private readonly sfxCache = new Map<string, AudioBuffer>();
   private readonly pinnedKeys = new Set<string>();
   private readonly inFlight = new Map<string, Promise<AudioBuffer | null>>();
-  private readonly failedKeys = new Set<string>();
+  private readonly failedUntil = new Map<string, number>();
 
   constructor(options: AudioAssetLoaderOptions = {}) {
     this.maxBgmEntries = Math.max(2, options.maxBgmEntries ?? 5);
@@ -54,12 +56,18 @@ export class AudioAssetLoader {
   }
 
   public hasFailed(assetPath: string): boolean {
-    return this.failedKeys.has(assetPath);
+    const until = this.failedUntil.get(assetPath);
+    if (until === undefined) return false;
+    if (Date.now() >= until) {
+      this.failedUntil.delete(assetPath);
+      return false;
+    }
+    return true;
   }
 
   public clearFailed(assetPath?: string): void {
-    if (assetPath) this.failedKeys.delete(assetPath);
-    else this.failedKeys.clear();
+    if (assetPath) this.failedUntil.delete(assetPath);
+    else this.failedUntil.clear();
   }
 
   public getBgmCacheKeys(): string[] {
@@ -92,7 +100,7 @@ export class AudioAssetLoader {
     if (cached) {
       return Promise.resolve(cached);
     }
-    if (this.failedKeys.has(assetPath)) {
+    if (this.hasFailed(assetPath)) {
       return Promise.resolve(null);
     }
     const flightKey = `${kind}:${assetPath}`;
@@ -105,7 +113,7 @@ export class AudioAssetLoader {
       !this.customFetcher &&
       (typeof fetch !== "function" || typeof ctx.decodeAudioData !== "function")
     ) {
-      this.failedKeys.add(assetPath);
+      this.failedUntil.set(assetPath, Date.now() + FAILED_COOLDOWN_MS);
       return Promise.resolve(null);
     }
 
@@ -127,6 +135,7 @@ export class AudioAssetLoader {
         return ctx.decodeAudioData(arrayBuf.slice(0));
       })
       .then((decoded) => {
+        this.failedUntil.delete(assetPath);
         const pool = this.getPool(kind);
         pool.delete(assetPath);
         pool.set(assetPath, decoded);
@@ -136,7 +145,7 @@ export class AudioAssetLoader {
         return decoded;
       })
       .catch(() => {
-        this.failedKeys.add(assetPath);
+        this.failedUntil.set(assetPath, Date.now() + FAILED_COOLDOWN_MS);
         return null;
       })
       .finally(() => {
@@ -150,30 +159,37 @@ export class AudioAssetLoader {
   public prefetchIdle(
     ctx: BaseAudioContext,
     kind: AssetPoolKind,
-    assetPaths: ReadonlyArray<string>
+    assetPaths: ReadonlyArray<string>,
+    initialDelayMs = 650
   ): void {
     const pending = assetPaths.filter(
-      (p) => !this.getCached(kind, p) && !this.failedKeys.has(p)
+      (p) => !this.getCached(kind, p) && !this.hasFailed(p)
     );
     if (pending.length === 0) return;
 
-    const run = () => {
+    // Fetch background prefetches serially so they never compete with visual artwork
+    const runSerially = async () => {
       for (const p of pending) {
-        void this.load(ctx, kind, p);
+        if (this.getCached(kind, p) || this.hasFailed(p)) continue;
+        await this.load(ctx, kind, p);
       }
     };
 
     if (typeof window !== "undefined") {
-      const ric = (
-        window as unknown as {
-          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      window.setTimeout(() => {
+        const ric = (
+          window as unknown as {
+            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+          }
+        ).requestIdleCallback;
+        if (typeof ric === "function") {
+          ric(() => {
+            void runSerially();
+          }, { timeout: 3000 });
+          return;
         }
-      ).requestIdleCallback;
-      if (typeof ric === "function") {
-        ric(run, { timeout: 2500 });
-        return;
-      }
-      window.setTimeout(run, 650);
+        void runSerially();
+      }, Math.max(0, initialDelayMs));
     }
   }
 }
