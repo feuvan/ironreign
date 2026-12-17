@@ -278,6 +278,19 @@ const CUE_SPECS: Record<CueName, CueVoiceSpec> = {
 const VOLUME_STORAGE_KEY = "ironreign_audio_volumes_v1";
 const LOOKAHEAD_INTERVAL_MS = 30;
 const SCHEDULE_AHEAD_SEC = 0.14;
+const TITLE_THEME_BUS_GAIN = 0.68;
+
+export const TITLE_THEME_ASSET_PATH = "audio/title_theme.mp3";
+
+export function resolveTitleThemeUrl(baseOverride?: string): string {
+  const rawBase =
+    baseOverride ??
+    (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ??
+    "/";
+  const base = rawBase.replace(/\/+$/, "");
+  const clean = TITLE_THEME_ASSET_PATH.replace(/^\/+/, "");
+  return `${base}/${clean}`;
+}
 
 export type ScoreChangeListener = (descriptor: ActiveScoreDescriptor) => void;
 
@@ -293,6 +306,15 @@ class PentatonicSynthEngine {
   private musicReverbInput: GainNode | null = null;
   private sceneBuses: [GainNode, GainNode] | null = null;
   private activeBusSlot: 0 | 1 = 0;
+
+  // Mastered title-screen theme bus (routed dry into musicFocusFilter so volume, mute, focus filter & ducking apply without double-reverb)
+  private titleThemeGain: GainNode | null = null;
+  private titleThemeBuffer: AudioBuffer | null = null;
+  private titleThemeLoadPromise: Promise<AudioBuffer | null> | null = null;
+  private titleThemeLoadFailed = false;
+  private titleThemeSource: AudioBufferSourceNode | null = null;
+  private titleThemeStopTimer: ReturnType<typeof setTimeout> | null = null;
+  private titleThemeActive = false;
 
   // SFX submix + shared stereo IR reverb send
   private sfxGain: GainNode | null = null;
@@ -350,6 +372,14 @@ class PentatonicSynthEngine {
         const ctx = this.ensureContext();
         if (ctx && !this.ambientRunning) {
           this.startAmbient();
+        } else if (
+          ctx &&
+          this.ambientRunning &&
+          normalizeAudioScene(this.adaptiveCtx.scene) === "title" &&
+          !this.titleThemeActive &&
+          !this.titleThemeLoadFailed
+        ) {
+          this.ensureTitleThemePlayback();
         }
       }
     };
@@ -448,6 +478,10 @@ class PentatonicSynthEngine {
         busB.connect(this.musicFocusFilter);
         this.sceneBuses = [busA, busB];
         this.activeBusSlot = 0;
+
+        this.titleThemeGain = ctx.createGain();
+        this.titleThemeGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        this.titleThemeGain.connect(this.musicFocusFilter);
 
         // Shared procedural stereo Northern Song silk-hall impulse response
         const silkIr = createSilkHallImpulseResponse(ctx, 1.85, 3.05);
@@ -577,12 +611,27 @@ class PentatonicSynthEngine {
         outgoing.gain.cancelScheduledValues(now);
         outgoing.gain.setTargetAtTime(0.0001, now, 0.16);
 
+        const useMasteredTitleTheme =
+          nextNormScene === "title" && !this.titleThemeLoadFailed;
+
         incoming.gain.cancelScheduledValues(now);
         incoming.gain.setValueAtTime(0.0001, now);
-        incoming.gain.setTargetAtTime(1.0, now + 0.02, 0.2);
+        incoming.gain.setTargetAtTime(
+          useMasteredTitleTheme ? 0.0001 : 1.0,
+          now + 0.02,
+          0.2
+        );
+
+        if (useMasteredTitleTheme) {
+          this.ensureTitleThemePlayback();
+        } else if (prevNormScene === "title") {
+          this.stopTitleThemePlayback(0.45);
+        }
 
         // Start new scene motif immediately without waiting up to 2s for old beat
         this.nextNoteTime = now + 0.045;
+      } else if (prevNormScene === "title") {
+        this.stopTitleThemePlayback(0.2);
       }
     }
 
@@ -1074,10 +1123,175 @@ class PentatonicSynthEngine {
     return plan.advanceSec;
   }
 
+  private shouldSuppressProceduralForTitle(): boolean {
+    return (
+      normalizeAudioScene(this.adaptiveCtx.scene) === "title" &&
+      !this.titleThemeLoadFailed
+    );
+  }
+
+  private loadTitleThemeBuffer(ctx: AudioContext): Promise<AudioBuffer | null> {
+    if (this.titleThemeBuffer) {
+      return Promise.resolve(this.titleThemeBuffer);
+    }
+    if (this.titleThemeLoadFailed) {
+      return Promise.resolve(null);
+    }
+    if (this.titleThemeLoadPromise) {
+      return this.titleThemeLoadPromise;
+    }
+    if (typeof fetch !== "function" || typeof ctx.decodeAudioData !== "function") {
+      this.titleThemeLoadFailed = true;
+      return Promise.resolve(null);
+    }
+
+    const url = resolveTitleThemeUrl();
+    this.titleThemeLoadPromise = fetch(url)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return res.arrayBuffer();
+      })
+      .then((arrayBuf) => ctx.decodeAudioData(arrayBuf.slice(0)))
+      .then((decoded) => {
+        this.titleThemeBuffer = decoded;
+        return decoded;
+      })
+      .catch(() => {
+        this.titleThemeLoadFailed = true;
+        return null;
+      })
+      .finally(() => {
+        this.titleThemeLoadPromise = null;
+      });
+
+    return this.titleThemeLoadPromise;
+  }
+
+  private startTitleThemeSource(ctx: AudioContext, buffer: AudioBuffer): void {
+    if (!this.titleThemeGain) return;
+    if (this.titleThemeStopTimer) {
+      clearTimeout(this.titleThemeStopTimer);
+      this.titleThemeStopTimer = null;
+    }
+    if (this.titleThemeSource && this.titleThemeActive) {
+      return;
+    }
+    if (this.titleThemeSource) {
+      try {
+        this.titleThemeSource.stop();
+      } catch {
+        // already stopped
+      }
+      try {
+        this.titleThemeSource.disconnect();
+      } catch {
+        // ignore disconnect errors
+      }
+      this.titleThemeSource = null;
+    }
+
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.connect(this.titleThemeGain);
+
+    this.titleThemeGain.gain.cancelScheduledValues(now);
+    this.titleThemeGain.gain.setValueAtTime(0.0001, now);
+    this.titleThemeGain.gain.setTargetAtTime(TITLE_THEME_BUS_GAIN, now + 0.02, 0.28);
+
+    // Silence any lingering procedural notes on the active scene bus
+    if (this.sceneBuses) {
+      for (const bus of this.sceneBuses) {
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setTargetAtTime(0.0001, now, 0.14);
+      }
+    }
+
+    src.start(now);
+    this.titleThemeSource = src;
+    this.titleThemeActive = true;
+  }
+
+  private ensureTitleThemePlayback(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.ambientRunning) return;
+    if (normalizeAudioScene(this.adaptiveCtx.scene) !== "title") return;
+    if (this.titleThemeLoadFailed) return;
+
+    if (this.titleThemeBuffer) {
+      this.startTitleThemeSource(ctx, this.titleThemeBuffer);
+      return;
+    }
+
+    void this.loadTitleThemeBuffer(ctx).then((buffer) => {
+      if (!this.ambientRunning || !this.ctx) return;
+      if (normalizeAudioScene(this.adaptiveCtx.scene) !== "title") return;
+      if (buffer) {
+        this.startTitleThemeSource(this.ctx, buffer);
+      } else {
+        // Graceful fallback to procedural pentatonic title score if asset fails to load/decode
+        const now = this.ctx.currentTime;
+        if (this.sceneBuses) {
+          const activeBus = this.sceneBuses[this.activeBusSlot];
+          activeBus.gain.cancelScheduledValues(now);
+          activeBus.gain.setTargetAtTime(1.0, now, 0.2);
+        }
+        this.nextNoteTime = now + 0.04;
+        this.pumpLookaheadScheduler();
+      }
+    });
+  }
+
+  private stopTitleThemePlayback(fadeSec = 0.4): void {
+    this.titleThemeActive = false;
+    if (this.titleThemeStopTimer) {
+      clearTimeout(this.titleThemeStopTimer);
+      this.titleThemeStopTimer = null;
+    }
+    const outgoingSrc = this.titleThemeSource;
+    if (!outgoingSrc) return;
+
+    if (this.titleThemeGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.titleThemeGain.gain.cancelScheduledValues(now);
+      this.titleThemeGain.gain.setTargetAtTime(
+        0.0001,
+        now,
+        Math.max(0.03, fadeSec / 3.2)
+      );
+    }
+
+    const delayMs = Math.max(40, Math.round((fadeSec + 0.12) * 1000));
+    this.titleThemeStopTimer = setTimeout(() => {
+      this.titleThemeStopTimer = null;
+      if (this.titleThemeSource === outgoingSrc) {
+        this.titleThemeSource = null;
+      }
+      try {
+        outgoingSrc.stop();
+      } catch {
+        // ignore if already stopped
+      }
+      try {
+        outgoingSrc.disconnect();
+      } catch {
+        // ignore disconnect errors
+      }
+    }, delayMs);
+  }
+
   private pumpLookaheadScheduler(): void {
     if (!this.ambientRunning) return;
     const ctx = this.ctx;
     if (!ctx) return;
+
+    if (this.shouldSuppressProceduralForTitle()) {
+      this.nextNoteTime = ctx.currentTime + 0.08;
+      return;
+    }
 
     if (ctx.state === "suspended") {
       // Wait cleanly while browser awaits first user gesture
@@ -1104,6 +1318,9 @@ class PentatonicSynthEngine {
       if (this.ctx && this.ctx.state === "suspended") {
         void this.ctx.resume().catch(() => {});
       }
+      if (normalizeAudioScene(this.adaptiveCtx.scene) === "title") {
+        this.ensureTitleThemePlayback();
+      }
       return;
     }
     const ctx = this.ensureContext();
@@ -1111,7 +1328,16 @@ class PentatonicSynthEngine {
 
     this.ambientRunning = true;
     this.nextNoteTime = ctx.currentTime + 0.035;
-    this.pumpLookaheadScheduler();
+    if (normalizeAudioScene(this.adaptiveCtx.scene) === "title" && !this.titleThemeLoadFailed) {
+      this.ensureTitleThemePlayback();
+    } else {
+      if (this.sceneBuses) {
+        const activeBus = this.sceneBuses[this.activeBusSlot];
+        activeBus.gain.cancelScheduledValues(ctx.currentTime);
+        activeBus.gain.setTargetAtTime(1.0, ctx.currentTime, 0.08);
+      }
+      this.pumpLookaheadScheduler();
+    }
     this.schedulerTimer = setInterval(() => {
       this.pumpLookaheadScheduler();
     }, LOOKAHEAD_INTERVAL_MS);
@@ -1120,6 +1346,7 @@ class PentatonicSynthEngine {
   public stopAmbient(): void {
     this.ambientWanted = false;
     this.ambientRunning = false;
+    this.stopTitleThemePlayback(0.2);
     if (this.schedulerTimer) {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
@@ -1128,6 +1355,14 @@ class PentatonicSynthEngine {
 
   public isAmbientRunning(): boolean {
     return this.ambientRunning;
+  }
+
+  public isTitleThemeActive(): boolean {
+    return this.titleThemeActive;
+  }
+
+  public hasTitleThemeBuffer(): boolean {
+    return this.titleThemeBuffer !== null;
   }
 
   public getCueTelemetry(): CueTelemetryEvent[] {
@@ -1282,6 +1517,8 @@ if (typeof window !== "undefined") {
     setMuted: (muted: boolean) => pentatonicSynth.setMuted(muted),
     isMuted: () => pentatonicSynth.isMuted(),
     getActiveScoreDescriptor: () => pentatonicSynth.getActiveScoreDescriptor(),
+    isTitleThemeActive: () => pentatonicSynth.isTitleThemeActive(),
+    hasTitleThemeBuffer: () => pentatonicSynth.hasTitleThemeBuffer(),
   };
   (window as unknown as Record<string, unknown>).__ironReignAudio = audioApi;
   (window as unknown as Record<string, unknown>).__ironreignAudio = audioApi;

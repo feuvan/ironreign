@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   composeAdaptiveStep,
@@ -14,6 +16,8 @@ import {
   pentatonicSynth,
   playCue,
   renderCueOffline,
+  resolveTitleThemeUrl,
+  TITLE_THEME_ASSET_PATH,
   type CueName,
 } from "../../src/audio/pentatonicSynth";
 import { i18nResources, SUPPORTED_LOCALES } from "../../src/i18n/core";
@@ -211,5 +215,30 @@ describe("Song-Dynasty Eight-Tone Adaptive Music Director", () => {
     }
 
     expect(getCueTelemetry().length).toBe(ALL_CUES.length);
+  });
+
+  it("ships the Lyria-4 title theme MP3 asset and resolves URLs cleanly across base paths", () => {
+    expect(TITLE_THEME_ASSET_PATH).toBe("audio/title_theme.mp3");
+    expect(resolveTitleThemeUrl("/")).toBe("/audio/title_theme.mp3");
+    expect(resolveTitleThemeUrl("/ironreign/")).toBe("/ironreign/audio/title_theme.mp3");
+    expect(resolveTitleThemeUrl("./")).toBe("./audio/title_theme.mp3");
+
+    const assetAbs = path.resolve(process.cwd(), "public", TITLE_THEME_ASSET_PATH);
+    expect(fs.existsSync(assetAbs), `Expected ${assetAbs} to exist`).toBe(true);
+    const bytes = fs.readFileSync(assetAbs);
+    expect(bytes.byteLength).toBeGreaterThan(500_000);
+    // Valid MP3 file either begins with ID3 tag ("ID3") or MPEG frame sync (0xFF 0xE0+)
+    const hasId3 = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+    const hasMpegSync = bytes[0] === 0xff && ((bytes[1] ?? 0) & 0xe0) === 0xe0;
+    expect(hasId3 || hasMpegSync, "title_theme.mp3 should have valid ID3 or MPEG sync header").toBe(
+      true
+    );
+
+    // Safe lifecycle in headless Node (no WebAudio window): startAmbient/scene switch/stopAmbient never throw
+    pentatonicSynth.setAdaptiveContext({ scene: "title", season: "spring" });
+    pentatonicSynth.startAmbient();
+    expect(pentatonicSynth.isTitleThemeActive()).toBe(false);
+    pentatonicSynth.setAdaptiveContext({ scene: "map", season: "spring" });
+    pentatonicSynth.stopAmbient();
   });
 });
