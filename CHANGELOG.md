@@ -2,6 +2,18 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，记录《Iron Reign（铁血之治）》每个版本的核心特性、体验优化与工程演进。
 
+## [0.30.1] - 2026-12-17
+
+<!-- theme: 丹青永固 · 肖像与场景图加载失败自动退避重试、挂载竞态修复与音画错峰预热 -->
+<!-- summary: 稳定性热修版本：彻底根治弱网/发版缓存切换期间肖像与城卷场景图加载失败被永久毒化缓存、以及 `PortraitCanvas` 挂载竞态导致画布停留在黑底姓氏占位章的问题；将首屏 20 张丹青大图改为分批错峰预加载，并将音频空闲预热延后串行化以避免争抢浏览器 HTTP 连接池。 -->
+
+### 修复
+- **丹青图像缓存永久毒化与自动退避重试修复（`src/ink/artAssets.ts`）**：修复图片加载出现瞬时网络中断或缓存协商失败时 `img.onerror` 将无效对象永久滞留 `imageCache`、导致整局内场景图与角色肖像持续缺失的漏洞；新增最多 3 次指数退避自动重试（`1.2s / 3.0s / 6.0s` + `?r=N` 穿透缓存）与 30 秒冷却恢复机制，`onload` 改为等待 `img.decode()` 解码就绪后再触发重绘以兼容移动端 Safari / macOS `WKWebView`；新增 `portrait_outfit_mapping.test.ts` 瞬时断网自动恢复回归测试。
+- **肖像组件挂载期漏重绘竞态修复（`src/ui/components/PortraitCanvas.tsx`）**：通过 `drawnWithImageRef` 精确追踪 `useLayoutEffect` 当次是否已绘制真图，若图片恰好在 `useLayoutEffect` 与 `useEffect` 注册监听的空隙内完成加载，立即触发补绘，根除画布停留在黑底姓氏占位圆章的问题。
+
+### 优化
+- **首屏音画错峰预加载（`src/ink/artAssets.ts` / `src/audio/audioAssetLoader.ts` / `src/audio/sfxBank.ts`）**：将 `preloadCoreArtwork()` 由首屏一次性并发 20 图改为优先加载首页/九州舆图后分波错峰预加载；将常用音效空闲预热延后 `1.8s` 并改为串行拉取，同时为音频加载失败引入 15 秒冷却可恢复机制，确保首屏视觉资产始终优先获得浏览器并发连接通道。
+
 ## [0.30.0] - 2026-12-17
 
 <!-- theme: 雅乐重铸 · 全量 18 首 Lyria 4 宋韵原声、独立环境声景、混合精制音效与「乐府赏音」播放器 -->
