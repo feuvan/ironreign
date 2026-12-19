@@ -2,6 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  renderCityScroll,
+  SCROLL_VIRTUAL_HEIGHT,
+  SCROLL_VIRTUAL_WIDTH,
+} from "../../src/ink/cityScroll";
+import {
   attackBattleUnit,
   canRetreatBattle,
   launchPlayerCampaign,
@@ -245,5 +250,63 @@ describe("Wave 3 UX Sim Parity: Battle Attack Forecast & Rhetoric Card Preview",
     );
     expect(canForfeitDebate(state)).toBe(false);
     expect(forfeitDebate(state)).toBeNull();
+  });
+
+  it("renderCityScroll stretches both daylight vignette and dusk glaze across ultrawide viewports beyond SCROLL_VIRTUAL_WIDTH", () => {
+    const state = makeWorld(709);
+    const loc = Object.values(state.locations)[0]!;
+    const canvasW = 2000;
+    const canvasH = 320;
+    const expectedVirtualSpan = Math.ceil(
+      Math.max(SCROLL_VIRTUAL_WIDTH, canvasW / (canvasH / SCROLL_VIRTUAL_HEIGHT))
+    );
+    expect(expectedVirtualSpan).toBeGreaterThan(SCROLL_VIRTUAL_WIDTH);
+
+    for (const isDusk of [false, true]) {
+      const fillRectWidths: number[] = [];
+      const nop = () => {};
+      const mockGrad = { addColorStop: nop };
+      const mockCtx = {
+        save: nop,
+        restore: nop,
+        translate: nop,
+        scale: nop,
+        beginPath: nop,
+        closePath: nop,
+        moveTo: nop,
+        lineTo: nop,
+        quadraticCurveTo: nop,
+        arc: nop,
+        ellipse: nop,
+        fill: nop,
+        stroke: nop,
+        strokeRect: nop,
+        fillText: nop,
+        drawImage: nop,
+        measureText: (s: string) => ({ width: s.length * 14 }),
+        createLinearGradient: () => mockGrad,
+        createRadialGradient: () => mockGrad,
+        fillRect: (_x: number, _y: number, w: number, _h: number) => {
+          fillRectWidths.push(w);
+        },
+      } as unknown as CanvasRenderingContext2D;
+
+      renderCityScroll(mockCtx, loc, canvasW, canvasH, {
+        scrollX: 0,
+        hoveredHotspot: null,
+        selectedHotspot: "gov",
+        isDusk,
+        season: "autumn",
+        timeSec: 1.5,
+        dtSec: 0.016,
+        particles: [],
+        reducedMotion: true,
+      });
+
+      // Every virtual-space full-height fillRect must span >= expectedVirtualSpan (never clipping at SCROLL_VIRTUAL_WIDTH = 1560)
+      const maxVirtualFillW = Math.max(...fillRectWidths);
+      expect(maxVirtualFillW).toBeGreaterThanOrEqual(expectedVirtualSpan);
+      expect(fillRectWidths).not.toContain(SCROLL_VIRTUAL_WIDTH);
+    }
   });
 });

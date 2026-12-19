@@ -6,6 +6,7 @@
 import { t } from "../i18n/core";
 import {
   addCharacterMerit,
+  getActiveCouncilMission,
   getRankTitle,
   hasTradePermit,
   recordCouncilMissionProgress,
@@ -866,13 +867,21 @@ export function executeDomesticAction(
   };
   const cost = costByAction[action];
 
-  // Only city ruler, leader, or Rank 2+ governors can spend public location treasury; Rank 1 officers fund out of personal wealth
+  // Only city ruler, leader, Rank 2+ governors, or an officer holding an active domestic council commission for this city can draw public location treasury
+  const activeMission = getActiveCouncilMission(state, actor.id);
+  const hasDomesticCommissionHere = Boolean(
+    activeMission &&
+      activeMission.status === "accepted" &&
+      activeMission.category === "domestic" &&
+      (!activeMission.targetLocationId || activeMission.targetLocationId === loc.id)
+  );
   const canSpendTreasury = Boolean(
     loc.ownerOrgId &&
       loc.ownerOrgId === actor.orgId &&
       (loc.rulerCharId === actor.id ||
         isLeader ||
         actor.rank >= 2 ||
+        hasDomesticCommissionHere ||
         hasRankAuthority(state, actor, "govern_city"))
   );
 
@@ -945,8 +954,11 @@ export function executeDomesticAction(
       );
       loc.order = clamp(loc.order + 5, 0, 100);
       if (addGarrison > 0) {
-        loc.garrisonTroops.sword_shield =
-          (loc.garrisonTroops.sword_shield ?? 0) + addGarrison;
+        const regSpecialty = state.regions[loc.regionId]?.troopAffinity?.[0];
+        const militiaType: TroopType =
+          regSpecialty && state.troopTypes[regSpecialty] ? regSpecialty : "sword_shield";
+        loc.garrisonTroops[militiaType] =
+          (loc.garrisonTroops[militiaType] ?? 0) + addGarrison;
         loc.totalGarrison = Math.min(maxGarrison, loc.totalGarrison + addGarrison);
         loc.population = Math.max(100, loc.population - Math.floor(addGarrison * 0.5));
       }

@@ -105,7 +105,21 @@
     "mission": {
       "bannerTag": "【拝命中の主命】",
       "reward": "（功績 +{{merit}}・恩賞 +{{silver}}両）",
-      "reportBtn": "評定へ復命"
+      "reportBtn": "評定へ復命",
+      "readyBadge": "達成済・復命可",
+      "pendingBadge": "残り {{days}} 日",
+      "claimNowBtn": "復命して恩賞受領",
+      "fieldOpBtn": {
+        "bandit_hunt": "賊徒討伐 (-{{cost}}体)",
+        "caravan_raid": "輸送隊襲撃 (-{{cost}}体)",
+        "escort_trial": "護送突破 (-{{cost}}体)",
+        "vanguard_clash": "陣前挑戦 (-{{cost}}体)",
+        "night_recon": "夜間潜入 (-{{cost}}体)"
+      },
+      "jumpDomesticBtn": "政庁で内政執行",
+      "jumpMarketBtn": "市場で交易する",
+      "meetTargetBtn": "「{{name}}」と面会",
+      "targetLocHint": "対象地：{{loc}}"
     },
     "npc": {
       "courtesyName": "（字：{{name}}）",
@@ -171,7 +185,25 @@
         "merchant": "帳場手伝い (-14体・+35功績)",
         "outlaw": "見張り調査 (-14体・+35功績)"
       },
-      "rank0DutyDoneToday": "本日の当番完了"
+      "rank0DutyDoneToday": "本日の当番完了",
+      "garrisonCapValue": "{{current}} / {{cap}}",
+      "garrisonCompositionLabel": "守備兵編成：",
+      "garrisonTroopChip": "{{name}} {{count}}",
+      "garrisonEmpty": "常備兵なし",
+      "troopOptionWithCost": "{{name}} ({{cost}}両)",
+      "troopOptionSpecialty": "★ {{name}} ({{cost}}両・本州)",
+      "conscriptTypedBtn": "「{{troop}}」徴募 (+{{count}} · {{cost}}両)",
+      "conscriptDoneTodayBtn": "本日徴募済",
+      "conscriptCapFullBtn": "定員上限",
+      "troopSpecLine": "攻{{atk}} 防{{def}} 移{{spd}} 射{{rng}} 維持{{upkeep}} · {{trait}}",
+      "troopSpecialtyTag": "本州特産兵種 -15%",
+      "troopTrait": {
+        "sword_shield": "弩兵に強・唯一「衝車」で城門破壊可",
+        "halberd": "重騎/死士に強・唯一「雲梯」架設可",
+        "crossbow": "射程3反撃無効斉射・遠距離順風火計",
+        "heavy_cavalry": "平地突撃+20%・夜襲兵糧断ち（登城不可）",
+        "dead_squad": "素手で城壁登攀・夜間内開門・森林隠密"
+      }
     },
     "tavern": {
       "heading": "酒楼 · 噂話と九州邸報",
@@ -231,7 +263,8 @@
       "sixArtsHeading": "六芸修練科目（1日1科目・-15体力・+35経験）：",
       "trainArtBtn": "「{{art}}」を鍛錬 (-15体力 · {{xp}}/{{next}})",
       "activeInnerArtsLabel": "主運内功装備（最大2種・一騎討ちで有効）：",
-      "innerArtTierTag": "{{name}} ({{tier}}品)"
+      "innerArtTierTag": "{{name}} ({{tier}}品)",
+      "selectedArtStatus": "選択科目「{{art}}」：{{rank}} 階（修練度 {{xp}}/{{next}}） · 関連能力 {{stat}} {{statVal}}"
     },
     "blacksmith": {
       "heading": "鍛冶屋 · 名器と駿馬",
@@ -437,13 +470,13 @@
       "departNowBtn": "直ちに出発 (約{{days}}日)"
     },
     "missionHowTo": {
-      "domestic": "対象拠点の政庁で内政（開墾・商業・築城・巡察）を1回実行する。",
-      "bandit_hunt": "対象拠点へ赴くか、手合せ・一騎討ち・合戦に勝利する。",
-      "sect_trial": "対象拠点へ赴くか、演武手合せ・一騎討ちに勝利する。",
-      "expedition": "対象拠点へ進軍するか、大軍合戦に勝利する。",
-      "trade": "対象商埠へ赴くか、隊商派遣・市場交易を行う。",
-      "persuade": "対象人物と交談・舌戦するか、その滞在拠点へ赴く。",
-      "espionage": "対象拠点へ潜入するか、対象人物と交談・舌戦を行う。"
+      "domestic": "対象拠点の政庁で任意の内政（開墾・商業・築城・巡察、主命時は府庫使用可）を実行する。",
+      "bandit_hunt": "対象州で「賊徒討伐／輸送隊襲撃」を遂行するか、実戦一騎討ち・合戦に勝利する。",
+      "sect_trial": "対象地で「護送突破」（商団は市場交易でも可）を遂行するか、道場で同格以上の演武に勝利する。",
+      "expedition": "対象拠点へ出陣して 14×10 合戦に勝つか、国境で「陣前挑戦」を行い敵猛将を破る。",
+      "trade": "対象商埠の市場で売買を1回行うか、隊商を対象商埠へ到達させる。",
+      "persuade": "対象人物の現在地へ赴き、舌戦勝利・厚礼贈呈（150両以上／宝物）・友好25以上での交談を行う。",
+      "espionage": "対象拠点で「夜間潜入」「治安攪乱」または滞在人物への「弱点調査／舌戦」を行う。"
     },
     "missionHasActive": "主命を進行中",
     "trackCommandTitle": "高階権柄・独立大策",

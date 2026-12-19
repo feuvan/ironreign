@@ -84,7 +84,11 @@
     "bondMasterIsDisciple": "{{target}}はあなたの門下生であり、弟子に師事する道理はありません。",
     "bondMasterIsKin": "{{target}}とは血脈の至親であり、改めて師事の礼を取る必要はありません。",
     "bondMasterIsSworn": "{{target}}とはすでに義兄弟の契りを交わしており、改めて師弟の名分を立てることはできません。",
-    "trainArtRankUpChronicle": "{{name}}は研鑽を重ね、{{art}}が {{rank}} 階へと昇華した！"
+    "trainArtRankUpChronicle": "{{name}}は研鑽を重ね、{{art}}が {{rank}} 階へと昇華した！",
+    "trainArtSuccessBoost": "「{{art}}」を鍛錬！（+{{xp}} 経験 · {{rank}} 階 {{curXp}}/{{nextXp}}）、{{stat}}が {{statVal}} に上昇した。",
+    "trainArtSuccessXpOnly": "「{{art}}」を鍛錬！（+{{xp}} 経験 · {{rank}} 階 {{curXp}}/{{nextXp}}）。",
+    "conscriptTypedSuccess": "{{loc}}にて「{{troop}}」{{count}} 名を徴募した（銀 {{cost}} 両）。",
+    "conscriptTypedSpringWarn": "{{loc}}にて春耕期に「{{troop}}」{{count}} 名を徴募した（銀 {{cost}} 両・秋収減収に注意）。"
   },
   "career": {
     "invalidOrDead": "人物が無効、あるいはすでに故人である。",

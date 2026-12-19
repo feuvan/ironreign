@@ -84,7 +84,11 @@
     "bondMasterIsDisciple": "{{target}} is already your own disciple—a master cannot bow as disciple to their student.",
     "bondMasterIsKin": "You and {{target}} are bound by close blood kinship and need no formal apprenticeship rite.",
     "bondMasterIsSworn": "You and {{target}} are already sworn siblings as equals and cannot establish a master-disciple hierarchy.",
-    "trainArtRankUpChronicle": "{{name}} honed {{art}} to Tier {{rank}}!"
+    "trainArtRankUpChronicle": "{{name}} honed {{art}} to Tier {{rank}}!",
+    "trainArtSuccessBoost": "Practiced {{art}}! (+{{xp}} XP · Tier {{rank}} {{curXp}}/{{nextXp}}), {{stat}} rose to {{statVal}}.",
+    "trainArtSuccessXpOnly": "Practiced {{art}}! (+{{xp}} XP · Tier {{rank}} {{curXp}}/{{nextXp}}).",
+    "conscriptTypedSuccess": "Conscripted {{count}} {{troop}} in {{loc}} ({{cost}} taels).",
+    "conscriptTypedSpringWarn": "Spring conscription of {{count}} {{troop}} in {{loc}} ({{cost}} taels · autumn harvest penalty risk)."
   },
   "career": {
     "invalidOrDead": "Character is invalid or deceased.",

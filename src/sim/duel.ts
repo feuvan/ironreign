@@ -8,6 +8,8 @@
 import { t } from "../i18n/core";
 import {
   addCharacterMerit,
+  checkCouncilMissionStatus,
+  getActiveCouncilMission,
   recordCouncilMissionProgress,
   settleBountyContractsForDefeatedTarget,
 } from "./career";
@@ -126,12 +128,25 @@ export interface DuelState extends PendingDuelState {
   san9?: DuelSan9State;
 }
 
+export interface CustomDuelEnemySpec {
+  id?: string;
+  name: string;
+  martial: number;
+  command?: number;
+  intellect?: number;
+  combatArt?: number;
+  stealthArt?: number;
+  isGuard?: boolean;
+  isTarget?: boolean;
+}
+
 export interface StartDuelOptions {
   customProps?: Array<{ kind: DuelPropKind; x: number; y: number }>;
   includeExtraGuards?: boolean;
   alertThreshold?: number;
   vipName?: string;
   isSparring?: boolean;
+  customEnemies?: CustomDuelEnemySpec[];
 }
 
 export interface DuelOutcome {
@@ -209,6 +224,13 @@ function buildDuelUnitFromChar(
     x: number;
     y: number;
     rng: DeterministicRNG;
+    statOverrides?: {
+      martial?: number;
+      command?: number;
+      intellect?: number;
+      combatArt?: number;
+      stealthArt?: number;
+    };
   }
 ): DuelUnit {
   const innerArts = char
@@ -231,11 +253,12 @@ function buildDuelUnitFromChar(
   const maxQi = clamp(BASE_UNIT_MAX_QI + maxQiBonus, 4, 18);
   const effStats = char ? getEffectiveStats(state, char) : null;
   const effArts = char ? getEffectiveArts(state, char) : null;
-  const martial = effStats?.martial ?? (opts.isVip ? 45 : 65);
-  const command = effStats?.command ?? (opts.isVip ? 45 : 55);
-  const intellect = effStats?.intellect ?? 55;
-  const combatArt = effArts?.combat ?? (opts.isVip ? 1 : 2);
-  const stealthArt = effArts?.stealth ?? 2;
+  const ov = opts.statOverrides;
+  const martial = ov?.martial ?? effStats?.martial ?? (opts.isVip ? 45 : 65);
+  const command = ov?.command ?? effStats?.command ?? (opts.isVip ? 45 : 55);
+  const intellect = ov?.intellect ?? effStats?.intellect ?? 55;
+  const combatArt = ov?.combatArt ?? effArts?.combat ?? (opts.isVip ? 1 : 2);
+  const stealthArt = ov?.stealthArt ?? effArts?.stealth ?? 2;
 
   const armorTier = char?.equippedArmorId
     ? state.items[char.equippedArmorId]?.tier ?? 0
@@ -447,6 +470,287 @@ export function initiateVoluntaryDuel(
   };
 }
 
+export interface CouncilFieldOpCheck {
+  supported: boolean;
+  atEligibleLocation: boolean;
+  ok: boolean;
+  staminaCost: number;
+  minHealth: number;
+  actionKind?: "bandit_hunt" | "caravan_raid" | "escort_trial" | "vanguard_clash" | "night_recon";
+  reason?: string;
+}
+
+export function canExecuteCouncilFieldOperation(state: WorldState): CouncilFieldOpCheck {
+  const player = state.characters[state.playerCharId];
+  const active = getActiveCouncilMission(state, state.playerCharId);
+  const status = checkCouncilMissionStatus(state, state.playerCharId);
+  if (!player || !player.alive || !active || active.status !== "accepted" || status.ready || status.expired) {
+    return { supported: false, atEligibleLocation: false, ok: false, staminaCost: 0, minHealth: 0 };
+  }
+  if (
+    active.category !== "bandit_hunt" &&
+    active.category !== "sect_trial" &&
+    active.category !== "expedition" &&
+    active.category !== "espionage"
+  ) {
+    return { supported: false, atEligibleLocation: false, ok: false, staminaCost: 0, minHealth: 0 };
+  }
+
+  const staminaCost =
+    active.category === "expedition" ? 18 : active.category === "espionage" ? 14 : 15;
+  const minHealth =
+    active.category === "expedition" ? 22 : active.category === "espionage" ? 18 : 20;
+  const actionKind: NonNullable<CouncilFieldOpCheck["actionKind"]> =
+    active.category === "bandit_hunt"
+      ? active.id.endsWith("_raid")
+        ? "caravan_raid"
+        : "bandit_hunt"
+      : active.category === "sect_trial"
+      ? "escort_trial"
+      : active.category === "expedition"
+      ? "vanguard_clash"
+      : "night_recon";
+
+  const curLocId = player.locationId;
+  const targetLocId = active.targetLocationId;
+  const sameLoc = !targetLocId || curLocId === targetLocId;
+  const sameRegion =
+    Boolean(targetLocId) &&
+    Boolean(state.locations[curLocId]?.regionId) &&
+    state.locations[curLocId]?.regionId === state.locations[targetLocId!]?.regionId;
+  const adjacentBorder =
+    Boolean(targetLocId) &&
+    [...state.roads, ...state.trails].some(
+      (e) =>
+        (e.from === curLocId && e.to === targetLocId) ||
+        (e.to === curLocId && e.from === targetLocId)
+    );
+
+  const atEligibleLocation =
+    active.category === "espionage"
+      ? sameLoc
+      : active.category === "expedition"
+      ? sameLoc || sameRegion || adjacentBorder
+      : sameLoc || sameRegion;
+
+  if (!atEligibleLocation) {
+    const targetName = targetLocId ? state.locations[targetLocId]?.name ?? targetLocId : "";
+    return {
+      supported: true,
+      atEligibleLocation: false,
+      ok: false,
+      staminaCost,
+      minHealth,
+      actionKind,
+      reason: t("combat:duelSim.councilOp.notAtTarget", { loc: targetName }),
+    };
+  }
+  if (state.pendingDuel) {
+    return {
+      supported: true,
+      atEligibleLocation: true,
+      ok: false,
+      staminaCost,
+      minHealth,
+      actionKind,
+      reason: t("combat:duelSim.invalidUnit"),
+    };
+  }
+  if (hasDailyFlag(state, "council_field_op_day")) {
+    return {
+      supported: true,
+      atEligibleLocation: true,
+      ok: false,
+      staminaCost,
+      minHealth,
+      actionKind,
+      reason: t("combat:duelSim.councilOp.dailyCooldown"),
+    };
+  }
+  if (player.health < minHealth) {
+    return {
+      supported: true,
+      atEligibleLocation: true,
+      ok: false,
+      staminaCost,
+      minHealth,
+      actionKind,
+      reason: t("sim:time.trainLowStamina", {
+        health: player.health,
+        maxHealth: player.maxHealth,
+        minHealth,
+      }),
+    };
+  }
+  return {
+    supported: true,
+    atEligibleLocation: true,
+    ok: true,
+    staminaCost,
+    minHealth,
+    actionKind,
+  };
+}
+
+export function executeCouncilFieldOperation(
+  state: WorldState,
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): { ok: boolean; duel: DuelState | null; staminaCost: number; message: string } {
+  const check = canExecuteCouncilFieldOperation(state);
+  if (!check.ok) {
+    return {
+      ok: false,
+      duel: null,
+      staminaCost: 0,
+      message: check.reason ?? t("combat:duelSim.invalidDuelTarget"),
+    };
+  }
+
+  const player = state.characters[state.playerCharId]!;
+  const active = getActiveCouncilMission(state, state.playerCharId)!;
+  player.health = clamp(player.health - check.staminaCost, 1, player.maxHealth);
+  setDailyFlag(state, "council_field_op_day");
+
+  const companionCharIds = getActiveCompanions(state).map((c) => c.id);
+  const rank = clamp(player.rank, 0, 4);
+  const missionLocId = active.targetLocationId ?? player.locationId;
+
+  let mode: DuelMode = "brawl";
+  let vipName: string | undefined;
+  let customEnemies: CustomDuelEnemySpec[] = [];
+
+  if (check.actionKind === "caravan_raid") {
+    mode = "brawl";
+    customEnemies = [
+      {
+        id: "duel_op_caravan_capt",
+        name: t("combat:duelSim.councilOp.caravanCaptain"),
+        martial: clamp(54 + rank * 7, 56, 82),
+        command: 62,
+        intellect: 58,
+        combatArt: clamp(2 + Math.floor(rank / 2), 2, 4),
+      },
+      {
+        id: "duel_op_caravan_guard",
+        name: t("combat:duelSim.councilOp.caravanGuard"),
+        martial: clamp(46 + rank * 5, 48, 70),
+        command: 52,
+        combatArt: 2,
+        isGuard: true,
+      },
+    ];
+  } else if (check.actionKind === "bandit_hunt") {
+    mode = "brawl";
+    customEnemies = [
+      {
+        id: "duel_op_bandit_chief",
+        name: t("combat:duelSim.councilOp.banditChief"),
+        martial: clamp(54 + rank * 7, 56, 82),
+        command: 56,
+        intellect: 52,
+        combatArt: clamp(2 + Math.floor(rank / 2), 2, 4),
+      },
+      {
+        id: "duel_op_bandit_raider",
+        name: t("combat:duelSim.councilOp.banditRaider"),
+        martial: clamp(45 + rank * 5, 48, 68),
+        combatArt: 2,
+        isGuard: true,
+      },
+    ];
+  } else if (check.actionKind === "escort_trial") {
+    mode = "escort_vip";
+    vipName = active.id.endsWith("_escort")
+      ? t("combat:duelSim.councilOp.merchantVip")
+      : t("combat:duelSim.councilOp.sectVip");
+    customEnemies = [
+      {
+        id: "duel_op_hijack_leader",
+        name: t("combat:duelSim.councilOp.hijackLeader"),
+        martial: clamp(53 + rank * 7, 55, 80),
+        command: 56,
+        combatArt: clamp(2 + Math.floor(rank / 2), 2, 4),
+      },
+      {
+        id: "duel_op_hijack_thug",
+        name: t("combat:duelSim.councilOp.hijackThug"),
+        martial: clamp(45 + rank * 5, 47, 68),
+        combatArt: 2,
+        isGuard: true,
+      },
+    ];
+  } else if (check.actionKind === "vanguard_clash") {
+    mode = "brawl";
+    customEnemies = [
+      {
+        id: "duel_op_vanguard_gen",
+        name: t("combat:duelSim.councilOp.vanguardGeneral"),
+        martial: clamp(60 + rank * 7, 64, 88),
+        command: 72,
+        intellect: 64,
+        combatArt: clamp(2 + Math.ceil(rank / 2), 3, 4),
+      },
+      {
+        id: "duel_op_vanguard_elite",
+        name: t("combat:duelSim.councilOp.vanguardElite"),
+        martial: clamp(50 + rank * 6, 54, 74),
+        command: 60,
+        combatArt: 2,
+        isGuard: true,
+      },
+    ];
+  } else {
+    mode = "night_raid";
+    customEnemies = [
+      {
+        id: "duel_op_night_warden",
+        name: t("combat:duelSim.councilOp.nightWarden"),
+        martial: clamp(55 + rank * 6, 58, 80),
+        intellect: 65,
+        stealthArt: 3,
+        combatArt: clamp(2 + Math.floor(rank / 2), 2, 4),
+        isTarget: true,
+      },
+      {
+        id: "duel_op_night_sentry",
+        name: t("combat:duelSim.councilOp.nightSentry"),
+        martial: clamp(44 + rank * 4, 46, 64),
+        combatArt: 1,
+        isGuard: true,
+      },
+    ];
+  }
+
+  const duel = startDuel(
+    state,
+    {
+      mode,
+      enemyCharIds: [],
+      companionCharIds,
+      locationId: missionLocId,
+      isSparring: false,
+    },
+    null,
+    rng,
+    narrative,
+    {
+      isSparring: false,
+      includeExtraGuards: false,
+      vipName,
+      alertThreshold: 85,
+      customEnemies,
+    }
+  );
+
+  return {
+    ok: true,
+    duel,
+    staminaCost: check.staminaCost,
+    message: "",
+  };
+}
+
 export function selectQuickSparOpponent(state: WorldState): Character | null {
   const player = state.characters[state.playerCharId];
   if (!player) return null;
@@ -531,21 +835,47 @@ export function startDuel(
 
   // Enemies
   const enemyIds = spec.enemyCharIds.length > 0 ? spec.enemyCharIds : ["npc_enemy"];
-  for (let i = 0; i < Math.min(enemyIds.length, 4); i++) {
-    const eid = enemyIds[i]!;
-    const enemyChar = state.characters[eid];
-    units.push(
-      buildDuelUnitFromChar(state, enemyChar, {
-        id: `duel_enemy_${eid}_${i}`,
-        team: "enemy",
-        isPlayer: false,
-        isTarget: spec.mode === "night_raid" && i === 0,
-        fallbackName: enemyChar?.name ?? t("combat:duelSim.fallbackEnemy"),
-        x: 5,
-        y: Math.min(4, i + 1),
-        rng: activeRng,
-      })
-    );
+  if (options.customEnemies && options.customEnemies.length > 0) {
+    for (let i = 0; i < Math.min(options.customEnemies.length, 4); i++) {
+      const ce = options.customEnemies[i]!;
+      units.push(
+        buildDuelUnitFromChar(state, undefined, {
+          id: ce.id ?? `duel_custom_enemy_${i + 1}`,
+          team: "enemy",
+          isPlayer: false,
+          isTarget: ce.isTarget ?? (spec.mode === "night_raid" && i === 0),
+          isGuard: ce.isGuard,
+          fallbackName: ce.name,
+          x: i === 0 ? 5 : 4,
+          y: Math.min(4, i + 1),
+          rng: activeRng,
+          statOverrides: {
+            martial: ce.martial,
+            command: ce.command,
+            intellect: ce.intellect,
+            combatArt: ce.combatArt,
+            stealthArt: ce.stealthArt,
+          },
+        })
+      );
+    }
+  } else {
+    for (let i = 0; i < Math.min(enemyIds.length, 4); i++) {
+      const eid = enemyIds[i]!;
+      const enemyChar = state.characters[eid];
+      units.push(
+        buildDuelUnitFromChar(state, enemyChar, {
+          id: `duel_enemy_${eid}_${i}`,
+          team: "enemy",
+          isPlayer: false,
+          isTarget: spec.mode === "night_raid" && i === 0,
+          fallbackName: enemyChar?.name ?? t("combat:duelSim.fallbackEnemy"),
+          x: 5,
+          y: Math.min(4, i + 1),
+          rng: activeRng,
+        })
+      );
+    }
   }
 
   if (
@@ -2730,10 +3060,15 @@ export function resolveDuelBout(
       );
     } else {
       duel.outcome = "win";
+      const maxEnemyMartial = Math.max(
+        0,
+        ...duel.units.filter((u) => u.team === "enemy").map((u) => u.martial)
+      );
       recordCouncilMissionProgress(state, state.playerCharId, "duel", duel.locationId, {
         won: true,
         isSparring: Boolean(duel.isSparring),
         locationId: duel.locationId,
+        enemyMartial: maxEnemyMartial,
       });
     }
   } else if (player.hp <= 0) {
@@ -2758,10 +3093,15 @@ export function resolveDuelBout(
     if (duel.mode === "escort_vip") {
       // Holding off attackers for all 8 bouts with VIP alive achieves escort breakout!
       duel.outcome = "win";
+      const maxEnemyMartial = Math.max(
+        0,
+        ...duel.units.filter((u) => u.team === "enemy").map((u) => u.martial)
+      );
       recordCouncilMissionProgress(state, state.playerCharId, "duel", duel.locationId, {
         won: true,
         isSparring: Boolean(duel.isSparring),
         locationId: duel.locationId,
+        enemyMartial: maxEnemyMartial,
       });
     } else {
       // Compare total team remaining HP% across all combatants (fair in 1vN gauntlets)
@@ -2787,10 +3127,15 @@ export function resolveDuelBout(
         duel.outcome = pRatio > eRatio ? "win" : "lose";
       }
       if (duel.outcome === "win") {
+        const maxEnemyMartial = Math.max(
+          0,
+          ...duel.units.filter((u) => u.team === "enemy").map((u) => u.martial)
+        );
         recordCouncilMissionProgress(state, state.playerCharId, "duel", duel.locationId, {
           won: true,
           isSparring: Boolean(duel.isSparring),
           locationId: duel.locationId,
+          enemyMartial: maxEnemyMartial,
         });
       }
     }

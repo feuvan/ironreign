@@ -553,7 +553,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             <span style={{ color: isImpossible ? "#B8312A" : "#2D4C3E", fontWeight: 600 }}>
                               {travelText}
                             </span>
-                            {onLocateOnMap && activeMission.targetLocationId && est.targetLocationName && (
+                            {onLocateOnMap && est.targetLocationId && est.targetLocationName && (
                               <>
                                 <button
                                   type="button"
@@ -561,7 +561,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                                   style={{ padding: "1px 7px", fontSize: 11 }}
                                   onClick={() => {
                                     playCue("wood_clack");
-                                    onLocateOnMap(activeMission.targetLocationId!, false);
+                                    onLocateOnMap(est.targetLocationId!, false);
                                   }}
                                   data-testid="council-locate-active-btn"
                                 >
@@ -574,7 +574,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                                     style={{ padding: "2px 8px", fontSize: 11 }}
                                     onClick={() => {
                                       playCue("seal_stamp");
-                                      onLocateOnMap(activeMission.targetLocationId!, true);
+                                      onLocateOnMap(est.targetLocationId!, true);
                                     }}
                                     data-testid="council-depart-active-btn"
                                   >
@@ -784,7 +784,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                                   defaultValue: m.description,
                                 })}
                               </div>
-                              {onLocateOnMap && m.targetLocationId && est.targetLocationName && (
+                              {onLocateOnMap && est.targetLocationId && est.targetLocationName && (
                                 <div style={{ marginTop: 3 }}>
                                   <button
                                     type="button"
@@ -792,7 +792,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                                     style={{ padding: "1px 7px", fontSize: 11 }}
                                     onClick={() => {
                                       playCue("wood_clack");
-                                      onLocateOnMap(m.targetLocationId!, false);
+                                      onLocateOnMap(est.targetLocationId!, false);
                                     }}
                                   >
                                     ⌖ {t("council.brief.locateTargetBtn", { location: est.targetLocationName })}

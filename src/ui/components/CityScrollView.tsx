@@ -26,6 +26,8 @@ import {
   canPromote,
   changeTrack,
   checkCouncilMissionStatus,
+  completeCouncilMission,
+  estimateCouncilMission,
   executeRankZeroDuty,
   getActiveCouncilMission,
   getCharacterMerit,
@@ -48,7 +50,9 @@ import {
   type DomesticActionKind,
 } from "../../sim/economy";
 import {
+  canExecuteCouncilFieldOperation,
   canInitiateVoluntaryDuel,
+  executeCouncilFieldOperation,
   hasDueledTargetToday,
   initiateVoluntaryDuel,
   isFriendlySparringMatch,
@@ -76,7 +80,9 @@ import {
   canSwearBrotherhood,
   dismissCompanion,
   getBlacksmithItemPrice,
+  getConscriptQuote,
   getLocationGazette,
+  getPrimaryStatForArt,
   getRecruitableTroopTypes,
   getResidentsAtLocation,
   giftResident,
@@ -98,6 +104,7 @@ import {
   swearBrotherhood,
   talkToResident,
   tavernDrink,
+  TRAIN_MIN_HEALTH,
   trainCharacterArt,
   visitBlacksmith,
 } from "../../sim/timeEngine";
@@ -160,7 +167,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
 }) => {
   const { t } = useTranslation(["city", "common", "sim", "combat"]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(55, 1400, 320, 912));
+  const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(55, 2400, 320, 912));
   const ripplesRef = useRef<InkTouchRipple[]>([]);
   const velocityTrackerRef = useRef<PointerVelocityTracker>(new PointerVelocityTracker());
   const scrollXRef = useRef<number>(0);
@@ -911,45 +918,178 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             </div>
           )}
           <div className="ir-city-pane-scroll">
-          {activeMission && activeMission.status === "accepted" && (
-            <div
-              className="ir-aged-card"
-              style={{
-                padding: "8px 12px",
-                marginBottom: 10,
-                borderColor: "#b8312a",
-                backgroundColor: "#f7ece0",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 10,
-                flexWrap: "wrap",
-              }}
-              data-testid="city-active-mission-banner"
-            >
-              <div style={{ fontSize: 12.5 }}>
-                <strong style={{ color: "#8F221D" }}>{t("cityScroll.mission.bannerTag")}</strong>
-                <span>{activeMission.title}</span>
-                <span style={{ marginLeft: 8, color: "#4E463D" }}>
-                  {t("cityScroll.mission.reward", {
-                    merit: activeMission.rewardMerit,
-                    silver: activeMission.rewardSilver,
-                  })}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="ir-plaque-btn"
-                style={{ padding: "3px 9px", fontSize: 11.5 }}
-                onClick={() => {
-                  playCue("wood_clack");
-                  onOpenCouncil();
+          {activeMission && activeMission.status === "accepted" && (() => {
+            const mStatus = checkCouncilMissionStatus(state, state.playerCharId);
+            const mEst = estimateCouncilMission(state, activeMission, state.playerCharId);
+            const fieldOp = canExecuteCouncilFieldOperation(state);
+            const persuadeChar =
+              activeMission.category === "persuade" && activeMission.targetCharId
+                ? state.characters[activeMission.targetCharId]
+                : undefined;
+            const persuadeHere = Boolean(
+              persuadeChar && persuadeChar.alive && persuadeChar.locationId === location.id
+            );
+            const domesticHere = Boolean(
+              activeMission.category === "domestic" &&
+                player?.orgId &&
+                location.ownerOrgId === player.orgId &&
+                (!mEst.targetLocationId || mEst.targetLocationId === location.id)
+            );
+            const tradeHere = Boolean(
+              activeMission.category === "trade" &&
+                (!mEst.targetLocationId || mEst.targetLocationId === location.id)
+            );
+
+            return (
+              <div
+                className="ir-aged-card"
+                style={{
+                  padding: "8px 12px",
+                  marginBottom: 10,
+                  borderColor: mStatus.ready ? "#2D6A4F" : "#b8312a",
+                  backgroundColor: mStatus.ready ? "#edf7f1" : "#f7ece0",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 10,
+                  flexWrap: "wrap",
                 }}
+                data-testid="city-active-mission-banner"
               >
-                {t("cityScroll.mission.reportBtn")}
-              </button>
-            </div>
-          )}
+                <div style={{ fontSize: 12.5, flex: "1 1 240px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <strong style={{ color: mStatus.ready ? "#2D6A4F" : "#8F221D" }}>
+                      {t("cityScroll.mission.bannerTag")}
+                    </strong>
+                    <strong>{activeMission.title}</strong>
+                    <span
+                      className="ir-badge"
+                      style={{
+                        borderColor: mStatus.ready ? "#2D6A4F" : "#8A5A1A",
+                        color: mStatus.ready ? "#1E513A" : "#8A5A1A",
+                        backgroundColor: mStatus.ready ? "#dcefe4" : "rgba(255,248,235,0.8)",
+                      }}
+                    >
+                      {mStatus.ready
+                        ? t("cityScroll.mission.readyBadge")
+                        : t("cityScroll.mission.pendingBadge", { days: mStatus.daysRemaining })}
+                    </span>
+                    <span style={{ color: "#4E463D" }}>
+                      {t("cityScroll.mission.reward", {
+                        merit: activeMission.rewardMerit,
+                        silver: activeMission.rewardSilver,
+                      })}
+                    </span>
+                  </div>
+                  {!mStatus.ready && (
+                    <div style={{ fontSize: 11.5, color: "#5B5146", marginTop: 3 }}>
+                      {t(`council.missionHowTo.${activeMission.category}`, {
+                        defaultValue: activeMission.description,
+                      })}
+                      {mEst.targetLocationName && mEst.targetLocationId !== location.id && (
+                        <strong style={{ marginLeft: 6, color: "#8F221D" }}>
+                          ({t("cityScroll.mission.targetLocHint", { loc: mEst.targetLocationName })})
+                        </strong>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                  {mStatus.ready ? (
+                    <SealStampButton
+                      label={t("cityScroll.mission.claimNowBtn")}
+                      onClick={() => {
+                        onMutateState((draft) => {
+                          const res = completeCouncilMission(draft, draft.playerCharId);
+                          playCue(res.ok ? "seal_stamp" : "alert");
+                          setFeedbackMsg(res.message);
+                          return res.ok ? res.message : null;
+                        });
+                      }}
+                      testId="city-mission-claim-btn"
+                    />
+                  ) : fieldOp.supported && fieldOp.atEligibleLocation && fieldOp.actionKind ? (
+                    <SealStampButton
+                      label={t(`cityScroll.mission.fieldOpBtn.${fieldOp.actionKind}`, {
+                        cost: fieldOp.staminaCost,
+                      })}
+                      disabled={!fieldOp.ok}
+                      title={fieldOp.reason}
+                      onClick={() => {
+                        onMutateState((draft) => {
+                          const res = executeCouncilFieldOperation(
+                            draft,
+                            undefined,
+                            defaultNarrativeProvider
+                          );
+                          if (!res.ok) {
+                            playCue("alert");
+                            setFeedbackMsg(res.message);
+                          } else {
+                            playCue("blade_clash");
+                          }
+                          return null;
+                        });
+                      }}
+                      testId="city-mission-field-op-btn"
+                    />
+                  ) : domesticHere && selectedHotspot !== "gov" ? (
+                    <button
+                      type="button"
+                      className="ir-plaque-btn"
+                      style={{ padding: "3px 9px", fontSize: 11.5 }}
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setSelectedNpcId(null);
+                        setSelectedHotspot("gov");
+                      }}
+                      data-testid="city-mission-jump-gov-btn"
+                    >
+                      {t("cityScroll.mission.jumpDomesticBtn")}
+                    </button>
+                  ) : tradeHere && selectedHotspot !== "market" ? (
+                    <button
+                      type="button"
+                      className="ir-plaque-btn"
+                      style={{ padding: "3px 9px", fontSize: 11.5 }}
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setSelectedNpcId(null);
+                        setSelectedHotspot("market");
+                      }}
+                      data-testid="city-mission-jump-market-btn"
+                    >
+                      {t("cityScroll.mission.jumpMarketBtn")}
+                    </button>
+                  ) : persuadeHere && persuadeChar && selectedNpcId !== persuadeChar.id ? (
+                    <button
+                      type="button"
+                      className="ir-plaque-btn"
+                      style={{ padding: "3px 9px", fontSize: 11.5 }}
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setSelectedNpcId(persuadeChar.id);
+                      }}
+                      data-testid="city-mission-meet-target-btn"
+                    >
+                      {t("cityScroll.mission.meetTargetBtn", { name: persuadeChar.name })}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="ir-plaque-btn"
+                    style={{ padding: "3px 9px", fontSize: 11.5 }}
+                    onClick={() => {
+                      playCue("wood_clack");
+                      onOpenCouncil();
+                    }}
+                  >
+                    {t("cityScroll.mission.reportBtn")}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {player && isCharacterImprisoned(state, player.id) && (
             <div
@@ -1694,7 +1834,14 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   {t("cityScroll.gov.population", { value: location.population.toLocaleString() })}
                 </span>
                 <span>{t("cityScroll.gov.treasury", { value: location.treasury })}</span>
-                <span>{t("cityScroll.gov.garrison", { value: location.totalGarrison })}</span>
+                <span>
+                  {t("cityScroll.gov.garrison", {
+                    value: t("cityScroll.gov.garrisonCapValue", {
+                      current: location.totalGarrison,
+                      cap: Math.floor(location.population * 0.25),
+                    }),
+                  })}
+                </span>
                 <span>
                   {t("cityScroll.gov.specialty", {
                     items: location.specialtyGoods
@@ -1702,6 +1849,48 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       .join(t("shared.listSeparator")),
                   })}
                 </span>
+                <div
+                  style={{
+                    gridColumn: "1 / -1",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 6,
+                    paddingTop: 2,
+                    fontSize: 12,
+                  }}
+                  data-testid="gov-garrison-breakdown"
+                >
+                  <strong style={{ color: "#4E463D" }}>
+                    {t("cityScroll.gov.garrisonCompositionLabel")}
+                  </strong>
+                  {(() => {
+                    const entries = (
+                      Object.entries(location.garrisonTroops) as Array<[TroopType, number]>
+                    )
+                      .filter(([, cnt]) => typeof cnt === "number" && cnt > 0)
+                      .sort((a, b) => b[1] - a[1]);
+                    if (entries.length === 0) {
+                      return <span style={{ color: "#7A7066" }}>{t("cityScroll.gov.garrisonEmpty")}</span>;
+                    }
+                    return entries.map(([tt, cnt]) => (
+                      <span
+                        key={tt}
+                        className="ir-badge"
+                        style={{
+                          fontSize: 11.5,
+                          padding: "1px 7px",
+                          backgroundColor: "rgba(247,236,224,0.85)",
+                        }}
+                      >
+                        {t("cityScroll.gov.garrisonTroopChip", {
+                          name: state.troopTypes[tt]?.name ?? tt,
+                          count: cnt,
+                        })}
+                      </span>
+                    ));
+                  })()}
+                </div>
                 {(state.delegationPolicies[location.id] ?? location.delegationPolicy) && (
                   <span style={{ gridColumn: "1 / -1", color: "#8F221D", fontWeight: 700 }}>
                     {t("cityScroll.gov.delegationPolicy", {
@@ -1774,43 +1963,110 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     testId="gov-join-org-btn"
                   />
                 )}
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <InkSelect
-                    value={recruitableTroops.includes(conscriptTroopType) ? conscriptTroopType : "sword_shield"}
-                    options={recruitableTroops.map((tt) => ({
-                      value: tt,
-                      label: state.troopTypes[tt]?.name ?? tt,
-                    }))}
-                    onChange={(v) => setConscriptTroopType(v as TroopType)}
-                    style={{ minWidth: 112 }}
-                    testId="gov-conscript-troop-select"
-                  />
-                  <button
-                    type="button"
-                    className="ir-plaque-btn"
-                    style={{ borderColor: "#c89d42" }}
-                    disabled={hasConscriptedAtToday(state, location.id)}
-                    title={
-                      hasConscriptedAtToday(state, location.id)
-                        ? t("sim:time.conscriptAlreadyToday", { loc: location.name })
-                        : undefined
-                    }
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        const chosen = recruitableTroops.includes(conscriptTroopType)
-                          ? conscriptTroopType
-                          : "sword_shield";
-                        const res = playerConscriptTroops(draft, location.id, 200, chosen);
-                        playCue(res.ok ? "war_drum" : "alert");
-                        setFeedbackMsg(res.message);
-                        return res.ok && res.springWarning ? res.message : null;
-                      });
-                    }}
-                    data-testid="gov-conscript-btn"
-                  >
-                    {t("cityScroll.gov.conscriptBtn")}
-                  </button>
-                </div>
+                {(() => {
+                  const chosenTroop = recruitableTroops.includes(conscriptTroopType)
+                    ? conscriptTroopType
+                    : "sword_shield";
+                  const quote = getConscriptQuote(state, location.id, 200, chosenTroop);
+                  const chosenDef = state.troopTypes[chosenTroop];
+                  const conscriptedToday = hasConscriptedAtToday(state, location.id);
+                  const capFull = quote.recruitableAmount <= 0;
+                  return (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 5,
+                        maxWidth: "100%",
+                        flex: "1 1 280px",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <InkSelect
+                          value={chosenTroop}
+                          options={recruitableTroops.map((tt) => {
+                            const q = getConscriptQuote(state, location.id, 200, tt);
+                            return {
+                              value: tt,
+                              label: q.isRegionalSpecialty
+                                ? t("cityScroll.gov.troopOptionSpecialty", {
+                                    name: q.troopName,
+                                    cost: q.silverCost,
+                                  })
+                                : t("cityScroll.gov.troopOptionWithCost", {
+                                    name: q.troopName,
+                                    cost: q.silverCost,
+                                  }),
+                            };
+                          })}
+                          onChange={(v) => setConscriptTroopType(v as TroopType)}
+                          style={{ minWidth: 148, maxWidth: "100%" }}
+                          testId="gov-conscript-troop-select"
+                        />
+                        <button
+                          type="button"
+                          className="ir-plaque-btn"
+                          style={{ borderColor: "#c89d42" }}
+                          disabled={conscriptedToday || capFull}
+                          title={
+                            conscriptedToday
+                              ? t("sim:time.conscriptAlreadyToday", { loc: location.name })
+                              : capFull
+                              ? t("cityScroll.gov.conscriptFail")
+                              : undefined
+                          }
+                          onClick={() => {
+                            onMutateState((draft) => {
+                              const res = playerConscriptTroops(draft, location.id, 200, chosenTroop);
+                              playCue(res.ok ? "war_drum" : "alert");
+                              setFeedbackMsg(res.message);
+                              return res.ok && res.springWarning ? res.message : null;
+                            });
+                          }}
+                          data-testid="gov-conscript-btn"
+                        >
+                          {conscriptedToday
+                            ? t("cityScroll.gov.conscriptDoneTodayBtn")
+                            : capFull
+                            ? t("cityScroll.gov.conscriptCapFullBtn")
+                            : t("cityScroll.gov.conscriptTypedBtn", {
+                                troop: quote.troopName,
+                                count: quote.recruitableAmount,
+                                cost: quote.silverCost,
+                              })}
+                        </button>
+                        {quote.isRegionalSpecialty && (
+                          <span
+                            className="ir-badge"
+                            style={{
+                              fontSize: 11,
+                              color: "#2D6A4F",
+                              borderColor: "#2D6A4F",
+                              backgroundColor: "#edf7f1",
+                            }}
+                          >
+                            {t("cityScroll.gov.troopSpecialtyTag")}
+                          </span>
+                        )}
+                      </div>
+                      {chosenDef && (
+                        <div
+                          style={{ fontSize: 11.5, color: "#5B5146", lineHeight: 1.45 }}
+                          data-testid="gov-troop-spec-hint"
+                        >
+                          {t("cityScroll.gov.troopSpecLine", {
+                            atk: chosenDef.attack,
+                            def: chosenDef.defense,
+                            spd: chosenDef.speed,
+                            rng: chosenDef.range,
+                            upkeep: chosenDef.upkeep,
+                            trait: t(`cityScroll.gov.troopTrait.${chosenTroop}`),
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 {player &&
                   (!player.orgId || location.ownerOrgId !== player.orgId) &&
                   (player.track === "outlaw" || player.arts.stealth >= 3) && (
@@ -2350,6 +2606,28 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     next: getArtNextLevelXp(player?.arts.combat ?? 1),
                   })}
                 </div>
+                {player && selectedTrainArt !== "combat" && (() => {
+                  const selLv = player.arts[selectedTrainArt] ?? 1;
+                  const selXp = player.artXp?.[selectedTrainArt] ?? 0;
+                  const selNext = getArtNextLevelXp(selLv);
+                  const selStatKey = getPrimaryStatForArt(selectedTrainArt, state.totalDays);
+                  const selStatVal = getEffectiveStats(state, player)[selStatKey];
+                  return (
+                    <div
+                      style={{ marginTop: 4, color: "#7A1F1B", fontWeight: 600 }}
+                      data-testid="dojo-selected-art-status"
+                    >
+                      {t("cityScroll.dojo.selectedArtStatus", {
+                        art: t(`cityScroll.dojo.arts.${selectedTrainArt}`),
+                        rank: selLv,
+                        xp: selXp,
+                        next: selNext,
+                        stat: t(`common:stats.full.${selStatKey}`),
+                        statVal: selStatVal,
+                      })}
+                    </div>
+                  );
+                })()}
                 <div style={{ marginTop: 6 }}>
                   {t("cityScroll.dojo.innerArts", {
                     list:
@@ -2497,20 +2775,20 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           next: getArtNextLevelXp(player?.arts[selectedTrainArt] ?? 1),
                         })
                   }
-                  disabled={hasTrainedToday(state) || (player?.health ?? 0) < 16}
+                  disabled={hasTrainedToday(state) || (player?.health ?? 0) < TRAIN_MIN_HEALTH}
                   onClick={() => {
                     onMutateState((draft) => {
                       const res = trainCharacterArt(draft, selectedTrainArt);
                       playCue(res.ok ? "blade_clash" : "alert");
                       setFeedbackMsg(
-                        res.ok && res.message
+                        res.message
                           ? res.message
                           : res.ok
                           ? t("cityScroll.dojo.trainFeedback", {
-                              rank: res.combatRank,
-                              martial: res.martialStat,
+                              rank: res.artRank,
+                              martial: res.effectiveStatValue ?? res.martialStat,
                             })
-                          : res.message ?? ""
+                          : ""
                       );
                       return null;
                     });
@@ -2518,7 +2796,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   testId="dojo-train-btn"
                 />
 
-                {!hasTrainedToday(state) && (player?.health ?? 0) < 16 && (
+                {!hasTrainedToday(state) && (player?.health ?? 0) < TRAIN_MIN_HEALTH && (
                   <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                     <span style={{ fontSize: 12, color: "#B8312A", fontWeight: 600 }}>
                       {t("cityScroll.dojo.lowStaminaHint")}

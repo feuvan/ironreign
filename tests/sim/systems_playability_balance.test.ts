@@ -104,11 +104,19 @@ describe("Systems Playability & Numerical Balance Overhaul", () => {
     expect(up.currentXp).toBe(10);
 
     // Daily training supports non-combat arts (e.g., tactics, rhetoric, stealth)
+    // and returns subject-specific feedback rather than falling back to combat/martial text
     const beforeTacticsXp = player.artXp?.tactics ?? 0;
+    const beforeCombatXp = player.artXp?.combat ?? 0;
+    const beforeMartial = player.stats.martial;
     const trainRes = trainCharacterArt(state, "tactics");
     expect(trainRes.ok).toBe(true);
     expect(trainRes.art).toBe("tactics");
+    expect(trainRes.targetStat).toBe("command");
     expect((player.artXp?.tactics ?? 0) > beforeTacticsXp || player.arts.tactics > 1).toBe(true);
+    expect(player.artXp?.combat ?? 0).toBe(beforeCombatXp);
+    expect(player.stats.martial).toBe(beforeMartial);
+    expect(Boolean(trainRes.message && trainRes.message.length > 0)).toBe(true);
+    expect(trainRes.message).not.toMatch(/武艺|武藝|Combat/);
 
     // Passive treasure bonuses cap at top 2 treasures by tier & basePrice
     const treasureItems = Object.values(state.items).filter(

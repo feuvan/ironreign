@@ -982,12 +982,36 @@ export function estimateCouncilMission(
   charId: string = state.playerCharId
 ): CouncilMissionEstimate {
   const actor = state.characters[charId];
-  const targetLoc = mission.targetLocationId
-    ? state.locations[mission.targetLocationId]
+  let effectiveTargetLocId = mission.targetLocationId;
+  let targetInvalidated = false;
+
+  if (mission.category === "persuade" && mission.targetCharId) {
+    const liveTarget = state.characters[mission.targetCharId];
+    if (!liveTarget || !liveTarget.alive) {
+      targetInvalidated = true;
+    } else if (liveTarget.locationId) {
+      effectiveTargetLocId = liveTarget.locationId;
+    }
+  } else if (mission.category === "domestic" && mission.targetLocationId && actor?.orgId) {
+    const tLoc = state.locations[mission.targetLocationId];
+    if (!tLoc || tLoc.ownerOrgId !== actor.orgId) {
+      const fallbackOwned = Object.values(state.locations).find(
+        (l) => l.ownerOrgId === actor.orgId
+      );
+      if (fallbackOwned) {
+        effectiveTargetLocId = fallbackOwned.id;
+      } else {
+        targetInvalidated = true;
+      }
+    }
+  }
+
+  const targetLoc = effectiveTargetLocId
+    ? state.locations[effectiveTargetLocId]
     : undefined;
 
   const travel = actor
-    ? estimateLocationTravelDays(state, actor, mission.targetLocationId)
+    ? estimateLocationTravelDays(state, actor, effectiveTargetLocId)
     : {
         regularTravelDays: null,
         martialTravelDays: null,
@@ -999,7 +1023,7 @@ export function estimateCouncilMission(
   let estimatedStaminaCost = 0;
   switch (mission.category) {
     case "domestic":
-      estimatedSilverCost = 150;
+      estimatedSilverCost = targetLoc && targetLoc.treasury >= 150 ? 0 : 150;
       estimatedStaminaCost = 12;
       break;
     case "bandit_hunt":
@@ -1009,25 +1033,29 @@ export function estimateCouncilMission(
       break;
     case "expedition":
       estimatedSilverCost = 0;
-      estimatedStaminaCost = 20;
+      estimatedStaminaCost = 18;
       break;
     case "trade":
       estimatedSilverCost = 120;
       estimatedStaminaCost = 0;
       break;
     case "persuade":
+      estimatedSilverCost = 0;
+      estimatedStaminaCost = 10;
+      break;
     case "espionage":
       estimatedSilverCost = 0;
-      estimatedStaminaCost = 0;
+      estimatedStaminaCost = 14;
       break;
   }
 
   const reachableInTime =
+    !targetInvalidated &&
     travel.bestTravelDays !== null &&
     travel.bestTravelDays <= Math.max(1, mission.deadlineDays - 1);
 
   return {
-    targetLocationId: mission.targetLocationId,
+    targetLocationId: effectiveTargetLocId,
     targetLocationName: targetLoc?.name,
     regularTravelDays: travel.regularTravelDays,
     martialTravelDays: travel.martialTravelDays,
@@ -1089,10 +1117,27 @@ function generateCouncilMissions(
     return rng.pick(shortList);
   };
 
+  const ownedIds = new Set(ownedLocs.map((l) => l.id));
+  const allEdges = [...state.roads, ...state.trails];
+  const borderNonOwned = nonOwnedLocs.filter((l) =>
+    allEdges.some(
+      (e) =>
+        (e.from === l.id && ownedIds.has(e.to)) ||
+        (e.to === l.id && ownedIds.has(e.from))
+    )
+  );
+  const borderHostile = borderNonOwned.filter((l) =>
+    hostileLocs.some((h) => h.id === l.id)
+  );
+
   const rivalLoc =
     pickReachableNearbyLoc(hostileLocs) ??
     pickReachableNearbyLoc(nonOwnedLocs) ??
     homeLoc;
+  const expeditionTargetLoc =
+    pickReachableNearbyLoc(borderHostile) ??
+    pickReachableNearbyLoc(borderNonOwned) ??
+    rivalLoc;
   const tradeDest =
     pickReachableNearbyLoc(
       allLocs.filter((l) => l.id !== homeLoc?.id && (l.type === "port" || l.type === "city")),
@@ -1120,8 +1165,9 @@ function generateCouncilMissions(
 
   const missions: CouncilMission[] = [];
   const prefix = `cm_${state.year}_${state.month}_${org.id}`;
-  const meritBase = 55 + actor.rank * 20;
-  const silverBase = 160 + actor.rank * 70;
+  const meritBaseByRank = [75, 95, 150, 235, 275] as const;
+  const meritBase = meritBaseByRank[clamp(Math.floor(actor.rank), 0, 4)] ?? 95;
+  const silverBase = 160 + actor.rank * 80;
 
   if (org.track === "court") {
     missions.push({
@@ -1136,7 +1182,7 @@ function generateCouncilMissions(
       }),
       targetLocationId: homeLoc?.id,
       rewardMerit: meritBase,
-      rewardSilver: silverBase,
+      rewardSilver: silverBase + 40,
       deadlineDays: 30,
       status: "available",
       issuedYear: state.year,
@@ -1180,13 +1226,13 @@ function generateCouncilMissions(
       orgId: org.id,
       category: "expedition",
       title: t("sim:career.mission.courtExpeditionTitle", {
-        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.frontier"),
+        loc: expeditionTargetLoc?.name ?? t("sim:career.fallbackLoc.frontier"),
       }),
       description: t("sim:career.mission.courtExpeditionDesc", {
-        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.borderPass"),
+        loc: expeditionTargetLoc?.name ?? t("sim:career.fallbackLoc.borderPass"),
       }),
-      targetLocationId: rivalLoc?.id,
-      targetOrgId: rivalLoc?.ownerOrgId ?? undefined,
+      targetLocationId: expeditionTargetLoc?.id,
+      targetOrgId: expeditionTargetLoc?.ownerOrgId ?? undefined,
       rewardMerit: meritBase + 45,
       rewardSilver: silverBase + 120,
       deadlineDays: 45,
@@ -1195,19 +1241,20 @@ function generateCouncilMissions(
       issuedMonth: state.month,
     });
   } else if (org.track === "sect") {
+    const sectTrialLoc = tradeDest ?? homeLoc;
     missions.push({
       id: `${prefix}_sect_trial`,
       orgId: org.id,
       category: "sect_trial",
       title: t("sim:career.mission.sectTrialTitle", {
-        loc: homeLoc?.name ?? t("sim:career.fallbackLoc.sectGate"),
+        loc: sectTrialLoc?.name ?? t("sim:career.fallbackLoc.sectGate"),
       }),
       description: t("sim:career.mission.sectTrialDesc", {
-        loc: tradeDest?.name ?? t("sim:career.fallbackLoc.renownedTown"),
+        loc: sectTrialLoc?.name ?? t("sim:career.fallbackLoc.renownedTown"),
       }),
-      targetLocationId: tradeDest?.id ?? homeLoc?.id,
-      rewardMerit: meritBase + 15,
-      rewardSilver: silverBase,
+      targetLocationId: sectTrialLoc?.id,
+      rewardMerit: meritBase + 20,
+      rewardSilver: silverBase + 50,
       deadlineDays: 30,
       status: "available",
       issuedYear: state.year,
@@ -1300,6 +1347,8 @@ function generateCouncilMissions(
     }
   } else {
     // outlaw
+    const localEspionageChar =
+      otherChars.find((c) => rivalLoc && c.locationId === rivalLoc.id) ?? persuadeTarget;
     missions.push({
       id: `${prefix}_espionage`,
       orgId: org.id,
@@ -1311,7 +1360,7 @@ function generateCouncilMissions(
         loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.enemyCity"),
       }),
       targetLocationId: rivalLoc?.id,
-      targetCharId: persuadeTarget?.id,
+      targetCharId: localEspionageChar?.id,
       rewardMerit: meritBase + 30,
       rewardSilver: silverBase + 110,
       deadlineDays: 30,
@@ -1342,11 +1391,11 @@ function generateCouncilMissions(
       orgId: org.id,
       category: "expedition",
       title: t("sim:career.mission.outlawExpeditionTitle", {
-        loc: rivalLoc?.name ?? t("sim:career.fallbackLoc.fortress"),
+        loc: expeditionTargetLoc?.name ?? t("sim:career.fallbackLoc.fortress"),
       }),
       description: t("sim:career.mission.outlawExpeditionDesc"),
-      targetLocationId: rivalLoc?.id,
-      targetOrgId: rivalLoc?.ownerOrgId ?? undefined,
+      targetLocationId: expeditionTargetLoc?.id,
+      targetOrgId: expeditionTargetLoc?.ownerOrgId ?? undefined,
       rewardMerit: meritBase + 45,
       rewardSilver: silverBase + 140,
       deadlineDays: 45,
@@ -1591,14 +1640,23 @@ export function recordCouncilMissionProgress(
     | "gift"
     | "scout",
   refId?: string,
-  options?: { isSparring?: boolean; won?: boolean; locationId?: string }
+  options?: {
+    isSparring?: boolean;
+    won?: boolean;
+    locationId?: string;
+    enemyMartial?: number;
+  }
 ): boolean {
   if (options?.won === false) return false;
   const active = getActiveCouncilMission(state, charId);
   if (!active || active.status !== "accepted" || active.progressDone) return false;
 
+  const actor = state.characters[charId];
+  const refCharLocId =
+    refId && state.characters[refId] ? state.characters[refId]!.locationId : undefined;
   const resolvedLocId =
-    options?.locationId ?? (refId && state.locations[refId] ? refId : undefined);
+    options?.locationId ??
+    (refId && state.locations[refId] ? refId : refCharLocId);
   const sameOrRegionalLocation = (locId?: string): boolean => {
     if (!active.targetLocationId || !locId) return true;
     if (locId === active.targetLocationId) return true;
@@ -1609,32 +1667,59 @@ export function recordCouncilMissionProgress(
 
   let matched = false;
   switch (active.category) {
-    case "domestic":
+    case "domestic": {
+      const targetStillOwned =
+        !active.targetLocationId ||
+        !actor?.orgId ||
+        state.locations[active.targetLocationId]?.ownerOrgId === actor.orgId;
       matched =
         eventKind === "domestic" &&
-        (!active.targetLocationId || !resolvedLocId || resolvedLocId === active.targetLocationId);
+        (!active.targetLocationId ||
+          !resolvedLocId ||
+          resolvedLocId === active.targetLocationId ||
+          (!targetStillOwned &&
+            Boolean(actor?.orgId) &&
+            state.locations[resolvedLocId]?.ownerOrgId === actor?.orgId));
       break;
+    }
     case "bandit_hunt":
       matched =
         !options?.isSparring &&
         (eventKind === "duel" || eventKind === "battle") &&
         sameOrRegionalLocation(resolvedLocId);
       break;
-    case "sect_trial":
+    case "sect_trial": {
+      const actorMartial = actor?.stats.martial ?? 60;
+      const worthyArenaTrial =
+        !active.id.endsWith("_escort") &&
+        eventKind === "duel" &&
+        Boolean(options?.isSparring) &&
+        (options?.enemyMartial ?? 0) >= Math.max(52, actorMartial - 12);
       matched =
         (!options?.isSparring &&
           (eventKind === "duel" || eventKind === "battle") &&
           sameOrRegionalLocation(resolvedLocId)) ||
+        worthyArenaTrial ||
         (active.id.endsWith("_escort") &&
           eventKind === "trade" &&
           (!active.targetLocationId || !resolvedLocId || resolvedLocId === active.targetLocationId));
       break;
-    case "expedition":
+    }
+    case "expedition": {
+      const isAdjacentBorder =
+        Boolean(active.targetLocationId) &&
+        Boolean(resolvedLocId) &&
+        [...state.roads, ...state.trails].some(
+          (e) =>
+            (e.from === active.targetLocationId && e.to === resolvedLocId) ||
+            (e.to === active.targetLocationId && e.from === resolvedLocId)
+        );
       matched =
         !options?.isSparring &&
         (eventKind === "battle" || eventKind === "duel") &&
-        sameOrRegionalLocation(resolvedLocId);
+        (sameOrRegionalLocation(resolvedLocId) || isAdjacentBorder);
       break;
+    }
     case "trade":
       matched =
         eventKind === "trade" &&
@@ -1647,7 +1732,7 @@ export function recordCouncilMissionProgress(
         (eventKind === "gift" && (!active.targetCharId || refId === active.targetCharId)) ||
         (eventKind === "talk" &&
           (!active.targetCharId || refId === active.targetCharId) &&
-          (state.characters[refId ?? ""]?.affinityToPlayer ?? 0) >= 30);
+          (state.characters[refId ?? ""]?.affinityToPlayer ?? 0) >= 25);
       break;
     case "espionage":
       matched =
@@ -1655,9 +1740,11 @@ export function recordCouncilMissionProgress(
           (!active.targetLocationId ||
             !refId ||
             refId === active.targetLocationId ||
+            resolvedLocId === active.targetLocationId ||
             refId === active.targetCharId)) ||
         (eventKind === "talk" &&
-          (!active.targetCharId || refId === active.targetCharId) &&
+          ((active.targetCharId && refId === active.targetCharId) ||
+            resolvedLocId === active.targetLocationId) &&
           (state.characters[refId ?? ""]?.affinityToPlayer ?? 0) >= 25);
       break;
   }

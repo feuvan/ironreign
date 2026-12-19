@@ -1268,7 +1268,7 @@ export function giftResident(
 
   target.affinityToPlayer = clamp(target.affinityToPlayer + affinityDelta, -100, 100);
   setDailyFlag(state, `gifted_day_${target.id}`);
-  if (affinityDelta >= 8) {
+  if (affinityDelta >= 6 || target.affinityToPlayer >= 25) {
     recordCouncilMissionProgress(state, player.id, "gift", target.id);
   }
   state.memoryGraph.push({
@@ -1306,6 +1306,26 @@ export function hasTrainedToday(state: WorldState): boolean {
   return hasDailyFlag(state, "trained_day");
 }
 
+export function getPrimaryStatForArt(
+  art: keyof CharacterArts,
+  totalDays = 0
+): keyof CharacterStats {
+  switch (art) {
+    case "combat":
+      return "martial";
+    case "tactics":
+      return "command";
+    case "rhetoric":
+      return totalDays % 2 === 0 ? "intellect" : "charm";
+    case "commerce":
+      return totalDays % 2 === 0 ? "politics" : "intellect";
+    case "governance":
+      return "politics";
+    case "stealth":
+      return totalDays % 2 === 0 ? "martial" : "intellect";
+  }
+}
+
 export function trainCharacterArt(
   state: WorldState,
   art: keyof CharacterArts = "combat"
@@ -1314,8 +1334,12 @@ export function trainCharacterArt(
   art: keyof CharacterArts;
   xpGained: number;
   artRank: number;
+  currentXp?: number;
+  nextReqXp?: number;
   combatRank: number;
   martialStat: number;
+  targetStat?: keyof CharacterStats;
+  effectiveStatValue?: number;
   statBoosted?: keyof CharacterStats;
   staminaCost?: number;
   message?: string;
@@ -1371,15 +1395,7 @@ export function trainCharacterArt(
     appendChronicle(state, chronicleMsg);
   }
 
-  const statKeyByArt: Record<keyof CharacterArts, keyof CharacterStats> = {
-    combat: "martial",
-    tactics: "command",
-    rhetoric: state.totalDays % 2 === 0 ? "intellect" : "charm",
-    commerce: state.totalDays % 2 === 0 ? "politics" : "intellect",
-    governance: "politics",
-    stealth: state.totalDays % 2 === 0 ? "martial" : "intellect",
-  };
-  const targetStat = statKeyByArt[art];
+  const targetStat = getPrimaryStatForArt(art, state.totalDays);
   const curStat = player.stats[targetStat];
   const trainRng = new DeterministicRNG(
     state.rngState ^ (state.totalDays * 7919 + curStat * 31)
@@ -1391,15 +1407,41 @@ export function trainCharacterArt(
     statBoosted = targetStat;
   }
 
+  const effectiveStatValue = getEffectiveStats(state, player)[targetStat];
+  const artLabel = t(`common:arts.${art}`);
+  const statLabel = t(`common:stats.full.${targetStat}`);
+  const message = statBoosted
+    ? t("sim:time.trainArtSuccessBoost", {
+        art: artLabel,
+        xp: gained,
+        rank: player.arts[art],
+        curXp: xpRes.currentXp,
+        nextXp: xpRes.nextReqXp,
+        stat: statLabel,
+        statVal: effectiveStatValue,
+      })
+    : t("sim:time.trainArtSuccessXpOnly", {
+        art: artLabel,
+        xp: gained,
+        rank: player.arts[art],
+        curXp: xpRes.currentXp,
+        nextXp: xpRes.nextReqXp,
+      });
+
   return {
     ok: true,
     art,
     xpGained: gained,
     artRank: player.arts[art],
+    currentXp: xpRes.currentXp,
+    nextReqXp: xpRes.nextReqXp,
     combatRank: player.arts.combat,
     martialStat: player.stats.martial,
+    targetStat,
+    effectiveStatValue,
     statBoosted,
     staminaCost: TRAIN_STAMINA_COST,
+    message,
   };
 }
 
@@ -1875,8 +1917,91 @@ export function dismissCompanion(
   };
 }
 
+export interface ConscriptQuote {
+  troopType: TroopType;
+  troopName: string;
+  requestedAmount: number;
+  recruitableAmount: number;
+  maxGarrisonCap: number;
+  silverCost: number;
+  monthlySilverUpkeepDelta: number;
+  isRegionalSpecialty: boolean;
+  canAfford: boolean;
+  paidFromTreasury: boolean;
+}
+
+export function getConscriptQuote(
+  state: WorldState,
+  locationId: string,
+  amount = 200,
+  troopType: TroopType = "sword_shield"
+): ConscriptQuote {
+  const player = state.characters[state.playerCharId];
+  const loc = state.locations[locationId];
+  const allowedTypes = loc ? getRecruitableTroopTypes(state, loc.id) : (["sword_shield"] as TroopType[]);
+  const finalType: TroopType = allowedTypes.includes(troopType) ? troopType : "sword_shield";
+  const troopDef = state.troopTypes[finalType];
+  const troopName = troopDef?.name ?? finalType;
+
+  if (!loc || amount <= 0) {
+    return {
+      troopType: finalType,
+      troopName,
+      requestedAmount: Math.max(0, amount),
+      recruitableAmount: 0,
+      maxGarrisonCap: 0,
+      silverCost: 0,
+      monthlySilverUpkeepDelta: 0,
+      isRegionalSpecialty: false,
+      canAfford: false,
+      paidFromTreasury: false,
+    };
+  }
+
+  const maxGarrisonCap = Math.floor(loc.population * 0.25);
+  const availableRoom = Math.max(0, maxGarrisonCap - loc.totalGarrison);
+  const recruitableAmount = Math.max(
+    0,
+    Math.min(amount, availableRoom, Math.floor(loc.population * 0.1))
+  );
+
+  const region = state.regions[loc.regionId];
+  const isRegionalSpecialty = Boolean(region?.troopAffinity?.includes(finalType));
+  const upkeepTier = troopDef?.upkeep ?? 2;
+  const baseCostPerMan = Math.max(0.45, upkeepTier * 0.32);
+  const specialtyMult = isRegionalSpecialty ? 0.85 : 1.0;
+  const tacticsArt = player ? getEffectiveArts(state, player).tactics : 1;
+  const tacticsMult = 1 - Math.min(0.12, Math.max(0, tacticsArt - 1) * 0.03);
+
+  const effectiveCount = recruitableAmount > 0 ? recruitableAmount : amount;
+  const silverCost = Math.max(
+    25,
+    Math.round(effectiveCount * baseCostPerMan * specialtyMult * tacticsMult)
+  );
+  const seasonUpkeepMult =
+    state.season === "winter" ? state.seasonalParams.winter.upkeepMultiplier : 1.0;
+  const monthlySilverUpkeepDelta = Number(
+    (effectiveCount * upkeepTier * 0.012 * seasonUpkeepMult).toFixed(1)
+  );
+  const paidFromTreasury = loc.treasury >= silverCost;
+  const canAfford = paidFromTreasury || (player?.wealth ?? 0) >= silverCost;
+
+  return {
+    troopType: finalType,
+    troopName,
+    requestedAmount: amount,
+    recruitableAmount,
+    maxGarrisonCap,
+    silverCost,
+    monthlySilverUpkeepDelta,
+    isRegionalSpecialty,
+    canAfford,
+    paidFromTreasury,
+  };
+}
+
 /**
- * Player-facing conscription with real ownership, treasury, stamina, and spring warning checks.
+ * Player-facing conscription with real ownership, treasury, stamina, regional specialty pricing, and spring warning checks.
  */
 export function hasConscriptedAtToday(state: WorldState, locationId: string): boolean {
   return hasDailyFlag(state, `conscript_day_${locationId}`);
@@ -1887,7 +2012,14 @@ export function playerConscriptTroops(
   locationId: string,
   amount: number,
   troopType: TroopType = "sword_shield"
-): { ok: boolean; recruited: number; springWarning: boolean; message: string } {
+): {
+  ok: boolean;
+  recruited: number;
+  troopType?: TroopType;
+  silverCost?: number;
+  springWarning: boolean;
+  message: string;
+} {
   const player = state.characters[state.playerCharId];
   const loc = state.locations[locationId];
   if (!player || !loc) {
@@ -1942,34 +2074,42 @@ export function playerConscriptTroops(
       }),
     };
   }
-  const allowedTypes = getRecruitableTroopTypes(state, loc.id);
-  const finalType: TroopType = allowedTypes.includes(troopType)
-    ? troopType
-    : "sword_shield";
-  const upkeepTier = state.troopTypes[finalType]?.upkeep ?? 2;
-  const costPerMan = Math.max(0.45, upkeepTier * 0.32);
-  const silverCost = Math.max(55, Math.round(amount * costPerMan));
-  if (loc.treasury < silverCost && player.wealth < silverCost) {
+  const quote = getConscriptQuote(state, locationId, amount, troopType);
+  if (quote.recruitableAmount <= 0) {
     return {
       ok: false,
       recruited: 0,
-      springWarning: false,
-      message: t("sim:time.conscriptInsufficientFunds", { cost: silverCost }),
-    };
-  }
-  const recruited = conscriptTroops(state, locationId, amount, finalType);
-  if (recruited <= 0) {
-    return {
-      ok: false,
-      recruited: 0,
+      troopType: quote.troopType,
+      silverCost: 0,
       springWarning: false,
       message: t("city:cityScroll.gov.conscriptFail"),
     };
   }
-  if (loc.treasury >= silverCost) {
-    loc.treasury -= silverCost;
+  if (!quote.canAfford) {
+    return {
+      ok: false,
+      recruited: 0,
+      troopType: quote.troopType,
+      silverCost: quote.silverCost,
+      springWarning: false,
+      message: t("sim:time.conscriptInsufficientFunds", { cost: quote.silverCost }),
+    };
+  }
+  const recruited = conscriptTroops(state, locationId, quote.recruitableAmount, quote.troopType);
+  if (recruited <= 0) {
+    return {
+      ok: false,
+      recruited: 0,
+      troopType: quote.troopType,
+      silverCost: 0,
+      springWarning: false,
+      message: t("city:cityScroll.gov.conscriptFail"),
+    };
+  }
+  if (loc.treasury >= quote.silverCost) {
+    loc.treasury -= quote.silverCost;
   } else {
-    player.wealth -= silverCost;
+    player.wealth -= quote.silverCost;
   }
   player.health = clamp(player.health - 12, 1, player.maxHealth);
   setDailyFlag(state, `conscript_day_${loc.id}`);
@@ -1979,10 +2119,22 @@ export function playerConscriptTroops(
   return {
     ok: true,
     recruited,
+    troopType: quote.troopType,
+    silverCost: quote.silverCost,
     springWarning,
     message: springWarning
-      ? t("sim:time.conscriptSpringWarn", { loc: loc.name, count: recruited, cost: silverCost })
-      : t("sim:time.conscriptSuccessCost", { loc: loc.name, count: recruited, cost: silverCost }),
+      ? t("sim:time.conscriptTypedSpringWarn", {
+          loc: loc.name,
+          troop: quote.troopName,
+          count: recruited,
+          cost: quote.silverCost,
+        })
+      : t("sim:time.conscriptTypedSuccess", {
+          loc: loc.name,
+          troop: quote.troopName,
+          count: recruited,
+          cost: quote.silverCost,
+        }),
   };
 }
 
@@ -2211,7 +2363,10 @@ export function buyMarketItem(
   for (let i = 0; i < quantity; i++) {
     player.treasures.push(itemId);
   }
-  if (quantity >= 3 || totalCost >= 90) {
+  const prevBuyVol = Number(state.vars[`mkt_vol_${loc.id}`] ?? 0);
+  const nextBuyVol = prevBuyVol + totalCost;
+  state.vars[`mkt_vol_${loc.id}`] = nextBuyVol;
+  if (quantity >= 1 && (totalCost >= 35 || nextBuyVol >= 80)) {
     recordCouncilMissionProgress(state, player.id, "trade", loc.id);
   }
   const name = state.items[itemId]?.name ?? itemId;
@@ -2288,7 +2443,10 @@ export function sellMarketItem(
     loc.marketStock[itemId] = (loc.marketStock[itemId] ?? 0) + quantity;
     applyMarketTradePriceImpact(state, loc, itemId, quantity, "sell");
   }
-  if (quantity >= 3 || revenue >= 90) {
+  const prevSellVol = Number(state.vars[`mkt_vol_${loc.id}`] ?? 0);
+  const nextSellVol = prevSellVol + revenue;
+  state.vars[`mkt_vol_${loc.id}`] = nextSellVol;
+  if (quantity >= 1 && (revenue >= 30 || nextSellVol >= 80)) {
     recordCouncilMissionProgress(state, player.id, "trade", loc.id);
   }
   const name = itemDef?.name ?? itemId;

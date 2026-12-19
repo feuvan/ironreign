@@ -84,7 +84,11 @@
     "bondMasterIsDisciple": "{{target}}本是你门下弟子，岂有倒拜弟子为师之理？",
     "bondMasterIsKin": "你与{{target}}乃血脉至亲，无需另行拜师大礼。",
     "bondMasterIsSworn": "你与{{target}}既已义结金兰、平辈论交，不便再改立师徒名分。",
-    "trainArtRankUpChronicle": "{{name}}潜心修习，{{art}}精进至 {{rank}} 阶！"
+    "trainArtRankUpChronicle": "{{name}}潜心修习，{{art}}精进至 {{rank}} 阶！",
+    "trainArtSuccessBoost": "潜心修习「{{art}}」！（+{{xp}} 经验 · {{rank}} 阶 {{curXp}}/{{nextXp}}），{{stat}}升至 {{statVal}}。",
+    "trainArtSuccessXpOnly": "潜心修习「{{art}}」！（+{{xp}} 经验 · {{rank}} 阶 {{curXp}}/{{nextXp}}）。",
+    "conscriptTypedSuccess": "于{{loc}}新募「{{troop}}」{{count}} 人（耗银 {{cost}} 两）。",
+    "conscriptTypedSpringWarn": "于{{loc}}春耕征募「{{troop}}」{{count}} 人（耗银 {{cost}} 两 · 注意秋粮折损风险）。"
   },
   "career": {
     "invalidOrDead": "角色无效或已故。",

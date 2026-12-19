@@ -105,7 +105,21 @@
     "mission": {
       "bannerTag": "[Active Council Mandate]",
       "reward": "(Merit +{{merit}} · Silver +{{silver}} taels)",
-      "reportBtn": "Report to Council"
+      "reportBtn": "Report to Council",
+      "readyBadge": "Completed · Ready",
+      "pendingBadge": "{{days}}d left",
+      "claimNowBtn": "Claim Mandate Reward",
+      "fieldOpBtn": {
+        "bandit_hunt": "Hunt Outlaws (-{{cost}} Stam)",
+        "caravan_raid": "Intercept Convoy (-{{cost}} Stam)",
+        "escort_trial": "Escort Breakout (-{{cost}} Stam)",
+        "vanguard_clash": "Vanguard Challenge (-{{cost}} Stam)",
+        "night_recon": "Night Recon (-{{cost}} Stam)"
+      },
+      "jumpDomesticBtn": "Oversee Civic Project",
+      "jumpMarketBtn": "Trade at Market",
+      "meetTargetBtn": "Visit {{name}}",
+      "targetLocHint": "Target: {{loc}}"
     },
     "npc": {
       "courtesyName": " (Courtesy: {{name}})",
@@ -171,7 +185,25 @@
         "merchant": "Ledger Clerk (-14 Stam · +35 Merit)",
         "outlaw": "Street Lookout (-14 Stam · +35 Merit)"
       },
-      "rank0DutyDoneToday": "Duty Completed Today"
+      "rank0DutyDoneToday": "Duty Completed Today",
+      "garrisonCapValue": "{{current}} / {{cap}}",
+      "garrisonCompositionLabel": "Garrison Roster:",
+      "garrisonTroopChip": "{{name}} {{count}}",
+      "garrisonEmpty": "No Standing Troops",
+      "troopOptionWithCost": "{{name}} ({{cost}}s)",
+      "troopOptionSpecialty": "★ {{name}} ({{cost}}s · Regional)",
+      "conscriptTypedBtn": "Conscript {{troop}} (+{{count}} · {{cost}}s)",
+      "conscriptDoneTodayBtn": "Conscripted Today",
+      "conscriptCapFullBtn": "At Cap",
+      "troopSpecLine": "ATK {{atk}} DEF {{def}} SPD {{spd}} RNG {{rng}} UPK {{upkeep}} · {{trait}}",
+      "troopSpecialtyTag": "Regional Specialty -15%",
+      "troopTrait": {
+        "sword_shield": "Counters Crossbow · Only unit with Battering Ram",
+        "halberd": "Counters Cavalry/Assassins · Only unit with Siege Ladder",
+        "crossbow": "3-tile no-counter volley · Ranged downwind Fire Attack",
+        "heavy_cavalry": "Plains Charge +20% · Night Supply Raid (cannot scale walls)",
+        "dead_squad": "Free wall-climb · Night Gate-breach · Forest Stealth"
+      }
     },
     "tavern": {
       "heading": "Tavern · Local Rumors & Provincial Gazette",
@@ -231,7 +263,8 @@
       "sixArtsHeading": "Six Arts Training Subject (1/day · -15 Stamina · +35 XP):",
       "trainArtBtn": "Train {{art}} (-15 Stam · {{xp}}/{{next}})",
       "activeInnerArtsLabel": "Active Inner Arts Loadout (Max 2 · Active in Duels):",
-      "innerArtTierTag": "{{name}} (T{{tier}})"
+      "innerArtTierTag": "{{name}} (T{{tier}})",
+      "selectedArtStatus": "Selected Subject {{art}}: Tier {{rank}} (Progress {{xp}}/{{next}}) · Primary Stat {{stat}} {{statVal}}"
     },
     "blacksmith": {
       "heading": "Blacksmith · Fine Arms & Steeds",
@@ -437,13 +470,13 @@
       "departNowBtn": "Depart Now (~{{days}}d)"
     },
     "missionHowTo": {
-      "domestic": "Perform any domestic project at the target stronghold.",
-      "bandit_hunt": "Travel to the target location, or win a spar, duel, or field battle.",
-      "sect_trial": "Visit the target location, or win a dojo spar or personal duel.",
-      "expedition": "March to the target location, or win a tactical army battle.",
-      "trade": "Visit the target market, or dispatch a caravan / complete a trade.",
-      "persuade": "Talk or debate with the target character, or visit their city.",
-      "espionage": "Travel to the target stronghold, or talk/debate with the target."
+      "domestic": "Execute any civic project at the target stronghold (commissioned officers may draw city treasury).",
+      "bandit_hunt": "Run \"Hunt Outlaws / Intercept Convoy\" in the target province, or win a real combat duel / battle there.",
+      "sect_trial": "Run \"Escort Breakout\" at the target (merchants may also trade at its market), or win a peer dojo trial.",
+      "expedition": "Win a 14×10 campaign against the target, or run \"Vanguard Challenge\" on the frontier.",
+      "trade": "Buy or sell any commodity at the target market, or land a dispatched caravan there.",
+      "persuade": "Travel to the target's current location and win a debate, gift ≥150 taels / a treasure, or converse at ≥25 affinity.",
+      "espionage": "At the target stronghold, run \"Night Recon\", \"Infiltrate & Incite\", or scout/debate a local figure."
     },
     "missionHasActive": "Mission Active",
     "trackCommandTitle": "High-Rank Decrees & Independence",

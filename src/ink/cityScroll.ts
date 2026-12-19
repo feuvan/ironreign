@@ -244,19 +244,21 @@ export function renderCityScroll(
   ctx.scale(scale, scale);
 
   // 1. Full panoramic Song-dynasty painting matching location type
+  const virtualSpanW = Math.ceil(
+    Math.max(SCROLL_VIRTUAL_WIDTH, canvasWidth / Math.max(0.01, scale))
+  );
   const artKey = resolveCityArtKey(location.type);
   const img = getSceneArt(artKey);
   if (img) {
-    // Cover-fit across the virtual panorama width with crisp alignment
-    const targetW = Math.max(SCROLL_VIRTUAL_WIDTH, canvasWidth / Math.max(0.01, scale));
+    // Cover-fit across the full virtual/ultrawide panorama width with crisp alignment
     const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
-    let drawW = targetW;
+    let drawW = virtualSpanW;
     let drawH = drawW / imgRatio;
     if (drawH < SCROLL_VIRTUAL_HEIGHT) {
       drawH = SCROLL_VIRTUAL_HEIGHT;
       drawW = drawH * imgRatio;
     }
-    const dx = (targetW - drawW) * 0.5;
+    const dx = (virtualSpanW - drawW) * 0.5;
     const dy = (SCROLL_VIRTUAL_HEIGHT - drawH) * 0.42;
     ctx.drawImage(img, dx, dy, drawW, drawH);
   } else {
@@ -264,17 +266,17 @@ export function renderCityScroll(
     grad.addColorStop(0, "#3a3228");
     grad.addColorStop(1, "#1e1a16");
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, SCROLL_VIRTUAL_WIDTH, SCROLL_VIRTUAL_HEIGHT);
+    ctx.fillRect(-1, 0, virtualSpanW + 2, SCROLL_VIRTUAL_HEIGHT);
   }
 
-  // 2. Dusk / seasonal lighting glaze
+  // 2. Dusk / seasonal lighting glaze across the entire visible & virtual panorama span
   if (options.isDusk) {
     const duskGrad = ctx.createLinearGradient(0, 0, 0, SCROLL_VIRTUAL_HEIGHT);
     duskGrad.addColorStop(0, "rgba(18, 22, 42, 0.48)");
     duskGrad.addColorStop(0.65, "rgba(42, 26, 20, 0.28)");
     duskGrad.addColorStop(1, "rgba(14, 12, 10, 0.56)");
     ctx.fillStyle = duskGrad;
-    ctx.fillRect(0, 0, SCROLL_VIRTUAL_WIDTH, SCROLL_VIRTUAL_HEIGHT);
+    ctx.fillRect(-1, 0, virtualSpanW + 2, SCROLL_VIRTUAL_HEIGHT);
   } else {
     // Soft bottom ink vignette so lower panel transitions smoothly
     const softGrad = ctx.createLinearGradient(0, 0, 0, SCROLL_VIRTUAL_HEIGHT);
@@ -282,7 +284,7 @@ export function renderCityScroll(
     softGrad.addColorStop(0.55, "rgba(18, 15, 12, 0.04)");
     softGrad.addColorStop(1, "rgba(18, 15, 12, 0.58)");
     ctx.fillStyle = softGrad;
-    ctx.fillRect(0, 0, SCROLL_VIRTUAL_WIDTH, SCROLL_VIRTUAL_HEIGHT);
+    ctx.fillRect(-1, 0, virtualSpanW + 2, SCROLL_VIRTUAL_HEIGHT);
   }
 
   // 2.5 Diegetic Living City Atmosphere: chimney smoke, warm dusk lantern pools, harbor ripples & ink swallows
@@ -336,7 +338,7 @@ export function renderCityScroll(
     ctx.strokeStyle = options.isDusk ? "rgba(248, 206, 126, 0.22)" : "rgba(240, 246, 250, 0.24)";
     ctx.lineWidth = 1.4;
     for (let i = 0; i < 8; i += 1) {
-      const rx = ((i * 210 + timeSec * 18) % (SCROLL_VIRTUAL_WIDTH + 80)) - 40;
+      const rx = ((i * 210 + timeSec * 18) % (virtualSpanW + 80)) - 40;
       const ry = 385 + (i % 3) * 18;
       const w = 36 + Math.sin(timeSec * 2 + i) * 10;
       ctx.beginPath();
@@ -352,7 +354,7 @@ export function renderCityScroll(
   ctx.strokeStyle = options.isDusk ? "rgba(220, 210, 196, 0.32)" : "rgba(38, 32, 28, 0.45)";
   ctx.lineWidth = 1.6;
   for (let i = 0; i < 4; i += 1) {
-    const bx = ((i * 390 + timeSec * (26 + i * 4)) % (SCROLL_VIRTUAL_WIDTH + 160)) - 80;
+    const bx = ((i * 390 + timeSec * (26 + i * 4)) % (virtualSpanW + 160)) - 80;
     const by = 62 + (i % 3) * 26 + Math.sin(timeSec * 1.8 + i) * 7;
     const wing = Math.sin(timeSec * 6.5 + i * 1.7) * 4;
     ctx.beginPath();

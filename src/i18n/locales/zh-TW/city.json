@@ -105,7 +105,21 @@
     "mission": {
       "bannerTag": "【在身評定主命】",
       "reward": "（功勳 +{{merit}} · 賞銀 +{{silver}}兩）",
-      "reportBtn": "前往評定覆命"
+      "reportBtn": "前往評定覆命",
+      "readyBadge": "已達成 · 可覆命",
+      "pendingBadge": "餘 {{days}} 日",
+      "claimNowBtn": "繳令領賞",
+      "fieldOpBtn": {
+        "bandit_hunt": "巡緝除惡 (-{{cost}}體)",
+        "caravan_raid": "截道劫鏢 (-{{cost}}體)",
+        "escort_trial": "護鏢破圍 (-{{cost}}體)",
+        "vanguard_clash": "陣前搦戰 (-{{cost}}體)",
+        "night_recon": "夜探刺情 (-{{cost}}體)"
+      },
+      "jumpDomesticBtn": "前往官署督辦",
+      "jumpMarketBtn": "前往市集行商",
+      "meetTargetBtn": "拜會「{{name}}」",
+      "targetLocHint": "目標地：{{loc}}"
     },
     "npc": {
       "courtesyName": "（字{{name}}）",
@@ -171,7 +185,25 @@
         "merchant": "盤賬攬客 (-14體 · +35功勳)",
         "outlaw": "踩盤放風 (-14體 · +35功勳)"
       },
-      "rank0DutyDoneToday": "今日當值已畢"
+      "rank0DutyDoneToday": "今日當值已畢",
+      "garrisonCapValue": "{{current}} / {{cap}}",
+      "garrisonCompositionLabel": "駐軍編制：",
+      "garrisonTroopChip": "{{name}} {{count}}",
+      "garrisonEmpty": "暫無常備軍",
+      "troopOptionWithCost": "{{name}} ({{cost}}兩)",
+      "troopOptionSpecialty": "★ {{name}} ({{cost}}兩·本州)",
+      "conscriptTypedBtn": "徵募「{{troop}}」(+{{count}} · {{cost}}兩)",
+      "conscriptDoneTodayBtn": "今日已募",
+      "conscriptCapFullBtn": "兵額已滿",
+      "troopSpecLine": "攻{{atk}} 防{{def}} 移{{spd}} 程{{rng}} 餉{{upkeep}} · {{trait}}",
+      "troopSpecialtyTag": "本州兵源 -15%",
+      "troopTrait": {
+        "sword_shield": "克勁弩 · 唯一可推衝車撞門",
+        "halberd": "克重騎/死士 · 唯一可架雲梯登城",
+        "crossbow": "3格無反擊齊射 · 遠距順風火攻",
+        "heavy_cavalry": "平原衝鋒+20% · 夜襲斷糧（不可登城）",
+        "dead_squad": "飛檐徒手登牆 · 夜登斬關開門 · 密林潛隱"
+      }
     },
     "tavern": {
       "heading": "酒樓 · 本境風聞與九州邸報",
@@ -231,7 +263,8 @@
       "sixArtsHeading": "六藝修習科目（每日限修一科 · -15體 · +35經驗）：",
       "trainArtBtn": "修習「{{art}}」(-15體 · {{xp}}/{{next}})",
       "activeInnerArtsLabel": "主運心法裝配（最多 2 門 · 單挑生效）：",
-      "innerArtTierTag": "{{name}} ({{tier}}品)"
+      "innerArtTierTag": "{{name}} ({{tier}}品)",
+      "selectedArtStatus": "所選科目「{{art}}」：{{rank}} 階（修習進度 {{xp}}/{{next}}） · 關聯屬性 {{stat}} {{statVal}}"
     },
     "blacksmith": {
       "heading": "鐵匠鋪 · 神兵名駒",
@@ -437,13 +470,13 @@
       "departNowBtn": "一鍵啟程 (約{{days}}日)"
     },
     "missionHowTo": {
-      "domestic": "在目標城池官署執行一次內政舉措（墾荒/興商/修城/巡防）。",
-      "bandit_hunt": "親赴目標地巡察，或勝出一場切磋 / 一騎討 / 沙盤交鋒即可覆命。",
-      "sect_trial": "親赴目標地遊歷，或勝出一場演武切磋 / 一騎討即可覆命。",
-      "expedition": "親赴目標地，或在沙盤大軍作戰中取勝即可覆命。",
-      "trade": "親赴目標商埠，或派遣商隊 / 完成一次市集交易即可覆命。",
-      "persuade": "與目標人物交談 / 舌戰，或親赴其所在城池即可覆命。",
-      "espionage": "親赴目標據點刺探，或與目標人物交談 / 舌戰即可覆命。"
+      "domestic": "在目標城池官署執行任意內政（墾荒/興商/修城/巡防，奉令督辦可直支府庫）。",
+      "bandit_hunt": "赴目標州境執行「巡緝除惡/截道劫鏢」，或在該州贏下一場實戰一騎討 / 沙盤戰陣。",
+      "sect_trial": "赴目標地執行「護鏢破圍」（商幫亦可於目標市集交易），或在武館贏下同階演武大比。",
+      "expedition": "對目標據點點將出師贏下 14×10 戰陣，或赴邊境執行「陣前搦戰」擊退敵軍驍將。",
+      "trade": "赴目標商埠市集買/賣任意貨物一次，或派遣商隊抵達目標商埠。",
+      "persuade": "赴目標人物當前所在據點，贏下舌戰遊說、厚禮贈銀（≥150兩/寶物）或好感達 25 後交談。",
+      "espionage": "赴目標據點執行「夜探刺情」、「潛入煽動」或對城中人物「打探破綻 / 舌戰」。"
     },
     "missionHasActive": "已有在身主命",
     "trackCommandTitle": "高階權柄與自立大策",

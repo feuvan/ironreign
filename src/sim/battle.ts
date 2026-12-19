@@ -488,6 +488,34 @@ function getDefaultAttackerStacks(
   );
 }
 
+export function normalizeCampaignFormationStacks(stacks: TroopStack[]): TroopStack[] {
+  const valid = stacks
+    .filter((s) => s.count > 0)
+    .map((s) => ({ ...s, count: Math.round(s.count) }))
+    .sort((a, b) => b.count - a.count);
+  if (valid.length === 0) return [];
+  // Split a large monoculture force (>= 700 troops in 1 stack) into 2 tactical wings so 14x10 maneuvers work naturally
+  if (valid.length === 1 && valid[0]!.count >= 700) {
+    const first = valid[0]!;
+    const vanguard = Math.ceil(first.count * 0.55);
+    const wing = first.count - vanguard;
+    return [
+      { ...first, count: vanguard },
+      { ...first, count: wing },
+    ];
+  }
+  if (valid.length <= 6) {
+    return valid;
+  }
+  const capped = valid.slice(0, 6);
+  for (let i = 6; i < valid.length; i++) {
+    const extra = valid[i]!;
+    const match = capped.find((c) => c.type === extra.type) ?? capped[0]!;
+    match.count += extra.count;
+  }
+  return capped;
+}
+
 function getDefaultDefenderStacks(
   state: WorldState,
   spec: BattleSpec
@@ -498,7 +526,7 @@ function getDefaultDefenderStacks(
       .filter(([, count]) => typeof count === "number" && count > 0)
       .map(([type, count]) => ({ type, count: Math.max(50, Math.round(count)) }));
     if (entries.length > 0) {
-      return entries;
+      return normalizeCampaignFormationStacks(entries);
     }
   }
   return [
@@ -4275,7 +4303,7 @@ export function launchPlayerCampaign(
     undefined,
     narrative,
     {
-      attackerStacks,
+      attackerStacks: normalizeCampaignFormationStacks(attackerStacks),
       stagingLocationId:
         stagingLoc && stagingLoc.id !== target.id && stagingLoc.ownerOrgId === attackerOrgId
           ? stagingLoc.id

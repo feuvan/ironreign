@@ -285,7 +285,40 @@ function resolveAiArmyAssault(
 
     destLoc.ownerOrgId = attackerOrg.id;
     destLoc.rulerCharId = attackerCmd?.id ?? attackerOrg.leaderId;
-    destLoc.garrisonTroops = { sword_shield: nextGarrison };
+    const nextComp: Partial<Record<TroopType, number>> = {};
+    const sqSum = (squad.troops ?? []).reduce((s, st) => s + Math.max(0, st.count), 0);
+    if (sqSum > 0 && squad.troops) {
+      let rem = nextGarrison;
+      for (let idx = 0; idx < squad.troops.length; idx++) {
+        const st = squad.troops[idx]!;
+        if (st.count <= 0) continue;
+        const share =
+          idx === squad.troops.length - 1
+            ? rem
+            : Math.min(rem, Math.max(0, Math.round((st.count / sqSum) * nextGarrison)));
+        if (share > 0) {
+          nextComp[st.type] = (nextComp[st.type] ?? 0) + share;
+          rem = Math.max(0, rem - share);
+        }
+      }
+      if (rem > 0) {
+        nextComp.sword_shield = (nextComp.sword_shield ?? 0) + rem;
+      }
+      destLoc.garrisonTroops = nextComp;
+    } else {
+      const regAff = state.regions[destLoc.regionId]?.troopAffinity?.find(
+        (tt) => tt !== "sword_shield" && Boolean(state.troopTypes[tt])
+      );
+      if (regAff && nextGarrison >= 300) {
+        const specShare = Math.round(nextGarrison * 0.4);
+        destLoc.garrisonTroops = {
+          sword_shield: nextGarrison - specShare,
+          [regAff]: specShare,
+        };
+      } else {
+        destLoc.garrisonTroops = { sword_shield: nextGarrison };
+      }
+    }
     destLoc.totalGarrison = nextGarrison;
     destLoc.order = clamp(destLoc.order - 15, 10, 100);
     destLoc.prosperity = clamp(destLoc.prosperity - 4, 5, 100);
@@ -1103,7 +1136,9 @@ function handleUprisingsAndUnrest(
       const prevRulerId = loc.rulerCharId;
       loc.ownerOrgId = rebelOrg.id;
       loc.rulerCharId = rebelLeader?.id ?? null;
-      loc.garrisonTroops = { sword_shield: 650 };
+      loc.garrisonTroops = state.troopTypes.dead_squad
+        ? { sword_shield: 400, dead_squad: 250 }
+        : { sword_shield: 650 };
       loc.totalGarrison = 650;
       if (prevRulerId && rebelLeader) {
         pushMemoryEdge(
