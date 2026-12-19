@@ -11,8 +11,14 @@ import {
   addCharacterMerit,
   evaluateCareerEndgame,
   recordCouncilMissionProgress,
+  settleBountyContractsForDefeatedTarget,
 } from "./career";
-import { getEffectiveArts, getEffectiveStats, hasRankAuthority } from "./characterStats";
+import {
+  awardCharacterArtXp,
+  getEffectiveArts,
+  getEffectiveStats,
+  hasRankAuthority,
+} from "./characterStats";
 import {
   completeDuel,
   getActiveDuel,
@@ -262,6 +268,41 @@ function computeInitialStratagemPoints(
   const effStats = getEffectiveStats(state, commander);
   const effArts = getEffectiveArts(state, commander);
   return clamp(28 + Math.round(effStats.intellect * 0.35 + effArts.tactics * 6), 38, 95);
+}
+
+function computeTurnStratagemRegen(
+  state: WorldState,
+  battle: BattleState,
+  team: "attacker" | "defender"
+): number {
+  const cmd = getTeamCommander(state, battle, team);
+  if (!cmd) return 4;
+  const effStats = getEffectiveStats(state, cmd);
+  const effArts = getEffectiveArts(state, cmd);
+  return 4 + Math.floor(effStats.intellect / 30) + (effArts.tactics >= 4 ? 1 : 0);
+}
+
+export function getCommanderCampaignTroopCap(
+  state: WorldState,
+  commander: Character | undefined
+): number {
+  if (!commander) return 1800;
+  const effStats = getEffectiveStats(state, commander);
+  const relicIds = commander.treasures ?? [];
+  const hasCommandTally = relicIds.some((id) => {
+    const it = state.items[id];
+    return (
+      it?.kind === "treasure" &&
+      (it.tier ?? 1) >= 3 &&
+      (it.statBonus?.command ?? 0) >= 6
+    );
+  });
+  return Math.round(
+    1800 +
+      commander.rank * 1100 +
+      Math.max(0, effStats.command - 50) * 55 +
+      (hasCommandTally ? 1200 : 0)
+  );
 }
 
 function getInitialGateHpForLocation(
@@ -667,6 +708,74 @@ function findBattleMovePath(
   return lastBlockReason ? { path: [], reason: lastBlockReason } : null;
 }
 
+export function getReachableBattleCells(
+  state: WorldState,
+  unitId: string
+): Array<{ x: number; y: number; steps: number }> {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) {
+    return [];
+  }
+  const unit = battle.units.find((u) => u.id === unitId && u.alive);
+  if (!unit || unit.acted || unit.moveBudget <= 0) {
+    return [];
+  }
+
+  const startKey = `${unit.x},${unit.y}`;
+  const queue: Array<{ x: number; y: number; steps: number }> = [
+    { x: unit.x, y: unit.y, steps: 0 },
+  ];
+  const visited = new Set<string>([startKey]);
+  const reachable = new Map<string, { x: number; y: number; steps: number }>();
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (cur.steps >= unit.moveBudget) continue;
+
+    const dirs = [
+      { dx: 1, dy: 0 },
+      { dx: -1, dy: 0 },
+      { dx: 0, dy: 1 },
+      { dx: 0, dy: -1 },
+    ];
+    for (const d of dirs) {
+      const nx = cur.x + d.dx;
+      const ny = cur.y + d.dy;
+      if (!inBounds(nx, ny)) continue;
+      const key = `${nx},${ny}`;
+      if (visited.has(key)) continue;
+      const tile = getBattleTile(battle, nx, ny);
+      if (!tile) continue;
+
+      const check = canUnitEnterTile(state, battle, unit, tile);
+      if (!check.passable) continue;
+
+      const nextSteps = cur.steps + 1;
+      if (!reachable.has(key)) {
+        reachable.set(key, { x: nx, y: ny, steps: nextSteps });
+      }
+
+      const entersEnemyZoC =
+        unit.troopType !== "dead_squad" &&
+        battle.units.some(
+          (other) =>
+            other.alive &&
+            other.team !== unit.team &&
+            !other.hidden &&
+            manhattan(other.x, other.y, nx, ny) === 1
+        );
+      if (!check.hiddenEnemy) {
+        visited.add(key);
+        if (!entersEnemyZoC) {
+          queue.push({ x: nx, y: ny, steps: nextSteps });
+        }
+      }
+    }
+  }
+
+  return Array.from(reachable.values());
+}
+
 function updateBattleOutcome(battle: BattleState): BattleState["outcome"] {
   const aliveAttackers = battle.units.filter(
     (u) => u.team === "attacker" && u.alive && u.troops > 0
@@ -735,19 +844,56 @@ function computeUnitDamage(
   const defMorale =
     defender.team === "attacker" ? battle.attackerMorale : battle.defenderMorale;
 
-  const tacticsMult = 1 + ((atkEffArts?.tactics ?? 2) - (defEffArts?.tactics ?? 2)) * 0.05;
-  const officerMult =
-    (1 + (atkEffStats ? atkEffStats.command / 280 : 0.18)) /
-    (1 + (defEffStats ? defEffStats.command / 460 : 0.1));
+  const atkCmdStatus =
+    attacker.team === "attacker"
+      ? battle.attackerCommanderStatus
+      : battle.defenderCommanderStatus;
+  const defCmdStatus =
+    defender.team === "attacker"
+      ? battle.attackerCommanderStatus
+      : battle.defenderCommanderStatus;
 
-  // Smooth power-law troop scaling (eliminating the <=50-troop phantom floor)
-  const troopFactor = Math.pow(Math.max(1, attacker.troops), 0.62) * 3.8;
+  const atkCmdVal = atkCmd
+    ? getEffectiveStats(state, atkCmd).command * (atkCmdStatus === "crippled" ? 0.5 : 1)
+    : 50;
+  const defCmdVal = defCmd
+    ? getEffectiveStats(state, defCmd).command * (defCmdStatus === "crippled" ? 0.5 : 1)
+    : 50;
+
+  const atkOffCmd = atkEffStats
+    ? atkEffStats.command *
+      (atkOfficer?.id === atkCmd?.id && atkCmdStatus === "crippled" ? 0.5 : 1)
+    : atkCmdVal;
+  const defOffCmd = defEffStats
+    ? defEffStats.command *
+      (defOfficer?.id === defCmd?.id && defCmdStatus === "crippled" ? 0.5 : 1)
+    : defCmdVal;
+
+  // 72% division officer command + 28% army commander aura (symmetric across attacker/defender)
+  const blendedAtkCmd = Math.round(atkOffCmd * 0.72 + atkCmdVal * 0.28);
+  const blendedDefCmd = Math.round(defOffCmd * 0.72 + defCmdVal * 0.28);
+
+  const tacticsMult = 1 + ((atkEffArts?.tactics ?? 2) - (defEffArts?.tactics ?? 2)) * 0.05;
+  const officerMult = (1 + blendedAtkCmd / 270) / (1 + blendedDefCmd / 270);
+  const isMelee = (atkDef?.range ?? 1) === 1;
+  const martialAssaultMult =
+    isMelee && atkEffStats
+      ? 1 + Math.max(0, atkEffStats.martial - 55) * 0.0028
+      : 1;
+
+  // Calibrated power-law troop scaling (curbing split-stack exploit while keeping 800-troop lethality)
+  const troopFactor = Math.pow(Math.max(1, attacker.troops), 0.75) * 1.62;
   let dmg =
     troopFactor *
     (baseAtk / Math.max(10, baseDef * 0.72 + 12)) *
     (0.75 + atkMorale / 250) *
     officerMult *
+    martialAssaultMult *
     clamp(tacticsMult, 0.8, 1.25);
+
+  if (attacker.ambushReady) {
+    dmg *= 1.25;
+  }
 
   // Troop type counter triangle
   if (atkDef?.strongAgainst.includes(defender.troopType)) {
@@ -836,15 +982,6 @@ function computeUnitDamage(
     dmg *= 1.5;
   }
 
-  // Commander leadership mitigation (halved when commander was crippled in a duel cut-in)
-  if (defCmd) {
-    const defCmdStatus =
-      defender.team === "attacker"
-        ? battle.attackerCommanderStatus
-        : battle.defenderCommanderStatus;
-    const cmdVal = getEffectiveStats(state, defCmd).command * (defCmdStatus === "crippled" ? 0.5 : 1);
-    dmg *= 1 - Math.min(0.2, cmdVal / 500);
-  }
   if (defMorale < 35) {
     dmg *= 1.15;
   }
@@ -936,7 +1073,10 @@ export function previewBattleAttack(
 
   const atkTile = getBattleTile(battle, attacker.x, attacker.y);
   const defTile = getBattleTile(battle, defender.x, defender.y);
-  const didChargeMove = attacker.troopType === "heavy_cavalry" && attacker.moveBudget < attacker.maxMove;
+  const didChargeMove =
+    attacker.troopType === "heavy_cavalry" &&
+    ((attacker.moveStepsTaken ?? 0) >= 2 ||
+      (attacker.moveStepsTaken === undefined && attacker.maxMove - attacker.moveBudget >= 2));
   const expectedLoss = computeUnitDamage(
     state,
     battle,
@@ -1238,6 +1378,7 @@ export function moveBattleUnit(
   let prevY = unit.y;
   let ambushTriggered = false;
   let ambushDamage = 0;
+  let stepsMoved = 0;
 
   for (const step of pathRes.path) {
     const stepTile = getBattleTile(battle, step.x, step.y)!;
@@ -1265,6 +1406,7 @@ export function moveBattleUnit(
           ) * 1.15
         )
       );
+      occupant.ambushReady = false;
       unit.troops = Math.max(0, unit.troops - ambushDmg);
       ambushDamage = ambushDmg;
       ambushTriggered = true;
@@ -1286,6 +1428,7 @@ export function moveBattleUnit(
     unit.x = step.x;
     unit.y = step.y;
     unit.moveBudget = Math.max(0, unit.moveBudget - 1);
+    stepsMoved += 1;
 
     // Update wall / ladder scaling status
     if (stepTile.terrain === "wall") {
@@ -1301,6 +1444,7 @@ export function moveBattleUnit(
       unit.hidden = true;
     } else if (unit.hidden && stepTile.terrain !== "forest") {
       unit.hidden = false;
+      unit.ambushReady = false;
     }
 
     // Supply camp capture check
@@ -1317,6 +1461,10 @@ export function moveBattleUnit(
       }
       battle.logs.push(t("combat:battleSim.supplyCutLog", { name: unit.name }));
     }
+  }
+
+  if (stepsMoved > 0) {
+    unit.moveStepsTaken = (unit.moveStepsTaken ?? 0) + stepsMoved;
   }
 
   const outcome = updateBattleOutcome(battle);
@@ -1390,9 +1538,22 @@ export function attackBattleUnit(
     defender.hidden = false;
   }
 
-  const didChargeMove = attacker.moveBudget < attacker.maxMove;
+  const didChargeMove =
+    attacker.troopType === "heavy_cavalry" &&
+    ((attacker.moveStepsTaken ?? 0) >= 2 ||
+      (attacker.moveStepsTaken === undefined && attacker.maxMove - attacker.moveBudget >= 2));
+  const wasAmbushReady = Boolean(attacker.ambushReady);
   const variance = 0.92 + activeRng.next() * 0.16;
   const minFloor = Math.max(4, Math.min(15, Math.ceil(attacker.troops * 0.35)));
+  const baseExpectedDmg = computeUnitDamage(
+    state,
+    battle,
+    attacker,
+    defender,
+    attackerTile,
+    defenderTile,
+    didChargeMove
+  );
   const baseCounterExpected = computeMeleeCounterDamage(
     state,
     battle,
@@ -1400,26 +1561,25 @@ export function attackBattleUnit(
     defender,
     attackerTile,
     defenderTile,
-    computeUnitDamage(state, battle, attacker, defender, attackerTile, defenderTile, didChargeMove)
+    baseExpectedDmg
   );
-  const dmg = Math.max(
-    minFloor,
-    Math.round(
-      computeUnitDamage(
-        state,
-        battle,
-        attacker,
-        defender,
-        attackerTile,
-        defenderTile,
-        didChargeMove
-      ) * variance
-    )
-  );
+  const dmg = Math.max(minFloor, Math.round(baseExpectedDmg * variance));
+  attacker.ambushReady = false;
+  if (wasAmbushReady && defender.troops - dmg > 0) {
+    defender.confusedTurns = Math.max(defender.confusedTurns, 1);
+  }
 
   defender.troops = Math.max(0, defender.troops - dmg);
   attacker.acted = true;
   attacker.moveBudget = 0;
+
+  const atkOfficer = attacker.charId ? state.characters[attacker.charId] : undefined;
+  const martialMoraleShock =
+    (atkDef?.range ?? 1) === 1 &&
+    atkOfficer &&
+    getEffectiveStats(state, atkOfficer).martial >= 85
+      ? 2
+      : 0;
 
   // Apply melee clash retaliation when defender survives in close combat
   let counterLoss = 0;
@@ -1428,20 +1588,40 @@ export function attackBattleUnit(
     attacker.troops = Math.max(0, attacker.troops - counterLoss);
     if (attacker.troops <= 0) {
       attacker.alive = false;
+      const atkTeamMax = Math.max(
+        100,
+        battle.units
+          .filter((u) => u.team === attacker.team)
+          .reduce((s, u) => s + u.maxTroops, 0)
+      );
+      const counterWipeLoss = clamp(
+        Math.round(5 + 15 * (attacker.maxTroops / atkTeamMax)),
+        5,
+        16
+      );
       if (attacker.team === "attacker") {
-        battle.attackerMorale = clamp(battle.attackerMorale - 12, 0, 100);
+        battle.attackerMorale = clamp(battle.attackerMorale - counterWipeLoss, 0, 100);
       } else {
-        battle.defenderMorale = clamp(battle.defenderMorale - 12, 0, 100);
+        battle.defenderMorale = clamp(battle.defenderMorale - counterWipeLoss, 0, 100);
       }
     }
   }
 
   if (defender.troops <= 0) {
     defender.alive = false;
+    const defTeamMax = Math.max(
+      100,
+      battle.units
+        .filter((u) => u.team === defender.team)
+        .reduce((s, u) => s + u.maxTroops, 0)
+    );
+    const wipeMoraleLoss =
+      clamp(Math.round(6 + 18 * (defender.maxTroops / defTeamMax)), 6, 20) +
+      martialMoraleShock;
     if (defender.team === "attacker") {
-      battle.attackerMorale = clamp(battle.attackerMorale - 15, 0, 100);
+      battle.attackerMorale = clamp(battle.attackerMorale - wipeMoraleLoss, 0, 100);
     } else {
-      battle.defenderMorale = clamp(battle.defenderMorale - 15, 0, 100);
+      battle.defenderMorale = clamp(battle.defenderMorale - wipeMoraleLoss, 0, 100);
     }
     battle.logs.push(
       t("combat:battleSim.unitRoutedLog", {
@@ -1450,7 +1630,9 @@ export function attackBattleUnit(
       })
     );
   } else {
-    const moraleHit = Math.max(2, Math.round((dmg / Math.max(100, defender.maxTroops)) * 12));
+    const moraleHit =
+      Math.max(2, Math.round((dmg / Math.max(100, defender.maxTroops)) * 12)) +
+      (martialMoraleShock > 0 ? 1 : 0);
     if (defender.team === "attacker") {
       battle.attackerMorale = clamp(battle.attackerMorale - moraleHit, 0, 100);
     } else {
@@ -1745,8 +1927,19 @@ export function fireAttack(
   if (!inBounds(targetX, targetY)) {
     return { ok: false, message: t("combat:battleSim.fireOutOfBounds") };
   }
-  if (manhattan(unit.x, unit.y, targetX, targetY) > 4) {
-    return { ok: false, message: t("combat:battleSim.fireTooFar") };
+  const teamCommanderId =
+    unit.team === "attacker" ? battle.attackerCommanderId : battle.defenderCommanderId;
+  const maxFireRange =
+    (troopDef?.range ?? 1) >= 2 || (Boolean(unit.charId) && unit.charId === teamCommanderId)
+      ? 4
+      : 2;
+  if (manhattan(unit.x, unit.y, targetX, targetY) > maxFireRange) {
+    return {
+      ok: false,
+      message: t(
+        maxFireRange < 4 ? "combat:battleSim.fireTooFarShort" : "combat:battleSim.fireTooFar"
+      ),
+    };
   }
 
   const fireCost = getStratagemCost(state, "ignite_wind", 20);
@@ -1822,6 +2015,247 @@ export function fireAttack(
         : t("combat:battleSim.fireFailMsg"),
     ignitedTiles,
     outcome: battle.outcome,
+  };
+}
+
+export function castForestAmbush(
+  state: WorldState,
+  unitId: string
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
+  }
+  if (battle.awaitingDuelCutIn) {
+    return { ok: false, message: t("combat:battleSim.awaitingDuelAttack") };
+  }
+  const unit = battle.units.find((u) => u.id === unitId && u.alive);
+  if (!unit) {
+    return { ok: false, message: t("combat:battleSim.invalidUnit") };
+  }
+  if (unit.acted) {
+    return { ok: false, message: t("combat:battleSim.unitAlreadyActed", { name: unit.name }) };
+  }
+  const tile = getBattleTile(battle, unit.x, unit.y);
+  if (tile?.terrain !== "forest" || unit.troopType === "heavy_cavalry") {
+    return { ok: false, message: t("combat:battleSim.ambushNeedForest") };
+  }
+  if (unit.ambushReady) {
+    return {
+      ok: false,
+      message: t("combat:battleSim.ambushAlreadyReady", { name: unit.name }),
+    };
+  }
+  const spCost = getStratagemCost(state, "ambush_confuse", 15);
+  const availSp = battle.stratagemPoints?.[unit.team] ?? 60;
+  if (availSp < spCost) {
+    return {
+      ok: false,
+      message: t("combat:battleSim.insufficientStratagemPoints", {
+        current: availSp,
+        cost: spCost,
+      }),
+    };
+  }
+
+  battle.stratagemPoints[unit.team] = Math.max(0, availSp - spCost);
+  unit.hidden = true;
+  unit.ambushReady = true;
+  unit.acted = true;
+  unit.moveBudget = 0;
+  battle.logs.push(t("combat:battleSim.ambushSetLog", { name: unit.name }));
+  return {
+    ok: true,
+    message: t("combat:battleSim.ambushSetMsg", { name: unit.name }),
+    outcome: battle.outcome,
+  };
+}
+
+export function castHalfFordStrike(
+  state: WorldState,
+  casterUnitId: string,
+  targetUnitId?: string,
+  rng?: DeterministicRNG
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
+  }
+  if (battle.awaitingDuelCutIn) {
+    return { ok: false, message: t("combat:battleSim.awaitingDuelAttack") };
+  }
+  const caster = battle.units.find((u) => u.id === casterUnitId && u.alive);
+  if (!caster) {
+    return { ok: false, message: t("combat:battleSim.invalidUnit") };
+  }
+  if (caster.acted) {
+    return {
+      ok: false,
+      message: t("combat:battleSim.unitAlreadyActed", { name: caster.name }),
+    };
+  }
+
+  const fordEnemies = battle.units
+    .filter((u) => {
+      if (!u.alive || u.team === caster.team || u.hidden) return false;
+      if (targetUnitId && u.id !== targetUnitId) return false;
+      if (manhattan(caster.x, caster.y, u.x, u.y) > 3) return false;
+      const tTile = getBattleTile(battle, u.x, u.y);
+      return tTile?.terrain === "ford" || tTile?.terrain === "river";
+    })
+    .sort(
+      (a, b) =>
+        manhattan(caster.x, caster.y, a.x, a.y) -
+        manhattan(caster.x, caster.y, b.x, b.y)
+    );
+  const target = fordEnemies[0];
+  if (!target) {
+    return { ok: false, message: t("combat:battleSim.halfFordNoTarget") };
+  }
+
+  const spCost = getStratagemCost(state, "ford_strike", 18);
+  const availSp = battle.stratagemPoints?.[caster.team] ?? 60;
+  if (availSp < spCost) {
+    return {
+      ok: false,
+      message: t("combat:battleSim.insufficientStratagemPoints", {
+        current: availSp,
+        cost: spCost,
+      }),
+    };
+  }
+
+  const activeRng = rng ?? new DeterministicRNG(state.rngState);
+  battle.stratagemPoints[caster.team] = Math.max(0, availSp - spCost);
+  caster.hidden = false;
+  const casterTile = getBattleTile(battle, caster.x, caster.y);
+  const targetTile = getBattleTile(battle, target.x, target.y);
+  const variance = 0.94 + activeRng.next() * 0.12;
+  const dmg = Math.max(
+    25,
+    Math.round(
+      computeUnitDamage(state, battle, caster, target, casterTile, targetTile, false) *
+        0.95 *
+        variance
+    )
+  );
+  caster.ambushReady = false;
+  target.troops = Math.max(0, target.troops - dmg);
+  target.confusedTurns = Math.max(target.confusedTurns, 1);
+  caster.acted = true;
+  caster.moveBudget = 0;
+
+  if (target.troops <= 0) {
+    target.alive = false;
+  }
+  if (target.team === "attacker") {
+    battle.attackerMorale = clamp(battle.attackerMorale - 6, 0, 100);
+  } else {
+    battle.defenderMorale = clamp(battle.defenderMorale - 6, 0, 100);
+  }
+
+  battle.logs.push(
+    t("combat:battleSim.halfFordStrikeLog", {
+      caster: caster.name,
+      target: target.name,
+      damage: dmg,
+    })
+  );
+  const outcome = updateBattleOutcome(battle);
+  state.rngState = activeRng.getState();
+  return {
+    ok: true,
+    message: t("combat:battleSim.halfFordStrikeMsg", {
+      target: target.name,
+      damage: dmg,
+    }),
+    damageDealt: dmg,
+    troopsLost: dmg,
+    outcome,
+  };
+}
+
+export function castNightSupplyRaid(
+  state: WorldState,
+  raiderUnitId: string
+): BattleActionResult {
+  const battle = getActiveBattle(state);
+  if (!battle || battle.outcome !== "ongoing") {
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
+  }
+  if (battle.awaitingDuelCutIn) {
+    return { ok: false, message: t("combat:battleSim.awaitingDuelAttack") };
+  }
+  const raider = battle.units.find((u) => u.id === raiderUnitId && u.alive);
+  if (!raider) {
+    return { ok: false, message: t("combat:battleSim.invalidUnit") };
+  }
+  if (raider.acted) {
+    return {
+      ok: false,
+      message: t("combat:battleSim.unitAlreadyActed", { name: raider.name }),
+    };
+  }
+  if (raider.troopType !== "dead_squad" && raider.troopType !== "heavy_cavalry") {
+    return { ok: false, message: t("combat:battleSim.supplyRaidNeedRaider") };
+  }
+
+  const enemySupplyCut =
+    raider.team === "attacker" ? battle.defenderSupplyCut : battle.attackerSupplyCut;
+  if (enemySupplyCut) {
+    return { ok: false, message: t("combat:battleSim.supplyRaidAlreadyCut") };
+  }
+
+  const enemyCamps: BattleTile[] = [];
+  for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
+    for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+      const tile = battle.grid[y]![x]!;
+      if (tile.terrain === "camp" && tile.campTeam && tile.campTeam !== raider.team) {
+        enemyCamps.push(tile);
+      }
+    }
+  }
+  const nearCamp =
+    enemyCamps.length > 0
+      ? enemyCamps.some((c) => manhattan(raider.x, raider.y, c.x, c.y) <= 2)
+      : raider.team === "attacker"
+      ? raider.x >= 11
+      : raider.x <= 2;
+  if (!nearCamp) {
+    return { ok: false, message: t("combat:battleSim.supplyRaidTooFar") };
+  }
+
+  const spCost = getStratagemCost(state, "cut_supply", 25);
+  const availSp = battle.stratagemPoints?.[raider.team] ?? 60;
+  if (availSp < spCost) {
+    return {
+      ok: false,
+      message: t("combat:battleSim.insufficientStratagemPoints", {
+        current: availSp,
+        cost: spCost,
+      }),
+    };
+  }
+
+  battle.stratagemPoints[raider.team] = Math.max(0, availSp - spCost);
+  for (const camp of enemyCamps) {
+    camp.campCut = true;
+  }
+  if (raider.team === "attacker") {
+    battle.defenderSupplyCut = true;
+    battle.defenderMorale = clamp(battle.defenderMorale - 10, 0, 100);
+  } else {
+    battle.attackerSupplyCut = true;
+    battle.attackerMorale = clamp(battle.attackerMorale - 10, 0, 100);
+  }
+  raider.acted = true;
+  raider.moveBudget = 0;
+  battle.logs.push(t("combat:battleSim.nightSupplyRaidLog", { name: raider.name }));
+  const outcome = updateBattleOutcome(battle);
+  return {
+    ok: true,
+    message: t("combat:battleSim.nightSupplyRaidMsg", { name: raider.name }),
+    outcome,
   };
 }
 
@@ -1943,13 +2377,19 @@ export function endBattlePlayerTurn(
 
   const aiTeam = battle.playerTeam === "attacker" ? "defender" : "attacker";
   battle.activeTeam = aiTeam;
-  battle.stratagemPoints[aiTeam] = clamp((battle.stratagemPoints[aiTeam] ?? 50) + 5, 0, 100);
+  battle.stratagemPoints[aiTeam] = clamp(
+    (battle.stratagemPoints[aiTeam] ?? 50) + computeTurnStratagemRegen(state, battle, aiTeam),
+    0,
+    100
+  );
   for (const u of battle.units) {
     if (u.team === battle.playerTeam && u.alive && u.fireCastTurn === battle.turn) {
       u.fireCooldownTurns = 2;
     }
     if (u.team === aiTeam && u.alive) {
       u.moveBudget = u.maxMove;
+      u.moveStepsTaken = 0;
+      u.scalingWall = false;
       u.acted = false;
       if ((u.fireCooldownTurns ?? 0) > 0) {
         u.fireCooldownTurns = (u.fireCooldownTurns ?? 0) - 1;
@@ -2045,32 +2485,87 @@ export function stepBattleAiTurn(
         }
       } else if (canLadder) {
         deployLadder(state, ai.id);
+      } else if (ai.troopType === "dead_squad" && ai.x >= 9) {
+        openGateFromInside(state, ai.id);
       }
     };
 
     trySiegeBreachAction();
 
-    // Move toward target (siege attackers push dual gates; siege defenders hold walls, gates, and supply camp!)
+    // Crossbow kiting: step back 1-2 tiles when an enemy melee unit is adjacent
     const aiTileNow = getBattleTile(battle, ai.x, ai.y);
+    const adjMeleeThreat =
+      range >= 2 &&
+      ai.moveBudget > 0 &&
+      !ai.acted &&
+      aiTileNow?.terrain !== "wall" &&
+      enemies.some((e) => manhattan(ai.x, ai.y, e.x, e.y) === 1);
+    if (adjMeleeThreat) {
+      const cells = getReachableBattleCells(state, ai.id);
+      let kiteDest: { x: number; y: number } | null = null;
+      let bestKiteScore = -Infinity;
+      for (const c of cells) {
+        const minEnemyDist = Math.min(...enemies.map((e) => manhattan(c.x, c.y, e.x, e.y)));
+        if (minEnemyDist < 2 || minEnemyDist > range) continue;
+        const cTile = getBattleTile(battle, c.x, c.y);
+        const terrainBonus =
+          cTile?.terrain === "high_ground"
+            ? 2.5
+            : cTile?.terrain === "ford" || (cTile?.fireTurnsRemaining ?? 0) > 0
+            ? -3
+            : 0;
+        const kScore = minEnemyDist + terrainBonus;
+        if (kScore > bestKiteScore) {
+          bestKiteScore = kScore;
+          kiteDest = { x: c.x, y: c.y };
+        }
+      }
+      if (kiteDest) {
+        const oldX = ai.x;
+        const oldY = ai.y;
+        const mRes = moveBattleUnit(state, ai.id, kiteDest.x, kiteDest.y, activeRng);
+        if (mRes.ok) {
+          aiActions.push({
+            unitId: ai.id,
+            unitName: ai.name,
+            kind: "move",
+            fromX: oldX,
+            fromY: oldY,
+            toX: ai.x,
+            toY: ai.y,
+            damage: 0,
+          });
+        }
+        dist = manhattan(ai.x, ai.y, target.x, target.y);
+      }
+    }
+
+    // Move toward target (siege attackers push dual gates; siege defenders hold walls, gates, and supply camp!)
+    const aiTileAfterKite = getBattleTile(battle, ai.x, ai.y);
     const holdWallVantage =
       battle.isSiege &&
       ai.team === "defender" &&
       ai.troopType === "crossbow" &&
-      aiTileNow?.terrain === "wall" &&
+      aiTileAfterKite?.terrain === "wall" &&
       dist <= 5;
     if (!holdWallVantage && dist > range && ai.moveBudget > 0 && !ai.acted) {
       let goalX = target.x;
       let goalY = target.y;
       if (battle.isSiege && !battle.gateOpen && ai.team === "attacker") {
-        const g4Occupied = getUnitAt(battle, 8, 4);
-        const g5Occupied = getUnitAt(battle, 8, 5);
-        goalX = 8;
-        if (g4Occupied && !g5Occupied) {
-          goalY = 5;
-        } else if (g5Occupied && !g4Occupied) {
-          goalY = 4;
+        if (ai.troopType === "dead_squad") {
+          goalX = 9;
+          goalY = Math.abs(ai.y - 3) <= Math.abs(ai.y - 6) ? 3 : 6;
         } else {
-          goalY = Math.abs(ai.y - 4) <= Math.abs(ai.y - 5) ? 4 : 5;
+          const g4Occupied = getUnitAt(battle, 8, 4);
+          const g5Occupied = getUnitAt(battle, 8, 5);
+          goalX = 8;
+          if (g4Occupied && !g5Occupied) {
+            goalY = 5;
+          } else if (g5Occupied && !g4Occupied) {
+            goalY = 4;
+          } else {
+            goalY = Math.abs(ai.y - 4) <= Math.abs(ai.y - 5) ? 4 : 5;
+          }
         }
       } else if (battle.isSiege && !battle.gateOpen && ai.team === "defender") {
         if (target.x < 9) {
@@ -2089,7 +2584,19 @@ export function stepBattleAiTurn(
           if (!p || p.path.length === 0) continue;
           const destTile = getBattleTile(battle, tx, ty);
           const firePenalty = (destTile?.fireTurnsRemaining ?? 0) > 0 ? 3.5 : 0;
-          const dToGoal = manhattan(tx, ty, goalX, goalY) + firePenalty;
+          const terrainAdj =
+            destTile?.terrain === "ford"
+              ? 1.35
+              : destTile?.terrain === "high_ground"
+              ? -0.65
+              : destTile?.terrain === "forest"
+              ? ai.troopType === "heavy_cavalry"
+                ? 0.9
+                : ai.troopType === "dead_squad"
+                ? -0.85
+                : -0.45
+              : 0;
+          const dToGoal = manhattan(tx, ty, goalX, goalY) + firePenalty + terrainAdj;
           if (dToGoal < bestScore) {
             bestScore = dToGoal;
             bestStep = { x: tx, y: ty };
@@ -2115,8 +2622,40 @@ export function stepBattleAiTurn(
       }
     }
 
-    // Attempt ram/ladder immediately after moving into siege position!
+    // Attempt ram/ladder/stealth-gate immediately after moving into siege position!
     trySiegeBreachAction();
+
+    // AI Half-Ford Strike when an enemy is caught on a ford within 3 tiles and SP >= 26
+    const halfFordCost = getStratagemCost(state, "ford_strike", 18);
+    if (
+      ai.alive &&
+      !ai.acted &&
+      (battle.stratagemPoints[aiTeam] ?? 0) >= halfFordCost + 8 &&
+      battle.outcome === "ongoing"
+    ) {
+      const fordVictim = enemies.find((e) => {
+        if (manhattan(ai.x, ai.y, e.x, e.y) > 3) return false;
+        const eTile = getBattleTile(battle, e.x, e.y);
+        return eTile?.terrain === "ford";
+      });
+      if (fordVictim) {
+        const hfRes = castHalfFordStrike(state, ai.id, fordVictim.id, activeRng);
+        if (hfRes.ok) {
+          aiActions.push({
+            unitId: ai.id,
+            unitName: ai.name,
+            targetId: fordVictim.id,
+            targetName: fordVictim.name,
+            kind: "attack",
+            fromX: ai.x,
+            fromY: ai.y,
+            toX: fordVictim.x,
+            toY: fordVictim.y,
+            damage: hfRes.damageDealt ?? 0,
+          });
+        }
+      }
+    }
 
     // AI tactical fireAttack when SP >= 20 and >= 2 enemies cluster along wind vector without burning allies
     const fireCost = getStratagemCost(state, "ignite_wind", 20);
@@ -2153,31 +2692,51 @@ export function stepBattleAiTurn(
       }
     }
 
-    // Attack if alive, not acted, and target within range
+    // Attack if alive, not acted, and target within range (prioritizing killable & countered targets)
     if (ai.alive && !ai.acted && battle.outcome === "ongoing") {
-      const freshEnemies = battle.units
-        .filter((u) => u.team !== aiTeam && u.alive && !u.hidden)
-        .sort((a, b) => manhattan(ai.x, ai.y, a.x, a.y) - manhattan(ai.x, ai.y, b.x, b.y));
-      const freshTarget = freshEnemies[0];
+      const inRangeEnemies = battle.units
+        .filter(
+          (u) =>
+            u.team !== aiTeam &&
+            u.alive &&
+            !u.hidden &&
+            manhattan(ai.x, ai.y, u.x, u.y) <= range
+        )
+        .sort((a, b) => {
+          const prevA = previewBattleAttack(state, ai.id, a.x, a.y);
+          const prevB = previewBattleAttack(state, ai.id, b.x, b.y);
+          const killA = prevA && prevA.expectedLoss >= a.troops ? 1 : 0;
+          const killB = prevB && prevB.expectedLoss >= b.troops ? 1 : 0;
+          if (killA !== killB) return killB - killA;
+          const counterA = troopDef?.strongAgainst.includes(a.troopType) ? 1 : 0;
+          const counterB = troopDef?.strongAgainst.includes(b.troopType) ? 1 : 0;
+          if (counterA !== counterB) return counterB - counterA;
+          return (prevB?.expectedLoss ?? 0) - (prevA?.expectedLoss ?? 0);
+        });
+      const freshTarget = inRangeEnemies[0];
       if (freshTarget) {
-        dist = manhattan(ai.x, ai.y, freshTarget.x, freshTarget.y);
-        if (dist <= range) {
-          const atkRes = attackBattleUnit(state, ai.id, freshTarget.x, freshTarget.y, activeRng);
-          if (atkRes.ok) {
-            aiActions.push({
-              unitId: ai.id,
-              unitName: ai.name,
-              targetId: freshTarget.id,
-              targetName: freshTarget.name,
-              kind: "attack",
-              fromX: ai.x,
-              fromY: ai.y,
-              toX: freshTarget.x,
-              toY: freshTarget.y,
-              damage: atkRes.damageDealt ?? 0,
-            });
-          }
+        const atkRes = attackBattleUnit(state, ai.id, freshTarget.x, freshTarget.y, activeRng);
+        if (atkRes.ok) {
+          aiActions.push({
+            unitId: ai.id,
+            unitName: ai.name,
+            targetId: freshTarget.id,
+            targetName: freshTarget.name,
+            kind: "attack",
+            fromX: ai.x,
+            fromY: ai.y,
+            toX: freshTarget.x,
+            toY: freshTarget.y,
+            damage: atkRes.damageDealt ?? 0,
+          });
         }
+      } else if (
+        getBattleTile(battle, ai.x, ai.y)?.terrain === "forest" &&
+        ai.troopType !== "heavy_cavalry" &&
+        !ai.ambushReady &&
+        (battle.stratagemPoints[aiTeam] ?? 0) >= getStratagemCost(state, "ambush_confuse", 15) + 20
+      ) {
+        castForestAmbush(state, ai.id);
       }
     }
   }
@@ -2195,13 +2754,16 @@ export function stepBattleAiTurn(
   if (outcome === "ongoing") {
     battle.activeTeam = battle.playerTeam;
     battle.stratagemPoints[battle.playerTeam] = clamp(
-      (battle.stratagemPoints[battle.playerTeam] ?? 50) + 5,
+      (battle.stratagemPoints[battle.playerTeam] ?? 50) +
+        computeTurnStratagemRegen(state, battle, battle.playerTeam),
       0,
       100
     );
     for (const u of battle.units) {
       if (u.team === battle.playerTeam && u.alive) {
         u.moveBudget = u.maxMove;
+        u.moveStepsTaken = 0;
+        u.scalingWall = false;
         u.acted = false;
         if ((u.fireCooldownTurns ?? 0) > 0) {
           u.fireCooldownTurns = (u.fireCooldownTurns ?? 0) - 1;
@@ -2235,19 +2797,37 @@ function evaluateSideCombatScore(
   morale: number,
   commander: Character | undefined,
   isSiegeDefender: boolean,
-  gateOpen: boolean
+  gateOpen: boolean,
+  locationType?: LocationType,
+  enemyUnits?: BattleUnit[]
 ): number {
   let score = 0;
   for (const u of units) {
     if (!u.alive || u.troops <= 0) continue;
     const def = state.troopTypes[u.troopType];
     const statWeight = def ? (def.attack + def.defense * 0.9) / 45 : 1.0;
-    score += u.troops * statWeight;
+    const officer = u.charId ? state.characters[u.charId] : undefined;
+    const offEff = officer ? getEffectiveStats(state, officer) : null;
+    const officerWeight = offEff
+      ? 1 + (offEff.command - 50) * 0.0018 + Math.max(0, offEff.martial - 60) * 0.0012
+      : 1.0;
+    const counterWeight =
+      enemyUnits &&
+      def &&
+      enemyUnits.some((e) => e.alive && def.strongAgainst.includes(e.troopType))
+        ? 1.06
+        : 1.0;
+    score += u.troops * statWeight * officerWeight * counterWeight;
   }
   score *= 0.65 + morale / 200;
-  score *= 1 + (commander ? commander.stats.command / 240 : 0.15);
+  const cmdStats = commander ? getEffectiveStats(state, commander) : null;
+  const cmdArts = commander ? getEffectiveArts(state, commander) : null;
+  score *=
+    1 +
+    (cmdStats ? cmdStats.command / 240 : 0.15) +
+    (cmdArts ? (cmdArts.tactics - 2) * 0.04 : 0);
   if (isSiegeDefender && !gateOpen) {
-    score *= 1.3;
+    score *= locationType === "pass" ? 1.58 : locationType === "stronghold" ? 1.42 : 1.35;
   }
   return Math.max(1, score);
 }
@@ -2334,11 +2914,36 @@ export function predictBattleOutcome(
     gateOpen = !battleOrSpec.isSiege;
   }
 
+  const predLocId = activeBattle
+    ? activeBattle.locationId
+    : battleOrSpec && !("units" in battleOrSpec)
+    ? battleOrSpec.locationId
+    : undefined;
+  const predLocType = predLocId ? state.locations[predLocId]?.type : undefined;
+
   const attackerPower = Math.round(
-    evaluateSideCombatScore(state, atkUnits, atkMorale, atkCmd, false, gateOpen)
+    evaluateSideCombatScore(
+      state,
+      atkUnits,
+      atkMorale,
+      atkCmd,
+      false,
+      gateOpen,
+      predLocType,
+      defUnits
+    )
   );
   const defenderPower = Math.round(
-    evaluateSideCombatScore(state, defUnits, defMorale, defCmd, isSiege, gateOpen)
+    evaluateSideCombatScore(
+      state,
+      defUnits,
+      defMorale,
+      defCmd,
+      isSiege,
+      gateOpen,
+      predLocType,
+      atkUnits
+    )
   );
 
   const ratio = attackerPower / Math.max(1, attackerPower + defenderPower);
@@ -3210,21 +3815,28 @@ export function completeBattle(
       addCharacterMerit(state, playerChar.id, meritReward);
     }
     if (tacticsXpGain > 0) {
-      playerChar.artXp = playerChar.artXp ?? {};
-      const nextTacticsXp = (playerChar.artXp.tactics ?? 0) + tacticsXpGain;
-      if (nextTacticsXp >= 100 && playerChar.arts.tactics < 5) {
-        playerChar.arts.tactics = clamp(playerChar.arts.tactics + 1, 1, 5);
-        playerChar.artXp.tactics = nextTacticsXp - 100;
-      } else {
-        playerChar.artXp.tactics = nextTacticsXp;
-      }
+      awardCharacterArtXp(state, playerChar, "tactics", tacticsXpGain);
     }
     if (playerWon) {
       const fameGain = conquered ? 80 : 55;
       silverSpoils = conquered ? 320 : 180;
       playerChar.fame = clamp(playerChar.fame + fameGain, 0, 10_000);
       playerChar.wealth = clamp(playerChar.wealth + silverSpoils, 0, 10_000_000);
-      recordCouncilMissionProgress(state, playerChar.id, "battle", battle.locationId);
+      recordCouncilMissionProgress(state, playerChar.id, "battle", battle.locationId, {
+        won: true,
+        locationId: battle.locationId,
+      });
+      const enemyCmdId =
+        battle.playerTeam === "attacker"
+          ? battle.defenderCommanderId
+          : battle.attackerCommanderId;
+      const enemyCmdStatus =
+        battle.playerTeam === "attacker"
+          ? battle.defenderCommanderStatus
+          : battle.attackerCommanderStatus;
+      if (enemyCmdId && enemyCmdStatus !== "active") {
+        settleBountyContractsForDefeatedTarget(state, playerChar.id, [enemyCmdId]);
+      }
       battle.logs.push(
         t("combat:battleSim.battleRewardLog", {
           merit: meritReward,
@@ -3474,9 +4086,13 @@ export function canLaunchCampaign(
 
   const stagingLoc = ownedAdjacent[0];
   if (stagingLoc) {
+    const cmdCap = getCommanderCampaignTroopCap(state, attacker);
     const committedTroops = Math.min(
-      1800,
-      Math.max(150, Math.min(stagingLoc.totalGarrison, Math.round(stagingLoc.totalGarrison * 0.55)))
+      cmdCap,
+      Math.max(
+        150,
+        Math.min(stagingLoc.totalGarrison, Math.round(stagingLoc.totalGarrison * 0.55))
+      )
     );
     return {
       ok: true,

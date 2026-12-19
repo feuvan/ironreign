@@ -6,11 +6,16 @@
 import { t } from "../i18n/core";
 import {
   addCharacterMerit,
-  getTotalStipend,
+  getRankTitle,
   hasTradePermit,
   recordCouncilMissionProgress,
 } from "./career";
-import { getEffectiveArts, getEffectiveStats, hasRankAuthority } from "./characterStats";
+import {
+  awardCharacterArtXp,
+  getEffectiveArts,
+  getEffectiveStats,
+  hasRankAuthority,
+} from "./characterStats";
 import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -163,9 +168,9 @@ export function applyMarketTradePriceImpact(
   const item = state.items[itemId];
   if (!item || qty <= 0) return;
   const currentPrice = loc.marketPrices[itemId] ?? item.basePrice;
-  const baseStock = Math.max(10, (loc.marketStock[itemId] ?? 10) + qty);
-  const ratio = clamp(qty / baseStock, 0.02, 0.35);
-  const shift = side === "buy" ? 1 + ratio * 0.38 : 1 - ratio * 0.42;
+  const baseStock = Math.max(12, (loc.marketStock[itemId] ?? 10) + qty);
+  const ratio = clamp(qty / baseStock, 0.02, 0.3);
+  const shift = side === "buy" ? 1 + ratio * 0.28 : 1 - ratio * 0.3;
   loc.marketPrices[itemId] = safeInt(
     currentPrice * shift,
     Math.max(5, Math.round(item.basePrice * 0.45)),
@@ -223,17 +228,17 @@ export function recalculateMarketPrices(
       const item = state.items[itemId];
       if (!item) continue;
 
-      let regionSupplyMod = 1.12 + (55 - loc.prosperity) * 0.002;
+      let regionSupplyMod = 1.2 + (55 - loc.prosperity) * 0.002;
       if (loc.specialtyGoods.includes(itemId)) {
-        regionSupplyMod = 0.72;
+        regionSupplyMod = 0.66;
       } else if (region?.specialties.includes(itemId)) {
-        regionSupplyMod = 0.86;
+        regionSupplyMod = 0.84;
       }
 
-      // Replenish stock gently toward regional equilibrium
-      const targetStock = loc.specialtyGoods.includes(itemId) ? 45 : 14;
+      // Replenish stock briskly toward regional equilibrium so active trade networks stay supplied
+      const targetStock = loc.specialtyGoods.includes(itemId) ? 52 : 16;
       const curStock = loc.marketStock[itemId] ?? targetStock;
-      const stockDelta = Math.round((targetStock - curStock) * 0.25);
+      const stockDelta = Math.round((targetStock - curStock) * 0.42);
       const nextStock = clamp(curStock + stockDelta, 2, 120);
       loc.marketStock[itemId] = nextStock;
 
@@ -323,6 +328,51 @@ export function getVisibleMarketLocationIds(
   return Array.from(visible);
 }
 
+function computeCaravanSellUnitPrice(
+  state: WorldState,
+  fromLoc: Location | undefined,
+  toLoc: Location,
+  item: ItemDef | undefined,
+  itemId: string,
+  trader: Character | undefined,
+  orgIdOverride?: string | null
+): number {
+  const effectiveOrgId = orgIdOverride ?? trader?.orgId ?? null;
+  const traderOrg = effectiveOrgId ? state.organizations[effectiveOrgId] : undefined;
+  const hasDestMonopoly = Boolean(
+    traderOrg?.monopolies?.[toLoc.regionId] &&
+      traderOrg.monopolies[toLoc.regionId]! >= state.totalDays
+  );
+  const branches = traderOrg?.branches ?? [];
+  const originBranchBonus = fromLoc && branches.includes(fromLoc.id) ? 0.05 : 0;
+  const destBranchBonus = branches.includes(toLoc.id) ? 0.06 : 0;
+  const branchMult = 1 + originBranchBonus + destBranchBonus;
+
+  let longHaulMult = 1.0;
+  if (fromLoc && fromLoc.id !== toLoc.id && !toLoc.specialtyGoods.includes(itemId)) {
+    const euclid = Math.hypot(toLoc.x - fromLoc.x, toLoc.y - fromLoc.y);
+    const crossRegionBonus = fromLoc.regionId !== toLoc.regionId ? 0.06 : 0;
+    const distBonus = Math.min(0.12, Math.floor(euclid / 220) * 0.03);
+    longHaulMult = 1 + crossRegionBonus + distBonus;
+  }
+
+  const commerceLvl = trader ? getEffectiveArts(state, trader).commerce : 2;
+  const permitBonus = trader && hasTradePermit(state, trader.id) ? 1.08 : 1.0;
+  const embargoTariffMult = isOrgEmbargoedByLocal(state, effectiveOrgId, toLoc.ownerOrgId)
+    ? 0.72
+    : 1.0;
+  const sellMultiplier =
+    (1 + Math.max(0, commerceLvl - 1) * 0.055) *
+    permitBonus *
+    (hasDestMonopoly ? 1.08 : 1.0) *
+    branchMult *
+    longHaulMult *
+    embargoTariffMult;
+
+  const baseDestPrice = toLoc.marketPrices[itemId] ?? item?.basePrice ?? 50;
+  return Math.max(5, Math.round(baseDestPrice * 0.96 * sellMultiplier));
+}
+
 export function calculateTradeProfit(
   state: WorldState,
   fromLocId: string,
@@ -356,26 +406,21 @@ export function calculateTradeProfit(
     traderOrg?.monopolies?.[fromLoc.regionId] &&
       traderOrg.monopolies[fromLoc.regionId]! >= state.totalDays
   );
-  const hasDestMonopoly = Boolean(
-    traderOrg?.monopolies?.[toLoc.regionId] &&
-      traderOrg.monopolies[toLoc.regionId]! >= state.totalDays
-  );
-  const commerceLvl = trader ? getEffectiveArts(state, trader).commerce : 2;
-  const permitBonus =
-    trader && hasTradePermit(state, trader.id) ? 1.08 : 1.0;
-  const commerceBonus =
-    (1 + Math.max(0, commerceLvl - 1) * 0.05) *
-    permitBonus *
-    (hasDestMonopoly ? 1.08 : 1.0);
+  const hasOriginBranch = Boolean(traderOrg?.branches?.includes(fromLoc.id));
+  const buyDiscount = (hasOriginMonopoly ? 0.9 : 1.0) * (hasOriginBranch ? 0.96 : 1.0);
 
   const buyUnitPrice = Math.max(
     5,
-    Math.round((fromLoc.marketPrices[itemId] ?? item.basePrice) * (hasOriginMonopoly ? 0.9 : 1.0))
+    Math.round((fromLoc.marketPrices[itemId] ?? item.basePrice) * buyDiscount)
   );
-  const baseDestPrice = toLoc.marketPrices[itemId] ?? item.basePrice;
-  const sellUnitPrice = Math.max(
-    5,
-    Math.round(baseDestPrice * 0.95 * commerceBonus)
+  const sellUnitPrice = computeCaravanSellUnitPrice(
+    state,
+    fromLoc,
+    toLoc,
+    item,
+    itemId,
+    trader,
+    trader?.orgId
   );
   const totalCost = buyUnitPrice * qty;
   const grossRevenue = sellUnitPrice * qty;
@@ -541,14 +586,12 @@ export function dispatchCaravanSquad(
       silver: raidSilverLoot,
       purchaseCost: totalCost,
       fundedByOrg: !usePlayerWealth,
+      originLocationId: fromLocId,
     },
     intent: "trade",
     escortCharIds,
   };
   state.squads[squadId] = squad;
-  if (owner.id === state.playerCharId) {
-    recordCouncilMissionProgress(state, owner.id, "trade", toLocId);
-  }
 
   state.chronicleLog.push({
     year: state.year,
@@ -604,18 +647,8 @@ export function settleCaravan(
     };
   }
 
-  const commerceLvl = owner ? getEffectiveArts(state, owner).commerce : 2;
-  const permitBonus =
-    owner && hasTradePermit(state, owner.id) ? 1.08 : 1.0;
-  const embargoTariffMult = isOrgEmbargoedByLocal(
-    state,
-    squad.orgId,
-    destLoc.ownerOrgId
-  )
-    ? 0.72
-    : 1.0;
-  const sellBonus =
-    (1 + Math.max(0, commerceLvl - 1) * 0.05) * permitBonus * embargoTariffMult;
+  const originLocId = squad.cargo?.originLocationId ?? squad.path[0];
+  const originLoc = originLocId ? state.locations[originLocId] : undefined;
 
   let goodsRevenue = 0;
   let baseCost = 0;
@@ -623,8 +656,15 @@ export function settleCaravan(
   for (const [itemId, qty] of Object.entries(goods)) {
     if (qty <= 0) continue;
     const item = state.items[itemId];
-    const marketPrice = destLoc.marketPrices[itemId] ?? item?.basePrice ?? 50;
-    const unitSell = Math.max(5, Math.round(marketPrice * 0.95 * sellBonus));
+    const unitSell = computeCaravanSellUnitPrice(
+      state,
+      originLoc,
+      destLoc,
+      item,
+      itemId,
+      owner,
+      squad.orgId
+    );
     goodsRevenue += unitSell * qty;
     baseCost += (item?.basePrice ?? 50) * qty;
     destLoc.marketStock[itemId] = clamp(
@@ -662,14 +702,8 @@ export function settleCaravan(
   }
 
   if (owner) {
-    owner.artXp = owner.artXp ?? {};
-    let nextXp = (owner.artXp.commerce ?? 0) + 25;
-    if (nextXp >= 100 && owner.arts.commerce < 5) {
-      nextXp -= 100;
-      owner.arts.commerce = clamp(owner.arts.commerce + 1, 1, 5);
-    }
-    owner.artXp.commerce = nextXp;
-    addCharacterMerit(state, owner.id, Math.max(15, Math.round(Math.max(0, netProfit) / 20)));
+    awardCharacterArtXp(state, owner, "commerce", 25);
+    addCharacterMerit(state, owner.id, Math.max(18, Math.round(Math.max(0, netProfit) / 24)));
     if (owner.id === state.playerCharId) {
       recordCouncilMissionProgress(state, owner.id, "trade", destLoc.id);
     }
@@ -903,15 +937,18 @@ export function executeDomesticAction(
         MAX_TROOPS_CAP,
         Math.floor(loc.population * 0.25)
       );
+      const rawMilitia = Math.round(70 * govBonus);
       const addGarrison = Math.min(
         Math.max(0, maxGarrison - loc.totalGarrison),
-        Math.round(140 * govBonus)
+        rawMilitia,
+        Math.max(0, loc.population - 120)
       );
-      loc.order = clamp(loc.order + 3, 0, 100);
+      loc.order = clamp(loc.order + 5, 0, 100);
       if (addGarrison > 0) {
         loc.garrisonTroops.sword_shield =
           (loc.garrisonTroops.sword_shield ?? 0) + addGarrison;
         loc.totalGarrison = Math.min(maxGarrison, loc.totalGarrison + addGarrison);
+        loc.population = Math.max(100, loc.population - Math.floor(addGarrison * 0.5));
       }
       detailText =
         addGarrison > 0
@@ -940,14 +977,8 @@ export function executeDomesticAction(
     }
   }
 
-  addCharacterMerit(state, actor.id, 30);
-  actor.artXp = actor.artXp ?? {};
-  let nextGovXp = (actor.artXp.governance ?? 0) + 25;
-  if (nextGovXp >= 100 && actor.arts.governance < 5) {
-    nextGovXp -= 100;
-    actor.arts.governance = clamp(actor.arts.governance + 1, 1, 5);
-  }
-  actor.artXp.governance = nextGovXp;
+  addCharacterMerit(state, actor.id, 24);
+  awardCharacterArtXp(state, actor, "governance", 25);
   if (actor.id === state.playerCharId) {
     recordCouncilMissionProgress(state, actor.id, "domestic", loc.id);
   }
@@ -1132,26 +1163,83 @@ export function applyMonthlyEconomyAndUpkeep(
     );
     const troopGrainCost = Math.round(loc.totalGarrison * 0.12 * upkeepMult);
 
-    // Deduct an explicit tribute slice of monthly tax to the owning org treasury
+    // Deduct an explicit tribute slice of monthly tax & autumn grain harvest to the owning org
     let tribute = 0;
+    let grainTribute = 0;
     if (loc.ownerOrgId && state.organizations[loc.ownerOrgId]) {
       const org = state.organizations[loc.ownerOrgId]!;
       const tributeRate =
         org.track === "merchant" || org.track === "sect" ? 0.42 : 0.36;
       tribute = Math.round(taxIncome * tributeRate);
       org.treasury = clamp(org.treasury + tribute, 0, MAX_TREASURY_CAP);
+      if (grainIncome > 0) {
+        grainTribute = Math.round(grainIncome * 0.2);
+        org.granary = clamp(org.granary + grainTribute, 0, MAX_GRANARY_CAP);
+      }
     }
 
-    loc.treasury = clamp(
-      loc.treasury + (taxIncome - tribute) - troopSilverCost,
-      0,
-      MAX_TREASURY_CAP
-    );
-    loc.granary = clamp(
-      loc.granary + grainIncome - troopGrainCost,
-      0,
-      MAX_GRANARY_CAP
-    );
+    const nextLocTreasury = loc.treasury + (taxIncome - tribute) - troopSilverCost;
+    const nextLocGranary = loc.granary + (grainIncome - grainTribute) - troopGrainCost;
+
+    // Automated organizational logistics relief for frontier passes, strongholds, and deficit garrisons
+    let resolvedTreasury = nextLocTreasury;
+    let resolvedGranary = nextLocGranary;
+    const ownerOrgForRelief = loc.ownerOrgId ? state.organizations[loc.ownerOrgId] : undefined;
+    if (ownerOrgForRelief) {
+      // Transfer hinterland surplus grain (>75% soft cap) into central org granary before it rots
+      const surplusThreshold = Math.round(SOFT_LOCATION_GRANARY_CAP * 0.75);
+      if (resolvedGranary > surplusThreshold && resolvedGranary <= SOFT_LOCATION_GRANARY_CAP * 1.5) {
+        const centralTransfer = Math.round((resolvedGranary - surplusThreshold) * 0.45);
+        resolvedGranary -= centralTransfer;
+        ownerOrgForRelief.granary = clamp(
+          ownerOrgForRelief.granary + centralTransfer,
+          0,
+          MAX_GRANARY_CAP
+        );
+      }
+
+      const desiredGrainFloor = Math.max(400, troopGrainCost * 2);
+      if (resolvedGranary < desiredGrainFloor && ownerOrgForRelief.granary > 500) {
+        const neededGrain = desiredGrainFloor - Math.max(0, resolvedGranary);
+        const grantedGrain = Math.min(
+          neededGrain + Math.max(0, -resolvedGranary),
+          Math.max(0, ownerOrgForRelief.granary - 300)
+        );
+        if (grantedGrain > 0) {
+          ownerOrgForRelief.granary -= grantedGrain;
+          resolvedGranary += grantedGrain;
+        }
+      }
+
+      if (resolvedTreasury < 0 && ownerOrgForRelief.treasury > 800) {
+        const neededSilver = Math.abs(resolvedTreasury) + 120;
+        const grantedSilver = Math.min(
+          neededSilver,
+          Math.max(0, ownerOrgForRelief.treasury - 600)
+        );
+        if (grantedSilver > 0) {
+          ownerOrgForRelief.treasury -= grantedSilver;
+          resolvedTreasury += grantedSilver;
+        }
+      }
+    }
+
+    loc.treasury = clamp(resolvedTreasury, 0, MAX_TREASURY_CAP);
+    loc.granary = clamp(resolvedGranary, 0, MAX_GRANARY_CAP);
+
+    // Real starvation consequence when BOTH local granary and org relief are exhausted
+    if (loc.granary === 0 && loc.totalGarrison > 120 && troopGrainCost > 0) {
+      let desertedTotal = 0;
+      for (const tKey of Object.keys(loc.garrisonTroops) as TroopType[]) {
+        const cur = loc.garrisonTroops[tKey] ?? 0;
+        if (cur <= 0) continue;
+        const loss = Math.max(1, Math.round(cur * 0.06));
+        loc.garrisonTroops[tKey] = Math.max(0, cur - loss);
+        desertedTotal += Math.min(cur, loss);
+      }
+      loc.totalGarrison = Math.max(0, loc.totalGarrison - desertedTotal);
+      loc.order = clamp(loc.order - 4, 0, 100);
+    }
 
     // Progressive decay above soft caps so resources never runaway
     const trDecay = applyProgressiveCapDecay(
@@ -1198,28 +1286,37 @@ export function applyMonthlyEconomyAndUpkeep(
     let nativeIncome = 0;
     if (org.track === "sect") {
       nativeIncome = Math.round(
-        260 + members.length * 28 + (leader?.fame ?? 0) * 0.1 + branchCount * 90
+        460 + members.length * 38 + (leader?.fame ?? 0) * 0.14 + branchCount * 145
       );
     } else if (org.track === "merchant") {
       nativeIncome = Math.round(
-        480 +
-          members.length * 32 +
-          ownedCount * 140 +
-          branchCount * 110 +
-          activeMonopolies * 260
+        680 +
+          members.length * 42 +
+          ownedCount * 180 +
+          branchCount * 175 +
+          activeMonopolies * 360
       );
     } else if (org.track === "outlaw") {
-      nativeIncome = Math.round(240 + members.length * 24 + ownedCount * 95);
+      nativeIncome = Math.round(
+        420 + members.length * 32 + ownedCount * 135 + branchCount * 110
+      );
     } else if (ownedCount > 0) {
       // Court imperial/provincial salt-and-customs surtax
-      nativeIncome = Math.round(180 + ownedCount * 115);
+      nativeIncome = Math.round(320 + ownedCount * 155);
     }
     if (nativeIncome > 0) {
       org.treasury = clamp(org.treasury + nativeIncome, 0, MAX_TREASURY_CAP);
     }
   }
 
-  // 2. Official stipends per org (player paid in full when solvent; NPC payroll capped to 42% of org treasury so orgs retain working war/trade capital)
+  // 2. Official primary stipends per org + concurrent-title stipends billed directly to issuing orgs
+  const getPrimaryStipend = (ch: Character): number => {
+    if (!ch.orgId) return 0;
+    const def = state.tracks[ch.track];
+    return def?.ranks.find((r) => r.rank === ch.rank)?.stipend ?? 0;
+  };
+  void getRankTitle;
+
   const stipendsByOrg: Record<string, number> = {};
   for (const orgId of Object.keys(state.organizations).sort()) {
     const org = state.organizations[orgId]!;
@@ -1228,7 +1325,7 @@ export function applyMonthlyEconomyAndUpkeep(
     );
     const playerMember = members.find((m) => m.id === state.playerCharId);
     if (playerMember) {
-      const pStipend = getTotalStipend(state, playerMember.id);
+      const pStipend = getPrimaryStipend(playerMember);
       if (pStipend > 0) {
         stipendsByOrg[orgId] = (stipendsByOrg[orgId] ?? 0) + pStipend;
         const paid = Math.min(pStipend, Math.max(0, org.treasury));
@@ -1244,14 +1341,14 @@ export function applyMonthlyEconomyAndUpkeep(
 
     const npcMembers = members.filter((m) => m.id !== state.playerCharId);
     const totalNpcDemand = npcMembers.reduce(
-      (sum, m) => sum + getTotalStipend(state, m.id),
+      (sum, m) => sum + getPrimaryStipend(m),
       0
     );
     if (totalNpcDemand > 0 && org.treasury > 0) {
       const payrollBudget = Math.floor(org.treasury * 0.42);
       const payScale = Math.min(1, payrollBudget / totalNpcDemand);
       for (const npc of npcMembers) {
-        const demand = getTotalStipend(state, npc.id);
+        const demand = getPrimaryStipend(npc);
         const paid = Math.min(
           Math.floor(demand * payScale),
           Math.max(0, org.treasury)
@@ -1262,6 +1359,24 @@ export function applyMonthlyEconomyAndUpkeep(
           npc.wealth = clamp(npc.wealth + paid, 0, MAX_TREASURY_CAP);
           totalOfficialStipends += paid;
         }
+      }
+    }
+  }
+
+  // 2b. Settle concurrent-title stipends from the actual issuing organization's treasury
+  for (const ch of Object.values(state.characters).sort((a, b) => a.id.localeCompare(b.id))) {
+    if (!ch.alive || ch.concurrentTitles.length === 0) continue;
+    for (const ct of ch.concurrentTitles) {
+      if (!Number.isFinite(ct.stipend) || ct.stipend <= 0) continue;
+      const issuer = state.organizations[ct.orgId];
+      if (!issuer || issuer.treasury <= 0) continue;
+      if (ch.orgId && issuer.atWarWith.includes(ch.orgId)) continue;
+      const cap = ch.id === state.playerCharId ? issuer.treasury : Math.floor(issuer.treasury * 0.15);
+      const paid = Math.min(Math.round(ct.stipend), Math.max(0, cap));
+      if (paid > 0) {
+        issuer.treasury = Math.max(0, issuer.treasury - paid);
+        ch.wealth = clamp(ch.wealth + paid, 0, MAX_TREASURY_CAP);
+        totalOfficialStipends += paid;
       }
     }
   }

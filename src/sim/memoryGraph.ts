@@ -706,7 +706,7 @@ export function resolveDefeatAdventure(
     addCharacterIntimidationBonus(state, char.id, 12);
     char.infamy = clamp(char.infamy + 15, 0, 10_000);
     char.fame = clamp(char.fame + 10, 0, 10_000);
-    char.health = clamp(Math.max(char.health, 42), 25, char.maxHealth);
+    char.health = clamp(Math.min(char.health, 32), 12, char.maxHealth);
     const traitName = state.traits[traitAdded]?.name ?? traitAdded;
     message = t("sim:memory.defeatScarred", { name: char.name, trait: traitName });
   } else if (outcome === "broken_arm_pivot") {
@@ -724,7 +724,7 @@ export function resolveDefeatAdventure(
     if (innerArtUnlocked && !char.innerArts.includes(innerArtUnlocked)) {
       char.innerArts.push(innerArtUnlocked);
     }
-    char.health = clamp(Math.max(char.health, 35), 20, char.maxHealth);
+    char.health = clamp(Math.min(char.health, 26), 10, char.maxHealth);
     if (victor) {
       recordMemoryEdge(
         state,
@@ -786,7 +786,7 @@ export function resolveDefeatAdventure(
         { detail: mentor.name }
       );
     }
-    char.health = clamp(Math.max(char.health, 38), 20, char.maxHealth);
+    char.health = clamp(Math.min(char.health, 28), 12, char.maxHealth);
     message = t("sim:memory.defeatCaptured", { name: char.name });
   } else {
     // exiled
@@ -804,7 +804,7 @@ export function resolveDefeatAdventure(
       }
     }
     char.wealth = Math.max(0, Math.round(char.wealth * 0.8));
-    char.health = clamp(Math.max(char.health, 40), 25, char.maxHealth);
+    char.health = clamp(Math.min(char.health, 30), 12, char.maxHealth);
     if (victor) {
       recordMemoryEdge(
         state,

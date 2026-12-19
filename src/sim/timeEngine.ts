@@ -3,9 +3,10 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../i18n/core";
-import { openCouncil, recordCouncilMissionProgress } from "./career";
+import { addCharacterMerit, openCouncil, recordCouncilMissionProgress } from "./career";
 import {
   appendChronicle,
+  awardCharacterArtXp,
   getActiveCompanions,
   getEffectiveArts,
   getEffectiveStats,
@@ -36,6 +37,8 @@ import {
 export { isCharacterImprisoned };
 import type {
   Character,
+  CharacterArts,
+  CharacterStats,
   GazetteEntry,
   Location,
   MovementMode,
@@ -237,9 +240,34 @@ function isPassOrFerryBlocked(
   return true;
 }
 
+export function getTerrainTravelDistanceMultiplier(
+  terrain: RoadEdge["terrain"] | TrailEdge["terrain"] | undefined,
+  mode: MovementMode
+): number {
+  if (mode === "martial") {
+    return 1.0;
+  }
+  switch (terrain) {
+    case "plain":
+      return 0.94;
+    case "coast":
+      return 1.0;
+    case "forest":
+      return 1.1;
+    case "river":
+      return 1.14;
+    case "mountain":
+      return 1.26;
+    case "cliff":
+      return 1.35;
+    default:
+      return 1.0;
+  }
+}
+
 /**
  * Dual pathfinding:
- * - mode === "regular": roads only; winterIceOnly roads only in winter; blocked by hostile pass/ferry.
+ * - mode === "regular": roads only; winterIceOnly roads only in winter; blocked by hostile pass/ferry; terrain-weighted distance.
  * - mode === "martial": roads + trails; bypasses hostile pass/ferry nodes.
  */
 export function pathfind(
@@ -272,15 +300,18 @@ export function pathfind(
 
   for (const r of graph.roads) {
     if (r.winterIceOnly && season !== "winter") continue;
+    const effDist = Number(
+      (r.distance * getTerrainTravelDistanceMultiplier(r.terrain, mode)).toFixed(2)
+    );
     addEdge(r.from, {
       to: r.to,
-      distance: r.distance,
+      distance: effDist,
       isWinterIce: Boolean(r.winterIceOnly),
       isTrail: false,
     });
     addEdge(r.to, {
       to: r.from,
-      distance: r.distance,
+      distance: effDist,
       isWinterIce: Boolean(r.winterIceOnly),
       isTrail: false,
     });
@@ -288,15 +319,18 @@ export function pathfind(
 
   if (mode === "martial") {
     for (const t of graph.trails) {
+      const effDist = Number(
+        (t.distance * getTerrainTravelDistanceMultiplier(t.terrain, mode)).toFixed(2)
+      );
       addEdge(t.from, {
         to: t.to,
-        distance: t.distance,
+        distance: effDist,
         isWinterIce: false,
         isTrail: true,
       });
       addEdge(t.to, {
         to: t.from,
-        distance: t.distance,
+        distance: effDist,
         isWinterIce: false,
         isTrail: true,
       });
@@ -388,12 +422,18 @@ function getEdgeDistance(state: WorldState, aId: string, bId: string, mode: Move
       ((r.from === aId && r.to === bId) || (r.from === bId && r.to === aId)) &&
       (!r.winterIceOnly || state.season === "winter")
   );
-  if (road) return road.distance;
+  if (road) {
+    return Number((road.distance * getTerrainTravelDistanceMultiplier(road.terrain, mode)).toFixed(2));
+  }
   if (mode === "martial") {
     const trail = state.trails.find(
       (t) => (t.from === aId && t.to === bId) || (t.from === bId && t.to === aId)
     );
-    if (trail) return trail.distance;
+    if (trail) {
+      return Number(
+        (trail.distance * getTerrainTravelDistanceMultiplier(trail.terrain, mode)).toFixed(2)
+      );
+    }
   }
   const la = state.locations[aId];
   const lb = state.locations[bId];
@@ -661,6 +701,8 @@ export function resolveInterception(
   }
 
   if (hooks?.onStartDuel && targetChar) {
+    const interceptSquadId = pending.targetSquadId;
+    const interceptKind = pending.kind;
     state.pendingInterception = null;
     state.autoPauseReason = "duel";
     state.rngState = activeRng.getState();
@@ -669,6 +711,8 @@ export function resolveInterception(
       {
         enemyCharIds: [targetChar.id],
         mode: "brawl",
+        interceptionSquadId: interceptSquadId,
+        interceptionKind: interceptKind,
       },
       {
         eventId: pending.id,
@@ -1262,21 +1306,31 @@ export function hasTrainedToday(state: WorldState): boolean {
   return hasDailyFlag(state, "trained_day");
 }
 
-export function trainCombat(state: WorldState): {
+export function trainCharacterArt(
+  state: WorldState,
+  art: keyof CharacterArts = "combat"
+): {
   ok: boolean;
+  art: keyof CharacterArts;
   xpGained: number;
+  artRank: number;
   combatRank: number;
   martialStat: number;
+  statBoosted?: keyof CharacterStats;
   staminaCost?: number;
   message?: string;
 } {
   const player = state.characters[state.playerCharId];
-  if (!player) return { ok: false, xpGained: 0, combatRank: 1, martialStat: 1 };
+  if (!player) {
+    return { ok: false, art, xpGained: 0, artRank: 1, combatRank: 1, martialStat: 1 };
+  }
 
   if (hasTrainedToday(state)) {
     return {
       ok: false,
+      art,
       xpGained: 0,
+      artRank: player.arts[art],
       combatRank: player.arts.combat,
       martialStat: player.stats.martial,
       staminaCost: 0,
@@ -1286,7 +1340,9 @@ export function trainCombat(state: WorldState): {
   if (player.health < TRAIN_MIN_HEALTH) {
     return {
       ok: false,
+      art,
       xpGained: 0,
+      artRank: player.arts[art],
       combatRank: player.arts.combat,
       martialStat: player.stats.martial,
       staminaCost: 0,
@@ -1301,42 +1357,65 @@ export function trainCombat(state: WorldState): {
   player.health = clamp(player.health - TRAIN_STAMINA_COST, 1, player.maxHealth);
   setDailyFlag(state, "trained_day");
 
-  player.artXp = player.artXp ?? {};
-  const prevXp = player.artXp.combat ?? 0;
   const gained = 35;
-  let nextXp = prevXp + gained;
-  // Progressive Six Arts XP thresholds (100 / 150 / 220 / 300) for richer mid-game growth pacing
-  const xpThresholds = [100, 150, 220, 300];
-  const reqXp = xpThresholds[clamp(player.arts.combat - 1, 0, xpThresholds.length - 1)] ?? 100;
-
-  if (nextXp >= reqXp && player.arts.combat < 5) {
-    nextXp -= reqXp;
-    player.arts.combat = clamp(player.arts.combat + 1, 1, 5);
-    appendChronicle(
-      state,
-      t("sim:time.trainRankUpChronicle", { name: player.name, rank: player.arts.combat })
-    );
+  const xpRes = awardCharacterArtXp(state, player, art, gained);
+  if (xpRes.leveledUp) {
+    const chronicleMsg =
+      art === "combat"
+        ? t("sim:time.trainRankUpChronicle", { name: player.name, rank: player.arts.combat })
+        : t("sim:time.trainArtRankUpChronicle", {
+            name: player.name,
+            art: t(`common:arts.${art}`),
+            rank: player.arts[art],
+          });
+    appendChronicle(state, chronicleMsg);
   }
-  player.artXp.combat = nextXp;
-  // Diminishing returns on base martial grinding at master tiers (82+) so daily training doesn't grant +30/month forever
-  const curMartial = player.stats.martial;
-  const trainRng = new DeterministicRNG(state.rngState ^ (state.totalDays * 7919 + curMartial * 31));
-  const gainChance = curMartial < 82 ? 1.0 : curMartial < 90 ? 0.35 : 0.12;
-  if (trainRng.next() < gainChance) {
-    player.stats.martial = clamp(player.stats.martial + 1, 1, 100);
+
+  const statKeyByArt: Record<keyof CharacterArts, keyof CharacterStats> = {
+    combat: "martial",
+    tactics: "command",
+    rhetoric: state.totalDays % 2 === 0 ? "intellect" : "charm",
+    commerce: state.totalDays % 2 === 0 ? "politics" : "intellect",
+    governance: "politics",
+    stealth: state.totalDays % 2 === 0 ? "martial" : "intellect",
+  };
+  const targetStat = statKeyByArt[art];
+  const curStat = player.stats[targetStat];
+  const trainRng = new DeterministicRNG(
+    state.rngState ^ (state.totalDays * 7919 + curStat * 31)
+  );
+  const gainChance = curStat < 82 ? 1.0 : curStat < 90 ? 0.35 : 0.12;
+  let statBoosted: keyof CharacterStats | undefined;
+  if (trainRng.next() < gainChance && curStat < 100) {
+    player.stats[targetStat] = clamp(curStat + 1, 1, 100);
+    statBoosted = targetStat;
   }
 
   return {
     ok: true,
+    art,
     xpGained: gained,
+    artRank: player.arts[art],
     combatRank: player.arts.combat,
     martialStat: player.stats.martial,
+    statBoosted,
     staminaCost: TRAIN_STAMINA_COST,
   };
 }
 
+export function trainCombat(state: WorldState): {
+  ok: boolean;
+  xpGained: number;
+  combatRank: number;
+  martialStat: number;
+  staminaCost?: number;
+  message?: string;
+} {
+  return trainCharacterArt(state, "combat");
+}
+
 export const TAVERN_DRINK_COST = 15;
-export const TAVERN_DRINK_STAMINA_GAIN = 12;
+export const TAVERN_DRINK_STAMINA_GAIN = 18;
 
 export function hasDrunkInTavernToday(state: WorldState): boolean {
   return hasDailyFlag(state, "tavern_drink_day");
@@ -1542,7 +1621,7 @@ export function studyManual(
   const msg = t("sim:time.manualStudied", {
     player: player.name,
     item: item.name,
-    learned: unlockedNames.join("、"),
+    learned: unlockedNames.join(t("city:shared.listSeparator")),
   });
   appendChronicle(state, msg);
   return { ok: true, learnedCardId, learnedInnerArtId, message: msg };
@@ -1868,8 +1947,8 @@ export function playerConscriptTroops(
     ? troopType
     : "sword_shield";
   const upkeepTier = state.troopTypes[finalType]?.upkeep ?? 2;
-  const costPerMan = Math.max(0.5, upkeepTier * 0.25);
-  const silverCost = Math.max(80, Math.round(amount * costPerMan));
+  const costPerMan = Math.max(0.45, upkeepTier * 0.32);
+  const silverCost = Math.max(55, Math.round(amount * costPerMan));
   if (loc.treasury < silverCost && player.wealth < silverCost) {
     return {
       ok: false,
@@ -1894,6 +1973,8 @@ export function playerConscriptTroops(
   }
   player.health = clamp(player.health - 12, 1, player.maxHealth);
   setDailyFlag(state, `conscript_day_${loc.id}`);
+  addCharacterMerit(state, player.id, 18);
+  awardCharacterArtXp(state, player, "tactics", 18);
   const springWarning = state.season === "spring";
   return {
     ok: true,
@@ -1990,7 +2071,7 @@ export function getBlacksmithItemPrice(
 } {
   const player = state.characters[state.playerCharId];
   const item = state.items[itemId];
-  if (!item) {
+  if (!item || (item.kind !== "weapon" && item.kind !== "armor" && item.kind !== "steed")) {
     return {
       price: 0,
       available: false,
@@ -2130,7 +2211,9 @@ export function buyMarketItem(
   for (let i = 0; i < quantity; i++) {
     player.treasures.push(itemId);
   }
-  recordCouncilMissionProgress(state, player.id, "trade", loc.id);
+  if (quantity >= 3 || totalCost >= 90) {
+    recordCouncilMissionProgress(state, player.id, "trade", loc.id);
+  }
   const name = state.items[itemId]?.name ?? itemId;
   return {
     ok: true,
@@ -2205,7 +2288,9 @@ export function sellMarketItem(
     loc.marketStock[itemId] = (loc.marketStock[itemId] ?? 0) + quantity;
     applyMarketTradePriceImpact(state, loc, itemId, quantity, "sell");
   }
-  recordCouncilMissionProgress(state, player.id, "trade", loc.id);
+  if (quantity >= 3 || revenue >= 90) {
+    recordCouncilMissionProgress(state, player.id, "trade", loc.id);
+  }
   const name = itemDef?.name ?? itemId;
   return {
     ok: true,

@@ -126,9 +126,12 @@
     "invalidDuelTarget": "No eligible opponent is present here to spar or duel.",
     "alreadyDueledTargetToday": "You have already crossed blades with {{name}} today—wait until tomorrow for another bout.",
     "dailyDuelLimitReached": "You have already fought {{max}} personal duels today—rest and recover before fighting again tomorrow.",
+    "caravanRaidSpoils": "Caravan raid succeeded! Seized {{silver}} silver{{goodsText}}!",
+    "caravanRaidGoodsClause": " and {{count}} trade item(s)",
     "san9": {
       "finisherHeal": "{{actor}} channels Secret Art [{{skill}}], restoring +{{heal}} HP!",
       "finisherHit": "{{actor}} unleashes Finisher [{{skill}}] on {{target}} for {{damage}} damage!",
+      "finisherResonanceHit": "{{actor}} achieves Stance Resonance with [{{skill}}], dealing {{damage}} damage to {{target}} and refunding +{{refund}} Spirit!",
       "guardBreakHit": "{{actor}} feints past the guard, hitting {{target}} for {{damage}} and draining Spirit!",
       "strikeHit": "{{actor}} presses with [{{policy}}], striking {{target}} for {{damage}} damage!",
       "parryCounterHit": "{{actor}} parries and ripostes {{target}} for {{damage}} counter damage!",
@@ -139,7 +142,8 @@
       "companionAssistSkill": "{{companion}} Assist",
       "companionAssistHit": "Companion {{companion}} leaps into the fray, striking {{target}} for {{damage}} damage!",
       "tellBasic": "Telegraph: Foe leans toward [{{primary}}]",
-      "tellDetailed": "Insight: Foe favors [{{primary}} / {{secondary}}]; unlikely to use [{{unlikely}}]"
+      "tellDetailed": "Insight: Foe favors [{{primary}} / {{secondary}}]; unlikely to use [{{unlikely}}]",
+      "tellDeceptive": "Insight: Foe shows [{{primary}} / {{secondary}}], yet their deep cunning hints at a deceptive counter!"
     }
   },
   "battleSim": {
@@ -261,7 +265,20 @@
     "campaignDailyLimit": "Already launched a campaign today; rest and regroup until tomorrow.",
     "campaignAlliedTarget": "{{org}} is currently an ally; break the alliance before marching against them.",
     "alreadyActedMove": "{{name}} has already acted this turn and cannot move again.",
-    "deepRiverBlocked": "Deep river current is impassable; cross via a ford."
+    "deepRiverBlocked": "Deep river current is impassable; cross via a ford.",
+    "fireTooFarShort": "Fire target is out of range (melee divisions require <= 2 tiles).",
+    "ambushNeedForest": "Forest Ambush requires a non-cavalry unit standing in a forest tile.",
+    "ambushAlreadyReady": "{{name}} is already concealed in ambush.",
+    "ambushSetLog": "{{name}} lowers banners and conceals in the woods — next strike deals bonus damage and confuses the target!",
+    "ambushSetMsg": "{{name}} is now concealed in forest ambush.",
+    "halfFordNoTarget": "No enemy unit is crossing a ford within 3 tiles.",
+    "halfFordStrikeLog": "Half-Ford Strike! {{caster}} ambushes {{target}} mid-crossing for {{damage}} losses and throws them into confusion (Morale -6)!",
+    "halfFordStrikeMsg": "Half-Ford Strike hits {{target}} ({{damage}} losses, Confused 1 turn)!",
+    "supplyRaidNeedRaider": "Night Supply Raid requires a Dead Squad or Heavy Cavalry within 2 tiles of the enemy camp.",
+    "supplyRaidAlreadyCut": "Enemy supply lines are already severed.",
+    "supplyRaidTooFar": "Too far from the enemy supply camp (must be within 2 tiles).",
+    "nightSupplyRaidLog": "Night Supply Raid! {{name}} torches the enemy supply depot, severing rations and dropping enemy Morale by 10!",
+    "nightSupplyRaidMsg": "{{name}} raided and burned the enemy supply depot!"
   },
   "duelView": {
     "modes": {
@@ -530,7 +547,9 @@
       "finisherHealAmount": "Heal +{{heal}} HP",
       "momentumPlayer": "Your Momentum",
       "momentumEnemy": "Foe Momentum",
-      "doubleClickHint": "Double-click directive or press Space to clash"
+      "doubleClickHint": "Double-click directive or press Space to clash",
+      "resonanceBadge": "★ Resonance",
+      "cooldownTag": "CD {{turns}}"
     }
   },
   "battleView": {
@@ -648,7 +667,10 @@
       "nextUnitBtn": "Next Unit [Tab]",
       "retreatBtn": "Retreat",
       "retreatConfirm": "Confirm Retreat (Save 80%)",
-      "retreatStoryLocked": "Story-critical battle — withdrawal is forbidden."
+      "retreatStoryLocked": "Story-critical battle — withdrawal is forbidden.",
+      "stratAmbush": "Forest Ambush (15 SP)",
+      "stratHalfFord": "Half-Ford Strike (18 SP)",
+      "stratSupplyRaid": "Raid Supply (25 SP)"
     },
     "advisor": {
       "estMorale": "Est. Morale: Attacker {{attacker}} / Defender {{defender}}",

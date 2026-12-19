@@ -83,7 +83,8 @@
     "bondBlockedByGeneration": "{{target}}とはすでに師弟または血縁の名分があり、輩行を乱して義兄弟の契りは結べません。",
     "bondMasterIsDisciple": "{{target}}はあなたの門下生であり、弟子に師事する道理はありません。",
     "bondMasterIsKin": "{{target}}とは血脈の至親であり、改めて師事の礼を取る必要はありません。",
-    "bondMasterIsSworn": "{{target}}とはすでに義兄弟の契りを交わしており、改めて師弟の名分を立てることはできません。"
+    "bondMasterIsSworn": "{{target}}とはすでに義兄弟の契りを交わしており、改めて師弟の名分を立てることはできません。",
+    "trainArtRankUpChronicle": "{{name}}は研鑽を重ね、{{art}}が {{rank}} 階へと昇華した！"
   },
   "career": {
     "invalidOrDead": "人物が無効、あるいはすでに故人である。",
@@ -233,7 +234,20 @@
     "alreadyLeader": "すでに本勢力の首領です。",
     "usurpSuccess": "{{actor}}の威望が主を凌ぎ、評定で譲位を迫り{{org}}の実権を掌握しました！",
     "defaultBannerName": "{{name}}党",
-    "factionFounded": "{{actor}}が{{loc}}にて【{{org}}】の旗を揚げ、独立を果たしました！"
+    "factionFounded": "{{actor}}が{{loc}}にて【{{org}}】の旗を揚げ、独立を果たしました！",
+    "rank0DutyAlreadyToday": "本日はすでに当番の務めを果たした。明日改めて出仕せよ。",
+    "rank0DutyCourt": "{{loc}}の市中巡察を完遂（治安 +2、功績 +{{merit}}、俸銀 +{{silver}} 両）。",
+    "rank0DutySect": "山門の執事演武を完遂（功績 +{{merit}}、手当 +{{silver}} 両、武芸精進）。",
+    "rank0DutyMerchant": "{{loc}}にて帳場検分と客引きを完遂（繁栄 +1、功績 +{{merit}}、配当 +{{silver}} 両）。",
+    "rank0DutyOutlaw": "{{loc}}にて下見と見張りを完遂（当州の商況判明、功績 +{{merit}}、分け前 +{{silver}} 両）。",
+    "monopolyAlreadyHeld": "当商団はすでに{{region}}の専売引票を保持中です（残り {{days}} 日）。",
+    "monopolyCooldown": "{{region}}の専売引票は落札直後のため、再入札まであと {{days}} 日必要です。",
+    "orgTreasuryDailyLimit": "本日はすでに公庫を用いて専売・支店を興しました。明日改めるか私財で賄ってください。",
+    "infiltrateAlreadyToday": "本日はすでに{{loc}}で潜入工作を行ったため警戒が厳重です。明日改めて動け。",
+    "transferRoadBlocked": "{{from}}から{{to}}への官道が途絶または敵関に封鎖されており、転属できません。",
+    "bountyNeedOutlaw": "緑林暗影の出身または暗影三階以上でなければ懸賞手配は請け負えません。",
+    "bountyAccepted": "懸賞手配書を引き受けた：標的【{{target}}】（{{loc}}周辺、賞金 {{silver}} 両）。",
+    "bountyClaimed": "懸賞標的【{{target}}】を討ち果たし、賞金 {{silver}} 両・功績 +{{merit}} を獲得！"
   },
   "economy": {
     "caravanInvalidRoute": "商隊の出発地または目的地が無効である。",
@@ -462,7 +476,8 @@
     "rejectBloodFeud": "{{target}}とは血の宿怨があり、使者は追い返され約定は拒絶された！",
     "rejectCourtOutlaw": "朝廷官軍と緑林暗影は水火の仲であり、{{target}}は公然の同盟を拒絶した。",
     "rejectLowRelation": "友好が浅く（現在 {{rel}}）、{{target}}は同盟を辞退した。先に資金援助や舌戦で誼を通じよ。",
-    "rejectHegemonAdvantage": "{{target}}は兵糧ともに優勢で驕り高く、和議を一蹴した！"
+    "rejectHegemonAdvantage": "{{target}}は兵糧ともに優勢で驕り高く、和議を一蹴した！",
+    "alreadyEmbargoed": "すでに{{target}}への商路禁輸を実施中（残り {{days}} 日）のため、重ねて封鎖する必要はない。"
   },
   "honorific": {
     "selfMaster": "師",

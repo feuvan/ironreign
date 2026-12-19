@@ -16,7 +16,11 @@ import {
   settleCaravan,
 } from "./economy";
 import { startBattle } from "./battle";
-import { executeMonthlyDelegations } from "./career";
+import {
+  executeMonthlyDelegations,
+  getRankTitle,
+  refreshMonthlyBountyContracts,
+} from "./career";
 import { resolveAiPeaceTreaties } from "./diplomacy";
 import {
   compactMemoryGraph,
@@ -1396,8 +1400,43 @@ function runFactionMilitaryAndTradeAi(
     }
   }
 
-  // 2. Merchant Guilds: dispatch caravans between profitable price-differential locations
+  // 2. Merchant Guilds: autonomous branch/monopoly expansion & profitable caravan dispatches
   const merchantOrgs = orgList.filter((o) => o.track === "merchant");
+  for (const mOrg of merchantOrgs) {
+    if (mOrg.leaderId === state.playerCharId) continue;
+    mOrg.branches = mOrg.branches ?? [];
+    if (mOrg.treasury >= 2800 && mOrg.branches.length < 4 && rng.next() < 0.35) {
+      const branchCands = locList
+        .filter(
+          (l) =>
+            l.id !== mOrg.hqLocationId &&
+            !mOrg.branches!.includes(l.id) &&
+            (l.type === "city" || l.type === "port" || l.type === "ferry") &&
+            l.prosperity >= 52 &&
+            (!l.ownerOrgId || !mOrg.atWarWith.includes(l.ownerOrgId))
+        )
+        .sort((a, b) => b.prosperity - a.prosperity);
+      const chosen = rng.pick(branchCands.slice(0, 4));
+      if (chosen) {
+        mOrg.treasury -= 600;
+        mOrg.branches.push(chosen.id);
+        chosen.prosperity = clamp(chosen.prosperity + 2, 0, 100);
+        chosen.treasury = clamp(chosen.treasury + 180, 0, MAX_TREASURY_CAP);
+      }
+    } else if (mOrg.treasury >= 3400 && rng.next() < 0.25) {
+      mOrg.monopolies = mOrg.monopolies ?? {};
+      const openRegions = Object.values(state.regions).filter((reg) => {
+        return !Object.values(state.organizations).some(
+          (o) => typeof o.monopolies?.[reg.id] === "number" && o.monopolies[reg.id]! >= state.totalDays
+        );
+      });
+      const targetReg = rng.pick(openRegions);
+      if (targetReg) {
+        mOrg.treasury -= 900;
+        mOrg.monopolies[targetReg.id] = state.totalDays + 180;
+      }
+    }
+  }
   const activeCaravans = Object.values(state.squads).filter(
     (s) => s.kind === "caravan"
   ).length;
@@ -1460,6 +1499,56 @@ function runFactionMilitaryAndTradeAi(
     const sectMembers = Object.values(state.characters).filter(
       (c) => c.alive && c.orgId === sOrg.id
     );
+    const sLeader = sOrg.leaderId ? state.characters[sOrg.leaderId] : undefined;
+    if (sOrg.leaderId !== state.playerCharId) {
+      sOrg.branches = sOrg.branches ?? [];
+      if (sOrg.treasury >= 2200 && sOrg.branches.length < 3 && rng.next() < 0.3) {
+        const dojoCands = locList.filter(
+          (l) =>
+            l.id !== sOrg.hqLocationId &&
+            !sOrg.branches!.includes(l.id) &&
+            (l.type === "city" || l.type === "pass") &&
+            (!hq || l.regionId === hq.regionId || (adjLocs.get(hq.id)?.has(l.id) ?? false)) &&
+            (!l.ownerOrgId || !sOrg.atWarWith.includes(l.ownerOrgId))
+        );
+        const dojoLoc = rng.pick(dojoCands);
+        if (dojoLoc) {
+          sOrg.treasury -= 600;
+          sOrg.branches.push(dojoLoc.id);
+          if (sLeader && sLeader.alive) {
+            sLeader.fame = clamp(sLeader.fame + 15, 0, 100_000);
+          }
+        }
+      }
+      if (sectMembers.length < 10 && rng.next() < 0.3) {
+        const reachRegion = hq?.regionId;
+        const branchSet = new Set(sOrg.branches);
+        const prodigies = Object.values(state.characters).filter(
+          (c) =>
+            c.alive &&
+            !c.orgId &&
+            c.id !== state.playerCharId &&
+            c.stats.martial >= 68 &&
+            (branchSet.has(c.locationId) ||
+              (reachRegion && state.locations[c.locationId]?.regionId === reachRegion))
+        );
+        const recruit = rng.pick(prodigies);
+        if (recruit) {
+          recruit.orgId = sOrg.id;
+          recruit.track = "sect";
+          recruit.rank = 1;
+          recruit.title = getRankTitle(state, "sect", 1);
+          sectMembers.push(recruit);
+          if (sLeader && sLeader.alive && recruit.age < sLeader.age) {
+            recruit.masterId = recruit.masterId ?? sLeader.id;
+            sLeader.discipleIds = sLeader.discipleIds ?? [];
+            if (!sLeader.discipleIds.includes(recruit.id)) {
+              sLeader.discipleIds.push(recruit.id);
+            }
+          }
+        }
+      }
+    }
     const champion = rng.pick(sectMembers);
     if (champion) {
       champion.stats.martial = clamp(champion.stats.martial + 1, 1, 100);
@@ -1634,8 +1723,9 @@ export function runMonthlyAiTick(
   // 3b. Living Kyushu: idle NPC roaming, visiting & quiet cultivation
   runLivingNpcRoamingAndGrowth(state, activeRng);
 
-  // 4. Autonomous war, trade, sect, and outlaw actions
+  // 4. Autonomous war, trade, sect, outlaw actions & monthly bounty board refresh
   runFactionMilitaryAndTradeAi(state, activeRng, narrative);
+  refreshMonthlyBountyContracts(state, activeRng);
 
   // 5. Low-order peasant/outlaw uprisings & anti-stagnation balance
   handleUprisingsAndUnrest(state, activeRng);

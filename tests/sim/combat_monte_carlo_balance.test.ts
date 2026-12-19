@@ -322,7 +322,15 @@ describe("Monte Carlo & Game-Theory Combat Balance Verification", () => {
     deb.composure = 5;
     const preview = previewDebateCard(state, "righteous")!;
     const play = playDebateCard(state, "righteous");
-    expect(play.composureDamage).toBe(preview.estDamage);
+    const clashMult =
+      play.opponentCard === "bribe"
+        ? 1.35
+        : play.opponentCard === "favor"
+        ? 0.72
+        : 1.0;
+    expect(play.composureDamage).toBe(Math.max(4, Math.round(preview.estDamage * clashMult)));
+    expect(play.composureDamage).toBeGreaterThanOrEqual(preview.minClashDamage);
+    expect(play.composureDamage).toBeLessThanOrEqual(preview.maxClashDamage);
     expect(play.finished).toBe(true);
     expect(play.won).toBe(true);
     // Blood-feud target refuses to defect to their kin's killer!

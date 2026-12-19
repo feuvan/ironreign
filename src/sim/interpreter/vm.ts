@@ -3,7 +3,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../../i18n/core";
-import { grantConcurrentTitle } from "../career";
+import { getRankTitle, grantConcurrentTitle } from "../career";
 import { prepareLegacyInheritance } from "../memoryGraph";
 import { defaultNarrativeProvider } from "../narrative";
 import { DeterministicRNG } from "../rng";
@@ -307,22 +307,25 @@ function runStepQueue(
         const ch = resolveChar(state, stmt.target, ctx);
         if (ch) {
           const prevRank = ch.rank;
+          const prevOrgId = ch.orgId;
           const nextOrgId =
             stmt.orgRef !== undefined
               ? resolveOrgId(state, stmt.orgRef, ctx)
               : stmt.orgId !== undefined
               ? stmt.orgId
               : ch.orgId;
+          const nextOrg = nextOrgId ? state.organizations[nextOrgId] : undefined;
+          const resolvedTrack = nextOrg ? nextOrg.track : stmt.track;
           if (stmt.mode === "recruit") {
-            ch.track = stmt.track;
+            ch.track = resolvedTrack;
             ch.orgId = nextOrgId;
             ch.rank = clamp(Math.max(0, prevRank - 1), 0, 4);
           } else if (stmt.mode === "retire") {
-            ch.track = stmt.track;
+            ch.track = resolvedTrack;
             ch.orgId = nextOrgId;
             ch.rank = clamp(Math.min(2, Math.floor(ch.stats.martial / 35)), 0, 4);
           } else if (stmt.mode === "outlaw") {
-            ch.track = stmt.track;
+            ch.track = resolvedTrack;
             ch.orgId = nextOrgId;
             ch.rank = clamp(
               Math.floor((ch.arts.stealth + ch.infamy / 25) / 2),
@@ -330,9 +333,24 @@ function runStepQueue(
               4
             );
           } else {
-            ch.track = stmt.track;
+            ch.track = resolvedTrack;
             ch.orgId = nextOrgId;
             ch.rank = clamp(stmt.rank ?? 0, 0, 4);
+          }
+          ch.title = getRankTitle(state, ch.track, ch.rank);
+
+          if (prevOrgId && prevOrgId !== nextOrgId) {
+            const prevOrg = state.organizations[prevOrgId];
+            if (prevOrg && prevOrg.leaderId === ch.id) {
+              const successor = Object.values(state.characters)
+                .filter((c) => c.alive && c.orgId === prevOrgId && c.id !== ch.id)
+                .sort((a, b) => b.rank - a.rank || b.fame - a.fame || a.id.localeCompare(b.id))[0];
+              prevOrg.leaderId = successor ? successor.id : null;
+              if (successor && successor.rank < 4) {
+                successor.rank = 4;
+                successor.title = getRankTitle(state, prevOrg.track, 4);
+              }
+            }
           }
         }
         break;
@@ -481,6 +499,33 @@ function runStepQueue(
               );
             squadPath = found && found.path.length >= 2 ? found.path : [fromLoc.id, toLoc.id];
           }
+          let caravanCargo: Squad["cargo"] | undefined;
+          if (stmt.kind === "caravan") {
+            const goodId =
+              fromLoc.specialtyGoods[0] ?? Object.keys(fromLoc.marketPrices ?? {})[0];
+            if (goodId) {
+              const unitPrice = Math.max(
+                10,
+                fromLoc.marketPrices?.[goodId] ?? state.items[goodId]?.basePrice ?? 40
+              );
+              const qty = Math.max(2, Math.min(6, Math.floor(180 / unitPrice)));
+              const purchaseCost = unitPrice * qty;
+              caravanCargo = {
+                grain: 60,
+                goods: { [goodId]: qty },
+                silver: Math.max(40, 220 - purchaseCost),
+                purchaseCost,
+                originLocationId: fromLoc.id,
+              };
+            } else {
+              caravanCargo = {
+                grain: 60,
+                goods: {},
+                silver: 200,
+                originLocationId: fromLoc.id,
+              };
+            }
+          }
           const squadId = `sq_${state.totalDays}_${Object.keys(state.squads).length + 1}`;
           const newSquad: Squad = {
             id: squadId,
@@ -494,10 +539,7 @@ function runStepQueue(
             edgeProgress: 0,
             pos: { x: fromLoc.x, y: fromLoc.y },
             destinationId: toLoc.id,
-            cargo:
-              stmt.kind === "caravan"
-                ? { grain: 60, goods: {}, silver: 200 }
-                : undefined,
+            cargo: caravanCargo,
             troops: stmt.troops ? stmt.troops.map((t) => ({ ...t })) : undefined,
             intent: stmt.intent ?? "patrol",
           };

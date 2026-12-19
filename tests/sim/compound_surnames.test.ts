@@ -163,12 +163,12 @@ describe("Compound Surname (复姓) Recognition, Formatting & Legacy Inheritance
     });
   });
 
-  it("classifies all 132 characters in packs/dayin-core/roster.json with zero false positives", () => {
+  it("classifies all 140 characters in packs/dayin-core/roster.json with zero false positives", () => {
     const roster = JSON.parse(
       fs.readFileSync(path.join(DAYIN_PACK_DIR, "roster.json"), "utf8")
     ) as { characters: Array<{ id: string; name: string }> };
 
-    expect(roster.characters.length).toBe(132);
+    expect(roster.characters.length).toBe(140);
 
     const detectedCompound = roster.characters
       .filter((c) => splitFullName(c.name).isCompound)
@@ -177,12 +177,16 @@ describe("Compound Surname (复姓) Recognition, Formatting & Legacy Inheritance
 
     expect(detectedCompound).toEqual(
       [
+        "呼延烈->呼延",
+        "司空摘月->司空",
         "慕容晏->慕容",
         "慕容烈->慕容",
         "拓跋晴->拓跋",
         "拓跋雄->拓跋",
+        "独孤寒->独孤",
         "长孙衡->长孙",
         "闻人寂->闻人",
+        "钟离昧->钟离",
       ].sort()
     );
   });

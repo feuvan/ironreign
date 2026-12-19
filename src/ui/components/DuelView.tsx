@@ -1147,8 +1147,11 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     {finisherOptions.map((fin, fIdx) => {
                       const queued = san9.queuedFinisherCardId === fin.cardId;
                       const shownSpirit = displayVitals?.playerSpirit ?? san9.playerSpirit;
-                      const visuallyReady = shownSpirit >= fin.spiritCost;
-                      const spiritPct = Math.min(100, Math.round((shownSpirit / Math.max(1, fin.spiritCost)) * 100));
+                      const onCooldown = fin.cooldownRemaining > 0;
+                      const visuallyReady = fin.ready && shownSpirit >= fin.spiritCost && !onCooldown;
+                      const spiritPct = onCooldown
+                        ? 0
+                        : Math.min(100, Math.round((shownSpirit / Math.max(1, fin.spiritCost)) * 100));
                       const deficit = Math.max(0, fin.spiritCost - shownSpirit);
                       const estDmg = fin.estimatedDamage;
                       const hotkey = ["Q", "W", "E", "R"][fIdx] ?? "";
@@ -1159,6 +1162,11 @@ export const DuelView: React.FC<DuelViewProps> = ({
                           disabled={!visuallyReady || duel.outcome !== "ongoing"}
                           onClick={() => handleToggleFinisher(fin.cardId)}
                           className={`ir-san9-finisher-btn ${visuallyReady ? "ready" : ""} ${queued ? "queued" : ""}`}
+                          style={
+                            fin.hasResonance && !onCooldown
+                              ? { borderColor: "#d9a441", boxShadow: "0 0 0 1px rgba(217,164,65,0.45)" }
+                              : undefined
+                          }
                           title={fin.description}
                           data-testid={`duel-finisher-btn-${fin.cardId}`}
                         >
@@ -1168,17 +1176,26 @@ export const DuelView: React.FC<DuelViewProps> = ({
                               {fin.name}
                             </strong>
                             <span className="ir-san9-finisher-cost">
-                              {deficit > 0
+                              {onCooldown
+                                ? t("duelView.san9.cooldownTag", { turns: fin.cooldownRemaining })
+                                : deficit > 0
                                 ? t("duelView.san9.spiritDeficit", { cur: shownSpirit, cost: fin.spiritCost })
                                 : t("duelView.san9.spiritCost", { cost: fin.spiritCost })}
                             </span>
                           </div>
-                          <div className="ir-san9-finisher-sub">
-                            {queued
-                              ? t("duelView.san9.finisherQueued")
-                              : fin.isHeal
-                              ? t("duelView.san9.finisherHealAmount", { heal: fin.heal })
-                              : t("duelView.san9.finisherEstDmgTag", { dmg: estDmg })}
+                          <div className="ir-san9-finisher-sub" style={{ display: "flex", justifyContent: "space-between", gap: 4 }}>
+                            <span>
+                              {queued
+                                ? t("duelView.san9.finisherQueued")
+                                : fin.isHeal
+                                ? t("duelView.san9.finisherHealAmount", { heal: fin.heal })
+                                : t("duelView.san9.finisherEstDmgTag", { dmg: estDmg })}
+                            </span>
+                            {fin.hasResonance && !onCooldown && (
+                              <span style={{ color: "#b66f11", fontWeight: 800 }}>
+                                {t("duelView.san9.resonanceBadge")}
+                              </span>
+                            )}
                           </div>
                           <div
                             style={{

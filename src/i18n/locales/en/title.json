@@ -141,7 +141,8 @@
     "statsBudget": "Budget {{total}} / {{budget}}",
     "artsBudget": "Arts {{total}} / {{budget}}",
     "sandboxOn": "Sandbox: ON",
-    "sandboxOff": "Point-Buy"
+    "sandboxOff": "Point-Buy",
+    "budgetExceeded": "Point-buy budget exceeded ({{detail}}). Lower stats/arts or enable Sandbox mode."
   },
   "mods": {
     "ariaLabel": "Scenario Scrolls & Mods",

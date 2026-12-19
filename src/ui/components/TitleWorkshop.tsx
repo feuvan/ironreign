@@ -625,7 +625,70 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     [workshopPreviewInput, previewDefaults]
   );
 
+  const traitPointMods: Record<string, number> = {
+    scar_face: 8,
+    broken_arm: 18,
+    internal_wound: 15,
+    sect_prodigy: -16,
+    imperial_heir: -18,
+    salt_tycoon: -16,
+    shadow_blade: -12,
+    iron_will: -12,
+  };
+  const workshopTraitDelta = customTraits.reduce(
+    (s, tid) => s + (traitPointMods[tid] ?? 0),
+    0
+  );
+  const workshopStatBudget = Math.max(250, 365 + workshopTraitDelta);
+  const workshopStatsTotal =
+    customStats.martial +
+    customStats.command +
+    customStats.intellect +
+    customStats.politics +
+    customStats.charm;
+  const workshopStatRemaining = workshopStatBudget - workshopStatsTotal;
+  const workshopArtBudget = 14;
+  const workshopArtsTotal =
+    customArts.combat +
+    customArts.tactics +
+    customArts.commerce +
+    customArts.governance +
+    customArts.rhetoric +
+    customArts.stealth;
+  const workshopArtRemaining = workshopArtBudget - workshopArtsTotal;
+  const isWorkshopOverBudget =
+    !sandboxUnbound && (workshopStatRemaining < 0 || workshopArtRemaining < 0);
+
+  const formatBudgetOverflowDetail = () => {
+    const parts: string[] = [];
+    if (workshopStatRemaining < 0) {
+      parts.push(
+        t("title:workshop.statsBudget", {
+          total: workshopStatsTotal,
+          budget: workshopStatBudget,
+        })
+      );
+    }
+    if (workshopArtRemaining < 0) {
+      parts.push(
+        t("title:workshop.artsBudget", {
+          total: workshopArtsTotal,
+          budget: workshopArtBudget,
+        })
+      );
+    }
+    return parts.join(t("title:workshop.errorSeparator"));
+  };
+
   const handleSaveCustom = async () => {
+    if (isWorkshopOverBudget) {
+      setWorkshopMsgError(true);
+      setWorkshopMsg(
+        t("title:workshop.budgetExceeded", { detail: formatBudgetOverflowDetail() })
+      );
+      playCue("alert");
+      return;
+    }
     const valid = validateCustomCharacterInput(workshopPreviewInput);
     if (!valid.ok) {
       setWorkshopMsgError(true);
@@ -651,6 +714,14 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     if (!customGivenName.trim()) {
       setWorkshopMsgError(true);
       setWorkshopMsg(t("title:workshop.nameRequired"));
+      playCue("alert");
+      return;
+    }
+    if (isWorkshopOverBudget) {
+      setWorkshopMsgError(true);
+      setWorkshopMsg(
+        t("title:workshop.budgetExceeded", { detail: formatBudgetOverflowDetail() })
+      );
       playCue("alert");
       return;
     }
@@ -1107,7 +1178,9 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                 disabled={
                   !bundle ||
                   loadingPack ||
-                  (setupMode === "workshop" ? !customGivenName.trim() : !activeCharId)
+                  (setupMode === "workshop"
+                    ? !customGivenName.trim() || isWorkshopOverBudget
+                    : !activeCharId)
                 }
                 testId="start-campaign-btn"
               />
@@ -2108,7 +2181,11 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                           {!sandboxUnbound && (
                             <span
                               className="ir-badge"
-                              style={{ color: "#f2cf84", borderColor: "rgba(214, 178, 104, 0.45)" }}
+                              style={{
+                                color: artRemaining < 0 ? "#f89b8e" : "#f2cf84",
+                                borderColor: "rgba(214, 178, 104, 0.45)",
+                              }}
+                              data-testid="workshop-art-budget-badge"
                             >
                               {t("title:workshop.artsBudget", {
                                 total: artsTotal,
@@ -2228,11 +2305,22 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                         value={customBio}
                         onChange={(e) => setCustomBio(e.target.value)}
                       />
-                      <div className="ir-koei-actions">
+                      <div className="ir-koei-actions" style={{ alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                        {isWorkshopOverBudget && (
+                          <span
+                            style={{ fontSize: 12, color: "#f89b8e", fontWeight: 700 }}
+                            data-testid="workshop-budget-exceeded-warn"
+                          >
+                            {t("title:workshop.budgetExceeded", {
+                              detail: formatBudgetOverflowDetail(),
+                            })}
+                          </span>
+                        )}
                         <button
                           type="button"
                           className="ir-plaque-btn"
                           style={{ padding: "8px 16px", fontSize: 13 }}
+                          disabled={isWorkshopOverBudget}
                           onClick={() => void handleSaveCustom()}
                           data-testid="save-custom-char-btn"
                         >

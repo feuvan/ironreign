@@ -837,7 +837,7 @@
                       "op": "change_track",
                       "target": "player",
                       "track": "court",
-                      "orgRef": "$courtEnvoy",
+                      "orgRef": "$courtOrg",
                       "mode": "recruit"
                     },
                     {
@@ -894,7 +894,7 @@
                           "op": "change_track",
                           "target": "player",
                           "track": "court",
-                          "orgRef": "$courtEnvoy",
+                          "orgRef": "$courtOrg",
                           "mode": "recruit"
                         },
                         {
@@ -1307,7 +1307,7 @@
       "title": "纳银捐官 · 红顶皇商",
       "category": "governance",
       "once": false,
-      "cooldownDays": 200,
+      "cooldownDays": 360,
       "priority": 70,
       "trigger": {
         "op": "all",
@@ -1547,9 +1547,9 @@
               "textKey": "gov.donate_office.choice.decline",
               "effects": [
                 {
-                  "op": "modify_art",
+                  "op": "modify_stat",
                   "target": "player",
-                  "art": "commerce",
+                  "stat": "charm",
                   "delta": 1
                 }
               ]

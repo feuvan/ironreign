@@ -141,7 +141,8 @@
     "statsBudget": "天命予算 {{total}} / {{budget}}",
     "artsBudget": "六芸点 {{total}} / {{budget}}",
     "sandboxOn": "無制限サンドボックス：ON",
-    "sandboxOff": "天命ポイント制"
+    "sandboxOff": "天命ポイント制",
+    "budgetExceeded": "天命予算または六芸ポイントが超過しています（{{detail}}）。能力を下げるか無制限サンドボックスを有効にしてください。"
   },
   "mods": {
     "ariaLabel": "シナリオ・MOD管理",

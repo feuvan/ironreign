@@ -111,9 +111,7 @@
         "rhetoric": 5,
         "stealth": 3
       },
-      "traits": [
-        "imperial_heir"
-      ],
+      "traits": [],
       "personality": {
         "kingly": 25,
         "hegemon": 92,
@@ -452,9 +450,11 @@
       },
       "wealth": 6200,
       "treasures": [
+        "item_qiang_pojun",
         "item_jia_mingguang",
         "item_ma_shuofang"
       ],
+      "equippedWeaponId": "item_qiang_pojun",
       "equippedArmorId": "item_jia_mingguang",
       "equippedSteedId": "item_ma_shuofang",
       "innerArts": [
@@ -537,8 +537,12 @@
       },
       "wealth": 2100,
       "treasures": [
+        "item_dao_yanling",
+        "item_jia_suozi",
         "item_ma_shuofang"
       ],
+      "equippedWeaponId": "item_dao_yanling",
+      "equippedArmorId": "item_jia_suozi",
       "equippedSteedId": "item_ma_shuofang",
       "innerArts": [
         "ia_zixia"
@@ -618,9 +622,13 @@
       },
       "wealth": 5800,
       "treasures": [
-        "item_dao_hanxue"
+        "item_dao_hanxue",
+        "item_jia_mingguang",
+        "item_ma_shuofang"
       ],
       "equippedWeaponId": "item_dao_hanxue",
+      "equippedArmorId": "item_jia_mingguang",
+      "equippedSteedId": "item_ma_shuofang",
       "innerArts": [
         "ia_kuangdao_xin"
       ],
@@ -860,8 +868,11 @@
       },
       "wealth": 2200,
       "treasures": [
-        "item_jian_qingfeng"
+        "item_dao_yanling",
+        "item_jia_suozi"
       ],
+      "equippedWeaponId": "item_dao_yanling",
+      "equippedArmorId": "item_jia_suozi",
       "innerArts": [
         "ia_taiji_tu"
       ],
@@ -938,9 +949,13 @@
       },
       "wealth": 11000,
       "treasures": [
+        "item_shan_yuheng",
+        "item_pao_yunjin",
         "item_ma_zhaoyebai",
         "item_tea_longjing"
       ],
+      "equippedWeaponId": "item_shan_yuheng",
+      "equippedArmorId": "item_pao_yunjin",
       "equippedSteedId": "item_ma_zhaoyebai",
       "innerArts": [
         "ia_zixia"
@@ -1096,8 +1111,14 @@
       },
       "wealth": 6800,
       "treasures": [
+        "item_dao_yanling",
+        "item_jia_suozi",
+        "item_ma_huangbiao",
         "item_steel_donghai"
       ],
+      "equippedWeaponId": "item_dao_yanling",
+      "equippedArmorId": "item_jia_suozi",
+      "equippedSteedId": "item_ma_huangbiao",
       "innerArts": [
         "ia_taiji_tu"
       ],
@@ -5165,7 +5186,7 @@
       ],
       "track": "court",
       "orgId": "org_xishu_wang",
-      "rank": 0,
+      "rank": 2,
       "concurrentTitles": [],
       "locationId": "loc_baidi",
       "homeLocationId": "loc_baidi",
@@ -10170,6 +10191,638 @@
       "heirIds": [],
       "discipleIds": [],
       "masterId": null
+    },
+    {
+      "id": "char_wander_001",
+      "name": "独孤寒",
+      "courtesyName": "孤云",
+      "title": "寒江独剑",
+      "gender": "male",
+      "age": 28,
+      "health": 98,
+      "maxHealth": 100,
+      "alive": true,
+      "isCore": false,
+      "bio": "孤舟斗笠漫游吴越烟波的在野剑客，不拜名门而自悟奇快剑路，常于临安酒肆独酌。",
+      "stats": {
+        "martial": 86,
+        "command": 60,
+        "intellect": 74,
+        "politics": 45,
+        "charm": 72
+      },
+      "arts": {
+        "combat": 4,
+        "tactics": 2,
+        "commerce": 1,
+        "governance": 1,
+        "rhetoric": 2,
+        "stealth": 3
+      },
+      "traits": [
+        "scar_cheek"
+      ],
+      "personality": {
+        "kingly": 40,
+        "hegemon": 35,
+        "righteous": 82,
+        "greedy": 12,
+        "martial": 92,
+        "cautious": 54,
+        "vengeful": 48
+      },
+      "wealth": 420,
+      "treasures": [
+        "item_jian_qingfeng"
+      ],
+      "equippedWeaponId": "item_jian_qingfeng",
+      "innerArts": [
+        "ia_zixia"
+      ],
+      "martialCards": [
+        "mc_yuyin_jian",
+        "mc_tujin_ci",
+        "mc_huima_qiang",
+        "mc_lingshe_chan",
+        "mc_xuanwu_dun",
+        "mc_jinchuang_zhixue"
+      ],
+      "track": "sect",
+      "orgId": null,
+      "rank": 0,
+      "concurrentTitles": [],
+      "locationId": "loc_linan",
+      "homeLocationId": "loc_linan",
+      "portraitGene": {
+        "faceShape": 3,
+        "eyeStyle": 0,
+        "browStyle": 1,
+        "noseStyle": 1,
+        "mouthStyle": 2,
+        "hairStyle": 6,
+        "beardStyle": 0,
+        "skinTone": 1,
+        "hairColor": 0,
+        "outfitStyle": "wandering_swordsman"
+      },
+      "affinityToPlayer": 8,
+      "fame": 340,
+      "infamy": 0,
+      "swornSiblings": [],
+      "heirIds": [],
+      "discipleIds": [],
+      "masterId": null
+    },
+    {
+      "id": "char_wander_002",
+      "name": "陆九龄",
+      "courtesyName": "鹤山",
+      "title": "隐逸大儒",
+      "gender": "male",
+      "age": 68,
+      "health": 88,
+      "maxHealth": 100,
+      "alive": true,
+      "isCore": false,
+      "bio": "因直言弹劾权臣而挂冠归野的前朝宿儒，寓居汴京讲学著书，满腹经纶待明主而沽。",
+      "stats": {
+        "martial": 38,
+        "command": 68,
+        "intellect": 90,
+        "politics": 88,
+        "charm": 85
+      },
+      "arts": {
+        "combat": 1,
+        "tactics": 3,
+        "commerce": 3,
+        "governance": 4,
+        "rhetoric": 5,
+        "stealth": 1
+      },
+      "traits": [],
+      "personality": {
+        "kingly": 90,
+        "hegemon": 18,
+        "righteous": 88,
+        "greedy": 10,
+        "martial": 16,
+        "cautious": 82,
+        "vengeful": 22
+      },
+      "wealth": 960,
+      "treasures": [
+        "item_shan_yuheng",
+        "item_book_songyang"
+      ],
+      "equippedWeaponId": "item_shan_yuheng",
+      "innerArts": [
+        "ia_taiji_tu"
+      ],
+      "martialCards": [
+        "mc_xuanwu_dun",
+        "mc_jiehua_fanda",
+        "mc_jinchuang_zhixue",
+        "mc_fan_zhuo"
+      ],
+      "track": "court",
+      "orgId": null,
+      "rank": 0,
+      "concurrentTitles": [],
+      "locationId": "loc_bianjing",
+      "homeLocationId": "loc_bianjing",
+      "portraitGene": {
+        "faceShape": 0,
+        "eyeStyle": 3,
+        "browStyle": 0,
+        "noseStyle": 2,
+        "mouthStyle": 0,
+        "hairStyle": 4,
+        "beardStyle": 3,
+        "skinTone": 2,
+        "hairColor": 3,
+        "outfitStyle": "noble_scholar"
+      },
+      "affinityToPlayer": 12,
+      "fame": 520,
+      "infamy": 0,
+      "swornSiblings": [],
+      "heirIds": [],
+      "discipleIds": [],
+      "masterId": null
+    },
+    {
+      "id": "char_wander_003",
+      "name": "秦铁山",
+      "title": "落魄宿将",
+      "gender": "male",
+      "age": 67,
+      "health": 90,
+      "maxHealth": 100,
+      "alive": true,
+      "isCore": false,
+      "bio": "早年戍守河西百战余生之老将，遭排挤罢官后隐居长安市井，犹珍藏兵法残卷不肯轻授。",
+      "stats": {
+        "martial": 81,
+        "command": 88,
+        "intellect": 78,
+        "politics": 56,
+        "charm": 70
+      },
+      "arts": {
+        "combat": 4,
+        "tactics": 5,
+        "commerce": 1,
+        "governance": 2,
+        "rhetoric": 2,
+        "stealth": 1
+      },
+      "traits": [
+        "iron_will",
+        "scar_face"
+      ],
+      "personality": {
+        "kingly": 65,
+        "hegemon": 52,
+        "righteous": 84,
+        "greedy": 14,
+        "martial": 82,
+        "cautious": 76,
+        "vengeful": 44
+      },
+      "wealth": 540,
+      "treasures": [
+        "item_jia_suozi",
+        "item_shu_liutao"
+      ],
+      "equippedArmorId": "item_jia_suozi",
+      "innerArts": [
+        "ia_kuangdao_xin"
+      ],
+      "martialCards": [
+        "mc_duanliang_chui",
+        "mc_tujin_ci",
+        "mc_zhentui_zhang",
+        "mc_pifeng_zhan",
+        "mc_xuanwu_dun",
+        "mc_jinchuang_zhixue"
+      ],
+      "track": "court",
+      "orgId": null,
+      "rank": 0,
+      "concurrentTitles": [],
+      "locationId": "loc_changan",
+      "homeLocationId": "loc_changan",
+      "portraitGene": {
+        "faceShape": 4,
+        "eyeStyle": 0,
+        "browStyle": 3,
+        "noseStyle": 0,
+        "mouthStyle": 4,
+        "hairStyle": 5,
+        "beardStyle": 3,
+        "skinTone": 2,
+        "hairColor": 3,
+        "outfitStyle": "general_armor",
+        "accessory": "scar"
+      },
+      "affinityToPlayer": 5,
+      "fame": 460,
+      "infamy": 0,
+      "swornSiblings": [],
+      "heirIds": [],
+      "discipleIds": [],
+      "masterId": null
+    },
+    {
+      "id": "char_wander_004",
+      "name": "白芷若",
+      "title": "游方医仙",
+      "gender": "female",
+      "age": 26,
+      "health": 98,
+      "maxHealth": 100,
+      "alive": true,
+      "isCore": false,
+      "bio": "背负药篓行医巴蜀市井的妙手女医，与药王幽谷颇有渊源而不拘门户之见，活人无数。",
+      "stats": {
+        "martial": 68,
+        "command": 54,
+        "intellect": 84,
+        "politics": 66,
+        "charm": 86
+      },
+      "arts": {
+        "combat": 3,
+        "tactics": 2,
+        "commerce": 3,
+        "governance": 2,
+        "rhetoric": 3,
+        "stealth": 3
+      },
+      "traits": [],
+      "personality": {
+        "kingly": 74,
+        "hegemon": 15,
+        "righteous": 90,
+        "greedy": 12,
+        "martial": 48,
+        "cautious": 72,
+        "vengeful": 20
+      },
+      "wealth": 680,
+      "treasures": [
+        "item_elixir_yaowang"
+      ],
+      "innerArts": [
+        "ia_yijin"
+      ],
+      "martialCards": [
+        "mc_jinchuang_zhixue",
+        "mc_dupo_zhen",
+        "mc_qinna_fengxue",
+        "mc_jiehua_fanda",
+        "mc_lingshe_chan"
+      ],
+      "track": "sect",
+      "orgId": null,
+      "rank": 0,
+      "concurrentTitles": [],
+      "locationId": "loc_chengdu",
+      "homeLocationId": "loc_chengdu",
+      "portraitGene": {
+        "faceShape": 2,
+        "eyeStyle": 3,
+        "browStyle": 1,
+        "noseStyle": 3,
+        "mouthStyle": 3,
+        "hairStyle": 0,
+        "beardStyle": 0,
+        "skinTone": 1,
+        "hairColor": 1,
+        "outfitStyle": "noble_scholar"
+      },
+      "affinityToPlayer": 18,
+      "fame": 390,
+      "infamy": 0,
+      "swornSiblings": [],
+      "heirIds": [],
+      "discipleIds": [],
+      "masterId": null
+    },
+    {
+      "id": "char_wander_005",
+      "name": "司空摘月",
+      "title": "踏月怪盗",
+      "gender": "male",
+      "age": 31,
+      "health": 96,
+      "maxHealth": 100,
+      "alive": true,
+      "isCore": false,
+      "bio": "来去无踪的独行侠盗，专取权贵不义珍玩而济贫寒，轻功冠绝中州。",
+      "stats": {
+        "martial": 79,
+        "command": 58,
+        "intellect": 83,
+        "politics": 52,
+        "charm": 80
+      },
+      "arts": {
+        "combat": 3,
+        "tactics": 2,
+        "commerce": 3,
+        "governance": 1,
+        "rhetoric": 3,
+        "stealth": 5
+      },
+      "traits": [
+        "shadow_blade"
+      ],
+      "personality": {
+        "kingly": 35,
+        "hegemon": 30,
+        "righteous": 74,
+        "greedy": 48,
+        "martial": 65,
+        "cautious": 68,
+        "vengeful": 36
+      },
+      "wealth": 1150,
+      "treasures": [
+        "item_yi_yexing",
+        "item_gift_yubi"
+      ],
+      "equippedArmorId": "item_yi_yexing",
+      "innerArts": [
+        "ia_taiji_tu"
+      ],
+      "martialCards": [
+        "mc_feibiao_anqi",
+        "mc_lingshe_chan",
+        "mc_qinna_fengxue",
+        "mc_fan_zhuo",
+        "mc_huima_qiang"
+      ],
+      "track": "outlaw",
+      "orgId": null,
+      "rank": 0,
+      "concurrentTitles": [],
+      "locationId": "loc_luodu",
+      "homeLocationId": "loc_luodu",
+      "portraitGene": {
+        "faceShape": 1,
+        "eyeStyle": 2,
+        "browStyle": 2,
+        "noseStyle": 1,
+        "mouthStyle": 1,
+        "hairStyle": 2,
+        "beardStyle": 0,
+        "skinTone": 1,
+        "hairColor": 0,
+        "outfitStyle": "wandering_swordsman"
+      },
+      "affinityToPlayer": 10,
+      "fame": 280,
+      "infamy": 85,
+      "swornSiblings": [],
+      "heirIds": [],
+      "discipleIds": [],
+      "masterId": null
+    },
+    {
+      "id": "char_wander_006",
+      "name": "沈秋水",
+      "courtesyName": "澄心",
+      "title": "秦淮琴商",
+      "gender": "female",
+      "age": 24,
+      "health": 95,
+      "maxHealth": 100,
+      "alive": true,
+      "isCore": false,
+      "bio": "建康秦淮河畔经营书画古琴雅集的女掌柜，既通音律清谈，更善洞察江南盐丝行情。",
+      "stats": {
+        "martial": 46,
+        "command": 58,
+        "intellect": 83,
+        "politics": 78,
+        "charm": 89
+      },
+      "arts": {
+        "combat": 2,
+        "tactics": 2,
+        "commerce": 4,
+        "governance": 3,
+        "rhetoric": 4,
+        "stealth": 2
+      },
+      "traits": [],
+      "personality": {
+        "kingly": 66,
+        "hegemon": 28,
+        "righteous": 72,
+        "greedy": 42,
+        "martial": 22,
+        "cautious": 78,
+        "vengeful": 25
+      },
+      "wealth": 2400,
+      "treasures": [
+        "item_gift_guqin",
+        "item_silk_jiangnan"
+      ],
+      "innerArts": [
+        "ia_zixia"
+      ],
+      "martialCards": [
+        "mc_lingshe_chan",
+        "mc_feibiao_anqi",
+        "mc_xuanwu_dun",
+        "mc_jinchuang_zhixue"
+      ],
+      "track": "merchant",
+      "orgId": null,
+      "rank": 0,
+      "concurrentTitles": [],
+      "locationId": "loc_jiankang",
+      "homeLocationId": "loc_jiankang",
+      "portraitGene": {
+        "faceShape": 2,
+        "eyeStyle": 1,
+        "browStyle": 1,
+        "noseStyle": 2,
+        "mouthStyle": 3,
+        "hairStyle": 1,
+        "beardStyle": 0,
+        "skinTone": 1,
+        "hairColor": 1,
+        "outfitStyle": "merchant_brocade"
+      },
+      "affinityToPlayer": 14,
+      "fame": 310,
+      "infamy": 0,
+      "swornSiblings": [],
+      "heirIds": [],
+      "discipleIds": [],
+      "masterId": null
+    },
+    {
+      "id": "char_wander_007",
+      "name": "呼延烈",
+      "title": "塞北游骑",
+      "gender": "male",
+      "age": 35,
+      "health": 98,
+      "maxHealth": 100,
+      "alive": true,
+      "isCore": false,
+      "bio": "纵马燕云草野的豪勇游骑，弓马娴熟、重诺轻生，未属诸镇而四方节帅皆欲招揽。",
+      "stats": {
+        "martial": 85,
+        "command": 82,
+        "intellect": 64,
+        "politics": 48,
+        "charm": 71
+      },
+      "arts": {
+        "combat": 4,
+        "tactics": 4,
+        "commerce": 1,
+        "governance": 1,
+        "rhetoric": 2,
+        "stealth": 2
+      },
+      "traits": [],
+      "personality": {
+        "kingly": 44,
+        "hegemon": 65,
+        "righteous": 80,
+        "greedy": 22,
+        "martial": 88,
+        "cautious": 45,
+        "vengeful": 58
+      },
+      "wealth": 480,
+      "treasures": [
+        "item_jia_xuanpi",
+        "item_ma_huangbiao"
+      ],
+      "equippedArmorId": "item_jia_xuanpi",
+      "equippedSteedId": "item_ma_huangbiao",
+      "innerArts": [
+        "ia_kuangdao_xin"
+      ],
+      "martialCards": [
+        "mc_tujin_ci",
+        "mc_pifeng_zhan",
+        "mc_duanliang_chui",
+        "mc_huima_qiang",
+        "mc_xuanwu_dun"
+      ],
+      "track": "court",
+      "orgId": null,
+      "rank": 0,
+      "concurrentTitles": [],
+      "locationId": "loc_youzhou",
+      "homeLocationId": "loc_youzhou",
+      "portraitGene": {
+        "faceShape": 1,
+        "eyeStyle": 0,
+        "browStyle": 2,
+        "noseStyle": 0,
+        "mouthStyle": 1,
+        "hairStyle": 3,
+        "beardStyle": 2,
+        "skinTone": 0,
+        "hairColor": 0,
+        "outfitStyle": "general_armor"
+      },
+      "affinityToPlayer": 5,
+      "fame": 320,
+      "infamy": 0,
+      "swornSiblings": [],
+      "heirIds": [],
+      "discipleIds": [],
+      "masterId": null
+    },
+    {
+      "id": "char_wander_008",
+      "name": "钟离昧",
+      "courtesyName": "抱朴",
+      "title": "泰麓隐叟",
+      "gender": "male",
+      "age": 69,
+      "health": 86,
+      "maxHealth": 100,
+      "alive": true,
+      "isCore": false,
+      "bio": "结庐齐鲁山野数十载的鹤发奇人，早年曾与泰岳、太湖前辈论武五岳，内功返璞归真。",
+      "stats": {
+        "martial": 88,
+        "command": 64,
+        "intellect": 82,
+        "politics": 58,
+        "charm": 78
+      },
+      "arts": {
+        "combat": 5,
+        "tactics": 3,
+        "commerce": 1,
+        "governance": 2,
+        "rhetoric": 3,
+        "stealth": 2
+      },
+      "traits": [],
+      "personality": {
+        "kingly": 76,
+        "hegemon": 18,
+        "righteous": 85,
+        "greedy": 8,
+        "martial": 84,
+        "cautious": 75,
+        "vengeful": 20
+      },
+      "wealth": 510,
+      "treasures": [
+        "item_gift_minghua"
+      ],
+      "innerArts": [
+        "ia_yijin",
+        "ia_taiji_tu"
+      ],
+      "martialCards": [
+        "mc_zhentui_zhang",
+        "mc_jiehua_fanda",
+        "mc_xuanwu_dun",
+        "mc_jinchuang_zhixue",
+        "mc_qinna_fengxue"
+      ],
+      "track": "sect",
+      "orgId": null,
+      "rank": 0,
+      "concurrentTitles": [],
+      "locationId": "loc_qingzhou",
+      "homeLocationId": "loc_qingzhou",
+      "portraitGene": {
+        "faceShape": 0,
+        "eyeStyle": 3,
+        "browStyle": 0,
+        "noseStyle": 3,
+        "mouthStyle": 0,
+        "hairStyle": 6,
+        "beardStyle": 3,
+        "skinTone": 3,
+        "hairColor": 3,
+        "outfitStyle": "sect_master"
+      },
+      "affinityToPlayer": 15,
+      "fame": 580,
+      "infamy": 0,
+      "swornSiblings": [],
+      "heirIds": [],
+      "discipleIds": [],
+      "masterId": null
     }
   ],
   "initialMemoryEdges": [
@@ -10291,6 +10944,126 @@
       "noteKey": "mem.elixir_trade",
       "params": {
         "detail": "三峡商路互济药材"
+      }
+    },
+    {
+      "fromCharId": "char_han_tieyi",
+      "toCharId": "char_ba_daokui",
+      "type": "generous_gift",
+      "weight": 62,
+      "noteKey": "mem.frontier_aid",
+      "params": {
+        "detail": "边关寒铁锻刀相赠"
+      }
+    },
+    {
+      "fromCharId": "char_zhao_xuance",
+      "toCharId": "char_xiao_jingxuan",
+      "type": "betrayal",
+      "weight": 82,
+      "noteKey": "mem.court_grudge",
+      "params": {
+        "detail": "擅权矫诏排挤宗室"
+      }
+    },
+    {
+      "fromCharId": "char_zhao_mingzhe",
+      "toCharId": "char_zhao_xuance",
+      "type": "mentored",
+      "weight": 70,
+      "noteKey": "mem.scholar_mentor",
+      "params": {
+        "detail": "皇叔书信指点朝局"
+      }
+    },
+    {
+      "fromCharId": "char_zhou_jin",
+      "toCharId": "char_xie_qingyan",
+      "type": "saved_life",
+      "weight": 74,
+      "noteKey": "mem.old_rescue",
+      "params": {
+        "detail": "采石江防力挽狂澜"
+      }
+    },
+    {
+      "fromCharId": "char_shen_wanjin",
+      "toCharId": "char_gao_canglan",
+      "type": "generous_gift",
+      "weight": 64,
+      "noteKey": "mem.merchant_patronage",
+      "params": {
+        "detail": "登莱海贸输银助饷"
+      }
+    },
+    {
+      "fromCharId": "char_meng_zhizhou",
+      "toCharId": "char_murong_yan",
+      "type": "betrayal",
+      "weight": 66,
+      "noteKey": "mem.court_grudge",
+      "params": {
+        "detail": "秦岭栈道数度交兵"
+      }
+    },
+    {
+      "fromCharId": "char_qingyun_zi",
+      "toCharId": "char_zhao_xuance",
+      "type": "generous_gift",
+      "weight": 58,
+      "noteKey": "mem.merchant_patronage",
+      "params": {
+        "detail": "蜀王修缮青城古观"
+      }
+    },
+    {
+      "fromCharId": "char_wander_001",
+      "toCharId": "char_lu_canghai",
+      "type": "mentored",
+      "weight": 52,
+      "noteKey": "mem.mentored_by_master",
+      "params": {
+        "detail": "太湖舟上曾蒙点拨一剑"
+      }
+    },
+    {
+      "fromCharId": "char_wander_002",
+      "toCharId": "char_cheng_haoran",
+      "type": "generous_gift",
+      "weight": 65,
+      "noteKey": "mem.scholar_mentor",
+      "params": {
+        "detail": "嵩阳讲席唱和经义"
+      }
+    },
+    {
+      "fromCharId": "char_wander_003",
+      "toCharId": "char_yue_yunfei",
+      "type": "mentored",
+      "weight": 60,
+      "noteKey": "mem.frontier_aid",
+      "params": {
+        "detail": "早年军旅传授阵图"
+      }
+    },
+    {
+      "fromCharId": "char_wander_004",
+      "toCharId": "char_su_wanchun",
+      "type": "mentored",
+      "weight": 72,
+      "noteKey": "mem.elixir_trade",
+      "params": {
+        "detail": "幽谷采药亲授针灸"
+      }
+    },
+    {
+      "fromCharId": "char_wander_008",
+      "toCharId": "char_zhangsun_heng",
+      "type": "saved_life",
+      "weight": 68,
+      "noteKey": "mem.old_rescue",
+      "params": {
+        "detail": "泰山绝顶共御外侮"
       }
     }
   ]

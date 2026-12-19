@@ -989,6 +989,50 @@
       "name": "Yu Ruoxue",
       "title": "Wandering Knight-Errant",
       "bio": "A free-spirited Jianghu rover haunting mountain trails and wayside taverns, familiar with hidden paths and guided by impulse and honor. Usually stationed around Medicine King Vale."
+    },
+    "char_wander_001": {
+      "name": "Dugu Han",
+      "courtesyName": "Guyun",
+      "title": "Lone Blade on Cold River",
+      "bio": "An unaffiliated swordsman drifting across the misty waters of Wu and Yue in a bamboo hat; self-taught in uncanny swift swordplay, he drinks alone in the taverns of Lin'an."
+    },
+    "char_wander_002": {
+      "name": "Lu Jiuling",
+      "courtesyName": "Heshan",
+      "title": "Reclusive Grand Scholar",
+      "bio": "A venerable elder scholar who resigned his court cap after impeaching corrupt ministers; now lecturing and writing in Bianjing while awaiting a worthy sovereign."
+    },
+    "char_wander_003": {
+      "name": "Qin Tieshan",
+      "title": "Disgraced Veteran General",
+      "bio": "A scarred survivor of a hundred frontier campaigns in Hexi; ousted by court intrigue and living quietly in Old Chang'an, he still guards rare military scrolls."
+    },
+    "char_wander_004": {
+      "name": "Bai Zhiruo",
+      "title": "Wandering Healer",
+      "bio": "A gifted physician roaming the markets of Bashu with an herb basket on her back; connected to Medicine King Vale yet free of sect dogma, she has saved countless lives."
+    },
+    "char_wander_005": {
+      "name": "Sikong Zhaiyue",
+      "title": "Moon-Stepping Phantom Thief",
+      "bio": "An elusive gentleman thief whose lightness skill has no peer in Zhongzhou, relieving corrupt nobles of ill-gotten curios to aid the destitute."
+    },
+    "char_wander_006": {
+      "name": "Shen Qiushui",
+      "courtesyName": "Chengxin",
+      "title": "Qinhuai Zither Merchant",
+      "bio": "Proprietor of a refined zither-and-calligraphy salon along the Qinhuai River in Jiankang, equally versed in classical discourse and Jiangnan salt-and-silk markets."
+    },
+    "char_wander_007": {
+      "name": "Huyan Lie",
+      "title": "Northern Steppe Outrider",
+      "bio": "A bold mounted warrior galloping across the Yanyun plains, master of bow and saddle and true to every oath—courted eagerly by rival frontier governors."
+    },
+    "char_wander_008": {
+      "name": "Zhongli Mei",
+      "courtesyName": "Baopu",
+      "title": "Hermit Elder of Mount Tai",
+      "bio": "A crane-haired hermit dwelling in the Qilu hills for decades; in his youth he debated martial arts atop the Five Peaks with elders of Taiyue and Taihu."
     }
   },
   "items": {
@@ -1011,6 +1055,58 @@
     "item_bishou_yanyu": {
       "name": "Misty Rain Shadow Dagger",
       "description": "Standard short blade of the Shadow Pavilion, blackened to swallow all glint—ideal for midnight strikes."
+    },
+    "item_dao_yanling": {
+      "name": "Hundred-Folded Goose-Quill Saber",
+      "description": "A slender, resilient waist saber favored by frontier captains and Jianghu bladesmen alike, balanced for both thrust and cleave."
+    },
+    "item_shan_yuheng": {
+      "name": "Yuheng Feather Fan",
+      "description": "An elegant strategist's fan crafted from cold jade and crane plumes, turning diplomatic tides over a calm smile."
+    },
+    "item_jia_xuanpi": {
+      "name": "Rhinoceros-Hide War Coat",
+      "description": "A supple battle coat of cured ox-and-rhino leather that turns stray arrows without hindering footwork."
+    },
+    "item_jia_suozi": {
+      "name": "Infantry Chainmail Hauberk",
+      "description": "Heavy military mail woven of interlocking fine steel rings, impervious to ordinary blades and worn by veteran vanguard officers."
+    },
+    "item_ma_huangbiao": {
+      "name": "Zhongzhou Dappled Charger",
+      "description": "A sturdy warhorse bred in the imperial pastures of Zhongzhou, prized for tireless stamina on long marches."
+    },
+    "item_shu_liutao": {
+      "name": "Ancient Scroll of Six Secret Teachings",
+      "description": "Surviving bamboo slips of an ancient military classic detailing orthodox and unorthodox formations and campaign logistics."
+    },
+    "item_pu_taihu": {
+      "name": "Taihu Wandering Dragon Sword Manual",
+      "description": "Guarded masterwork manual of Lake Tai Sword Lodge recording swift, mist-veiled dragon sword techniques."
+    },
+    "item_pu_songyang": {
+      "name": "Songyang Noble-Spirit Sword Manual",
+      "description": "A sword classic annotated by generations of Songyang Academy Confucian masters, wielding righteous aura through steel."
+    },
+    "item_pu_taiyue": {
+      "name": "Mount Tai Peak-Quelling Seal Manual",
+      "description": "Supreme palm-seal compendium of the Mount Tai Orthodox Sect whose strikes descend with the weight of five sacred peaks."
+    },
+    "item_pu_bawang": {
+      "name": "Line-Shattering Overlord Spear Manual",
+      "description": "A closely guarded northern general's spear manual engineered to smash through heavy shields and iron armor."
+    },
+    "item_gift_guqin": {
+      "name": "Scorched-Tail Zither Score",
+      "description": "An understated manuscript of ancient zither melodies—most cherished when gifted to refined scholars and officials."
+    },
+    "item_gift_yubi": {
+      "name": "Former-Dynasty Azure Jade Bi",
+      "description": "A luminous, antique carved jade disc—an esteemed gift for cementing bonds with nobles and ministers."
+    },
+    "item_gift_minghua": {
+      "name": "Original Scroll of Misty River & Layered Peaks",
+      "description": "A master's hand-painted ink landscape scroll brimming with living spirit—a priceless treasure among connoisseurs."
     },
     "item_jia_mingguang": {
       "name": "Mingguang Heavy Armor",
@@ -1553,7 +1649,19 @@
     "朔北暴雪夜曾相携突围": "Fought side by side to break out on a blizzard night in Shuobei",
     "江东开府盐税相助": "Aided with salt tax revenues during Jiangdong's founding",
     "泰岳长老昔年遭暗影阁伏杀": "A Mount Tai elder was once ambushed and slain by Shadow Pavilion",
-    "三峡商路互济药材": "Shared medicinal supplies along the Three Gorges trade route"
+    "三峡商路互济药材": "Shared medicinal supplies along the Three Gorges trade route",
+    "边关寒铁锻刀相赠": "Gifted a saber forged from northern frontier cold iron",
+    "擅权矫诏排挤宗室": "Usurped court edicts to sideline princes of the royal house",
+    "皇叔书信指点朝局": "Guided through court turmoil by letters from the Royal Uncle",
+    "采石江防力挽狂澜": "Turned the tide together defending the Yangtze at Caishi Crossing",
+    "登莱海贸输银助饷": "Supplied maritime trade silver from Denglai to fund army rations",
+    "秦岭栈道数度交兵": "Clashed repeatedly along the cliff plank roads of Qinling",
+    "蜀王修缮青城古观": "Prince of Shu funded the restoration of Qingcheng's ancient abbeys",
+    "太湖舟上曾蒙点拨一剑": "Received a single enlightening sword pointer aboard a Lake Tai skiff",
+    "嵩阳讲席唱和经义": "Exchanged classical commentaries at the lecture halls of Songyang",
+    "早年军旅传授阵图": "Passed down battle-array charts during early frontier service",
+    "幽谷采药亲授针灸": "Taught acupuncture secrets while gathering herbs in Medicine King Vale",
+    "泰山绝顶共御外侮": "Stood shoulder to shoulder atop Mount Tai against outside raiders"
   },
   "narrative": {
     "epic.crack_opening.line1": "In the {season} of Great Yin Year {year}, storm and thunder broke over {location}. Standing atop a high pavilion gazing across the rivers and mountains of the Nine Provinces, {speaker} let out a long sigh: \"The pillars of Heaven are cracking; the regional lords nurse secret ambitions, and even the Jianghu cannot remain untouched.\"",

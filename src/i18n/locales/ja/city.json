@@ -163,7 +163,15 @@
       "confirmOutnumberedBtn": "劣勢承知で強攻",
       "cancelOutnumberedBtn": "見送る",
       "joinOrgBtn": "{{org}}に仕官・入門",
-      "infiltrateBtn": "潜入・治安攪乱 (120両)"
+      "infiltrateBtn": "潜入・治安攪乱 (120両)",
+      "rank0DutyHeading": "新鋭当番 · 下積み修行（功績 {{merit}} / {{req}}）",
+      "rank0DutyBtn": {
+        "court": "市中巡邏 (-14体・+35功績)",
+        "sect": "演武執事 (-14体・+35功績)",
+        "merchant": "帳場手伝い (-14体・+35功績)",
+        "outlaw": "見張り調査 (-14体・+35功績)"
+      },
+      "rank0DutyDoneToday": "本日の当番完了"
     },
     "tavern": {
       "heading": "酒楼 · 噂話と九州邸報",
@@ -177,7 +185,11 @@
       "scoutNone": "新たな噂は聞こえてこない。",
       "emptyGazette": "主人が卓を拭きながら言う。「今は四方とも平穏でな。朔日の早馬が着けば、また新たな報せが届くじゃろう」",
       "scoutedCached": "判明済みの弱み：{{leverages}}",
-      "reScoutBtn": "再調査"
+      "reScoutBtn": "再調査",
+      "bountyHeading": "江湖懸賞榜（緑林・暗影3階以上で請負可）",
+      "bountyCardMeta": "標的：{{target}}（{{loc}}）・賞銀 {{silver}} 両・功績 +{{merit}}",
+      "bountyAcceptBtn": "懸賞を請け負う",
+      "bountyAcceptedTag": "請負中・討伐で報酬"
     },
     "market": {
       "heading": "商市・交易 · 塩茶と珍品",
@@ -206,7 +218,20 @@
       "trainCostBtn": "鍛錬 (-20体力 · +35経験/+1武)",
       "lowStaminaHint": "体力が20未満です。まず休息してください。",
       "goRestBtn": "居室で休む",
-      "noLocalOpponent": "この城に手合わせ可能な滞在武将はいません。稽古または旅先で挑みましょう。"
+      "noLocalOpponent": "この城に手合わせ可能な滞在武将はいません。稽古または旅先で挑みましょう。",
+      "arts": {
+        "combat": "武芸",
+        "tactics": "軍学",
+        "rhetoric": "縦横",
+        "commerce": "商算",
+        "governance": "築政",
+        "stealth": "暗影"
+      },
+      "xpProgressStep": "（修練度 {{xp}}/{{next}}）",
+      "sixArtsHeading": "六芸修練科目（1日1科目・-15体力・+35経験）：",
+      "trainArtBtn": "「{{art}}」を鍛錬 (-15体力 · {{xp}}/{{next}})",
+      "activeInnerArtsLabel": "主運内功装備（最大2種・一騎討ちで有効）：",
+      "innerArtTierTag": "{{name}} ({{tier}}品)"
     },
     "blacksmith": {
       "heading": "鍛冶屋 · 名器と駿馬",
@@ -264,8 +289,8 @@
       },
       "studyManualBtn": "「{{name}}」を修得",
       "studyDoneToday": "本日修得済",
-      "trainDoneToday": "本日稽古済",
-      "tavernDrinkCostBtn": "一献傾ける (15両・+12体)",
+      "trainDoneToday": "本日修練済",
+      "tavernDrinkCostBtn": "一献傾ける (15両・+18体)",
       "tavernDrunkToday": "本日飲酒済",
       "imprisonBanner": "投獄中：先の敗戦により牢に繋がれている！",
       "imprisonRansomBtn": "保釈金を払う (250両)",
@@ -426,7 +451,28 @@
     "bidMonopolyBtn": "本州専売引票を落札 (900両)",
     "transferGarrisonBtn": "後方から前線へ増援 (+400)",
     "usurpBtn": "譲位を迫り実権掌握",
-    "foundFactionBtn": "旗揚げ独立 (1000両)"
+    "foundFactionBtn": "旗揚げ独立 (1000両)",
+    "monopolyRegionOption": "{{region}}（{{status}}）",
+    "monopolyStatusOpen": "空き・900両",
+    "monopolyStatusOurs": "自勢力専売",
+    "monopolyStatusRival": "{{org}}専売・奪取1350両",
+    "bidMonopolyDynamicBtn": "専売引票に入札",
+    "transferFromOption": "出立：{{name}} ({{garrison}})",
+    "transferToOption": "派兵先：{{name}} ({{garrison}})",
+    "transferAmountOption": "{{amount}} 兵",
+    "transferGarrisonExecBtn": "守備兵を移送",
+    "governorLocOption": "拠点：{{name}}（現：{{ruler}}）",
+    "governorOfficerOption": "{{name}}（政{{politics}} 統{{command}}）",
+    "appointGovernorBtn": "太守・主官を任命",
+    "expeditionOfficerOption": "主将：{{name}}（統{{command}} 武{{martial}}）",
+    "expeditionTargetOption": "侵攻：{{name}}（守兵{{garrison}}）",
+    "dispatchExpeditionBtn": "部将遠征を派遣",
+    "bestowMemberOption": "門弟：{{name}}（武{{martial}}）",
+    "bestowSkillOption": "奥義：{{name}}",
+    "bestowManualBtn": "秘伝を伝授",
+    "foundNamePlaceholder": "新勢力名を入力（空欄で既定名）",
+    "foundConfirmBtn": "旗揚げ確定 (1000両)",
+    "foundCancelBtn": "戻る"
   },
   "market": {
     "title": "商市・交易と内政 · {{location}}",
@@ -559,7 +605,10 @@
     "matchLeverageReason": "弱点「{{leverage}}」×{{mult}}",
     "matchScarReason": "威圧効果 ×{{mult}}",
     "matchTraitReason": "気質合致 ×{{mult}}",
-    "cardEstDmg": "予測破防 ~{{dmg}}"
+    "cardEstDmg": "予測破防 ~{{dmg}}",
+    "cardClashRange": "予測破防 ~{{dmg}}（応酬 {{min}}–{{max}}）",
+    "cardBribeCost": "消費銀 {{cost}} 両",
+    "cardBribeShortWarn": "銀不足・威力×0.62（要{{cost}}両）"
   },
   "memoryGraph": {
     "edgeTypes": {
@@ -785,6 +834,14 @@
     "btnAllyCost": "贈物同盟 ({{cost}}両)",
     "btnBreakAlly": "破棄",
     "btnFund": "援助 (250両)",
-    "btnEmbargo": "禁輸 (150両)"
+    "btnEmbargo": "禁輸 (220両)",
+    "btnEmbargoCost": "禁輸 ({{cost}}両)",
+    "evalPeaceOk": "講和評価 {{score}}/{{req}}・成立可",
+    "evalPeaceNo": "講和評価 {{score}}/{{req}}・拒絶",
+    "evalAllyOk": "同盟評価 {{score}}/{{req}}・成立可",
+    "evalAllyNo": "同盟評価 {{score}}/{{req}}",
+    "evalBloodFeud": "血讐拒絶",
+    "evalCourtOutlaw": "官賊不倶",
+    "embargoActiveBadge": "禁輸措置中（残 {{days}} 日）"
   }
 }

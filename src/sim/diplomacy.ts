@@ -263,7 +263,7 @@ export function evaluateDiplomacyAcceptance(
       (eff.charm - 60) * 0.35 +
       (costSilver >= 300 ? 25 : 0)
   );
-  const requiredPeaceScore = -78;
+  const requiredPeaceScore = -70;
   if (peaceScore < requiredPeaceScore) {
     return {
       accepted: false,
@@ -456,18 +456,29 @@ export function canExecuteDiplomacy(
     canNegotiateTreaty ||
     hasRankAuthority(state, actor, "embargo") ||
     (actor.track === "merchant" && actor.rank >= 2);
+  const embargoCost = 220;
   if (!canEmbargo) {
-    return { ok: false, reason: t("sim:diplomacy.needEmbargoAuth"), costSilver: 150 };
+    return { ok: false, reason: t("sim:diplomacy.needEmbargoAuth"), costSilver: embargoCost };
   }
-  const costSilver = 150;
-  if (actor.wealth < costSilver) {
+  if (isOrgEmbargoedBy(state, targetOrg.id, myOrg.id)) {
+    const remDays = Math.max(
+      1,
+      (targetOrg.embargoedBy?.[myOrg.id] ?? state.totalDays) - state.totalDays
+    );
     return {
       ok: false,
-      reason: t("sim:diplomacy.insufficientSilver", { cost: costSilver }),
-      costSilver,
+      reason: t("sim:diplomacy.alreadyEmbargoed", { target: targetOrg.name, days: remDays }),
+      costSilver: embargoCost,
     };
   }
-  return { ok: true, costSilver };
+  if (actor.wealth < embargoCost && myOrg.treasury < embargoCost) {
+    return {
+      ok: false,
+      reason: t("sim:diplomacy.insufficientSilver", { cost: embargoCost }),
+      costSilver: embargoCost,
+    };
+  }
+  return { ok: true, costSilver: embargoCost };
 }
 
 export function isOrgEmbargoedBy(
@@ -660,8 +671,10 @@ export function fundOrganization(
 
   actor.wealth = Math.max(0, actor.wealth - check.costSilver);
   targetOrg.treasury = clamp(targetOrg.treasury + check.costSilver, 0, 2_000_000);
-  const relAfter = syncRelation(myOrg, targetOrg, (myOrg.relations[targetOrg.id] ?? 0) + 22);
-  actor.fame = clamp(actor.fame + 15, 0, 100_000);
+  const prevRel = myOrg.relations[targetOrg.id] ?? 0;
+  const relGain = prevRel >= 25 ? 8 : prevRel < -25 ? 12 : 15;
+  const relAfter = syncRelation(myOrg, targetOrg, prevRel + relGain);
+  actor.fame = clamp(actor.fame + 6, 0, 100_000);
   setActionDay(state, `dip_fund_org_day_${targetOrg.id}`, state.totalDays);
 
   const msg = t("sim:diplomacy.orgFunded", {

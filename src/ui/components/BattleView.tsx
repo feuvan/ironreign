@@ -21,11 +21,16 @@ import {
   BATTLE_GRID_HEIGHT,
   BATTLE_GRID_WIDTH,
   canRetreatBattle,
+  castForestAmbush,
+  castHalfFordStrike,
+  castNightSupplyRaid,
   completeBattle,
   deployLadder,
   endBattlePlayerTurn,
   fireAttack,
   getActiveBattle,
+  getBattleTile,
+  getReachableBattleCells,
   inspectBattleRecognition,
   moveBattleUnit,
   openGateFromInside,
@@ -37,7 +42,6 @@ import {
   stepBattleAiTurn,
   triggerBattleDuelCutIn,
   type BattleOutcome,
-  type BattleState,
   type BattleUnit,
 } from "../../sim/battle";
 import { defaultNarrativeProvider } from "../../sim/narrative";
@@ -61,59 +65,6 @@ type BattleActionMode = "move" | "attack" | "ram" | "ladder" | "fire";
 
 function manhattan(ax: number, ay: number, bx: number, by: number): number {
   return Math.abs(ax - bx) + Math.abs(ay - by);
-}
-
-function computeReachablePreview(
-  state: WorldState,
-  battle: BattleState,
-  unit: BattleUnit
-): Array<{ x: number; y: number }> {
-  if (unit.moveBudget <= 0 || !unit.alive) return [];
-  const troopDef = state.troopTypes[unit.troopType];
-  const queue: Array<{ x: number; y: number; dist: number }> = [
-    { x: unit.x, y: unit.y, dist: 0 },
-  ];
-  const visited = new Set<string>([`${unit.x},${unit.y}`]);
-  const reachable: Array<{ x: number; y: number }> = [];
-
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    if (cur.dist >= unit.moveBudget) continue;
-    const dirs = [
-      { dx: 1, dy: 0 },
-      { dx: -1, dy: 0 },
-      { dx: 0, dy: 1 },
-      { dx: 0, dy: -1 },
-    ];
-    for (const d of dirs) {
-      const nx = cur.x + d.dx;
-      const ny = cur.y + d.dy;
-      if (nx < 0 || nx >= BATTLE_GRID_WIDTH || ny < 0 || ny >= BATTLE_GRID_HEIGHT) continue;
-      const key = `${nx},${ny}`;
-      if (visited.has(key)) continue;
-      const tile = battle.grid[ny]?.[nx];
-      if (!tile) continue;
-
-      const occ = battle.units.find((u) => u.alive && u.x === nx && u.y === ny);
-      if (occ && occ.id !== unit.id) {
-        if (occ.team !== unit.team && occ.hidden) {
-          reachable.push({ x: nx, y: ny });
-        }
-        continue;
-      }
-
-      if (tile.terrain === "gate" && !battle.gateOpen && !tile.gateOpen) continue;
-      if (tile.terrain === "wall") {
-        if (unit.troopType === "heavy_cavalry") continue;
-        if (!troopDef?.canScaleWalls && !tile.ladderDeployed) continue;
-      }
-
-      visited.add(key);
-      reachable.push({ x: nx, y: ny });
-      queue.push({ x: nx, y: ny, dist: cur.dist + 1 });
-    }
-  }
-  return reachable;
 }
 
 export const BattleView: React.FC<BattleViewProps> = ({
@@ -218,7 +169,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       return [];
     }
     if (actionMode !== "move" || battle.activeTeam !== battle.playerTeam) return [];
-    return computeReachablePreview(state, battle, activeUnit);
+    return getReachableBattleCells(state, activeUnit.id);
   }, [state, battle, activeUnit, actionMode]);
 
   const validTargetCells = useMemo(() => {
@@ -271,10 +222,22 @@ export const BattleView: React.FC<BattleViewProps> = ({
     }
 
     if (actionMode === "fire") {
-      if (activeUnit.acted) return [];
+      if (activeUnit.acted || (activeUnit.fireCooldownTurns ?? 0) > 0) return [];
+      const troopDef = state.troopTypes[activeUnit.troopType];
+      const canCastFire = (troopDef?.range ?? 1) >= 2 || Boolean(activeUnit.charId);
+      if (!canCastFire) return [];
+      const teamCommanderId =
+        activeUnit.team === "attacker"
+          ? battle.attackerCommanderId
+          : battle.defenderCommanderId;
+      const maxFireRange =
+        (troopDef?.range ?? 1) >= 2 ||
+        (Boolean(activeUnit.charId) && activeUnit.charId === teamCommanderId)
+          ? 4
+          : 2;
       for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
         for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
-          if (manhattan(activeUnit.x, activeUnit.y, x, y) <= 4) {
+          if (manhattan(activeUnit.x, activeUnit.y, x, y) <= maxFireRange) {
             const t = battle.grid[y]?.[x];
             if (t && !t.scorched && t.terrain !== "river" && t.terrain !== "ford") {
               cells.push({ x, y });
@@ -815,6 +778,133 @@ export const BattleView: React.FC<BattleViewProps> = ({
     });
   };
   battleOpenGateRef.current = handleOpenGateFromInside;
+
+  const playerSp = battle?.stratagemPoints?.[battle.playerTeam] ?? 0;
+  const canCastAmbushNow = Boolean(
+    battle &&
+      activeUnit &&
+      battle.outcome === "ongoing" &&
+      !battle.awaitingDuelCutIn &&
+      !isAiAnimating &&
+      battle.activeTeam === battle.playerTeam &&
+      !activeUnit.acted &&
+      !activeUnit.ambushReady &&
+      activeUnit.troopType !== "heavy_cavalry" &&
+      getBattleTile(battle, activeUnit.x, activeUnit.y)?.terrain === "forest" &&
+      playerSp >= 15
+  );
+  const fordEnemyTarget = useMemo(() => {
+    if (!battle || !activeUnit) return undefined;
+    return enemyUnits
+      .filter((e) => {
+        if (e.hidden || manhattan(activeUnit.x, activeUnit.y, e.x, e.y) > 3) return false;
+        const terr = getBattleTile(battle, e.x, e.y)?.terrain;
+        return terr === "ford" || terr === "river";
+      })
+      .sort(
+        (a, b) =>
+          manhattan(activeUnit.x, activeUnit.y, a.x, a.y) -
+          manhattan(activeUnit.x, activeUnit.y, b.x, b.y)
+      )[0];
+  }, [battle, activeUnit, enemyUnits]);
+  const canCastHalfFordNow = Boolean(
+    battle &&
+      activeUnit &&
+      battle.outcome === "ongoing" &&
+      !battle.awaitingDuelCutIn &&
+      !isAiAnimating &&
+      battle.activeTeam === battle.playerTeam &&
+      !activeUnit.acted &&
+      Boolean(fordEnemyTarget) &&
+      playerSp >= 18
+  );
+  const canCastSupplyRaidNow = Boolean(
+    battle &&
+      activeUnit &&
+      battle.outcome === "ongoing" &&
+      !battle.awaitingDuelCutIn &&
+      !isAiAnimating &&
+      battle.activeTeam === battle.playerTeam &&
+      !activeUnit.acted &&
+      (activeUnit.troopType === "dead_squad" || activeUnit.troopType === "heavy_cavalry") &&
+      !(activeUnit.team === "attacker" ? battle.defenderSupplyCut : battle.attackerSupplyCut) &&
+      playerSp >= 25 &&
+      (() => {
+        const camps = battle.grid
+          .flat()
+          .filter((c) => c.terrain === "camp" && c.campTeam && c.campTeam !== activeUnit.team);
+        return camps.length > 0
+          ? camps.some((c) => manhattan(activeUnit.x, activeUnit.y, c.x, c.y) <= 2)
+          : activeUnit.team === "attacker"
+          ? activeUnit.x >= 11
+          : activeUnit.x <= 2;
+      })()
+  );
+
+  const handleCastForestAmbush = () => {
+    if (!battle || !activeUnit || isAiAnimating) return;
+    onMutateState((draft) => {
+      const res = castForestAmbush(draft, activeUnit.id);
+      playCue(res.ok ? "bamboo_tick" : "alert");
+      if (res.ok) {
+        spawnInkSplash(splashesRef.current, activeUnit.x, activeUnit.y, "stance");
+        spawnFloatingText(
+          juiceRef.current,
+          activeUnit.x,
+          activeUnit.y,
+          t("battleView.floating.ambush"),
+          "#9de2b8",
+          1.08
+        );
+      }
+      setActionHint(res.message);
+      return {};
+    });
+  };
+
+  const handleCastHalfFord = () => {
+    if (!battle || !activeUnit || isAiAnimating) return;
+    const targetBefore = fordEnemyTarget;
+    onMutateState((draft) => {
+      const res = castHalfFordStrike(draft, activeUnit.id, targetBefore?.id);
+      playCue(res.ok ? "arrow_volley" : "alert");
+      if (res.ok && targetBefore) {
+        spawnInkSplash(splashesRef.current, targetBefore.x, targetBefore.y, "impact");
+        triggerCombatStrike(juiceRef.current, {
+          attackerId: activeUnit.id,
+          targetId: targetBefore.id,
+          fromX: activeUnit.x,
+          fromY: activeUnit.y,
+          toX: targetBefore.x,
+          toY: targetBefore.y,
+          beamColor: "#78d2f8",
+          shakePx: 8,
+          floatingText:
+            (res.damageDealt ?? 0) > 0
+              ? t("battleView.floating.troopLoss", { lost: res.damageDealt })
+              : t("battleView.floating.clash"),
+          floatingColor: "#ff927a",
+          floatingScale: 1.15,
+        });
+      }
+      setActionHint(res.message);
+      return {};
+    });
+  };
+
+  const handleCastSupplyRaid = () => {
+    if (!battle || !activeUnit || isAiAnimating) return;
+    onMutateState((draft) => {
+      const res = castNightSupplyRaid(draft, activeUnit.id);
+      playCue(res.ok ? "fire_ignite" : "alert");
+      if (res.ok) {
+        spawnInkSplash(splashesRef.current, activeUnit.x, activeUnit.y, "fire");
+        triggerBoardShake(juiceRef.current, 10);
+      }
+      setActionHint(res.message);
+      return {};
+    });
+  };
 
   const handleRetreatBattle = () => {
     if (!battle || isAiAnimating || !canRetreatBattle(state)) return;
@@ -1624,6 +1714,36 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       </button>
                     </>
                   )}
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    disabled={!canCastAmbushNow}
+                    title={t("battleSim.ambushNeedForest")}
+                    onClick={handleCastForestAmbush}
+                    data-testid="battle-strat-ambush-btn"
+                  >
+                    {t("battleView.toolbar.stratAmbush")}
+                  </button>
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    disabled={!canCastHalfFordNow}
+                    title={t("battleSim.halfFordNoTarget")}
+                    onClick={handleCastHalfFord}
+                    data-testid="battle-strat-halfford-btn"
+                  >
+                    {t("battleView.toolbar.stratHalfFord")}
+                  </button>
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    disabled={!canCastSupplyRaidNow}
+                    title={t("battleSim.supplyRaidNeedRaider")}
+                    onClick={handleCastSupplyRaid}
+                    data-testid="battle-strat-supply-btn"
+                  >
+                    {t("battleView.toolbar.stratSupplyRaid")}
+                  </button>
                 </div>
 
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>

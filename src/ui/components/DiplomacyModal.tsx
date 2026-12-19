@@ -6,7 +6,9 @@ import {
   canExecuteDiplomacy,
   declareWar,
   embargoOrganization,
+  evaluateDiplomacyAcceptance,
   fundOrganization,
+  isOrgEmbargoedBy,
   proposeAlliance,
   proposePeace,
 } from "../../sim/diplomacy";
@@ -184,6 +186,20 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                   const breakCheck = canExecuteDiplomacy(state, player.id, org.id, "break_alliance");
                   const fundCheck = canExecuteDiplomacy(state, player.id, org.id, "fund_org");
                   const embargoCheck = canExecuteDiplomacy(state, player.id, org.id, "embargo_org");
+                  const treatyEval = !isAlly
+                    ? evaluateDiplomacyAcceptance(
+                        state,
+                        myOrg.id,
+                        org.id,
+                        isWar ? "propose_peace" : "propose_alliance",
+                        player.id
+                      )
+                    : null;
+                  const embargoExpiry = org.embargoedBy?.[myOrg.id];
+                  const embargoDaysLeft =
+                    isOrgEmbargoedBy(state, org.id, myOrg.id) && typeof embargoExpiry === "number"
+                      ? Math.max(1, embargoExpiry - state.totalDays)
+                      : 0;
 
                   const relPct = Math.round(((rel + 100) / 200) * 100);
 
@@ -261,6 +277,60 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                               {rel >= 0 ? `+${rel}` : rel}
                             </span>
                           </div>
+                          {(treatyEval || embargoDaysLeft > 0) && (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 5 }}>
+                              {treatyEval && (
+                                <span
+                                  className="ir-badge"
+                                  style={{
+                                    fontSize: 10.5,
+                                    color: treatyEval.accepted ? "#2D6A4F" : "#7A3B2E",
+                                    borderColor: treatyEval.accepted
+                                      ? "rgba(45,106,79,0.5)"
+                                      : "rgba(184,49,42,0.4)",
+                                  }}
+                                  data-testid={`diplomacy-eval-${org.id}`}
+                                >
+                                  {treatyEval.hasBloodFeud
+                                    ? t("diplomacy.evalBloodFeud")
+                                    : !isWar && treatyEval.courtOutlawConflict
+                                    ? t("diplomacy.evalCourtOutlaw")
+                                    : isWar
+                                    ? t(
+                                        treatyEval.accepted
+                                          ? "diplomacy.evalPeaceOk"
+                                          : "diplomacy.evalPeaceNo",
+                                        {
+                                          score: Math.round(treatyEval.score),
+                                          req: Math.round(treatyEval.requiredScore),
+                                        }
+                                      )
+                                    : t(
+                                        treatyEval.accepted
+                                          ? "diplomacy.evalAllyOk"
+                                          : "diplomacy.evalAllyNo",
+                                        {
+                                          score: Math.round(treatyEval.score),
+                                          req: Math.round(treatyEval.requiredScore),
+                                        }
+                                      )}
+                                </span>
+                              )}
+                              {embargoDaysLeft > 0 && (
+                                <span
+                                  className="ir-badge"
+                                  style={{
+                                    fontSize: 10.5,
+                                    color: "#8F221D",
+                                    borderColor: "rgba(184,49,42,0.5)",
+                                  }}
+                                  data-testid={`diplomacy-embargo-badge-${org.id}`}
+                                >
+                                  {t("diplomacy.embargoActiveBadge", { days: embargoDaysLeft })}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -439,7 +509,9 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                           }}
                           data-testid={`diplomacy-embargo-${org.id}`}
                         >
-                          {t("diplomacy.btnEmbargo")}
+                          {embargoCheck.costSilver > 0
+                            ? t("diplomacy.btnEmbargoCost", { cost: embargoCheck.costSilver })
+                            : t("diplomacy.btnEmbargo")}
                         </button>
                       </div>
                       {(() => {

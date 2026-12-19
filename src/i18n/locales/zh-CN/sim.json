@@ -83,7 +83,8 @@
     "bondBlockedByGeneration": "你与{{target}}已有师徒或血亲尊卑名分，岂可乱辈结义？",
     "bondMasterIsDisciple": "{{target}}本是你门下弟子，岂有倒拜弟子为师之理？",
     "bondMasterIsKin": "你与{{target}}乃血脉至亲，无需另行拜师大礼。",
-    "bondMasterIsSworn": "你与{{target}}既已义结金兰、平辈论交，不便再改立师徒名分。"
+    "bondMasterIsSworn": "你与{{target}}既已义结金兰、平辈论交，不便再改立师徒名分。",
+    "trainArtRankUpChronicle": "{{name}}潜心修习，{{art}}精进至 {{rank}} 阶！"
   },
   "career": {
     "invalidOrDead": "角色无效或已故。",
@@ -233,7 +234,20 @@
     "alreadyLeader": "阁下已是本势力尊主，无需再行夺位。",
     "usurpSuccess": "{{actor}} 威望震主，于议事堂迫令禅让，正式执掌 {{org}} 大权！",
     "defaultBannerName": "{{name}}军",
-    "factionFounded": "{{actor}} 于 {{loc}} 树起【{{org}}】大旗，正式自立一方！"
+    "factionFounded": "{{actor}} 于 {{loc}} 树起【{{org}}】大旗，正式自立一方！",
+    "rank0DutyAlreadyToday": "今日已当值履职，请待明日再来领差。",
+    "rank0DutyCourt": "于{{loc}}巡街缉盗毕（治安 +2，功勋 +{{merit}}，饷银 +{{silver}} 两）。",
+    "rank0DutySect": "山门执事演武毕（功勋 +{{merit}}，津贴 +{{silver}} 两，武艺精进）。",
+    "rank0DutyMerchant": "于{{loc}}盘账揽客毕（繁荣 +1，功勋 +{{merit}}，红利 +{{silver}} 两）。",
+    "rank0DutyOutlaw": "于{{loc}}踩盘放风毕（探明本州商情，功勋 +{{merit}}，分润 +{{silver}} 两）。",
+    "monopolyAlreadyHeld": "本帮已执掌{{region}}盐茶专卖引票（尚余 {{days}} 日），无需重复竞拍。",
+    "monopolyCooldown": "{{region}}盐茶引票新近方才交割，尚需 {{days}} 日方可再度竞标。",
+    "orgTreasuryDailyLimit": "今日已动用公库兴办过专卖或分号，请待明日或以私财出资。",
+    "infiltrateAlreadyToday": "今日已在{{loc}}暗中煽乱，城防戒严，请待明日再举。",
+    "transferRoadBlocked": "{{from}}至{{to}}沿途官道受阻或遭敌关封锁，驻军无法调防通行。",
+    "bountyNeedOutlaw": "须为绿林暗影出身或暗影造诣达三阶以上，方可揭取江湖悬赏令。",
+    "bountyAccepted": "已揭下江湖悬赏令：追缉【{{target}}】（现踪{{loc}}，赏银 {{silver}} 两）。",
+    "bountyClaimed": "悬赏目标【{{target}}】伏败，领得赏银 {{silver}} 两、功勋 +{{merit}}！"
   },
   "economy": {
     "caravanInvalidRoute": "商队出发地或目的地无效。",
@@ -462,7 +476,8 @@
     "rejectBloodFeud": "{{target}}与我方结有血海深仇，断然驱逐来使、拒不许约！",
     "rejectCourtOutlaw": "庙堂官军与绿林暗影势同水火，{{target}}拒绝缔结明面盟约。",
     "rejectLowRelation": "邦交尚浅（当前 {{rel}}），{{target}}婉拒结盟，请先馈银修好或舌战游说。",
-    "rejectHegemonAdvantage": "{{target}}兵强粮足、主上骄横，不屑此时罢兵言和！"
+    "rejectHegemonAdvantage": "{{target}}兵强粮足、主上骄横，不屑此时罢兵言和！",
+    "alreadyEmbargoed": "我方已对{{target}}实施商道禁运（尚余 {{days}} 日），无需重复封锁。"
   },
   "honorific": {
     "selfMaster": "为师",

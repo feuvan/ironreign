@@ -83,7 +83,8 @@
     "bondBlockedByGeneration": "You and {{target}} already share a master-disciple or blood-kin bond across generations and cannot swear siblinghood.",
     "bondMasterIsDisciple": "{{target}} is already your own disciple—a master cannot bow as disciple to their student.",
     "bondMasterIsKin": "You and {{target}} are bound by close blood kinship and need no formal apprenticeship rite.",
-    "bondMasterIsSworn": "You and {{target}} are already sworn siblings as equals and cannot establish a master-disciple hierarchy."
+    "bondMasterIsSworn": "You and {{target}} are already sworn siblings as equals and cannot establish a master-disciple hierarchy.",
+    "trainArtRankUpChronicle": "{{name}} honed {{art}} to Tier {{rank}}!"
   },
   "career": {
     "invalidOrDead": "Character is invalid or deceased.",
@@ -233,7 +234,20 @@
     "alreadyLeader": "You already lead this faction.",
     "usurpSuccess": "{{actor}} forced succession in council and assumed supreme command of {{org}}!",
     "defaultBannerName": "{{name}} Banner",
-    "factionFounded": "{{actor}} raised the independent banner [{{org}}] at {{loc}}!"
+    "factionFounded": "{{actor}} raised the independent banner [{{org}}] at {{loc}}!",
+    "rank0DutyAlreadyToday": "You have already completed your grassroots duty shift today.",
+    "rank0DutyCourt": "Completed ward patrol in {{loc}} (Order +2, Merit +{{merit}}, Pay +{{silver}} taels).",
+    "rank0DutySect": "Completed sect hall drill duty (Merit +{{merit}}, Allowance +{{silver}} taels, Combat XP up).",
+    "rank0DutyMerchant": "Audited ledgers & courted buyers in {{loc}} (Prosperity +1, Merit +{{merit}}, Bonus +{{silver}} taels).",
+    "rank0DutyOutlaw": "Scouted back-alleys in {{loc}} (Regional trade intel revealed, Merit +{{merit}}, Cut +{{silver}} taels).",
+    "monopolyAlreadyHeld": "Your guild already holds the {{region}} monopoly charter ({{days}} day(s) left).",
+    "monopolyCooldown": "The {{region}} monopoly charter was recently awarded—wait {{days}} more day(s) to re-bid.",
+    "orgTreasuryDailyLimit": "Faction treasury was already tapped for a charter or branch today; wait until tomorrow or fund personally.",
+    "infiltrateAlreadyToday": "Guards in {{loc}} are on high alert after today's sabotage—wait until tomorrow.",
+    "transferRoadBlocked": "Imperial roads from {{from}} to {{to}} are blocked by hostile passes; garrison cannot transfer.",
+    "bountyNeedOutlaw": "Requires Outlaw affiliation or Stealth Tier 3+ to accept underworld bounty contracts.",
+    "bountyAccepted": "Accepted bounty contract: hunt [{{target}}] (spotted at {{loc}}, reward {{silver}} taels).",
+    "bountyClaimed": "Bounty target [{{target}}] brought down—claimed {{silver}} taels and +{{merit}} Merit!"
   },
   "economy": {
     "caravanInvalidRoute": "Invalid caravan origin or destination.",
@@ -462,7 +476,8 @@
     "rejectBloodFeud": "Sworn blood vengeance divides you and {{target}}—your envoy was turned away at the gate!",
     "rejectCourtOutlaw": "Imperial forces and outlaw strongholds stand opposed—{{target}} refuses a formal alliance.",
     "rejectLowRelation": "Relations are too cold (currently {{rel}})—{{target}} declined the alliance. Build goodwill first.",
-    "rejectHegemonAdvantage": "{{target}} holds overwhelming military advantage and scorns your peace offer!"
+    "rejectHegemonAdvantage": "{{target}} holds overwhelming military advantage and scorns your peace offer!",
+    "alreadyEmbargoed": "An active trade embargo against {{target}} is already in force ({{days}} day(s) remaining)."
   },
   "honorific": {
     "selfMaster": "your master",

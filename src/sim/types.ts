@@ -88,6 +88,7 @@ export interface Character {
   equippedArmorId?: string;
   equippedSteedId?: string;
   innerArts: string[];
+  equippedInnerArts?: string[];
   martialCards: string[];
   track: TrackId;
   orgId: string | null;
@@ -381,6 +382,7 @@ export interface Squad {
     silver: number;
     purchaseCost?: number;
     fundedByOrg?: boolean;
+    originLocationId?: string;
   };
   troops?: TroopStack[];
   intent: "patrol" | "trade" | "raid" | "reinforce" | "assassinate" | "travel";
@@ -690,6 +692,9 @@ export interface DuelSpec {
   locationId?: string;
   /** Friendly dojo / martial sparring: point-to-stop, never scars/cripples/executes/exiles. */
   isSparring?: boolean;
+  /** Optional world-map interception context so duel victory loots raided caravan / settles ambush. */
+  interceptionSquadId?: string;
+  interceptionKind?: InterceptionKind;
 }
 
 export interface BattleSpec {
@@ -851,6 +856,8 @@ export interface DuelSan9State {
   enemyFocusCharge?: boolean;
   playerShield?: number;
   enemyShield?: number;
+  cardCooldowns?: Record<string, number>;
+  enemyCardCooldowns?: Record<string, number>;
 }
 
 export interface DuelUnit {
@@ -951,6 +958,8 @@ export interface PendingDuelState {
   outcome?: "ongoing" | "win" | "lose" | "draw";
   chosenFate?: DuelFateChoice;
   continuation?: EventContinuation | null;
+  interceptionSquadId?: string;
+  interceptionKind?: InterceptionKind;
   san9?: DuelSan9State;
 }
 
@@ -1004,6 +1013,8 @@ export interface BattleUnit {
   alive: boolean;
   fireCooldownTurns?: number;
   fireCastTurn?: number;
+  ambushReady?: boolean;
+  moveStepsTaken?: number;
 }
 
 export interface PendingBattleState {

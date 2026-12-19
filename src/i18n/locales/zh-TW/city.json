@@ -163,7 +163,15 @@
       "confirmOutnumberedBtn": "敵眾我寡 · 確認強攻",
       "cancelOutnumberedBtn": "暫緩",
       "joinOrgBtn": "投效 {{org}}",
-      "infiltrateBtn": "潛入煽動民變 (120兩)"
+      "infiltrateBtn": "潛入煽動民變 (120兩)",
+      "rank0DutyHeading": "新銳當值 · 基層歷練（功勳 {{merit}} / {{req}}）",
+      "rank0DutyBtn": {
+        "court": "巡街緝盜 (-14體 · +35功勳)",
+        "sect": "演武執事 (-14體 · +35功勳)",
+        "merchant": "盤賬攬客 (-14體 · +35功勳)",
+        "outlaw": "踩盤放風 (-14體 · +35功勳)"
+      },
+      "rank0DutyDoneToday": "今日當值已畢"
     },
     "tavern": {
       "heading": "酒樓 · 本境風聞與九州邸報",
@@ -177,7 +185,11 @@
       "scoutNone": "暫無額外風聲。",
       "emptyGazette": "掌櫃擦拭酒案道：「眼下四方尚算平靜，待月朔驛使抵埠，便有新消息傳出。」",
       "scoutedCached": "已探明破綻：{{leverages}}",
-      "reScoutBtn": "重新打探"
+      "reScoutBtn": "重新打探",
+      "bountyHeading": "江湖懸賞榜（綠林 / 暗影三階可揭榜）",
+      "bountyCardMeta": "目標：{{target}}（{{loc}}）· 賞銀 {{silver}} 兩 · 功勳 +{{merit}}",
+      "bountyAcceptBtn": "揭榜領契",
+      "bountyAcceptedTag": "已揭榜 · 擊敗領賞"
     },
     "market": {
       "heading": "商市 · 奇貨鹽茶行市",
@@ -206,7 +218,20 @@
       "trainCostBtn": "演武練劍 (-20體 · +35經驗/+1武)",
       "lowStaminaHint": "體力不足 20，須先休養生息。",
       "goRestBtn": "前往居所歇息",
-      "noLocalOpponent": "本城暫無在場豪俠可供切磋，可先閉關演武或遠遊訪友。"
+      "noLocalOpponent": "本城暫無在場豪俠可供切磋，可先閉關演武或遠遊訪友。",
+      "arts": {
+        "combat": "武藝",
+        "tactics": "軍學",
+        "rhetoric": "縱橫",
+        "commerce": "商算",
+        "governance": "築政",
+        "stealth": "暗影"
+      },
+      "xpProgressStep": "（修習進度 {{xp}}/{{next}}）",
+      "sixArtsHeading": "六藝修習科目（每日限修一科 · -15體 · +35經驗）：",
+      "trainArtBtn": "修習「{{art}}」(-15體 · {{xp}}/{{next}})",
+      "activeInnerArtsLabel": "主運心法裝配（最多 2 門 · 單挑生效）：",
+      "innerArtTierTag": "{{name}} ({{tier}}品)"
     },
     "blacksmith": {
       "heading": "鐵匠鋪 · 神兵名駒",
@@ -264,8 +289,8 @@
       },
       "studyManualBtn": "研習「{{name}}」",
       "studyDoneToday": "今日已研習",
-      "trainDoneToday": "今日已練武",
-      "tavernDrinkCostBtn": "沽酒聽風 (15兩 · +12體)",
+      "trainDoneToday": "今日已修習",
+      "tavernDrinkCostBtn": "沽酒聽風 (15兩 · +18體)",
       "tavernDrunkToday": "今日已小酌",
       "imprisonBanner": "身陷囹圄：你因先前敗戰仍被收押於此地牢獄！",
       "imprisonRansomBtn": "散銀贖身 (250兩)",
@@ -426,7 +451,28 @@
     "bidMonopolyBtn": "競標本州專賣引票 (900兩)",
     "transferGarrisonBtn": "後方調兵馳援邊境 (+400)",
     "usurpBtn": "迫令禪讓 · 執掌本派",
-    "foundFactionBtn": "揭竿自立 · 另樹旗號 (1000兩)"
+    "foundFactionBtn": "揭竿自立 · 另樹旗號 (1000兩)",
+    "monopolyRegionOption": "{{region}}（{{status}}）",
+    "monopolyStatusOpen": "未壟斷 · 900兩",
+    "monopolyStatusOurs": "本幫專營",
+    "monopolyStatusRival": "{{org}}專營 · 奪標1350兩",
+    "bidMonopolyDynamicBtn": "競標專賣引票",
+    "transferFromOption": "調出：{{name}} ({{garrison}})",
+    "transferToOption": "調入：{{name}} ({{garrison}})",
+    "transferAmountOption": "{{amount}} 兵",
+    "transferGarrisonExecBtn": "調撥守軍",
+    "governorLocOption": "轄地：{{name}}（現：{{ruler}}）",
+    "governorOfficerOption": "{{name}}（政{{politics}} 統{{command}}）",
+    "appointGovernorBtn": "委任守禦主官",
+    "expeditionOfficerOption": "主將：{{name}}（統{{command}} 武{{martial}}）",
+    "expeditionTargetOption": "攻伐：{{name}}（守軍{{garrison}}）",
+    "dispatchExpeditionBtn": "遣將遠征",
+    "bestowMemberOption": "門人：{{name}}（武{{martial}}）",
+    "bestowSkillOption": "招式：{{name}}",
+    "bestowManualBtn": "傳功授藝",
+    "foundNamePlaceholder": "輸入新立旗號（留空用預設名）",
+    "foundConfirmBtn": "確認揭竿自立 (1000兩)",
+    "foundCancelBtn": "取消"
   },
   "market": {
     "title": "九州行商與內政治理 · {{location}}",
@@ -559,7 +605,10 @@
     "matchLeverageReason": "破綻「{{leverage}}」×{{mult}}",
     "matchScarReason": "威名震懾 ×{{mult}}",
     "matchTraitReason": "投其心性 ×{{mult}}",
-    "cardEstDmg": "預計破防 ~{{dmg}}"
+    "cardEstDmg": "預計破防 ~{{dmg}}",
+    "cardClashRange": "預計破防 ~{{dmg}}（交鋒 {{min}}–{{max}}）",
+    "cardBribeCost": "耗銀 {{cost}} 兩",
+    "cardBribeShortWarn": "缺銀 · 威力×0.62（需{{cost}}兩）"
   },
   "memoryGraph": {
     "edgeTypes": {
@@ -785,6 +834,14 @@
     "btnAllyCost": "重禮締盟 ({{cost}}兩)",
     "btnBreakAlly": "解盟",
     "btnFund": "資助 (250兩)",
-    "btnEmbargo": "禁運 (150兩)"
+    "btnEmbargo": "禁運 (220兩)",
+    "btnEmbargoCost": "禁運 ({{cost}}兩)",
+    "evalPeaceOk": "議和意向 {{score}}/{{req}} · 可成",
+    "evalPeaceNo": "議和意向 {{score}}/{{req}} · 拒和",
+    "evalAllyOk": "締盟意向 {{score}}/{{req}} · 可成",
+    "evalAllyNo": "締盟意向 {{score}}/{{req}}",
+    "evalBloodFeud": "血仇否決",
+    "evalCourtOutlaw": "官匪殊途",
+    "embargoActiveBadge": "商路禁運中（餘 {{days}} 日）"
   }
 }

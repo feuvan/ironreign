@@ -1651,24 +1651,9 @@
         "op": "all",
         "clauses": [
           {
-            "op": "any",
-            "clauses": [
-              {
-                "op": "has_trait",
-                "target": "player",
-                "trait": "broken_arm"
-              },
-              {
-                "op": "has_trait",
-                "target": "player",
-                "trait": "scar_face"
-              },
-              {
-                "op": "has_trait",
-                "target": "player",
-                "trait": "internal_wound"
-              }
-            ]
+            "op": "has_trait",
+            "target": "player",
+            "trait": "broken_arm"
           },
           {
             "op": "rank_gte",

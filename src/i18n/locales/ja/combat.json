@@ -126,9 +126,12 @@
     "invalidDuelTarget": "この地には立ち合える相手が見当たらない。",
     "alreadyDueledTargetToday": "本日すでに{{name}}とは手合わせを終えた。また明日立ち合おう。",
     "dailyDuelLimitReached": "本日はすでに一騎討ちを {{max}} 番戦い気血が昂ぶっている。休養して明日また挑め。",
+    "caravanRaidSpoils": "商隊襲撃成功！銀 {{silver}} 両{{goodsText}}を奪取した！",
+    "caravanRaidGoodsClause": "および交易品 {{count}} 点",
     "san9": {
       "finisherHeal": "{{actor}}は奥義【{{skill}}】を発動し、気血を +{{heal}} 回復！",
       "finisherHit": "{{actor}}の必殺奥義【{{skill}}】が炸裂！{{target}}に {{damage}} の大ダメージ！",
+      "finisherResonanceHit": "{{actor}}の招意共鳴奥義【{{skill}}】が炸裂！{{target}}に {{damage}} の大ダメージ＆闘志 +{{refund}} 還流！",
       "guardBreakHit": "{{actor}}の奇策が守りを崩し、{{target}}に {{damage}} のダメージと闘志減退！",
       "strikeHit": "{{actor}}が【{{policy}}】で切り込み、{{target}}に {{damage}} のダメージ！",
       "parryCounterHit": "{{actor}}が見事な見切り反撃！{{target}}に {{damage}} の痛撃！",
@@ -139,7 +142,8 @@
       "companionAssistSkill": "{{companion}}の援護連撃",
       "companionAssistHit": "同行の{{companion}}が割って入り、{{target}}に {{damage}} の援護打撃！",
       "tellBasic": "気配察知：敵は【{{primary}}】の構えか",
-      "tellDetailed": "気配見切り：敵は【{{primary}}／{{secondary}}】の公算大、【{{unlikely}}】は稀"
+      "tellDetailed": "気配見切り：敵は【{{primary}}／{{secondary}}】の公算大、【{{unlikely}}】は稀",
+      "tellDeceptive": "気配見切り：表向きは【{{primary}}／{{secondary}}】だが、智略深く虚招の罠に警戒せよ！"
     }
   },
   "battleSim": {
@@ -261,7 +265,20 @@
     "campaignDailyLimit": "本日はすでに出陣済みです。明日まで軍を整えてください。",
     "campaignAlliedTarget": "{{org}}は現在の同盟国です。開戦するには先に同盟を破棄してください。",
     "alreadyActedMove": "{{name}}は今ターン行動済みのため、これ以上移動できません。",
-    "deepRiverBlocked": "深川は渡河できません。浅瀬・渡津を迂回してください。"
+    "deepRiverBlocked": "深川は渡河できません。浅瀬・渡津を迂回してください。",
+    "fireTooFarShort": "火計の対象が遠すぎます（近接部隊は2マス以内）。",
+    "ambushNeedForest": "【密林伏兵】は森林マスにいる重騎兵以外の部隊のみ実行できます。",
+    "ambushAlreadyReady": "{{name}}はすでに森林で伏兵態勢に入っています。",
+    "ambushSetLog": "{{name}}が旗を伏せて森林に潜伏！次の一撃が強化され敵陣を混乱させる！",
+    "ambushSetMsg": "{{name}}が密林に伏兵を敷いた。",
+    "halfFordNoTarget": "3マス以内に浅瀬を渡河中の敵部隊がいません。",
+    "halfFordStrikeLog": "半渡急襲！{{caster}}が渡河中の{{target}}を奇襲し {{damage}} 名を討ち取って混乱させた（士気 -6）！",
+    "halfFordStrikeMsg": "半渡急襲で{{target}}に大打撃（損兵 {{damage}}・混乱1ターン）！",
+    "supplyRaidNeedRaider": "【夜襲断糧】は敵本陣から2マス以内の死士または重騎兵のみ実行できます。",
+    "supplyRaidAlreadyCut": "敵軍の兵站線はすでに断たれています。",
+    "supplyRaidTooFar": "敵の兵糧陣営まで距離があります（2マス以内に接近が必要）。",
+    "nightSupplyRaidLog": "兵站奇襲！{{name}}が敵本陣の兵糧を焼き払い、敵軍の兵站を断絶（士気 -10）！",
+    "nightSupplyRaidMsg": "{{name}}が敵軍の兵糧陣営を焼き払った！"
   },
   "duelView": {
     "modes": {
@@ -530,7 +547,9 @@
       "finisherHealAmount": "回復 +{{heal}}",
       "momentumPlayer": "自軍の勢い",
       "momentumEnemy": "敵軍の勢い",
-      "doubleClickHint": "方針ダブルクリック／Space で即交戦"
+      "doubleClickHint": "方針ダブルクリック／Space で即交戦",
+      "resonanceBadge": "★ 招意合一",
+      "cooldownTag": "調息 {{turns}} 合"
     }
   },
   "battleView": {
@@ -648,7 +667,10 @@
       "nextUnitBtn": "次の部隊 [Tab]",
       "retreatBtn": "撤兵する",
       "retreatConfirm": "撤兵確定(残兵8割保全)",
-      "retreatStoryLocked": "物語上の決戦のため撤退できません。"
+      "retreatStoryLocked": "物語上の決戦のため撤退できません。",
+      "stratAmbush": "密林伏兵 (15略)",
+      "stratHalfFord": "半渡急襲 (18略)",
+      "stratSupplyRaid": "夜襲断糧 (25略)"
     },
     "advisor": {
       "estMorale": "予測士気：攻撃側 {{attacker}} / 守備側 {{defender}}",

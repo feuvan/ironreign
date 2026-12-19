@@ -275,6 +275,21 @@
                 "op": "any",
                 "clauses": [
                   {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
                     "op": "org_track_is",
                     "track": "court"
                   },
@@ -537,6 +552,21 @@
                 "op": "any",
                 "clauses": [
                   {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
                     "op": "org_track_is",
                     "track": "court"
                   },
@@ -784,6 +814,21 @@
                 "op": "any",
                 "clauses": [
                   {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
                     "op": "org_track_is",
                     "track": "court"
                   },
@@ -966,6 +1011,21 @@
               {
                 "op": "not_same_entity",
                 "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
               },
               {
                 "op": "any",
@@ -1192,6 +1252,13 @@
                 }
               },
               {
+                "op": "not",
+                "clause": {
+                  "op": "rank_gte",
+                  "rank": 4
+                }
+              },
+              {
                 "op": "any",
                 "clauses": [
                   {
@@ -1232,6 +1299,21 @@
               {
                 "op": "not_same_entity",
                 "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
               },
               {
                 "op": "any",
@@ -1417,6 +1499,21 @@
               {
                 "op": "not_same_entity",
                 "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
               },
               {
                 "op": "any",

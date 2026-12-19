@@ -126,9 +126,12 @@
     "invalidDuelTarget": "此地暫無可交鋒切磋之對手。",
     "alreadyDueledTargetToday": "今日已與{{name}}交手過招，請待明日再行切磋。",
     "dailyDuelLimitReached": "今日已連戰 {{max}} 場一騎討，氣血翻湧，請先休整待明日再戰。",
+    "caravanRaidSpoils": "劫鏢得手！繳獲現銀 {{silver}} 兩{{goodsText}}！",
+    "caravanRaidGoodsClause": "及隨車特產 {{count}} 件",
     "san9": {
       "finisherHeal": "{{actor}}催動絕學【{{skill}}】，調息回血 +{{heal}}！",
       "finisherHit": "{{actor}}施展必殺絕學【{{skill}}】重創{{target}}，造成 {{damage}} 點傷害！",
+      "finisherResonanceHit": "{{actor}}招意合一施展絕學【{{skill}}】重創{{target}}，造成 {{damage}} 點傷害並回返鬥志 +{{refund}}！",
       "guardBreakHit": "{{actor}}奇招突襲識破防線，擊中{{target}}造成 {{damage}} 點傷害並削弱其鬥志！",
       "strikeHit": "{{actor}}以【{{policy}}】之策搶攻{{target}}，造成 {{damage}} 點傷害！",
       "parryCounterHit": "{{actor}}沉著卸力順勢反擊，震傷{{target}} {{damage}} 點氣血！",
@@ -139,7 +142,8 @@
       "companionAssistSkill": "{{companion}}援護合擊",
       "companionAssistHit": "同行伴當{{companion}}挺身助陣，斜刺裡突襲{{target}}造成 {{damage}} 點傷害！",
       "tellBasic": "氣機預判：敵手似有【{{primary}}】之勢",
-      "tellDetailed": "氣機洞察：敵手多半出【{{primary}} / {{secondary}}】，較難取【{{unlikely}}】"
+      "tellDetailed": "氣機洞察：敵手多半出【{{primary}} / {{secondary}}】，較難取【{{unlikely}}】",
+      "tellDeceptive": "氣機洞察：敵手似取【{{primary}} / {{secondary}}】，然其城府極深，慎防虛招反制！"
     }
   },
   "battleSim": {
@@ -261,7 +265,20 @@
     "campaignDailyLimit": "今日已發兵出征一次，請待明日整軍再戰。",
     "campaignAlliedTarget": "{{org}} 乃當前盟友，若欲動武須先正式解盟。",
     "alreadyActedMove": "{{name}} 本回合已行動完畢，不可再度移陣。",
-    "deepRiverBlocked": "深水大河湍急難渡，須繞行淺灘渡口。"
+    "deepRiverBlocked": "深水大河湍急難渡，須繞行淺灘渡口。",
+    "fireTooFarShort": "火攻目標距離過遠（近戰分隊需 <= 2 格）。",
+    "ambushNeedForest": "需身處密林地格且非重騎兵方可施展【密林設伏】。",
+    "ambushAlreadyReady": "{{name}}已處於林間隱伏待發之態。",
+    "ambushSetLog": "{{name}}借林蔭斂旗息鼓潛伏設陣，下擊威力大增並可亂敵陣腳！",
+    "ambushSetMsg": "{{name}}已隱伏於密林之中。",
+    "halfFordNoTarget": "三格之內無正在涉渡淺灘的敵軍可供半渡急襲。",
+    "halfFordStrikeLog": "半渡而擊！{{caster}}趁{{target}}渡水未穩驟起急襲，斬敵 {{damage}} 人並令其陣腳大亂（士氣 -6）！",
+    "halfFordStrikeMsg": "半渡急襲重創{{target}}（損兵 {{damage}}，混亂1回合）！",
+    "supplyRaidNeedRaider": "僅江湖死士營或重騎兵逼近敵方大營兩格內可施展【夜襲斷糧】。",
+    "supplyRaidAlreadyCut": "敵軍糧道已斷，無需重複奇襲。",
+    "supplyRaidTooFar": "距敵軍糧營尚遠（需逼近敵營 <= 2 格）。",
+    "nightSupplyRaidLog": "奇兵斷糧！{{name}}繞後縱火焚毀敵營輜重，敵軍糧道斷絕、士氣驟挫 10 點！",
+    "nightSupplyRaidMsg": "{{name}}奇襲焚毀敵軍糧營！"
   },
   "duelView": {
     "modes": {
@@ -530,7 +547,9 @@
       "finisherHealAmount": "回血 +{{heal}}",
       "momentumPlayer": "己方氣勢",
       "momentumEnemy": "敵方氣勢",
-      "doubleClickHint": "雙擊方針或按 Space 直出招"
+      "doubleClickHint": "雙擊方針或按 Space 直出招",
+      "resonanceBadge": "★ 招意合一",
+      "cooldownTag": "調息 {{turns}} 合"
     }
   },
   "battleView": {
@@ -648,7 +667,10 @@
       "nextUnitBtn": "下一待命營 [Tab]",
       "retreatBtn": "鳴金撤兵",
       "retreatConfirm": "確認撤兵(保八成殘部)",
-      "retreatStoryLocked": "此係關鍵劇情戰局，不可臨陣退兵。"
+      "retreatStoryLocked": "此係關鍵劇情戰局，不可臨陣退兵。",
+      "stratAmbush": "密林設伏 (15略)",
+      "stratHalfFord": "半渡而擊 (18略)",
+      "stratSupplyRaid": "夜襲斷糧 (25略)"
     },
     "advisor": {
       "estMorale": "預計士氣：攻方 {{attacker}} / 守方 {{defender}}",

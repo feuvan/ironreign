@@ -172,7 +172,7 @@
       "qiCost": 0,
       "stance": "lingshe",
       "range": 3,
-      "damage": 14,
+      "damage": 16,
       "knockback": 0,
       "effect": "ranged",
       "description": "袖箭齐发先声夺人，低耗斗志快速消耗敌手气血。",
@@ -198,7 +198,7 @@
       "qiCost": 2,
       "stance": "lingshe",
       "range": 1,
-      "damage": 18,
+      "damage": 24,
       "knockback": 0,
       "effect": "stun",
       "description": "专攻周身大穴的阴柔擒拿术，封穴定身一回合。",
@@ -534,6 +534,10 @@
         "martial": 8,
         "command": 5
       },
+      "artBonus": {
+        "combat": 1,
+        "tactics": 1
+      },
       "description": "沙场名将佩枪，丈二寒芒可破重甲。"
     },
     {
@@ -555,15 +559,71 @@
       "id": "item_bishou_yanyu",
       "name": "烟雨淬影匕",
       "kind": "weapon",
-      "basePrice": 480,
+      "basePrice": 390,
       "tier": 2,
       "statBonus": {
-        "martial": 5
+        "martial": 6,
+        "intellect": 2
       },
       "artBonus": {
-        "stealth": 1
+        "stealth": 1,
+        "combat": 1
       },
       "description": "暗影阁制式短匕，刃面乌黑不反光，极利于夜袭。"
+    },
+    {
+      "id": "item_dao_yanling",
+      "name": "百炼雁翎刀",
+      "kind": "weapon",
+      "basePrice": 360,
+      "tier": 2,
+      "statBonus": {
+        "martial": 6,
+        "command": 2
+      },
+      "artBonus": {
+        "combat": 1
+      },
+      "description": "边军校尉与江湖刀客惯用的修长腰刀，劈刺兼备，锋锐坚韧。"
+    },
+    {
+      "id": "item_shan_yuheng",
+      "name": "玉衡羽扇",
+      "kind": "weapon",
+      "basePrice": 380,
+      "tier": 2,
+      "statBonus": {
+        "intellect": 6,
+        "politics": 3
+      },
+      "artBonus": {
+        "rhetoric": 1
+      },
+      "description": "以寒玉为柄、鹤羽为扇的谋臣雅器，谈笑清谈间折冲樽俎。"
+    },
+    {
+      "id": "item_jia_xuanpi",
+      "name": "犀皮战袄",
+      "kind": "armor",
+      "basePrice": 165,
+      "tier": 1,
+      "statBonus": {
+        "command": 2,
+        "martial": 2
+      },
+      "description": "熟牛犀皮硝制而成的轻便战袄，不碍行伍步战，能挡寻常流矢。"
+    },
+    {
+      "id": "item_jia_suozi",
+      "name": "步人锁子甲",
+      "kind": "armor",
+      "basePrice": 350,
+      "tier": 2,
+      "statBonus": {
+        "command": 4,
+        "martial": 3
+      },
+      "description": "精钢细环密扣而成的军旅重甲，刀剑难伤，沙场宿将常披之冲阵。"
     },
     {
       "id": "item_jia_mingguang",
@@ -601,6 +661,18 @@
       "description": "轻薄如蝉翼的黑绸劲装，翻墙越脊毫无声息。"
     },
     {
+      "id": "item_ma_huangbiao",
+      "name": "中州黄骠马",
+      "kind": "steed",
+      "basePrice": 190,
+      "tier": 1,
+      "statBonus": {
+        "command": 2,
+        "martial": 1
+      },
+      "description": "中州官牧监驯养的健壮战马，脚力绵长，适宜长途行旅。"
+    },
+    {
       "id": "item_ma_shuofang",
       "name": "朔方追风马",
       "kind": "steed",
@@ -623,6 +695,21 @@
         "charm": 5
       },
       "description": "通体雪白的神骏名驹，纵跃山涧如履平地。"
+    },
+    {
+      "id": "item_shu_liutao",
+      "name": "太公六韬古卷",
+      "kind": "treasure",
+      "basePrice": 540,
+      "tier": 2,
+      "statBonus": {
+        "intellect": 5,
+        "command": 3
+      },
+      "artBonus": {
+        "tactics": 1
+      },
+      "description": "竹简残存的前代兵学善本，详载奇正虚实与行军布阵之要。"
     },
     {
       "id": "item_yin_hufu",
@@ -716,6 +803,69 @@
       "tier": 2,
       "grantsCardId": "mc_kuangdao_liuduan",
       "description": "塞外狂刀门秘传刀谱，招式大开大合。"
+    },
+    {
+      "id": "item_pu_taihu",
+      "name": "太湖游龙剑谱",
+      "kind": "manual",
+      "basePrice": 620,
+      "tier": 3,
+      "grantsCardId": "mc_yuyin_jian",
+      "description": "太湖剑庐秘藏镇派剑谱，详录烟波浩渺中快剑掠影之绝技。"
+    },
+    {
+      "id": "item_pu_songyang",
+      "name": "嵩阳浩然剑谱",
+      "kind": "manual",
+      "basePrice": 600,
+      "tier": 3,
+      "grantsCardId": "mc_songyang_haoran",
+      "description": "嵩阳书院历代大儒增补之剑道典籍，以浩然正气御剑立威。"
+    },
+    {
+      "id": "item_pu_taiyue",
+      "name": "泰岳镇山印谱",
+      "kind": "manual",
+      "basePrice": 650,
+      "tier": 3,
+      "grantsCardId": "mc_taiyue_zhenshan",
+      "description": "泰岳正宗镇派掌印总纲，掌势沉凝若五岳压顶。"
+    },
+    {
+      "id": "item_pu_bawang",
+      "name": "破阵霸王枪谱",
+      "kind": "manual",
+      "basePrice": 680,
+      "tier": 3,
+      "grantsCardId": "mc_potian_qiang",
+      "description": "北境将门不传之沙场枪谱，专破重甲坚盾，霸烈无匹。"
+    },
+    {
+      "id": "item_gift_guqin",
+      "name": "焦尾琴谱",
+      "kind": "gift",
+      "basePrice": 95,
+      "tier": 1,
+      "affinityValue": 16,
+      "description": "抄录古曲的素雅琴谱，赠予清流雅士最易博得欢心。"
+    },
+    {
+      "id": "item_gift_yubi",
+      "name": "前朝苍玉璧",
+      "kind": "gift",
+      "basePrice": 180,
+      "tier": 2,
+      "affinityValue": 25,
+      "description": "温润通透的古雕苍璧，乃士林公卿结交馈赠之重礼。"
+    },
+    {
+      "id": "item_gift_minghua",
+      "name": "烟江叠嶂真迹",
+      "kind": "gift",
+      "basePrice": 320,
+      "tier": 3,
+      "affinityValue": 36,
+      "description": "名家手绘山水长卷，水墨淋漓气韵生动，千金难求之雅礼。"
     },
     {
       "id": "item_tea_longjing",

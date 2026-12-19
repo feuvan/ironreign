@@ -163,7 +163,15 @@
       "confirmOutnumberedBtn": "Confirm Risky Assault",
       "cancelOutnumberedBtn": "Hold Off",
       "joinOrgBtn": "Join {{org}}",
-      "infiltrateBtn": "Infiltrate & Incite (120s)"
+      "infiltrateBtn": "Infiltrate & Incite (120s)",
+      "rank0DutyHeading": "Grassroots Duty · Rank-0 Service (Merit {{merit}} / {{req}})",
+      "rank0DutyBtn": {
+        "court": "Street Patrol (-14 Stam · +35 Merit)",
+        "sect": "Hall Steward (-14 Stam · +35 Merit)",
+        "merchant": "Ledger Clerk (-14 Stam · +35 Merit)",
+        "outlaw": "Street Lookout (-14 Stam · +35 Merit)"
+      },
+      "rank0DutyDoneToday": "Duty Completed Today"
     },
     "tavern": {
       "heading": "Tavern · Local Rumors & Provincial Gazette",
@@ -177,7 +185,11 @@
       "scoutNone": "No additional rumors heard.",
       "emptyGazette": "The innkeeper wipes the counter: \"All is quiet across the provinces for now. Fresh dispatches will arrive with the New Moon couriers.\"",
       "scoutedCached": "Known leverage: {{leverages}}",
-      "reScoutBtn": "Scout Again"
+      "reScoutBtn": "Scout Again",
+      "bountyHeading": "Jianghu Bounty Board (Outlaw / Stealth Tier 3+)",
+      "bountyCardMeta": "Target: {{target}} ({{loc}}) · Bounty {{silver}} taels · Merit +{{merit}}",
+      "bountyAcceptBtn": "Accept Bounty",
+      "bountyAcceptedTag": "Accepted · Defeat to Claim"
     },
     "market": {
       "heading": "Market · Salt, Tea & Curiosities",
@@ -206,7 +218,20 @@
       "trainCostBtn": "Train (-20 Stamina · +35 XP / +1 Martial)",
       "lowStaminaHint": "Below 20 stamina — rest before training.",
       "goRestBtn": "Rest at Quarters",
-      "noLocalOpponent": "No local heroes are currently in town to spar with. Train solo or travel to challenge others."
+      "noLocalOpponent": "No local heroes are currently in town to spar with. Train solo or travel to challenge others.",
+      "arts": {
+        "combat": "Combat",
+        "tactics": "Tactics",
+        "rhetoric": "Rhetoric",
+        "commerce": "Commerce",
+        "governance": "Governance",
+        "stealth": "Stealth"
+      },
+      "xpProgressStep": " (Progress {{xp}}/{{next}})",
+      "sixArtsHeading": "Six Arts Training Subject (1/day · -15 Stamina · +35 XP):",
+      "trainArtBtn": "Train {{art}} (-15 Stam · {{xp}}/{{next}})",
+      "activeInnerArtsLabel": "Active Inner Arts Loadout (Max 2 · Active in Duels):",
+      "innerArtTierTag": "{{name}} (T{{tier}})"
     },
     "blacksmith": {
       "heading": "Blacksmith · Fine Arms & Steeds",
@@ -265,7 +290,7 @@
       "studyManualBtn": "Study \"{{name}}\"",
       "studyDoneToday": "Studied Today",
       "trainDoneToday": "Trained Today",
-      "tavernDrinkCostBtn": "Drink & Listen (15s · +12 Stam)",
+      "tavernDrinkCostBtn": "Drink & Listen (15s · +18 Stam)",
       "tavernDrunkToday": "Drank Today",
       "imprisonBanner": "Imprisoned: You are held captive following a recent defeat!",
       "imprisonRansomBtn": "Pay Ransom (250s)",
@@ -426,7 +451,28 @@
     "bidMonopolyBtn": "Bid Regional Monopoly (900s)",
     "transferGarrisonBtn": "Transfer Troops to Front (+400)",
     "usurpBtn": "Claim Faction Leadership",
-    "foundFactionBtn": "Raise Independent Banner (1000s)"
+    "foundFactionBtn": "Raise Independent Banner (1000s)",
+    "monopolyRegionOption": "{{region}} ({{status}})",
+    "monopolyStatusOpen": "Open · 900s",
+    "monopolyStatusOurs": "Held by Us",
+    "monopolyStatusRival": "{{org}} · Outbid 1350s",
+    "bidMonopolyDynamicBtn": "Bid Monopoly",
+    "transferFromOption": "From: {{name}} ({{garrison}})",
+    "transferToOption": "To: {{name}} ({{garrison}})",
+    "transferAmountOption": "{{amount}} troops",
+    "transferGarrisonExecBtn": "Transfer Garrison",
+    "governorLocOption": "Hold: {{name}} (Now: {{ruler}})",
+    "governorOfficerOption": "{{name}} (POL {{politics}} CMD {{command}})",
+    "appointGovernorBtn": "Appoint Governor",
+    "expeditionOfficerOption": "Gen: {{name}} (CMD {{command}} MAR {{martial}})",
+    "expeditionTargetOption": "Target: {{name}} (Gar {{garrison}})",
+    "dispatchExpeditionBtn": "Dispatch Expedition",
+    "bestowMemberOption": "Member: {{name}} (MAR {{martial}})",
+    "bestowSkillOption": "Skill: {{name}}",
+    "bestowManualBtn": "Bestow Technique",
+    "foundNamePlaceholder": "Custom faction name (optional)",
+    "foundConfirmBtn": "Confirm Independence (1000s)",
+    "foundCancelBtn": "Cancel"
   },
   "market": {
     "title": "Inter-Provincial Trade & Governance · {{location}}",
@@ -559,7 +605,10 @@
     "matchLeverageReason": "Exploits {{leverage}} ×{{mult}}",
     "matchScarReason": "Dread Intimidation ×{{mult}}",
     "matchTraitReason": "Matches Temperament ×{{mult}}",
-    "cardEstDmg": "Est. Break ~{{dmg}}"
+    "cardEstDmg": "Est. Break ~{{dmg}}",
+    "cardClashRange": "Est. Break ~{{dmg}} ({{min}}–{{max}})",
+    "cardBribeCost": "Cost {{cost}} taels",
+    "cardBribeShortWarn": "Short Silver · 0.62× ({{cost}}s)"
   },
   "memoryGraph": {
     "edgeTypes": {
@@ -785,6 +834,14 @@
     "btnAllyCost": "Gift & Ally ({{cost}})",
     "btnBreakAlly": "Break Ally",
     "btnFund": "Fund (250)",
-    "btnEmbargo": "Embargo (150)"
+    "btnEmbargo": "Embargo (220)",
+    "btnEmbargoCost": "Embargo ({{cost}})",
+    "evalPeaceOk": "Peace {{score}}/{{req}} · Likely",
+    "evalPeaceNo": "Peace {{score}}/{{req}} · Unlikely",
+    "evalAllyOk": "Ally {{score}}/{{req}} · Likely",
+    "evalAllyNo": "Ally {{score}}/{{req}}",
+    "evalBloodFeud": "Blood Feud Veto",
+    "evalCourtOutlaw": "Court-Outlaw Rift",
+    "embargoActiveBadge": "Embargoed ({{days}}d left)"
   }
 }

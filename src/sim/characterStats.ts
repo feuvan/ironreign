@@ -46,14 +46,19 @@ function collectActiveBonusItems(state: WorldState, char: Character): ItemDef[] 
     }
   }
 
-  // Passive treasures carried in inventory (e.g., Imperial Seal, Tiger Tally, Salt Token)
+  // Passive treasures carried in inventory (capped to top 2 highest-tier/value relics to prevent late-game stat overflow)
+  const passiveRelics: ItemDef[] = [];
   for (const id of char.treasures ?? []) {
     if (!id || seenIds.has(id)) continue;
     const def = state.items[id];
     if (def && def.kind === "treasure") {
       seenIds.add(id);
-      result.push(def);
+      passiveRelics.push(def);
     }
+  }
+  passiveRelics.sort((a, b) => b.tier - a.tier || b.basePrice - a.basePrice || a.id.localeCompare(b.id));
+  for (const relic of passiveRelics.slice(0, 2)) {
+    result.push(relic);
   }
 
   return result;
@@ -295,4 +300,108 @@ export function getActiveCompanions(state: WorldState): Character[] {
     }
   }
   return out;
+}
+
+export const SIX_ARTS_XP_THRESHOLDS = [100, 150, 220, 300] as const;
+
+export function getArtNextLevelXp(currentLevel: number): number {
+  if (currentLevel >= 5) return 300;
+  return SIX_ARTS_XP_THRESHOLDS[clamp(Math.round(currentLevel) - 1, 0, 3)] ?? 100;
+}
+
+/**
+ * Unified progressive Six Arts XP progression (100 -> 150 -> 220 -> 300).
+ * Eliminates the flat-100 threshold skip exploit across combat, trade, governance, rhetoric, tactics, and stealth.
+ */
+export function awardCharacterArtXp(
+  _state: WorldState,
+  char: Character | undefined,
+  art: keyof CharacterArts,
+  xpDelta: number
+): { leveledUp: boolean; levelsGained: number; newLevel: number; currentXp: number; nextReqXp: number } {
+  if (!char) {
+    return { leveledUp: false, levelsGained: 0, newLevel: 1, currentXp: 0, nextReqXp: 100 };
+  }
+  char.artXp = char.artXp ?? {};
+  let curLv = clamp(Math.round(char.arts[art] ?? 1), 1, 5);
+  let pool = Math.max(0, Math.round((char.artXp[art] ?? 0) + xpDelta));
+  let levelsGained = 0;
+
+  while (curLv < 5) {
+    const req = getArtNextLevelXp(curLv);
+    if (pool < req) break;
+    pool -= req;
+    curLv = clamp(curLv + 1, 1, 5);
+    levelsGained += 1;
+  }
+  if (curLv >= 5) {
+    pool = Math.min(pool, 300);
+  }
+  char.arts[art] = curLv;
+  char.artXp[art] = pool;
+  return {
+    leveledUp: levelsGained > 0,
+    levelsGained,
+    newLevel: curLv,
+    currentXp: pool,
+    nextReqXp: getArtNextLevelXp(curLv),
+  };
+}
+
+/**
+ * Resolves the active 2 inner arts for a character: honors explicit `equippedInnerArts`
+ * first, then fills remaining slots up to 2 from learned `innerArts` sorted by Tier descending.
+ */
+export function getActiveInnerArtIds(state: WorldState, char: Character | undefined): string[] {
+  if (!char) return [];
+  const validLearned = Array.from(
+    new Set((char.innerArts ?? []).filter((id) => Boolean(state.innerArts[id])))
+  );
+  if (validLearned.length <= 2 && (!char.equippedInnerArts || char.equippedInnerArts.length === 0)) {
+    return validLearned
+      .slice()
+      .sort((a, b) => (state.innerArts[b]?.tier ?? 1) - (state.innerArts[a]?.tier ?? 1));
+  }
+  const chosen: string[] = [];
+  for (const eqId of char.equippedInnerArts ?? []) {
+    if (validLearned.includes(eqId) && !chosen.includes(eqId)) {
+      chosen.push(eqId);
+      if (chosen.length >= 2) return chosen;
+    }
+  }
+  const remaining = validLearned
+    .filter((id) => !chosen.includes(id))
+    .sort(
+      (a, b) =>
+        (state.innerArts[b]?.tier ?? 1) - (state.innerArts[a]?.tier ?? 1) ||
+        (state.innerArts[b]?.qiRegen ?? 0) - (state.innerArts[a]?.qiRegen ?? 0)
+    );
+  for (const remId of remaining) {
+    if (chosen.length >= 2) break;
+    chosen.push(remId);
+  }
+  return chosen;
+}
+
+export function toggleEquippedInnerArt(
+  state: WorldState,
+  charId: string,
+  innerArtId: string
+): { ok: boolean; activeIds: string[] } {
+  const char = state.characters[charId];
+  if (!char || !char.innerArts.includes(innerArtId) || !state.innerArts[innerArtId]) {
+    return { ok: false, activeIds: getActiveInnerArtIds(state, char) };
+  }
+  const current = getActiveInnerArtIds(state, char);
+  let next: string[];
+  if (current.includes(innerArtId)) {
+    if (current.length <= 1) {
+      return { ok: true, activeIds: current };
+    }
+    next = current.filter((id) => id !== innerArtId);
+  } else {
+    next = [innerArtId, ...current].slice(0, 2);
+  }
+  char.equippedInnerArts = next;
+  return { ok: true, activeIds: getActiveInnerArtIds(state, char) };
 }

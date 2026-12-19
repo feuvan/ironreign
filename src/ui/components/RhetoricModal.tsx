@@ -520,7 +520,25 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                       )}
                       {preview && playable && (
                         <div style={{ fontSize: 11, color: highlightMatch ? "#a6e6bf" : "#e5c39c", fontWeight: 600 }}>
-                          {t("rhetoric.cardEstDmg", { dmg: preview.estDamage })}
+                          {t("rhetoric.cardClashRange", {
+                            dmg: preview.estDamage,
+                            min: preview.minClashDamage,
+                            max: preview.maxClashDamage,
+                          })}
+                        </div>
+                      )}
+                      {cardType === "bribe" && preview?.silverCost !== undefined && playable && (
+                        <div
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            color: preview.shortSilverPenalty ? "#ff9d8f" : "#f4cf7a",
+                          }}
+                          data-testid="debate-bribe-cost-tag"
+                        >
+                          {preview.shortSilverPenalty
+                            ? t("rhetoric.cardBribeShortWarn", { cost: preview.silverCost })
+                            : t("rhetoric.cardBribeCost", { cost: preview.silverCost })}
                         </div>
                       )}
                       <span style={{ fontSize: 12, opacity: 0.9 }}>

@@ -12,17 +12,25 @@ import {
 import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import { canLaunchCampaign, getAdjacentLocationIds } from "../../sim/battle";
 import {
+  acceptBountyContract,
   canPromote,
   changeTrack,
   checkCouncilMissionStatus,
+  executeRankZeroDuty,
   getActiveCouncilMission,
+  getCharacterMerit,
+  getPromotionThreshold,
+  hasExecutedRankZeroDutyToday,
   infiltrateCityUnrest,
   recruitDisciple,
 } from "../../sim/career";
 import {
+  getActiveInnerArtIds,
+  getArtNextLevelXp,
   getCharacterBonusDelta,
   getEffectiveStats,
   getEquipmentPreviewDelta,
+  toggleEquippedInnerArt,
 } from "../../sim/characterStats";
 import {
   executeDomesticAction,
@@ -80,10 +88,18 @@ import {
   swearBrotherhood,
   talkToResident,
   tavernDrink,
-  trainCombat,
+  trainCharacterArt,
   visitBlacksmith,
 } from "../../sim/timeEngine";
-import type { Character, Location, Season, SimHooks, TroopType, WorldState } from "../../sim/types";
+import type {
+  Character,
+  CharacterArts,
+  Location,
+  Season,
+  SimHooks,
+  TroopType,
+  WorldState,
+} from "../../sim/types";
 import { InkSelect } from "./InkSelect";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
@@ -152,6 +168,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   const [battleTargetLocId, setBattleTargetLocId] = useState<string>("");
   const [confirmOutnumberedLaunch, setConfirmOutnumberedLaunch] = useState<boolean>(false);
   const [conscriptTroopType, setConscriptTroopType] = useState<TroopType>("sword_shield");
+  const [selectedTrainArt, setSelectedTrainArt] = useState<keyof CharacterArts>("combat");
   const recruitableTroops = useMemo(
     () => getRecruitableTroopTypes(state, location.id),
     [state, location.id]
@@ -1583,6 +1600,45 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   </span>
                 )}
               </div>
+              {player && player.rank === 0 && (
+                <div
+                  className="ir-aged-card"
+                  style={{
+                    padding: "8px 10px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    borderLeft: "3px solid #2D6A4F",
+                  }}
+                  data-testid="gov-rank0-duty-card"
+                >
+                  <strong style={{ fontSize: 12.5, color: "#2D4C3E" }}>
+                    {t("cityScroll.gov.rank0DutyHeading", {
+                      merit: getCharacterMerit(state, player.id),
+                      req: getPromotionThreshold(0),
+                    })}
+                  </strong>
+                  <SealStampButton
+                    label={
+                      hasExecutedRankZeroDutyToday(state, player.id)
+                        ? t("cityScroll.gov.rank0DutyDoneToday")
+                        : t(`cityScroll.gov.rank0DutyBtn.${player.track}`)
+                    }
+                    disabled={hasExecutedRankZeroDutyToday(state, player.id) || player.health < 16}
+                    onClick={() => {
+                      onMutateState((draft) => {
+                        const res = executeRankZeroDuty(draft, location.id, draft.playerCharId);
+                        playCue(res.ok ? "seal_stamp" : "alert");
+                        setFeedbackMsg(res.message);
+                        return res.ok ? res.message : null;
+                      });
+                    }}
+                    testId="gov-rank0-duty-btn"
+                  />
+                </div>
+              )}
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 {!player?.orgId && ownerOrg && (
                   <SealStampButton
@@ -1890,6 +1946,78 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 </div>
               )}
 
+              {/* Monthly Jianghu Bounty Board */}
+              {(() => {
+                const activeBounties = (state.bountyContracts ?? []).filter(
+                  (b) =>
+                    !b.completed &&
+                    b.expiresDay >= state.totalDays &&
+                    state.characters[b.targetCharId]?.alive
+                );
+                if (activeBounties.length === 0) return null;
+                return (
+                  <div
+                    className="ir-aged-card"
+                    style={{ padding: "8px 10px", display: "flex", flexDirection: "column", gap: 6 }}
+                    data-testid="tavern-bounty-board"
+                  >
+                    <strong style={{ fontSize: 13, color: "#8F221D" }}>
+                      {t("cityScroll.tavern.bountyHeading")}
+                    </strong>
+                    {activeBounties.map((b) => {
+                      const bTarget = state.characters[b.targetCharId];
+                      const bLoc = state.locations[bTarget?.locationId ?? b.targetLocationId];
+                      return (
+                        <div
+                          key={b.id}
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                            gap: 8,
+                            fontSize: 12,
+                            paddingTop: 4,
+                            borderTop: "1px dashed rgba(43,37,31,0.15)",
+                          }}
+                        >
+                          <span>
+                            {t("cityScroll.tavern.bountyCardMeta", {
+                              target: bTarget?.name ?? b.targetCharId,
+                              loc: bLoc?.name ?? b.targetLocationId,
+                              silver: b.rewardSilver,
+                              merit: b.rewardMerit,
+                            })}
+                          </span>
+                          {b.accepted ? (
+                            <span className="ir-badge" style={{ color: "#2D6A4F" }}>
+                              {t("cityScroll.tavern.bountyAcceptedTag")}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="ir-ink-btn"
+                              style={{ padding: "2px 8px", fontSize: 11.5 }}
+                              onClick={() => {
+                                onMutateState((draft) => {
+                                  const res = acceptBountyContract(draft, b.id, draft.playerCharId);
+                                  playCue(res.ok ? "seal_stamp" : "alert");
+                                  setFeedbackMsg(res.message);
+                                  return res.ok ? res.message : null;
+                                });
+                              }}
+                              data-testid={`tavern-accept-bounty-${b.id}`}
+                            >
+                              {t("cityScroll.tavern.bountyAcceptBtn")}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
               {/* Tavern Pre-debate Intel Gathering */}
               {scoutCandidates.length > 0 && (() => {
                 const cachedLeverages = effectiveScoutTargetId
@@ -2103,7 +2231,10 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   <strong>
                     {t("cityScroll.dojo.combatRankValue", { rank: player?.arts.combat ?? 1 })}
                   </strong>
-                  {t("cityScroll.dojo.xpProgress", { xp: player?.artXp?.combat ?? 0 })}
+                  {t("cityScroll.dojo.xpProgressStep", {
+                    xp: player?.artXp?.combat ?? 0,
+                    next: getArtNextLevelXp(player?.arts.combat ?? 1),
+                  })}
                 </div>
                 <div style={{ marginTop: 6 }}>
                   {t("cityScroll.dojo.innerArts", {
@@ -2113,6 +2244,47 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                         .join(t("shared.listSeparator")) || t("shared.none"),
                   })}
                 </div>
+                {player && player.innerArts.length > 0 && (() => {
+                  const activeIa = getActiveInnerArtIds(state, player);
+                  return (
+                    <div
+                      style={{ marginTop: 6, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}
+                      data-testid="dojo-inner-arts-loadout"
+                    >
+                      <span style={{ fontSize: 12, fontWeight: 700, color: "#2E5B88" }}>
+                        {t("cityScroll.dojo.activeInnerArtsLabel")}
+                      </span>
+                      {player.innerArts.map((iaId) => {
+                        const iaDef = state.innerArts[iaId];
+                        if (!iaDef) return null;
+                        const isActive = activeIa.includes(iaId);
+                        return (
+                          <button
+                            key={iaId}
+                            type="button"
+                            className={`ir-ink-btn ${isActive ? "active" : ""}`}
+                            style={{ padding: "2px 8px", fontSize: 11.5 }}
+                            aria-pressed={isActive}
+                            onClick={() => {
+                              onMutateState((draft) => {
+                                toggleEquippedInnerArt(draft, draft.playerCharId, iaId);
+                                playCue("guqin_pluck");
+                                return null;
+                              });
+                            }}
+                            data-testid={`dojo-inner-art-chip-${iaId}`}
+                          >
+                            {isActive ? "★ " : ""}
+                            {t("cityScroll.dojo.innerArtTierTag", {
+                              name: iaDef.name,
+                              tier: iaDef.tier,
+                            })}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
                 <div style={{ marginTop: 4 }}>
                   {t("cityScroll.dojo.martialCards", {
                     list:
@@ -2173,20 +2345,53 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 );
               })()}
 
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#4E463D" }}>
+                  {t("cityScroll.dojo.sixArtsHeading")}
+                </span>
+                {(
+                  ["combat", "tactics", "rhetoric", "commerce", "governance", "stealth"] as const
+                ).map((artKey) => {
+                  const lv = player?.arts[artKey] ?? 1;
+                  return (
+                    <button
+                      key={artKey}
+                      type="button"
+                      className={`ir-ink-btn ${selectedTrainArt === artKey ? "active" : ""}`}
+                      style={{ padding: "2px 8px", fontSize: 11.5 }}
+                      onClick={() => {
+                        playCue("bamboo_tick");
+                        setSelectedTrainArt(artKey);
+                      }}
+                      data-testid={`dojo-art-subject-${artKey}`}
+                    >
+                      {t(`cityScroll.dojo.arts.${artKey}`)} ·{" "}
+                      {t("cityScroll.dojo.combatRankValue", { rank: lv })}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                 <SealStampButton
                   label={
                     hasTrainedToday(state)
                       ? t("cityScroll.phase1.trainDoneToday")
-                      : t("cityScroll.dojo.trainCostBtn")
+                      : t("cityScroll.dojo.trainArtBtn", {
+                          art: t(`cityScroll.dojo.arts.${selectedTrainArt}`),
+                          xp: player?.artXp?.[selectedTrainArt] ?? 0,
+                          next: getArtNextLevelXp(player?.arts[selectedTrainArt] ?? 1),
+                        })
                   }
-                  disabled={hasTrainedToday(state) || (player?.health ?? 0) < 20}
+                  disabled={hasTrainedToday(state) || (player?.health ?? 0) < 16}
                   onClick={() => {
                     onMutateState((draft) => {
-                      const res = trainCombat(draft);
+                      const res = trainCharacterArt(draft, selectedTrainArt);
                       playCue(res.ok ? "blade_clash" : "alert");
                       setFeedbackMsg(
-                        res.ok
+                        res.ok && res.message
+                          ? res.message
+                          : res.ok
                           ? t("cityScroll.dojo.trainFeedback", {
                               rank: res.combatRank,
                               martial: res.martialStat,
@@ -2199,7 +2404,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   testId="dojo-train-btn"
                 />
 
-                {!hasTrainedToday(state) && (player?.health ?? 0) < 20 && (
+                {!hasTrainedToday(state) && (player?.health ?? 0) < 16 && (
                   <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                     <span style={{ fontSize: 12, color: "#B8312A", fontWeight: 600 }}>
                       {t("cityScroll.dojo.lowStaminaHint")}

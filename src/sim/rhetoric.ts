@@ -4,7 +4,11 @@
 
 import { t } from "../i18n/core";
 import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
-import { getEffectiveArts, getEffectiveStats } from "./characterStats";
+import {
+  awardCharacterArtXp,
+  getEffectiveArts,
+  getEffectiveStats,
+} from "./characterStats";
 import { canExecuteDiplomacy, evaluateDiplomacyAcceptance } from "./diplomacy";
 import { resumeContinuation } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
@@ -76,7 +80,11 @@ export interface DebateCardPreview {
   multiplier: number;
   matchedLeverage?: DebateLeverage;
   hasScarFearBoost: boolean;
+  silverCost?: number;
+  shortSilverPenalty?: boolean;
   estDamage: number;
+  minClashDamage: number;
+  maxClashDamage: number;
 }
 
 function computeDebateCardMetrics(
@@ -99,8 +107,11 @@ function computeDebateCardMetrics(
   let hasScarFearBoost = false;
   if (card === "intimidate") {
     const scarIntim = getCharacterIntimidationBonus(state, player.id);
+    const hasScarTrait = (player.traits ?? []).some(
+      (tid) => state.traits[tid]?.category === "scar" || tid.startsWith("scar_")
+    );
     const feared = doesCharacterFear(state, target.id, player.id);
-    if (scarIntim > 0 || feared) {
+    if (scarIntim > 0 || hasScarTrait || feared) {
       hasScarFearBoost = true;
       multiplier = Number((multiplier * (feared ? 1.35 : 1.2)).toFixed(2));
     }
@@ -109,17 +120,43 @@ function computeDebateCardMetrics(
   const effPlayerStats = getEffectiveStats(state, player);
   const effPlayerArts = getEffectiveArts(state, player);
   const effTargetStats = getEffectiveStats(state, target);
-  const basePower =
+
+  let basePower =
     18 +
     effPlayerStats.intellect * 0.14 +
     effPlayerStats.charm * 0.12 +
     effPlayerArts.rhetoric * 4.5;
+
+  let silverCost = 0;
+  let shortSilverPenalty = false;
+  if (card === "righteous") {
+    basePower += Math.min(
+      9,
+      Math.floor(player.fame / 120) + Math.max(0, effPlayerStats.politics - 60) * 0.12
+    );
+  } else if (card === "intimidate") {
+    basePower += Math.min(
+      10,
+      Math.floor(player.infamy / 35) + Math.max(0, effPlayerStats.martial - 65) * 0.1
+    );
+  } else if (card === "favor") {
+    basePower += clamp(Math.round(target.affinityToPlayer * 0.08), -4, 8);
+  } else if (card === "bribe") {
+    silverCost = Math.max(15, 45 - effPlayerArts.commerce * 6);
+    shortSilverPenalty = player.wealth < silverCost;
+    if (shortSilverPenalty) {
+      basePower *= 0.62;
+    }
+  }
+
   const defResist = 1 - Math.min(0.35, effTargetStats.intellect / 320);
   const repetitionScale = inHand ? 1.0 : 0.72;
   const estDamage = Math.max(
     4,
     Math.round(basePower * multiplier * defResist * repetitionScale)
   );
+  const minClashDamage = Math.max(4, Math.round(estDamage * 0.72));
+  const maxClashDamage = Math.max(4, Math.round(estDamage * 1.35));
 
   return {
     card,
@@ -127,7 +164,11 @@ function computeDebateCardMetrics(
     multiplier,
     matchedLeverage,
     hasScarFearBoost,
+    silverCost,
+    shortSilverPenalty,
     estDamage,
+    minClashDamage,
+    maxClashDamage,
   };
 }
 
@@ -464,8 +505,10 @@ export function scoutDebateTarget(
     return a.key.localeCompare(b.key);
   });
 
-  const playerIntelBonus =
-    (player ? player.arts.rhetoric + Math.floor(player.stats.intellect / 40) : 2);
+  const playerIntelBonus = player
+    ? getEffectiveArts(state, player).rhetoric +
+      Math.floor(getEffectiveStats(state, player).intellect / 40)
+    : 2;
   const revealCount = playerIntelBonus >= 4 || activeRng.next() < 0.6 ? 2 : 1;
 
   const chosen = scores.slice(0, revealCount);
@@ -481,7 +524,10 @@ export function scoutDebateTarget(
   };
   delete state.vars[scoutCacheKey(targetCharId)];
   if (options?.voluntary) {
-    recordCouncilMissionProgress(state, state.playerCharId, "scout", targetCharId);
+    recordCouncilMissionProgress(state, state.playerCharId, "scout", targetCharId, {
+      won: true,
+      locationId: player?.locationId,
+    });
   }
   state.rngState = activeRng.getState();
 
@@ -520,21 +566,56 @@ export function doesCardMatchTarget(
   }
 }
 
+function getCounterToPlayerDebateCard(card: DebateCardType): DebateCardType {
+  switch (card) {
+    case "bribe":
+      return "righteous";
+    case "intimidate":
+      return "bribe";
+    case "favor":
+      return "intimidate";
+    case "righteous":
+      return "favor";
+  }
+}
+
 function chooseOpponentCounterCard(
+  state: WorldState,
   target: Character,
   round: number,
-  rng: DeterministicRNG
+  rng: DeterministicRNG,
+  debate?: PendingDebateState
 ): DebateCardType {
-  const weights: Array<{ card: DebateCardType; w: number }> = [
-    { card: "righteous", w: target.personality.kingly + target.personality.righteous },
-    { card: "intimidate", w: target.personality.hegemon + target.personality.vengeful },
-    { card: "bribe", w: target.personality.greedy + (target.track === "merchant" ? 40 : 0) },
-    { card: "favor", w: target.personality.cautious + 40 },
-  ];
-  weights.sort((a, b) => b.w - a.w || a.card.localeCompare(b.card));
-  if (round === 1) return weights[0]!.card;
-  const pickPool = weights.slice(0, 3).map((x) => x.card);
-  return rng.pick(pickPool) ?? weights[0]!.card;
+  const weights: Record<DebateCardType, number> = {
+    righteous: Math.max(12, target.personality.kingly + target.personality.righteous),
+    intimidate: Math.max(12, target.personality.hegemon + target.personality.vengeful),
+    bribe: Math.max(12, target.personality.greedy + (target.track === "merchant" ? 40 : 0)),
+    favor: Math.max(12, target.personality.cautious + 40),
+  };
+
+  if (round >= 2 && debate && debate.history.length > 0) {
+    const lastCard = debate.history[debate.history.length - 1]!.card;
+    if (
+      lastCard === "righteous" ||
+      lastCard === "bribe" ||
+      lastCard === "intimidate" ||
+      lastCard === "favor"
+    ) {
+      const counterCard = getCounterToPlayerDebateCard(lastCard);
+      const effIntel = getEffectiveStats(state, target).intellect;
+      const urgency = debate.composure <= 45 ? 18 : 0;
+      weights[counterCard] += 32 + Math.round(effIntel * 0.24) + urgency;
+    }
+  }
+
+  const order: DebateCardType[] = ["righteous", "intimidate", "bribe", "favor"];
+  const total = order.reduce((s, c) => s + weights[c], 0);
+  let roll = rng.next() * total;
+  for (const c of order) {
+    roll -= weights[c];
+    if (roll <= 0) return c;
+  }
+  return order[0]!;
 }
 
 export function startDebate(
@@ -591,7 +672,9 @@ export function startDebate(
     "intimidate",
     "righteous",
   ];
-  const rhetoricRank = player?.arts.rhetoric ?? 2;
+  const effPlayerStats = player ? getEffectiveStats(state, player) : null;
+  const effPlayerArts = player ? getEffectiveArts(state, player) : null;
+  const rhetoricRank = effPlayerArts?.rhetoric ?? 2;
   if (rhetoricRank >= 2 && discoveredLeverage[0]) {
     const bonusCard: DebateCardType =
       discoveredLeverage[0] === "old_favor"
@@ -616,8 +699,6 @@ export function startDebate(
     { state, speaker: player, listener: target }
   );
 
-  const effPlayerStats = player ? getEffectiveStats(state, player) : null;
-  const effPlayerArts = player ? getEffectiveArts(state, player) : null;
   const maxPlayerComposure = clamp(
     Math.round(
       70 + (effPlayerStats?.intellect ?? 55) * 0.25 + (effPlayerArts?.rhetoric ?? 2) * 5
@@ -741,16 +822,29 @@ export function resolveDebateOutcome(
     ? (debate.logs as string[])
     : [];
 
+  const stakes = debate.stakes ?? "";
+  const stakesLower = stakes.toLowerCase();
+  const wantsRecruit = getStakeKeywords("sim:rhetoric.recruitStakeKeywords").some(
+    (kw) => stakesLower.includes(kw)
+  );
+  const wantsAlliance = getStakeKeywords("sim:rhetoric.allianceStakeKeywords").some(
+    (kw) => stakesLower.includes(kw)
+  );
+  const isHighStakes = wantsRecruit || wantsAlliance;
+
   const playerBroken =
     typeof debate.playerComposure === "number" &&
     debate.playerComposure <= 0 &&
     debate.composure > 0;
+  const playerEffRhetoric = player ? getEffectiveArts(state, player).rhetoric : 1;
+  const targetEffRhetoric = target ? getEffectiveArts(state, target).rhetoric : 1;
   const won =
     !playerBroken &&
     (debate.composure <= 0 ||
-      debate.playerMomentum > 0 ||
-      (debate.playerMomentum === 0 &&
-        (player?.arts.rhetoric ?? 1) >= (target?.arts.rhetoric ?? 1)));
+      (isHighStakes
+        ? debate.playerMomentum >= 8
+        : debate.playerMomentum > 0 ||
+          (debate.playerMomentum === 0 && playerEffRhetoric >= targetEffRhetoric)));
 
   const affinityDelta = won ? 18 : -6;
 
@@ -763,13 +857,7 @@ export function resolveDebateOutcome(
   }
 
   if (player) {
-    player.artXp = player.artXp ?? {};
-    let nextXp = (player.artXp.rhetoric ?? 0) + (won ? 40 : 20);
-    if (nextXp >= 100 && player.arts.rhetoric < 5) {
-      nextXp -= 100;
-      player.arts.rhetoric = clamp(player.arts.rhetoric + 1, 1, 5);
-    }
-    player.artXp.rhetoric = nextXp;
+    awardCharacterArtXp(state, player, "rhetoric", won ? 40 : 20);
     if (won) {
       ensurePlayerCareerStats(state).debatesWon += 1;
       player.fame = clamp(player.fame + 20, 0, 10_000);
@@ -778,7 +866,6 @@ export function resolveDebateOutcome(
   }
 
   // Apply stakes-driven recruit / alliance / defection effects
-  const stakes = debate.stakes ?? "";
   if (won && player && target) {
     state.memoryGraph.push({
       id: nextMonotonicMemoryId(state),
@@ -793,14 +880,6 @@ export function resolveDebateOutcome(
       createdDay: state.day,
     });
     state.statsCounters.memoryEdgesCreated += 1;
-
-    const stakesLower = stakes.toLowerCase();
-    const wantsRecruit = getStakeKeywords("sim:rhetoric.recruitStakeKeywords").some(
-      (kw) => stakesLower.includes(kw)
-    );
-    const wantsAlliance = getStakeKeywords("sim:rhetoric.allianceStakeKeywords").some(
-      (kw) => stakesLower.includes(kw)
-    );
 
     if (wantsRecruit && player.orgId && target.orgId !== player.orgId) {
       const targetOrg = target.orgId
@@ -997,9 +1076,11 @@ export function playDebateCard(
   const pEffStats = getEffectiveStats(state, player);
 
   const opponentCard = chooseOpponentCounterCard(
+    state,
     target,
     debate.round,
-    activeRng
+    activeRng,
+    debate
   );
   const clash = evaluateDebateCardClash(cardType, opponentCard);
   const playerClashMult = clash === "player" ? 1.35 : clash === "opponent" ? 0.72 : 1.0;
@@ -1118,7 +1199,9 @@ export function playDebateCard(
   if (shouldFinish) {
     const outcome = resolveDebateOutcome(state, hooks, narrative, activeRng);
     if (outcome.won) {
-      recordCouncilMissionProgress(state, state.playerCharId, "debate", target.id);
+      recordCouncilMissionProgress(state, state.playerCharId, "debate", target.id, {
+        won: true,
+      });
     }
     return {
       ok: true,

@@ -141,7 +141,8 @@
     "statsBudget": "天命预算 {{total}} / {{budget}}",
     "artsBudget": "六艺点 {{total}} / {{budget}}",
     "sandboxOn": "无拘沙盒：开",
-    "sandboxOff": "天命点数制"
+    "sandboxOff": "天命点数制",
+    "budgetExceeded": "天命预算或六艺点数超支（{{detail}}），请调低属性或开启无拘沙盒。"
   },
   "mods": {
     "ariaLabel": "剧本卷宗与模组",

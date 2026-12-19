@@ -116,7 +116,7 @@
       "y": 140,
       "description": "北境西陲重镇，边贸马市兴盛，铁骑云集。",
       "ownerOrgId": "org_shuofang_zhen",
-      "rulerCharId": "char_han_juba",
+      "rulerCharId": "char_npc_001",
       "population": 68000,
       "basePopulationCap": 120000,
       "prosperity": 56,
@@ -242,7 +242,7 @@
       "basePopulationCap": 50000,
       "prosperity": 42,
       "order": 84,
-      "granary": 2600,
+      "granary": 5200,
       "treasury": 1500,
       "garrisonTroops": {
         "halberd": 2200,
@@ -403,6 +403,9 @@
         "north",
         "capital_tier",
         "smithy"
+      ],
+      "sectManuals": [
+        "item_pu_bawang"
       ]
     },
     {
@@ -595,7 +598,7 @@
       "basePopulationCap": 55000,
       "prosperity": 49,
       "order": 85,
-      "granary": 2900,
+      "granary": 5400,
       "treasury": 1700,
       "garrisonTroops": {
         "halberd": 1800,
@@ -878,7 +881,8 @@
         "scholar_hub"
       ],
       "sectManuals": [
-        "item_pu_yijin"
+        "item_pu_yijin",
+        "item_pu_songyang"
       ]
     },
     {
@@ -1073,7 +1077,7 @@
       "basePopulationCap": 42000,
       "prosperity": 46,
       "order": 89,
-      "granary": 2800,
+      "granary": 4800,
       "treasury": 1400,
       "garrisonTroops": {
         "crossbow": 2200,
@@ -1308,7 +1312,7 @@
       "x": 410,
       "y": 790,
       "description": "嘉陵与大江交汇水城，蜀锦东运出峡之商埠枢纽。",
-      "ownerOrgId": "org_xishu_wang",
+      "ownerOrgId": "org_merchant_shujin",
       "rulerCharId": "char_tang_jingzhi",
       "population": 92000,
       "basePopulationCap": 160000,
@@ -1368,7 +1372,7 @@
       "y": 730,
       "description": "踞瞿塘峡口绝崖之上，锁巴蜀东出三峡水路，云雾锁江。",
       "ownerOrgId": "org_xishu_wang",
-      "rulerCharId": "char_duan_cangshan",
+      "rulerCharId": "char_npc_022",
       "population": 26000,
       "basePopulationCap": 56000,
       "prosperity": 53,
@@ -1830,7 +1834,8 @@
         "martial_hub"
       ],
       "sectManuals": [
-        "item_pu_beiming"
+        "item_pu_beiming",
+        "item_pu_taihu"
       ]
     },
     {
@@ -1900,7 +1905,7 @@
       "x": 1380,
       "y": 830,
       "description": "西子湖畔锦绣都会，丝绸名茶甲天下，暗夜烟雨之中影阁潜藏。",
-      "ownerOrgId": "org_jiangdong_meng",
+      "ownerOrgId": "org_outlaw_yanyuge",
       "rulerCharId": "char_ye_wuying",
       "population": 196000,
       "basePopulationCap": 340000,
@@ -2011,7 +2016,8 @@
         "martial_hub"
       ],
       "sectManuals": [
-        "item_pu_jiuyang"
+        "item_pu_jiuyang",
+        "item_pu_taiyue"
       ]
     },
     {
