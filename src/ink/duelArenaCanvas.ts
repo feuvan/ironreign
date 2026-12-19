@@ -3,6 +3,16 @@
 
 import type { DuelBoutExchange, DuelMode, DuelPolicy } from "../sim/duel";
 import { getSceneArt } from "./artAssets";
+import { drawFeiBaiStroke } from "./paperShader";
+
+export interface San9ShockwaveRing {
+  cx: number;
+  cy: number;
+  maxRadius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
 
 export interface San9Spark {
   x: number;
@@ -46,12 +56,20 @@ export interface San9ArenaAnimState {
   playerFlash: number;  // 0..1 hit flash
   enemyFlash: number;   // 0..1 hit flash
   shake: number;        // pixels of camera shake
+  hitstopSec: number;   // freeze-frame duration on heavy impact
   finisherBanner: {
     actor: "player" | "enemy";
     skillName: string;
     life: number;
     maxLife: number;
   } | null;
+  clashSeal: {
+    text: string;
+    tone: "gold" | "crimson";
+    life: number;
+    maxLife: number;
+  } | null;
+  shockwaves: San9ShockwaveRing[];
   sparks: San9Spark[];
   slashes: San9SlashArc[];
   popups: San9PopupText[];
@@ -66,7 +84,10 @@ export function createSan9ArenaAnimState(): San9ArenaAnimState {
     playerFlash: 0,
     enemyFlash: 0,
     shake: 0,
+    hitstopSec: 0,
     finisherBanner: null,
+    clashSeal: null,
+    shockwaves: [],
     sparks: [],
     slashes: [],
     popups: [],
@@ -83,7 +104,10 @@ export function triggerSan9ExchangeVfx(
     counterTag: string;
     guardBreakTag: string;
     healTag: string;
-  }
+    clashCounterSeal?: string;
+    clashBreakSeal?: string;
+  },
+  reducedMotion = false
 ): void {
   const cy = height * 0.54;
   const cx = width * 0.5;
@@ -119,7 +143,16 @@ export function triggerSan9ExchangeVfx(
   }
 
   if (ex.kind === "ko") {
-    anim.shake = 12;
+    anim.shake = reducedMotion ? 0 : 13;
+    anim.hitstopSec = reducedMotion ? 0 : 0.08;
+    anim.shockwaves.push({
+      cx,
+      cy: cy - 6,
+      maxRadius: Math.min(135, width * 0.28),
+      color: "#ef4444",
+      life: 0,
+      maxLife: 0.48,
+    });
     return;
   }
 
@@ -134,10 +167,40 @@ export function triggerSan9ExchangeVfx(
     anim.playerFlash = 1;
   }
 
-  const isHeavy = ex.kind === "finisher" || Boolean(ex.crit) || ex.kind === "guard_break";
-  anim.shake = ex.kind === "finisher" ? 11 : isHeavy ? 7 : 4;
+  const isHeavy = ex.kind === "finisher" || Boolean(ex.crit) || ex.kind === "guard_break" || ex.kind === "counter";
+  anim.shake = reducedMotion ? 0 : ex.kind === "finisher" ? 12 : isHeavy ? 7.5 : 4;
+  if (!reducedMotion) {
+    if (ex.kind === "finisher") {
+      anim.hitstopSec = Math.max(anim.hitstopSec, 0.076);
+    } else if (isHeavy) {
+      anim.hitstopSec = Math.max(anim.hitstopSec, 0.046);
+    }
+  }
 
   const hitX = isPlayerActor ? cx + width * 0.14 : cx - width * 0.14;
+  anim.shockwaves.push({
+    cx: hitX,
+    cy: cy - 6,
+    maxRadius: ex.kind === "finisher" ? 112 : isHeavy ? 76 : 48,
+    color: ex.kind === "finisher" ? "#f6c963" : isPlayerActor ? "#f2cf84" : "#f87171",
+    life: 0,
+    maxLife: ex.kind === "finisher" ? 0.46 : 0.32,
+  });
+  if (ex.kind === "counter" && labels.clashCounterSeal) {
+    anim.clashSeal = {
+      text: labels.clashCounterSeal,
+      tone: isPlayerActor ? "gold" : "crimson",
+      life: 0,
+      maxLife: 0.78,
+    };
+  } else if (ex.kind === "guard_break" && labels.clashBreakSeal) {
+    anim.clashSeal = {
+      text: labels.clashBreakSeal,
+      tone: isPlayerActor ? "gold" : "crimson",
+      life: 0,
+      maxLife: 0.78,
+    };
+  }
   const slashColor =
     ex.kind === "finisher"
       ? "#f6c963"
@@ -225,6 +288,12 @@ export function stepSan9ArenaAnim(anim: San9ArenaAnimState, dtSec: number): void
   const dt = Math.min(0.05, Math.max(0.001, dtSec));
   const decay = (v: number, rate: number) => Math.max(0, v - dt * rate);
 
+  if (anim.hitstopSec > 0) {
+    anim.hitstopSec = Math.max(0, anim.hitstopSec - dt);
+    // Keep camera micro-vibration alive during hitstop while locking pose & blade flash at peak!
+    return;
+  }
+
   anim.playerLunge = decay(anim.playerLunge, 4.2);
   anim.enemyLunge = decay(anim.enemyLunge, 4.2);
   anim.playerRecoil = decay(anim.playerRecoil, 3.6);
@@ -238,6 +307,19 @@ export function stepSan9ArenaAnim(anim: San9ArenaAnimState, dtSec: number): void
     if (anim.finisherBanner.life >= anim.finisherBanner.maxLife) {
       anim.finisherBanner = null;
     }
+  }
+
+  if (anim.clashSeal) {
+    anim.clashSeal.life += dt;
+    if (anim.clashSeal.life >= anim.clashSeal.maxLife) {
+      anim.clashSeal = null;
+    }
+  }
+
+  for (let i = anim.shockwaves.length - 1; i >= 0; i -= 1) {
+    const sw = anim.shockwaves[i]!;
+    sw.life += dt;
+    if (sw.life >= sw.maxLife) anim.shockwaves.splice(i, 1);
   }
 
   for (let i = anim.sparks.length - 1; i >= 0; i -= 1) {
@@ -289,6 +371,9 @@ export interface RenderSan9ArenaOptions {
   enemyImg: HTMLImageElement | null;
   momentum: number; // -100..+100
   bout: number;
+  playerHpRatio?: number;
+  enemyHpRatio?: number;
+  reducedMotion?: boolean;
   anim: San9ArenaAnimState;
 }
 
@@ -302,38 +387,48 @@ function drawPortraitMedallion(
   auraColor: string,
   facingRight: boolean,
   flash: number,
+  lunge: number,
+  recoil: number,
   policyLabel: string,
   timeSec: number
 ): void {
   ctx.save();
+  ctx.translate(x, y);
+  const tiltDir = facingRight ? 1 : -1;
+  const tiltRad =
+    Math.sin(lunge * Math.PI) * 0.115 * tiltDir -
+    Math.sin(recoil * Math.PI) * 0.085 * tiltDir;
+  const dynScale = 1 + Math.sin(lunge * Math.PI) * 0.065;
+  ctx.scale(dynScale, dynScale);
+
   // Outer pulsing aura
   const pulse = 0.85 + Math.sin(timeSec * 3.4) * 0.15;
-  const grad = ctx.createRadialGradient(x, y, r * 0.72, x, y, r * 1.42);
+  const grad = ctx.createRadialGradient(0, 0, r * 0.72, 0, 0, r * 1.44);
   grad.addColorStop(0, `${auraColor}66`);
   grad.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(x, y, r * 1.42 * pulse, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 1.44 * pulse, 0, Math.PI * 2);
   ctx.fill();
 
   // Dynamic ink-brush weapon arc extending toward center
   ctx.save();
+  ctx.rotate(tiltRad);
   ctx.strokeStyle = auraColor;
-  ctx.lineWidth = 4;
-  ctx.globalAlpha = 0.75;
+  ctx.lineWidth = 4 + lunge * 2;
+  ctx.globalAlpha = 0.78;
   ctx.beginPath();
   if (facingRight) {
-    ctx.arc(x + r * 0.25, y, r * 1.12, -0.75, 0.75);
+    ctx.arc(r * 0.25, 0, r * 1.14, -0.78, 0.78);
   } else {
-    ctx.arc(x - r * 0.25, y, r * 1.12, Math.PI - 0.75, Math.PI + 0.75);
+    ctx.arc(-r * 0.25, 0, r * 1.14, Math.PI - 0.78, Math.PI + 0.78);
   }
   ctx.stroke();
-  ctx.restore();
 
   // Portrait circle clip
   ctx.save();
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.closePath();
   ctx.fillStyle = "#1c1713";
   ctx.fill();
@@ -343,18 +438,18 @@ function drawPortraitMedallion(
     const scale = Math.max((r * 2) / img.naturalWidth, (r * 2) / img.naturalHeight);
     const dw = img.naturalWidth * scale;
     const dh = img.naturalHeight * scale;
-    ctx.drawImage(img, x - dw / 2, y - dh / 2, dw, dh);
+    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
   } else {
     ctx.fillStyle = "#f2e5cf";
     ctx.font = `700 ${Math.round(r * 0.65)}px "Noto Serif SC", "Noto Serif TC", serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(name.slice(0, 1), x, y);
+    ctx.fillText(name.slice(0, 1), 0, 0);
   }
 
   if (flash > 0.02) {
-    ctx.fillStyle = `rgba(255, 224, 185, ${flash * 0.65})`;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.fillStyle = `rgba(255, 224, 185, ${flash * 0.68})`;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
   }
   ctx.restore();
 
@@ -362,23 +457,24 @@ function drawPortraitMedallion(
   ctx.strokeStyle = "#d9b773";
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.strokeStyle = auraColor;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.7;
   ctx.beginPath();
-  ctx.arc(x, y, r + 4.5, 0, Math.PI * 2);
+  ctx.arc(0, 0, r + 4.5, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
 
-  // Policy seal badge below portrait
+  // Policy seal badge below portrait (stays upright)
   const badgeW = Math.max(66, policyLabel.length * 14 + 22);
   const badgeH = 22;
-  const bx = x - badgeW / 2;
-  const by = y + r + 10;
-  ctx.fillStyle = "rgba(18, 14, 11, 0.86)";
+  const bx = -badgeW / 2;
+  const by = r + 10;
+  ctx.fillStyle = "rgba(18, 14, 11, 0.88)";
   ctx.strokeStyle = auraColor;
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
   ctx.roundRect(bx, by, badgeW, badgeH, 4);
   ctx.fill();
@@ -388,7 +484,7 @@ function drawPortraitMedallion(
   ctx.font = '700 11.5px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(policyLabel, x, by + badgeH / 2 + 0.5);
+  ctx.fillText(policyLabel, 0, by + badgeH / 2 + 0.5);
 
   ctx.restore();
 }
@@ -401,10 +497,10 @@ export function renderSan9DuelArena(
   ctx.save();
   ctx.clearRect(0, 0, width, height);
 
-  // Camera shake offset
-  if (anim.shake > 0.2) {
-    const sx = Math.sin(timeSec * 85) * anim.shake;
-    const sy = Math.cos(timeSec * 72) * anim.shake * 0.55;
+  // Camera shake offset (suppressed under reducedMotion)
+  if (!opts.reducedMotion && anim.shake > 0.2) {
+    const sx = Math.sin(timeSec * 92) * anim.shake;
+    const sy = Math.cos(timeSec * 76) * anim.shake * 0.55;
     ctx.translate(sx, sy);
   }
 
@@ -440,6 +536,24 @@ export function renderSan9DuelArena(
   }
   ctx.fillStyle = veil;
   ctx.fillRect(0, 0, width, height);
+
+  // Subtle low-HP crimson peril pulse on either side
+  if ((opts.playerHpRatio ?? 1) < 0.32 && !opts.reducedMotion) {
+    const perilPulse = 0.16 + Math.sin(timeSec * 5.2) * 0.08;
+    const g = ctx.createLinearGradient(0, 0, width * 0.42, 0);
+    g.addColorStop(0, `rgba(188, 32, 24, ${perilPulse})`);
+    g.addColorStop(1, "rgba(188, 32, 24, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, width * 0.42, height);
+  }
+  if ((opts.enemyHpRatio ?? 1) < 0.32 && !opts.reducedMotion) {
+    const perilPulse = 0.16 + Math.sin(timeSec * 5.2 + 1.4) * 0.08;
+    const g = ctx.createLinearGradient(width, 0, width * 0.58, 0);
+    g.addColorStop(0, `rgba(188, 32, 24, ${perilPulse})`);
+    g.addColorStop(1, "rgba(188, 32, 24, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(width * 0.58, 0, width * 0.42, height);
+  }
 
   // 2. Ground duel floor horizon & Momentum Tug-of-War Ink Ribbon
   const floorY = height * 0.84;
@@ -541,6 +655,8 @@ export function renderSan9DuelArena(
     POLICY_AURA[opts.playerPolicy],
     true,
     anim.playerFlash,
+    anim.playerLunge,
+    anim.playerRecoil,
     opts.playerPolicyLabel,
     timeSec
   );
@@ -555,25 +671,60 @@ export function renderSan9DuelArena(
     POLICY_AURA[opts.enemyPolicy],
     false,
     anim.enemyFlash,
+    anim.enemyLunge,
+    anim.enemyRecoil,
     opts.enemyPolicyLabel,
     timeSec + 1.2
   );
 
-  // 6. Calligraphic blade slash arcs
+  // 5.5 Clash Shockwave Rings
+  for (const sw of anim.shockwaves) {
+    const p = sw.life / sw.maxLife;
+    const ease = 1 - Math.pow(1 - p, 2.5);
+    const alpha = Math.max(0, (1 - p) * 0.82);
+    const rad = 10 + ease * sw.maxRadius;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = sw.color;
+    ctx.lineWidth = Math.max(1.2, 4.2 * (1 - p * 0.7));
+    ctx.beginPath();
+    ctx.arc(sw.cx, sw.cy, rad, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 6. Tapered FeiBai Calligraphic Blade Slash Arcs
   for (const sl of anim.slashes) {
     const tNorm = sl.life / sl.maxLife;
     const alpha = Math.max(0, 1 - tNorm);
-    ctx.save();
-    ctx.translate(sl.cx, sl.cy);
-    ctx.rotate(sl.angle);
-    ctx.strokeStyle = sl.color;
-    ctx.globalAlpha = alpha;
-    ctx.lineWidth = sl.heavy ? 8 * (1 - tNorm * 0.5) : 5 * (1 - tNorm * 0.5);
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(0, 0, sl.radius * (0.75 + tNorm * 0.35), -0.95, 0.95);
-    ctx.stroke();
-    ctx.restore();
+    const dynRad = sl.radius * (0.78 + tNorm * 0.34);
+    const pts: Array<{ x: number; y: number }> = [];
+    const segs = 12;
+    const sweepStart = -1.02;
+    const sweepEnd = 1.02;
+    for (let i = 0; i <= segs; i++) {
+      const a = sl.angle + sweepStart + ((sweepEnd - sweepStart) * i) / segs;
+      pts.push({
+        x: sl.cx + Math.cos(a) * dynRad,
+        y: sl.cy + Math.sin(a) * dynRad,
+      });
+    }
+    // Dark ink under-wash for Song brush depth
+    drawFeiBaiStroke(
+      ctx,
+      pts,
+      "#16120e",
+      (sl.heavy ? 12.5 : 8) * (1 - tNorm * 0.45),
+      alpha * 0.55
+    );
+    // Luminous blade core stroke
+    drawFeiBaiStroke(
+      ctx,
+      pts,
+      sl.color,
+      (sl.heavy ? 8.5 : 5.2) * (1 - tNorm * 0.45),
+      alpha
+    );
   }
 
   // 7. Metallic sparks & ink droplets
@@ -625,6 +776,33 @@ export function renderSan9DuelArena(
     ctx.shadowColor = "rgba(0,0,0,0.85)";
     ctx.shadowBlur = 6;
     ctx.fillText(`【${b.skillName}】`, width * 0.5, bandY + bandH / 2 + 1);
+    ctx.restore();
+  }
+
+  // 8.5 Center Counter / Guard-Break Vermilion Seal Callout
+  if (anim.clashSeal && !anim.finisherBanner) {
+    const cs = anim.clashSeal;
+    const p = cs.life / cs.maxLife;
+    const alpha = p < 0.12 ? p / 0.12 : p > 0.72 ? (1 - p) / 0.28 : 1;
+    const popScale = p < 0.16 ? 1.28 - (p / 0.16) * 0.28 : 1;
+    ctx.save();
+    ctx.translate(width * 0.5, height * 0.2);
+    ctx.scale(popScale, popScale);
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.font = '800 13.5px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+    const tw = Math.max(76, Math.ceil(ctx.measureText(cs.text).width) + 22);
+    const th = 26;
+    ctx.fillStyle = cs.tone === "gold" ? "rgba(154, 34, 26, 0.94)" : "rgba(38, 22, 18, 0.94)";
+    ctx.strokeStyle = cs.tone === "gold" ? "#f6d58e" : "#f89b8e";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-tw * 0.5, -th * 0.5, tw, th, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fff6e5";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(cs.text, 0, 0.5);
     ctx.restore();
   }
 

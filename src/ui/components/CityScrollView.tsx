@@ -9,7 +9,17 @@ import {
   SCROLL_VIRTUAL_WIDTH,
   type CityHotspotId,
 } from "../../ink/cityScroll";
-import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
+import {
+  createWeatherParticles,
+  spawnInkTouchRipple,
+  type InkTouchRipple,
+  type WeatherParticle,
+} from "../../ink/paperShader";
+import { PointerVelocityTracker, stepInertial1D } from "../../ink/scrollPhysics";
+import {
+  getTactilePreferences,
+  subscribeTactilePreferences,
+} from "../../platform/tactile";
 import { canLaunchCampaign, getAdjacentLocationIds } from "../../sim/battle";
 import {
   acceptBountyContract,
@@ -151,7 +161,23 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   const { t } = useTranslation(["city", "common", "sim", "combat"]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(55, 1400, 320, 912));
+  const ripplesRef = useRef<InkTouchRipple[]>([]);
+  const velocityTrackerRef = useRef<PointerVelocityTracker>(new PointerVelocityTracker());
+  const scrollXRef = useRef<number>(0);
+  const targetScrollXRef = useRef<number | null>(null);
+  const scrollInertiaRef = useRef<{ velocity: number; active: boolean }>({
+    velocity: 0,
+    active: false,
+  });
   const [scrollX, setScrollX] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(
+    () => getTactilePreferences().reducedMotion
+  );
+  useEffect(() => {
+    return subscribeTactilePreferences((prefs) => {
+      setReducedMotion(prefs.reducedMotion);
+    });
+  }, []);
   const [hoveredHotspot, setHoveredHotspot] = useState<CityHotspotId | null>(null);
   const [selectedHotspot, setSelectedHotspot] = useState<CityHotspotId>("gov");
   const [selectedNpcId, setSelectedNpcId] = useState<string | null>(null);
@@ -202,6 +228,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     isDusk,
     season,
     keyboardLocked,
+    reducedMotion,
   });
   cityRenderRef.current = {
     location,
@@ -211,6 +238,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     isDusk,
     season,
     keyboardLocked,
+    reducedMotion,
   };
   const canvasBoundsRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
 
@@ -284,8 +312,42 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
           lastTs = ts;
+          const scale = h / SCROLL_VIRTUAL_HEIGHT;
+          const maxScroll = Math.max(0, SCROLL_VIRTUAL_WIDTH * scale - w);
+
+          if (targetScrollXRef.current !== null) {
+            const target = Math.max(0, Math.min(maxScroll, targetScrollXRef.current));
+            if (snap.reducedMotion) {
+              scrollXRef.current = target;
+              targetScrollXRef.current = null;
+            } else {
+              const alpha = Math.min(1, Math.max(0.08, dtSec * 10.5));
+              scrollXRef.current += (target - scrollXRef.current) * alpha;
+              if (Math.abs(target - scrollXRef.current) < 0.8) {
+                scrollXRef.current = target;
+                targetScrollXRef.current = null;
+              }
+            }
+          } else if (
+            scrollInertiaRef.current.active &&
+            !dragRef.current.dragging &&
+            !snap.reducedMotion
+          ) {
+            const step = stepInertial1D(
+              scrollXRef.current,
+              scrollInertiaRef.current.velocity,
+              dtSec,
+              0,
+              maxScroll
+            );
+            scrollXRef.current = step.pos;
+            scrollInertiaRef.current = { velocity: step.velocity, active: step.active };
+          } else {
+            scrollXRef.current = Math.max(0, Math.min(maxScroll, scrollXRef.current));
+          }
+
           renderCityScroll(ctx, snap.location, w, h, {
-            scrollX: snap.scrollX,
+            scrollX: scrollXRef.current,
             hoveredHotspot: snap.hoveredHotspot,
             selectedHotspot: snap.selectedHotspot,
             isDusk: snap.isDusk,
@@ -293,6 +355,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             timeSec: ts / 1000,
             dtSec,
             particles: particlesRef.current,
+            ripples: ripplesRef.current,
+            reducedMotion: snap.reducedMotion,
           });
           drewAtLeastOnce = true;
         }
@@ -317,11 +381,36 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     return Math.max(0, Math.min(max, next));
   };
 
+  const setScrollImmediate = (next: number) => {
+    const clamped = clampScroll(next);
+    scrollXRef.current = clamped;
+    setScrollX(clamped);
+  };
+
+  const glideScrollTo = (next: number) => {
+    const clamped = clampScroll(next);
+    scrollInertiaRef.current = { velocity: 0, active: false };
+    if (reducedMotion) {
+      setScrollImmediate(clamped);
+    } else {
+      targetScrollXRef.current = clamped;
+    }
+  };
+
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    targetScrollXRef.current = null;
+    scrollInertiaRef.current = { velocity: 0, active: false };
+    velocityTrackerRef.current.reset();
+    velocityTrackerRef.current.record(e.clientX, e.clientY, performance.now());
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointerId
+    }
     dragRef.current = {
       dragging: true,
       startX: e.clientX,
-      startScroll: scrollX,
+      startScroll: scrollXRef.current,
       moved: false,
     };
   };
@@ -334,15 +423,18 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     if (dragRef.current.dragging) {
       const dx = e.clientX - dragRef.current.startX;
       if (Math.abs(dx) > 5) dragRef.current.moved = true;
-      setScrollX(clampScroll(dragRef.current.startScroll - dx));
+      velocityTrackerRef.current.record(e.clientX, e.clientY, performance.now());
+      scrollXRef.current = clampScroll(dragRef.current.startScroll - dx);
       return;
     }
+
+    if (e.pointerType === "touch") return;
 
     const hit = hitTestCityHotspot(
       location.type,
       rect.width,
       rect.height,
-      scrollX,
+      scrollXRef.current,
       e.clientX - rect.left,
       e.clientY - rect.top
     );
@@ -351,24 +443,41 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
 
   const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const wasMoved = dragRef.current.moved;
+    const wasDragging = dragRef.current.dragging;
     dragRef.current.dragging = false;
-    if (wasMoved) return;
+    setScrollX(scrollXRef.current);
+
+    if (wasDragging && wasMoved) {
+      if (!reducedMotion) {
+        const vel = velocityTrackerRef.current.computeVelocity(performance.now());
+        if (Math.abs(vel.vx) > 48) {
+          scrollInertiaRef.current = { velocity: -vel.vx, active: true };
+        }
+      }
+      return;
+    }
 
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
     const hit = hitTestCityHotspot(
       location.type,
       rect.width,
       rect.height,
-      scrollX,
-      e.clientX - rect.left,
-      e.clientY - rect.top
+      scrollXRef.current,
+      sx,
+      sy
     );
+    spawnInkTouchRipple(ripplesRef.current, sx, sy, hit ? "vermilion" : "gold", 30);
     if (hit) {
       playCue("wood_clack");
       setSelectedHotspot(hit.id);
       setSelectedNpcId(null);
+      const scale = rect.height / SCROLL_VIRTUAL_HEIGHT;
+      const targetCenterX = (hit.x + hit.width * 0.5) * scale;
+      glideScrollTo(targetCenterX - rect.width * 0.5);
     }
   };
 
@@ -406,7 +515,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           const rect = canvas.getBoundingClientRect();
           const scale = rect.height / SCROLL_VIRTUAL_HEIGHT;
           const targetCenterX = (spot.x + spot.width * 0.5) * scale;
-          setScrollX(clampScroll(targetCenterX - rect.width * 0.5));
+          glideScrollTo(targetCenterX - rect.width * 0.5);
         }
       }
     };
@@ -549,8 +658,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   return (
     <div className="ir-city-view" data-testid="city-scroll-view">
       {/* Header Bar */}
-      <header className="ir-hud-bar">
-        <div className="ir-hud-group">
+      <header className="ir-hud-bar ir-city-hud-bar">
+        <div className="ir-hud-group ir-city-hud-title">
           <strong style={{ fontSize: 18 }}>{location.name}</strong>
           <span className="ir-badge">
             {state.regions[location.regionId]?.name ?? location.regionId}
@@ -558,7 +667,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           <span className="ir-badge">
             {ownerOrg ? ownerOrg.name : t("cityScroll.header.unclaimed")}
           </span>
-          <span style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.8)" }}>
+          <span className="ir-city-hud-metrics" style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.8)" }}>
             {t("cityScroll.header.prosperity")}{" "}
             <strong style={{ color: "#f2cf84" }}>{location.prosperity}</strong> ·{" "}
             {t("cityScroll.header.order")}{" "}
@@ -570,8 +679,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           </span>
         </div>
 
-        <div className="ir-hud-group">
-          <span style={{ fontSize: 13, fontWeight: 700 }}>
+        <div className="ir-hud-group ir-city-hud-controls">
+          <span className="ir-city-hud-player" style={{ fontSize: 13, fontWeight: 700 }}>
             {t("cityScroll.header.playerStatus", {
               name: player?.name ?? "",
               wealth: player?.wealth ?? 0,
@@ -593,6 +702,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           <SealStampButton
             label={t("cityScroll.header.exitCity")}
             onClick={onExitCity}
+            className="ir-city-exit-btn"
             testId="exit-city-btn"
           />
         </div>
@@ -610,7 +720,11 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
           onPointerCancel={() => {
             dragRef.current.dragging = false;
           }}
-          onWheel={(e) => setScrollX((s) => clampScroll(s + e.deltaY + e.deltaX))}
+          onWheel={(e) => {
+            targetScrollXRef.current = null;
+            scrollInertiaRef.current = { velocity: 0, active: false };
+            setScrollImmediate(scrollXRef.current + e.deltaY + e.deltaX);
+          }}
           data-testid="city-scroll-canvas"
         />
       </div>
@@ -659,7 +773,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                   const rect = canvas.getBoundingClientRect();
                   const scale = rect.height / SCROLL_VIRTUAL_HEIGHT;
                   const targetCenterX = (spot.x + spot.width * 0.5) * scale;
-                  setScrollX(clampScroll(targetCenterX - rect.width * 0.5));
+                  glideScrollTo(targetCenterX - rect.width * 0.5);
                 }
               }}
               data-testid={`hotspot-btn-${spot.id}`}

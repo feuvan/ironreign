@@ -44,6 +44,7 @@ import {
   type CueTelemetryEvent,
   type OfflineCueRenderResult,
 } from "./sfxBank";
+import { triggerHapticForCue } from "../platform/tactile";
 
 export {
   ALL_CUE_NAMES,
@@ -88,6 +89,7 @@ export type {
 export const pentatonicSynth = audioDirector;
 
 export function playCue(cueName: CueName): CueTelemetryEvent {
+  triggerHapticForCue(cueName);
   return audioDirector.playCue(cueName);
 }
 

@@ -9,7 +9,9 @@ import { getSceneArt, resolveCityArtKey } from "./artAssets";
 import { hexWithAlpha, MINERAL_PIGMENTS } from "./palette";
 import {
   drawInkCloudLayer,
+  updateAndDrawInkTouchRipples,
   updateAndDrawWeatherParticles,
+  type InkTouchRipple,
   type WeatherParticle,
 } from "./paperShader";
 
@@ -107,6 +109,8 @@ export interface CityScrollRenderOptions {
   timeSec: number;
   dtSec: number;
   particles: WeatherParticle[];
+  ripples?: InkTouchRipple[];
+  reducedMotion?: boolean;
 }
 
 function drawRoundedRect(
@@ -375,7 +379,8 @@ export function renderCityScroll(
   ctx.restore();
 
   // 4. Drifting ink clouds & seasonal petals/rain/snow
-  drawInkCloudLayer(ctx, canvasWidth, canvasHeight, options.timeSec, options.season);
+  const reducedMotion = Boolean(options.reducedMotion);
+  drawInkCloudLayer(ctx, canvasWidth, canvasHeight, options.timeSec, options.season, reducedMotion);
   updateAndDrawWeatherParticles(
     ctx,
     options.particles,
@@ -383,13 +388,37 @@ export function renderCityScroll(
     canvasHeight,
     options.season,
     options.dtSec,
-    options.timeSec
+    options.timeSec,
+    reducedMotion
   );
+
+  // 4.5 Subtle Golden Silk Scroll Position Indicator Bar (shows horizontal scroll affordance)
+  if (maxScroll > 6) {
+    const trackMargin = 18;
+    const trackW = Math.max(80, canvasWidth - trackMargin * 2);
+    const viewRatio = Math.min(1, Math.max(0.14, canvasWidth / (SCROLL_VIRTUAL_WIDTH * scale)));
+    const thumbW = Math.max(28, trackW * viewRatio);
+    const progress = clampedScrollX / Math.max(1, maxScroll);
+    const thumbX = trackMargin + (trackW - thumbW) * progress;
+    const trackY = canvasHeight - 6;
+
+    ctx.fillStyle = "rgba(18, 14, 10, 0.52)";
+    drawRoundedRect(ctx, trackMargin, trackY, trackW, 3, 1.5);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(242, 207, 132, 0.82)";
+    drawRoundedRect(ctx, thumbX, trackY, thumbW, 3, 1.5);
+    ctx.fill();
+  }
 
   // Subtle gold inner border
   ctx.strokeStyle = hexWithAlpha(MINERAL_PIGMENTS.nijin, 0.35);
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, canvasWidth - 1, canvasHeight - 1);
+
+  if (options.ripples) {
+    updateAndDrawInkTouchRipples(ctx, options.ripples, options.dtSec, reducedMotion);
+  }
 
   ctx.restore();
 }

@@ -10,6 +10,12 @@ import {
 } from "../../i18n";
 import { getSceneArtUrl, resolveCityArtKey } from "../../ink/artAssets";
 import type { MapHitResult } from "../../ink/worldMapCanvas";
+import {
+  getTactilePreferences,
+  setHapticsEnabled,
+  setReducedMotion,
+  subscribeTactilePreferences,
+} from "../../platform/tactile";
 import { canLaunchCampaign } from "../../sim/battle";
 import { canInitiateVoluntaryDuel, selectQuickSparOpponent } from "../../sim/duel";
 import {
@@ -119,9 +125,17 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [ledgerTab, setLedgerTab] = useState<"victory" | "factions">("victory");
   const [confirmReturnTitle, setConfirmReturnTitle] = useState(false);
   const [confirmOutnumberedAttack, setConfirmOutnumberedAttack] = useState(false);
+  const [inspectorExpanded, setInspectorExpanded] = useState(false);
+  const inspectorSwipeYRef = useRef<number | null>(null);
+  const [tactilePrefs, setTactilePrefs] = useState(() => getTactilePreferences());
+
+  useEffect(() => {
+    return subscribeTactilePreferences(setTactilePrefs);
+  }, []);
 
   useEffect(() => {
     setConfirmOutnumberedAttack(false);
+    setInspectorExpanded(false);
   }, [selectedLocationId]);
   const [musicVol, setMusicVol] = useState(() => pentatonicSynth.getMusicVolume());
   const [ambienceVol, setAmbienceVol] = useState(() => pentatonicSynth.getAmbienceVolume());
@@ -399,11 +413,11 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   return (
     <>
       {/* Top Floating Obsidian-Glass HUD Bar */}
-      <header className="ir-hud-bar" data-testid="map-hud-bar">
-        <div className="ir-hud-group">
+      <header className="ir-hud-bar ir-map-hud-bar" data-testid="map-hud-bar">
+        <div className="ir-hud-group ir-hud-group--identity">
           {player && <PortraitCanvas character={player} width={44} height={52} />}
-          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: "#fbf3e3", display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: "#fbf3e3", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               <span>{player?.name ?? t("common:character.unnamed")}</span>
               <span className="ir-badge">
                 {playerTrack?.name ?? ""} · {rankTitle}
@@ -421,8 +435,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </div>
 
         {/* Date, Season, Speed Controls */}
-        <div className="ir-hud-group">
+        <div className="ir-hud-group ir-hud-group--time">
           <div
+            className="ir-hud-date-pill"
             style={{
               padding: "4px 11px",
               border: "1px solid rgba(216, 186, 124, 0.48)",
@@ -445,7 +460,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             {t(`common:season.hud.${effectiveSeason}`)}
           </span>
 
-          <div style={{ display: "flex", gap: 4 }}>
+          <div className="ir-hud-speed-strip" style={{ display: "flex", gap: 4 }}>
             {(
               [
                 ["paused", t("map:hud.speedPaused")],
@@ -480,21 +495,21 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               {t("map:hud.stepDayBtn")}
             </button>
           </div>
-
-          <button
-            ref={settingsBtnRef}
-            type="button"
-            className={`ir-ink-btn ${showSettingsDrawer ? "active" : ""}`}
-            onClick={() => {
-              playCue("paper_unfurl");
-              setConfirmReturnTitle(false);
-              setShowSettingsDrawer((v) => !v);
-            }}
-            data-testid="settings-drawer-btn"
-          >
-            {t("map:settings.settingsBtn")}
-          </button>
         </div>
+
+        <button
+          ref={settingsBtnRef}
+          type="button"
+          className={`ir-ink-btn ir-hud-settings-btn ${showSettingsDrawer ? "active" : ""}`}
+          onClick={() => {
+            playCue("paper_unfurl");
+            setConfirmReturnTitle(false);
+            setShowSettingsDrawer((v) => !v);
+          }}
+          data-testid="settings-drawer-btn"
+        >
+          {t("map:settings.settingsBtn")}
+        </button>
       </header>
 
       {/* Unified System & Atmosphere Drawer (Obsidian glass matches light ivory/gold typography) */}
@@ -615,6 +630,48 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                   ? t("map:settings.score.sourceMastered")
                   : t("map:settings.score.sourceProcedural")}
               </div>
+            </div>
+          </div>
+
+          {/* Tactile Haptics & Ink Motion Preferences */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, paddingTop: 4, borderTop: "1px solid rgba(214,178,104,0.18)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ color: "#e6d8c0" }}>{t("map:settings.hapticsLabel")}</span>
+              <button
+                type="button"
+                className={`ir-ink-btn ${tactilePrefs.hapticsEnabled ? "active" : ""}`}
+                style={{ minWidth: 78 }}
+                onClick={() => {
+                  const next = !tactilePrefs.hapticsEnabled;
+                  setHapticsEnabled(next);
+                  playCue("bamboo_tick");
+                }}
+                aria-pressed={tactilePrefs.hapticsEnabled}
+                data-testid="settings-haptics-toggle"
+              >
+                {tactilePrefs.hapticsEnabled
+                  ? t("map:settings.hapticsOn")
+                  : t("map:settings.hapticsOff")}
+              </button>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ color: "#e6d8c0" }}>{t("map:settings.reducedMotionLabel")}</span>
+              <button
+                type="button"
+                className={`ir-ink-btn ${tactilePrefs.reducedMotion ? "active" : ""}`}
+                style={{ minWidth: 78 }}
+                onClick={() => {
+                  const next = !tactilePrefs.reducedMotion;
+                  setReducedMotion(next);
+                  playCue("bamboo_tick");
+                }}
+                aria-pressed={tactilePrefs.reducedMotion}
+                data-testid="settings-motion-toggle"
+              >
+                {tactilePrefs.reducedMotion
+                  ? t("map:settings.reducedMotionOn")
+                  : t("map:settings.reducedMotionOff")}
+              </button>
             </div>
           </div>
 
@@ -1091,13 +1148,46 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </div>
       )}
 
-      {/* Selected Location Inspector Card (painted panorama header + dark lacquer) */}
+      {/* Selected Location Inspector Card (painted panorama header + dark lacquer; 2-stage peek/expand sheet on mobile) */}
       {selectedLoc && (
         <aside
-          className="ir-glass-panel ir-map-inspector"
+          className={`ir-glass-panel ir-map-inspector ${
+            inspectorExpanded ? "ir-map-inspector--expanded" : "ir-map-inspector--peek"
+          }`}
+          data-expanded={inspectorExpanded ? "true" : "false"}
           data-testid="location-inspector"
         >
           <div
+            className="ir-inspector-sheet-grabber"
+            onClick={() => {
+              playCue("bamboo_tick");
+              setInspectorExpanded((v) => !v);
+            }}
+            aria-hidden="true"
+          >
+            <span className="ir-inspector-sheet-pill" />
+          </div>
+          <div
+            className="ir-inspector-header-art"
+            onPointerDown={(e) => {
+              inspectorSwipeYRef.current = e.clientY;
+            }}
+            onPointerUp={(e) => {
+              if (inspectorSwipeYRef.current === null) return;
+              const dy = e.clientY - inspectorSwipeYRef.current;
+              inspectorSwipeYRef.current = null;
+              if (dy > 38) {
+                playCue("bamboo_tick");
+                if (inspectorExpanded) {
+                  setInspectorExpanded(false);
+                } else {
+                  onCloseLocationInspector();
+                }
+              } else if (dy < -32 && !inspectorExpanded) {
+                playCue("bamboo_tick");
+                setInspectorExpanded(true);
+              }
+            }}
             style={{
               height: 108,
               backgroundImage: `linear-gradient(180deg, rgba(16,13,11,0.18) 0%, rgba(16,13,11,0.92) 100%), url("${getSceneArtUrl(
@@ -1112,20 +1202,37 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               borderBottom: "1px solid rgba(216, 186, 124, 0.35)",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
               <span className="ir-badge">
                 {state.regions[selectedLoc.regionId]?.name ?? selectedLoc.regionId}
               </span>
-              <button
-                type="button"
-                className="ir-ink-btn"
-                style={{ padding: "2px 8px", fontSize: 12 }}
-                onClick={onCloseLocationInspector}
-              >
-                ×
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <button
+                  type="button"
+                  className="ir-ink-btn ir-inspector-expand-btn"
+                  style={{ padding: "2px 7px", fontSize: 11 }}
+                  onClick={() => {
+                    playCue("bamboo_tick");
+                    setInspectorExpanded((v) => !v);
+                  }}
+                  data-testid="inspector-toggle-expand-btn"
+                >
+                  {inspectorExpanded
+                    ? t("map:inspector.collapseDetails")
+                    : t("map:inspector.expandDetails")}
+                </button>
+                <button
+                  type="button"
+                  className="ir-ink-btn"
+                  style={{ padding: "2px 8px", fontSize: 12 }}
+                  onClick={onCloseLocationInspector}
+                  data-testid="inspector-close-btn"
+                >
+                  ×
+                </button>
+              </div>
             </div>
-            <div>
+            <div className="ir-inspector-title-row">
               <strong style={{ fontSize: 18, color: "#fbf3e3", letterSpacing: "0.06em" }}>
                 {selectedLoc.name}
               </strong>
@@ -1147,11 +1254,12 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             </div>
           </div>
 
-          <div style={{ padding: "10px 14px 14px" }}>
-            <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.84)", lineHeight: 1.55 }}>
+          <div className="ir-inspector-body" style={{ padding: "10px 14px 14px" }}>
+            <div className="ir-inspector-lore" style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.84)", lineHeight: 1.55 }}>
               {selectedLoc.description}
             </div>
             <div
+              className="ir-inspector-metrics"
               style={{
                 fontSize: 12,
                 marginTop: 8,
@@ -1248,7 +1356,12 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                     selectedLoc.type === "pass" ||
                     selectedLoc.type === "stronghold";
                   return (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <div
+                      className={`ir-inspector-attack-block ${
+                        !campaignCheck.ok ? "ir-inspector-attack-block--disabled" : ""
+                      }`}
+                      style={{ display: "flex", flexDirection: "column", gap: 4 }}
+                    >
                       {!confirmOutnumberedAttack ? (
                         <button
                           type="button"

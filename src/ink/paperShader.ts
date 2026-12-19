@@ -250,9 +250,11 @@ export function drawInkCloudLayer(
   width: number,
   height: number,
   timeSec: number,
-  season: Season
+  season: Season,
+  reducedMotion = false
 ): void {
   ctx.save();
+  const animTime = reducedMotion ? 0 : timeSec;
   const cloudColor =
     season === "winter"
       ? "#EFF3F6"
@@ -276,8 +278,8 @@ export function drawInkCloudLayer(
 
   for (let i = 0; i < cloudNodes.length; i++) {
     const c = cloudNodes[i]!;
-    const cx = c.bx * width + Math.sin(timeSec * 0.24 + i * 1.4) * c.speed * 3.2;
-    const cy = c.by * height + Math.cos(timeSec * 0.18 + i * 2.1) * 11;
+    const cx = c.bx * width + Math.sin(animTime * 0.24 + i * 1.4) * c.speed * 3.2;
+    const cy = c.by * height + Math.cos(animTime * 0.18 + i * 2.1) * 11;
     const grad = ctx.createRadialGradient(cx, cy, c.r * 0.12, cx, cy, c.r);
     grad.addColorStop(0, hexWithAlpha(cloudColor, edgeOpacity));
     grad.addColorStop(0.55, hexWithAlpha(cloudColor, edgeOpacity * 0.48));
@@ -331,9 +333,10 @@ export function updateAndDrawWeatherParticles(
   height: number,
   season: Season,
   dtSec: number,
-  timeSec: number
+  timeSec: number,
+  reducedMotion = false
 ): void {
-  if (particles.length === 0) return;
+  if (particles.length === 0 || reducedMotion) return;
   ctx.save();
   const dt = Math.min(0.1, Math.max(0.001, dtSec));
 
@@ -434,5 +437,94 @@ export function updateAndDrawWeatherParticles(
     }
   }
 
+  ctx.restore();
+}
+
+export type InkRippleTone = "gold" | "ink" | "vermilion";
+
+export interface InkTouchRipple {
+  x: number;
+  y: number;
+  ageSec: number;
+  durationSec: number;
+  maxRadius: number;
+  tone: InkRippleTone;
+}
+
+export function spawnInkTouchRipple(
+  ripples: InkTouchRipple[],
+  x: number,
+  y: number,
+  tone: InkRippleTone = "gold",
+  maxRadius = 32
+): void {
+  ripples.push({
+    x,
+    y,
+    ageSec: 0,
+    durationSec: 0.44,
+    maxRadius,
+    tone,
+  });
+  if (ripples.length > 8) {
+    ripples.splice(0, ripples.length - 8);
+  }
+}
+
+export function updateAndDrawInkTouchRipples(
+  ctx: CanvasRenderingContext2D,
+  ripples: InkTouchRipple[],
+  dtSec: number,
+  reducedMotion = false
+): void {
+  if (ripples.length === 0) return;
+  if (reducedMotion) {
+    ripples.length = 0;
+    return;
+  }
+  const dt = Math.min(0.08, Math.max(0.001, dtSec));
+  ctx.save();
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const r = ripples[i]!;
+    r.ageSec += dt;
+    if (r.ageSec >= r.durationSec) {
+      ripples.splice(i, 1);
+      continue;
+    }
+    const p = r.ageSec / r.durationSec;
+    const ease = 1 - Math.pow(1 - p, 2.4);
+    const alpha = Math.max(0, (1 - p) * 0.78);
+    const rad = 5 + ease * r.maxRadius;
+    const color =
+      r.tone === "vermilion"
+        ? "#d94b3d"
+        : r.tone === "ink"
+        ? "#2c251e"
+        : "#f2cf84";
+
+    const wash = ctx.createRadialGradient(r.x, r.y, 1, r.x, r.y, rad * 0.85);
+    wash.addColorStop(0, hexWithAlpha(color, alpha * 0.24));
+    wash.addColorStop(1, hexWithAlpha(color, 0));
+    ctx.fillStyle = wash;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, rad * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = hexWithAlpha(color, alpha);
+    ctx.lineWidth = Math.max(0.9, 2.2 * (1 - p * 0.65));
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, rad, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (p > 0.14) {
+      const p2 = (p - 0.14) / 0.86;
+      const rad2 = 3 + (1 - Math.pow(1 - p2, 2)) * r.maxRadius * 0.64;
+      ctx.strokeStyle = hexWithAlpha(color, alpha * 0.55);
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, rad2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }

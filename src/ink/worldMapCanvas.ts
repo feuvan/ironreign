@@ -10,7 +10,9 @@ import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, SEASON_PALETTES } from "./pa
 import {
   drawFeiBaiStroke,
   drawInkCloudLayer,
+  updateAndDrawInkTouchRipples,
   updateAndDrawWeatherParticles,
+  type InkTouchRipple,
   type WeatherParticle,
 } from "./paperShader";
 
@@ -33,6 +35,8 @@ export interface WorldMapRenderOptions {
   timeSec: number;
   dtSec: number;
   particles: WeatherParticle[];
+  ripples?: InkTouchRipple[];
+  reducedMotion?: boolean;
   showTrails?: boolean;
 }
 
@@ -811,7 +815,8 @@ export function renderWorldMap(
   ctx.restore();
 
   // 7. Drifting screen-space ink mist & seasonal weather particles (petals / rain / leaves / snow)
-  drawInkCloudLayer(ctx, canvasWidth, canvasHeight, options.timeSec, season);
+  const reducedMotion = Boolean(options.reducedMotion);
+  drawInkCloudLayer(ctx, canvasWidth, canvasHeight, options.timeSec, season, reducedMotion);
   updateAndDrawWeatherParticles(
     ctx,
     options.particles,
@@ -819,7 +824,8 @@ export function renderWorldMap(
     canvasHeight,
     season,
     options.dtSec,
-    options.timeSec
+    options.timeSec,
+    reducedMotion
   );
 
   // Cinematic soft edge vignette framing the scroll
@@ -841,6 +847,10 @@ export function renderWorldMap(
   ctx.lineWidth = 1;
   ctx.strokeRect(10, 10, canvasWidth - 20, canvasHeight - 20);
 
+  if (options.ripples) {
+    updateAndDrawInkTouchRipples(ctx, options.ripples, options.dtSec, reducedMotion);
+  }
+
   ctx.restore();
 }
 
@@ -848,21 +858,27 @@ export function hitTestWorldMap(
   state: WorldState,
   vp: MapViewport,
   screenX: number,
-  screenY: number
+  screenY: number,
+  isCoarseTouch = false
 ): MapHitResult {
   const world = screenToWorld(screenX, screenY, vp);
 
+  const squadRadius = isCoarseTouch
+    ? Math.max(18, 32 / Math.max(0.25, vp.zoom))
+    : 18 / Math.max(0.5, vp.zoom);
   for (const sq of Object.values(state.squads)) {
     if (sq.path.length < 2) continue;
     const d = Math.hypot(world.x - sq.pos.x, world.y - sq.pos.y);
-    if (d <= 18 / Math.max(0.5, vp.zoom)) {
+    if (d <= squadRadius) {
       return { kind: "squad", squadId: sq.id, x: sq.pos.x, y: sq.pos.y };
     }
   }
 
   let bestLoc: Location | null = null;
   let bestDist = Infinity;
-  const hitRadius = 28 / Math.max(0.5, vp.zoom);
+  const hitRadius = isCoarseTouch
+    ? Math.max(28, 42 / Math.max(0.25, vp.zoom))
+    : 28 / Math.max(0.5, vp.zoom);
   for (const loc of Object.values(state.locations)) {
     const d = Math.hypot(world.x - loc.x, world.y - loc.y);
     if (d <= hitRadius && d < bestDist) {

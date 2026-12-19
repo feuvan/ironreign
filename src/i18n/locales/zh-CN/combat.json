@@ -549,7 +549,10 @@
       "momentumEnemy": "敌方气势",
       "doubleClickHint": "双击方针或按 Space 直出招",
       "resonanceBadge": "★ 招意合一",
-      "cooldownTag": "调息 {{turns}} 合"
+      "cooldownTag": "调息 {{turns}} 合",
+      "policySectionTitleTouch": "一骑讨四方针",
+      "clashCounterSeal": "招法克制",
+      "clashBreakSeal": "识破破绽"
     }
   },
   "battleView": {
@@ -670,7 +673,23 @@
       "retreatStoryLocked": "此系关键剧情战局，不可临阵退兵。",
       "stratAmbush": "密林设伏 (15略)",
       "stratHalfFord": "半渡而击 (18略)",
-      "stratSupplyRaid": "夜袭断粮 (25略)"
+      "stratSupplyRaid": "夜袭断粮 (25略)",
+      "nextUnitTouchBtn": "下一待命营",
+      "tacticsDrawer": "奇谋/器械",
+      "tacticsDrawerCount": "奇谋/器械 ({{count}})"
+    },
+    "camera": {
+      "overview": "1× 全览",
+      "focus": "1.5× 聚焦",
+      "resetPan": "复位"
+    },
+    "touchConfirm": {
+      "move": "移阵 ({{x}},{{y}})",
+      "attack": "挥兵迎击",
+      "fire": "顺风纵火",
+      "ram": "冲车撞门",
+      "ladder": "架设云梯",
+      "cancel": "取消"
     },
     "advisor": {
       "estMorale": "预计士气：攻方 {{attacker}} / 守方 {{defender}}",

@@ -2,9 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
 import { getSceneArtUrl } from "../../ink/artAssets";
-import { createWeatherParticles, type WeatherParticle } from "../../ink/paperShader";
 import {
+  createWeatherParticles,
+  spawnInkTouchRipple,
+  type InkTouchRipple,
+  type WeatherParticle,
+} from "../../ink/paperShader";
+import { PointerVelocityTracker, stepInertial2D } from "../../ink/scrollPhysics";
+import {
+  clampTacticalCamera,
   createCombatJuice,
+  focusTacticalCameraOnCell,
   hitTestBattleCell,
   inspectBattleCell,
   renderBattleBoard,
@@ -14,7 +22,13 @@ import {
   triggerCombatStrike,
   type CombatJuiceState,
   type InkSplashEffect,
+  type TacticalCamera,
 } from "../../ink/tacticalCanvas";
+import {
+  getTactilePreferences,
+  subscribeTactilePreferences,
+  triggerHaptic,
+} from "../../platform/tactile";
 import {
   attackBattleUnit,
   autoResolveBattle,
@@ -79,8 +93,41 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(40, 880, 560, 4040));
   const splashesRef = useRef<InkSplashEffect[]>([]);
+  const ripplesRef = useRef<InkTouchRipple[]>([]);
   const juiceRef = useRef<CombatJuiceState>(createCombatJuice());
   const bannerTimerRef = useRef<number | null>(null);
+  const cameraRef = useRef<TacticalCamera>({ zoom: 1, panX: 0, panY: 0 });
+  const targetCameraRef = useRef<TacticalCamera | null>(null);
+  const cameraInertiaRef = useRef<{ vx: number; vy: number; active: boolean }>({
+    vx: 0,
+    vy: 0,
+    active: false,
+  });
+  const velocityTrackerRef = useRef<PointerVelocityTracker>(new PointerVelocityTracker());
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{
+    dist: number;
+    midX: number;
+    midY: number;
+    startZoom: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
+  const dragPanRef = useRef<{
+    dragging: boolean;
+    startX: number;
+    startY: number;
+    startPanX: number;
+    startPanY: number;
+    moved: boolean;
+  }>({
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    startPanX: 0,
+    startPanY: 0,
+    moved: false,
+  });
 
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<BattleActionMode>("move");
@@ -94,6 +141,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [isAiAnimating, setIsAiAnimating] = useState<boolean>(false);
   const aiTimersRef = useRef<number[]>([]);
   const [touchPreviewCell, setTouchPreviewCell] = useState<{ x: number; y: number } | null>(null);
+  const [tacticsDrawerOpen, setTacticsDrawerOpen] = useState<boolean>(false);
+  const [isCameraZoomed, setIsCameraZoomed] = useState<boolean>(false);
+  const isCameraZoomedRef = useRef<boolean>(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(
+    () => getTactilePreferences().reducedMotion
+  );
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const [clashBanner, setClashBanner] = useState<{ id: number; text: string; tone?: "gold" | "crimson" } | null>(null);
   const isTouchEnv = useMemo(
@@ -112,6 +165,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
       bannerTimerRef.current = window.setTimeout(() => setClashBanner(null), 1750);
     }
   };
+
+  useEffect(() => {
+    return subscribeTactilePreferences((prefs) => {
+      setReducedMotion(prefs.reducedMotion);
+    });
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -254,25 +313,97 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const targetHighlightTone: "crimson" | "gold" =
     actionMode === "ram" || actionMode === "ladder" ? "gold" : "crimson";
 
+  const touchPreviewAction = useMemo((): {
+    tone: "move" | "attack" | "gold";
+    label: string;
+  } | null => {
+    if (
+      !touchPreviewCell ||
+      !battle ||
+      !activeUnit ||
+      battle.outcome !== "ongoing" ||
+      battle.awaitingDuelCutIn ||
+      isAiAnimating ||
+      battle.activeTeam !== battle.playerTeam
+    ) {
+      return null;
+    }
+    const cx = touchPreviewCell.x;
+    const cy = touchPreviewCell.y;
+    if (actionMode === "move" || actionMode === "attack") {
+      const atkRange = state.troopTypes[activeUnit.troopType]?.range ?? 1;
+      const enemyOnTile = enemyUnits.find((u) => !u.hidden && u.x === cx && u.y === cy);
+      if (
+        enemyOnTile &&
+        !activeUnit.acted &&
+        manhattan(activeUnit.x, activeUnit.y, cx, cy) <= atkRange
+      ) {
+        return { tone: "attack", label: t("battleView.touchConfirm.attack") };
+      }
+      if (
+        actionMode === "move" &&
+        validMoveCells.some((c) => c.x === cx && c.y === cy)
+      ) {
+        return {
+          tone: "move",
+          label: t("battleView.touchConfirm.move", { x: cx + 1, y: cy + 1 }),
+        };
+      }
+    } else if (
+      actionMode === "fire" &&
+      validTargetCells.some((c) => c.x === cx && c.y === cy)
+    ) {
+      return { tone: "attack", label: t("battleView.touchConfirm.fire") };
+    } else if (
+      actionMode === "ram" &&
+      validTargetCells.some((c) => c.x === cx && c.y === cy)
+    ) {
+      return { tone: "gold", label: t("battleView.touchConfirm.ram") };
+    } else if (
+      actionMode === "ladder" &&
+      validTargetCells.some((c) => c.x === cx && c.y === cy)
+    ) {
+      return { tone: "gold", label: t("battleView.touchConfirm.ladder") };
+    }
+    return null;
+  }, [
+    touchPreviewCell,
+    battle,
+    activeUnit,
+    isAiAnimating,
+    actionMode,
+    state.troopTypes,
+    enemyUnits,
+    validMoveCells,
+    validTargetCells,
+    t,
+  ]);
+
   const battleRenderRef = useRef({
     state,
     battle,
     hoveredCell,
     selectedCell,
+    touchPreviewCell,
+    touchPreviewTone: touchPreviewAction?.tone ?? ("move" as const),
     validMoveCells,
     validTargetCells,
     targetHighlightTone,
     activeUnitId: activeUnit?.id ?? null,
+    reducedMotion,
   });
   battleRenderRef.current = {
     state,
     battle,
     hoveredCell,
     selectedCell,
+    touchPreviewCell,
+    touchPreviewTone: touchPreviewAction?.tone ?? "move",
     validMoveCells,
     validTargetCells,
     targetHighlightTone,
     activeUnitId: activeUnit?.id ?? null,
+    reducedMotion,
   };
 
   const canvasBoundsRef = useRef<{ width: number; height: number }>({ width: 880, height: 560 });
@@ -326,18 +457,77 @@ export const BattleView: React.FC<BattleViewProps> = ({
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
           lastTs = ts;
+
+          if (targetCameraRef.current) {
+            const tc = targetCameraRef.current;
+            const cc = cameraRef.current;
+            if (snap.reducedMotion) {
+              cameraRef.current = clampTacticalCamera(tc, w, h);
+              targetCameraRef.current = null;
+            } else {
+              const alpha = Math.min(1, Math.max(0.08, dtSec * 10));
+              const nextCam = clampTacticalCamera(
+                {
+                  zoom: cc.zoom + (tc.zoom - cc.zoom) * alpha,
+                  panX: cc.panX + (tc.panX - cc.panX) * alpha,
+                  panY: cc.panY + (tc.panY - cc.panY) * alpha,
+                },
+                w,
+                h
+              );
+              cameraRef.current = nextCam;
+              if (
+                Math.abs(tc.zoom - nextCam.zoom) < 0.004 &&
+                Math.abs(tc.panX - nextCam.panX) < 0.8 &&
+                Math.abs(tc.panY - nextCam.panY) < 0.8
+              ) {
+                cameraRef.current = clampTacticalCamera(tc, w, h);
+                targetCameraRef.current = null;
+              }
+            }
+          } else if (
+            cameraInertiaRef.current.active &&
+            pointersRef.current.size === 0 &&
+            cameraRef.current.zoom > 1.01
+          ) {
+            const step = stepInertial2D(
+              cameraRef.current.panX,
+              cameraRef.current.panY,
+              cameraInertiaRef.current.vx,
+              cameraInertiaRef.current.vy,
+              dtSec
+            );
+            cameraInertiaRef.current = { vx: step.vx, vy: step.vy, active: step.active };
+            cameraRef.current = clampTacticalCamera(
+              { zoom: cameraRef.current.zoom, panX: step.x, panY: step.y },
+              w,
+              h
+            );
+          }
+
+          const zoomedNow = cameraRef.current.zoom > 1.08;
+          if (zoomedNow !== isCameraZoomedRef.current) {
+            isCameraZoomedRef.current = zoomedNow;
+            setIsCameraZoomed(zoomedNow);
+          }
+
           renderBattleBoard(ctx, snap.state, snap.battle, w, h, {
             hoveredCell: snap.hoveredCell,
             selectedCell: snap.selectedCell,
+            touchPreviewCell: snap.touchPreviewCell,
+            touchPreviewTone: snap.touchPreviewTone,
             validMoveCells: snap.validMoveCells,
             validTargetCells: snap.validTargetCells,
             targetHighlightTone: snap.targetHighlightTone,
             activeUnitId: snap.activeUnitId,
+            camera: cameraRef.current,
             timeSec: ts / 1000,
             dtSec,
             particles: particlesRef.current,
             splashes: splashesRef.current,
+            ripples: ripplesRef.current,
             juice: juiceRef.current,
+            reducedMotion: snap.reducedMotion,
           });
         }
       }
@@ -423,6 +613,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setSelectedUnitId(nextUnit.id);
     setSelectedCell({ x: nextUnit.x, y: nextUnit.y });
     setTouchPreviewCell(null);
+    if (cameraRef.current.zoom > 1.08 && canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      targetCameraRef.current = focusTacticalCameraOnCell(
+        Math.max(240, Math.floor(rect.width)),
+        Math.max(180, Math.floor(rect.height)),
+        nextUnit.x,
+        nextUnit.y,
+        cameraRef.current.zoom
+      );
+    }
     setActionHint(t("battleView.hints.switchedUnit", { name: nextUnit.name }));
   };
 
@@ -492,85 +692,138 @@ export const BattleView: React.FC<BattleViewProps> = ({
     state.organizations[battle?.defenderOrgId ?? outcomeSummary?.defenderOrgId ?? ""]?.name ??
     t("battleView.fallback.defender");
 
+  const handleToggleCameraZoom = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    playCue("bamboo_tick");
+    cameraInertiaRef.current = { vx: 0, vy: 0, active: false };
+    if (cameraRef.current.zoom > 1.08) {
+      targetCameraRef.current = { zoom: 1, panX: 0, panY: 0 };
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const focus =
+      touchPreviewCell ??
+      selectedCell ??
+      (activeUnit ? { x: activeUnit.x, y: activeUnit.y } : { x: 6, y: 4 });
+    targetCameraRef.current = focusTacticalCameraOnCell(
+      Math.max(240, Math.floor(rect.width)),
+      Math.max(180, Math.floor(rect.height)),
+      focus.x,
+      focus.y,
+      1.5
+    );
+  };
+
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+    const w = Math.max(240, Math.floor(rect.width));
+    const h = Math.max(180, Math.floor(rect.height));
+
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (pointersRef.current.size >= 2 && pinchRef.current) {
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const dist = Math.max(10, Math.hypot(p2!.x - p1!.x, p2!.y - p1!.y));
+      const curMidX = (p1!.x + p2!.x) * 0.5 - rect.left;
+      const curMidY = (p1!.y + p2!.y) * 0.5 - rect.top;
+      const pinch = pinchRef.current;
+      const nextZoom = Math.max(1, Math.min(1.85, pinch.startZoom * (dist / pinch.dist)));
+      const ratio = nextZoom / Math.max(0.1, pinch.startZoom);
+      cameraRef.current = clampTacticalCamera(
+        {
+          zoom: nextZoom,
+          panX: curMidX - (pinch.midX - pinch.startPanX) * ratio,
+          panY: curMidY - (pinch.midY - pinch.startPanY) * ratio,
+        },
+        w,
+        h
+      );
+      dragPanRef.current.moved = true;
+      return;
+    }
+
+    if (dragPanRef.current.dragging && cameraRef.current.zoom > 1.01) {
+      const dx = e.clientX - dragPanRef.current.startX;
+      const dy = e.clientY - dragPanRef.current.startY;
+      if (Math.hypot(dx, dy) > 7) {
+        dragPanRef.current.moved = true;
+      }
+      if (dragPanRef.current.moved) {
+        velocityTrackerRef.current.record(e.clientX, e.clientY, performance.now());
+        cameraRef.current = clampTacticalCamera(
+          {
+            zoom: cameraRef.current.zoom,
+            panX: dragPanRef.current.startPanX + dx,
+            panY: dragPanRef.current.startPanY + dy,
+          },
+          w,
+          h
+        );
+        return;
+      }
+    }
+
+    if (e.pointerType === "touch") return;
+
     const cell = hitTestBattleCell(
-      Math.max(240, Math.floor(rect.width)),
-      Math.max(180, Math.floor(rect.height)),
+      w,
+      h,
       e.clientX - rect.left,
-      e.clientY - rect.top
+      e.clientY - rect.top,
+      cameraRef.current
     );
     setHoveredCell(cell);
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     pointerStartRef.current = { x: e.clientX, y: e.clientY };
+    targetCameraRef.current = null;
+    cameraInertiaRef.current = { vx: 0, vy: 0, active: false };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointerId
+    }
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2) {
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dist = Math.max(10, Math.hypot(p2!.x - p1!.x, p2!.y - p1!.y));
+      pinchRef.current = {
+        dist,
+        midX: (p1!.x + p2!.x) * 0.5 - rect.left,
+        midY: (p1!.y + p2!.y) * 0.5 - rect.top,
+        startZoom: cameraRef.current.zoom,
+        startPanX: cameraRef.current.panX,
+        startPanY: cameraRef.current.panY,
+      };
+      dragPanRef.current.dragging = false;
+      dragPanRef.current.moved = true;
+      return;
+    }
+
+    velocityTrackerRef.current.reset();
+    velocityTrackerRef.current.record(e.clientX, e.clientY, performance.now());
+    dragPanRef.current = {
+      dragging: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      startPanX: cameraRef.current.panX,
+      startPanY: cameraRef.current.panY,
+      moved: false,
+    };
   };
 
-  const handleCanvasClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (pointerStartRef.current) {
-      const dist = Math.hypot(
-        e.clientX - pointerStartRef.current.x,
-        e.clientY - pointerStartRef.current.y
-      );
-      pointerStartRef.current = null;
-      if (dist > 8) return;
-    }
+  const commitBattleCellAction = (cell: { x: number; y: number }) => {
     if (!battle || !activeUnit) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const cell = hitTestBattleCell(
-      Math.max(240, Math.floor(rect.width)),
-      Math.max(180, Math.floor(rect.height)),
-      e.clientX - rect.left,
-      e.clientY - rect.top
-    );
-    if (!cell) return;
-    setConfirmEndTurn(false);
-    setConfirmRetreat(false);
-    setSelectedCell(cell);
-
     if (battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
-    if (isAiAnimating) {
-      setActionHint(t("battleView.hints.aiTurnReplay"));
-      return;
-    }
-    if (battle.activeTeam !== battle.playerTeam) {
-      setActionHint(t("battleView.hints.enemyTurn"));
-      return;
-    }
-
-    // Switch active player unit if clicking an allied unit in ANY mode
-    const clickedAlly = battle.units.find(
-      (u) => u.alive && u.isPlayerTeam && u.x === cell.x && u.y === cell.y
-    );
-    if (clickedAlly && clickedAlly.id !== activeUnit.id) {
-      playCue("wood_clack");
-      setTouchPreviewCell(null);
-      setSelectedUnitId(clickedAlly.id);
-      setActionHint(t("battleView.hints.switchedUnit", { name: clickedAlly.name }));
-      return;
-    }
-
-    // Mobile Touch 2-Tap Confirmation: 1st tap previews terrain/damage, 2nd tap on same cell commits
-    if (e.pointerType === "touch") {
-      const isSameTap =
-        touchPreviewCell !== null &&
-        touchPreviewCell.x === cell.x &&
-        touchPreviewCell.y === cell.y;
-      if (!isSameTap) {
-        playCue("wood_clack");
-        setTouchPreviewCell(cell);
-        setActionHint(t("battleView.hints.touchTapConfirm"));
-        return;
-      }
-      setTouchPreviewCell(null);
-    } else {
-      setTouchPreviewCell(null);
-    }
+    if (isAiAnimating || battle.activeTeam !== battle.playerTeam) return;
 
     if (actionMode === "move") {
       // Smart Click-to-Attack: clicking an enemy in attack range directly strikes without switching modes
@@ -762,6 +1015,92 @@ export const BattleView: React.FC<BattleViewProps> = ({
     }
   };
 
+  const handleCanvasClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const wasPinching = pinchRef.current !== null;
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+
+    const wasDragged = dragPanRef.current.moved;
+    if (dragPanRef.current.dragging && wasDragged && cameraRef.current.zoom > 1.01) {
+      const vel = velocityTrackerRef.current.computeVelocity(performance.now());
+      if (Math.hypot(vel.vx, vel.vy) > 35) {
+        cameraInertiaRef.current = { vx: vel.vx, vy: vel.vy, active: true };
+      }
+    }
+    dragPanRef.current.dragging = false;
+
+    if (pointerStartRef.current) {
+      const dist = Math.hypot(
+        e.clientX - pointerStartRef.current.x,
+        e.clientY - pointerStartRef.current.y
+      );
+      pointerStartRef.current = null;
+      if (dist > 8) return;
+    }
+    if (wasPinching || wasDragged) return;
+    if (!battle || !activeUnit) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    spawnInkTouchRipple(ripplesRef.current, sx, sy, "gold", 26);
+
+    const cell = hitTestBattleCell(
+      Math.max(240, Math.floor(rect.width)),
+      Math.max(180, Math.floor(rect.height)),
+      sx,
+      sy,
+      cameraRef.current
+    );
+    if (!cell) return;
+    setConfirmEndTurn(false);
+    setConfirmRetreat(false);
+    setSelectedCell(cell);
+
+    if (battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
+    if (isAiAnimating) {
+      setActionHint(t("battleView.hints.aiTurnReplay"));
+      return;
+    }
+    if (battle.activeTeam !== battle.playerTeam) {
+      setActionHint(t("battleView.hints.enemyTurn"));
+      return;
+    }
+
+    const clickedAlly = battle.units.find(
+      (u) => u.alive && u.isPlayerTeam && u.x === cell.x && u.y === cell.y
+    );
+    if (clickedAlly && clickedAlly.id !== activeUnit.id) {
+      playCue("wood_clack");
+      setTouchPreviewCell(null);
+      setSelectedUnitId(clickedAlly.id);
+      setActionHint(t("battleView.hints.switchedUnit", { name: clickedAlly.name }));
+      return;
+    }
+
+    if (e.pointerType === "touch") {
+      const isSameTap =
+        touchPreviewCell !== null &&
+        touchPreviewCell.x === cell.x &&
+        touchPreviewCell.y === cell.y;
+      if (!isSameTap) {
+        triggerHaptic("tick");
+        playCue("wood_clack");
+        setTouchPreviewCell(cell);
+        setActionHint(t("battleView.hints.touchTapConfirm"));
+        return;
+      }
+      setTouchPreviewCell(null);
+    } else {
+      setTouchPreviewCell(null);
+    }
+
+    commitBattleCellAction(cell);
+  };
+
   const handleOpenGateFromInside = () => {
     if (!battle || !activeUnit || isAiAnimating) return;
     if (activeUnit.troopType !== "dead_squad" || battle.gateOpen) return;
@@ -840,6 +1179,41 @@ export const BattleView: React.FC<BattleViewProps> = ({
           : activeUnit.x <= 2;
       })()
   );
+
+  const canUseRamNow = Boolean(
+    battle?.isSiege &&
+      battle.outcome === "ongoing" &&
+      !battle.gateOpen &&
+      !battle.awaitingDuelCutIn &&
+      !isAiAnimating &&
+      activeUnit?.troopType === "sword_shield" &&
+      !activeUnit.acted
+  );
+  const canUseLadderNow = Boolean(
+    battle?.isSiege &&
+      battle.outcome === "ongoing" &&
+      !battle.awaitingDuelCutIn &&
+      !isAiAnimating &&
+      activeUnit?.troopType === "halberd" &&
+      !activeUnit.acted
+  );
+  const canOpenGateNow = Boolean(
+    battle?.isSiege &&
+      battle.outcome === "ongoing" &&
+      !battle.gateOpen &&
+      !battle.awaitingDuelCutIn &&
+      !isAiAnimating &&
+      activeUnit?.troopType === "dead_squad"
+  );
+  const availableTacticsCount =
+    Number(canUseRamNow) +
+    Number(canUseLadderNow) +
+    Number(canOpenGateNow) +
+    Number(canCastAmbushNow) +
+    Number(canCastHalfFordNow) +
+    Number(canCastSupplyRaidNow);
+  const isTacticsDrawerExpanded =
+    tacticsDrawerOpen || actionMode === "ram" || actionMode === "ladder";
 
   const handleCastForestAmbush = () => {
     if (!battle || !activeUnit || isAiAnimating) return;
@@ -1607,7 +1981,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             >
               {/* Action Mode Toolbar */}
               <div
-                className="ir-aged-card"
+                className="ir-aged-card ir-battle-command-card"
                 style={{
                   padding: "6px 8px",
                   display: "flex",
@@ -1617,7 +1991,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   gap: 6,
                 }}
               >
-                <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+                <div className="ir-battle-primary-modes" style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
                   <button
                     type="button"
                     className={`ir-ink-btn ${actionMode === "move" ? "active" : ""}`}
@@ -1657,96 +2031,117 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">3</span>
                     {t("battleView.toolbar.fire")}
                   </button>
-                  {battle.isSiege && (
-                    <>
-                      <button
-                        type="button"
-                        className={`ir-ink-btn ${actionMode === "ram" ? "active" : ""}`}
-                        disabled={
-                          battle.outcome !== "ongoing" ||
-                          battle.gateOpen ||
-                          battle.awaitingDuelCutIn ||
-                          isAiAnimating ||
-                          activeUnit?.troopType !== "sword_shield"
-                        }
-                        onClick={() => {
-                          playCue("wood_clack");
-                          setActionMode("ram");
-                        }}
-                        data-testid="battle-mode-ram"
-                      >
-                        <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">4</span>
-                        {t("battleView.toolbar.ram")}
-                      </button>
-                      <button
-                        type="button"
-                        className={`ir-ink-btn ${actionMode === "ladder" ? "active" : ""}`}
-                        disabled={
-                          battle.outcome !== "ongoing" ||
-                          battle.awaitingDuelCutIn ||
-                          isAiAnimating ||
-                          activeUnit?.troopType !== "halberd"
-                        }
-                        onClick={() => {
-                          playCue("wood_clack");
-                          setActionMode("ladder");
-                        }}
-                        data-testid="battle-mode-ladder"
-                      >
-                        <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">5</span>
-                        {t("battleView.toolbar.ladder")}
-                      </button>
-                      <button
-                        type="button"
-                        className="ir-plaque-btn"
-                        disabled={
-                          battle.outcome !== "ongoing" ||
-                          battle.gateOpen ||
-                          battle.awaitingDuelCutIn ||
-                          isAiAnimating ||
-                          activeUnit?.troopType !== "dead_squad"
-                        }
-                        onClick={handleOpenGateFromInside}
-                        data-testid="battle-open-gate-btn"
-                      >
-                        <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">6</span>
-                        {t("battleView.toolbar.openGate")}
-                      </button>
-                    </>
-                  )}
+
                   <button
                     type="button"
-                    className="ir-ink-btn"
-                    disabled={!canCastAmbushNow}
-                    title={t("battleSim.ambushNeedForest")}
-                    onClick={handleCastForestAmbush}
-                    data-testid="battle-strat-ambush-btn"
+                    className={`ir-ink-btn ir-battle-tactics-toggle ${isTacticsDrawerExpanded ? "active" : ""} ${availableTacticsCount > 0 ? "has-ready" : ""}`}
+                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
+                    onClick={() => {
+                      playCue("bamboo_tick");
+                      setTacticsDrawerOpen((v) => !v);
+                    }}
+                    data-testid="battle-tactics-drawer-toggle"
                   >
-                    {t("battleView.toolbar.stratAmbush")}
+                    {availableTacticsCount > 0
+                      ? t("battleView.toolbar.tacticsDrawerCount", { count: availableTacticsCount })
+                      : t("battleView.toolbar.tacticsDrawer")}
+                    <span aria-hidden="true" style={{ fontSize: 10 }}>
+                      {isTacticsDrawerExpanded ? "▴" : "▾"}
+                    </span>
                   </button>
-                  <button
-                    type="button"
-                    className="ir-ink-btn"
-                    disabled={!canCastHalfFordNow}
-                    title={t("battleSim.halfFordNoTarget")}
-                    onClick={handleCastHalfFord}
-                    data-testid="battle-strat-halfford-btn"
-                  >
-                    {t("battleView.toolbar.stratHalfFord")}
-                  </button>
-                  <button
-                    type="button"
-                    className="ir-ink-btn"
-                    disabled={!canCastSupplyRaidNow}
-                    title={t("battleSim.supplyRaidNeedRaider")}
-                    onClick={handleCastSupplyRaid}
-                    data-testid="battle-strat-supply-btn"
-                  >
-                    {t("battleView.toolbar.stratSupplyRaid")}
-                  </button>
+
+                  <div className={`ir-battle-tactics-drawer ${isTacticsDrawerExpanded ? "open" : ""}`}>
+                    {battle.isSiege && (
+                      <>
+                        <button
+                          type="button"
+                          className={`ir-ink-btn ${actionMode === "ram" ? "active" : ""}`}
+                          disabled={
+                            battle.outcome !== "ongoing" ||
+                            battle.gateOpen ||
+                            battle.awaitingDuelCutIn ||
+                            isAiAnimating ||
+                            activeUnit?.troopType !== "sword_shield"
+                          }
+                          onClick={() => {
+                            playCue("wood_clack");
+                            setActionMode("ram");
+                          }}
+                          data-testid="battle-mode-ram"
+                        >
+                          <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">4</span>
+                          {t("battleView.toolbar.ram")}
+                        </button>
+                        <button
+                          type="button"
+                          className={`ir-ink-btn ${actionMode === "ladder" ? "active" : ""}`}
+                          disabled={
+                            battle.outcome !== "ongoing" ||
+                            battle.awaitingDuelCutIn ||
+                            isAiAnimating ||
+                            activeUnit?.troopType !== "halberd"
+                          }
+                          onClick={() => {
+                            playCue("wood_clack");
+                            setActionMode("ladder");
+                          }}
+                          data-testid="battle-mode-ladder"
+                        >
+                          <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">5</span>
+                          {t("battleView.toolbar.ladder")}
+                        </button>
+                        <button
+                          type="button"
+                          className="ir-plaque-btn"
+                          disabled={
+                            battle.outcome !== "ongoing" ||
+                            battle.gateOpen ||
+                            battle.awaitingDuelCutIn ||
+                            isAiAnimating ||
+                            activeUnit?.troopType !== "dead_squad"
+                          }
+                          onClick={handleOpenGateFromInside}
+                          data-testid="battle-open-gate-btn"
+                        >
+                          <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">6</span>
+                          {t("battleView.toolbar.openGate")}
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className="ir-ink-btn"
+                      disabled={!canCastAmbushNow}
+                      title={t("battleSim.ambushNeedForest")}
+                      onClick={handleCastForestAmbush}
+                      data-testid="battle-strat-ambush-btn"
+                    >
+                      {t("battleView.toolbar.stratAmbush")}
+                    </button>
+                    <button
+                      type="button"
+                      className="ir-ink-btn"
+                      disabled={!canCastHalfFordNow}
+                      title={t("battleSim.halfFordNoTarget")}
+                      onClick={handleCastHalfFord}
+                      data-testid="battle-strat-halfford-btn"
+                    >
+                      {t("battleView.toolbar.stratHalfFord")}
+                    </button>
+                    <button
+                      type="button"
+                      className="ir-ink-btn"
+                      disabled={!canCastSupplyRaidNow}
+                      title={t("battleSim.supplyRaidNeedRaider")}
+                      onClick={handleCastSupplyRaid}
+                      data-testid="battle-strat-supply-btn"
+                    >
+                      {t("battleView.toolbar.stratSupplyRaid")}
+                    </button>
+                  </div>
                 </div>
 
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                <div className="ir-battle-exec-row" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                   <button
                     type="button"
                     className="ir-plaque-btn"
@@ -1812,7 +2207,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     onClick={() => cycleReadyUnit(1)}
                     data-testid="battle-next-unit-btn"
                   >
-                    {t("battleView.toolbar.nextUnitBtn")}
+                    {isTouchEnv
+                      ? t("battleView.toolbar.nextUnitTouchBtn")
+                      : t("battleView.toolbar.nextUnitBtn")}
                   </button>
                   <SealStampButton
                     label={
@@ -1832,7 +2229,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               {/* Advisor Auto-Resolve Drawer */}
               {showAdvisorPreview && prediction && battle.outcome === "ongoing" && (
                 <div
-                  className="ir-woodblock-panel"
+                  className="ir-woodblock-panel ir-battle-advisor-drawer"
                   style={{
                     padding: "8px 12px",
                     backgroundColor: "#EFE5D2",
@@ -1919,8 +2316,51 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   onPointerMove={handleCanvasPointerMove}
                   onPointerDown={handleCanvasPointerDown}
                   onPointerUp={handleCanvasClick}
+                  onPointerCancel={(e) => {
+                    pointersRef.current.delete(e.pointerId);
+                    if (pointersRef.current.size < 2) pinchRef.current = null;
+                    dragPanRef.current.dragging = false;
+                  }}
                   data-testid="battle-tactical-canvas"
                 />
+
+                {/* Floating Tactical Camera Zoom Toggle (1x Fit <-> 1.5x Focus) */}
+                <div className="ir-battle-camera-bar">
+                  <button
+                    type="button"
+                    className={`ir-battle-camera-chip ${isCameraZoomed ? "active" : ""}`}
+                    onClick={handleToggleCameraZoom}
+                    data-testid="battle-camera-zoom-btn"
+                  >
+                    {isCameraZoomed ? t("battleView.camera.overview") : t("battleView.camera.focus")}
+                  </button>
+                </div>
+
+                {/* Floating One-Tap Touch Confirmation Bar over Board Bottom */}
+                {touchPreviewAction && touchPreviewCell && battle.outcome === "ongoing" && (
+                  <div className="ir-battle-touch-confirm-bar" data-testid="battle-touch-confirm-bar">
+                    <SealStampButton
+                      label={touchPreviewAction.label}
+                      onClick={() => {
+                        const target = touchPreviewCell;
+                        setTouchPreviewCell(null);
+                        commitBattleCellAction(target);
+                      }}
+                      testId="battle-touch-confirm-btn"
+                    />
+                    <button
+                      type="button"
+                      className="ir-ink-btn ir-battle-touch-cancel"
+                      onClick={() => {
+                        playCue("bamboo_tick");
+                        setTouchPreviewCell(null);
+                      }}
+                      data-testid="battle-touch-cancel-btn"
+                    >
+                      {t("battleView.touchConfirm.cancel")}
+                    </button>
+                  </div>
+                )}
 
                 {clashBanner && (
                   <div

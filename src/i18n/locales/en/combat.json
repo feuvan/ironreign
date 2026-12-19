@@ -549,7 +549,10 @@
       "momentumEnemy": "Foe Momentum",
       "doubleClickHint": "Double-click directive or press Space to clash",
       "resonanceBadge": "★ Resonance",
-      "cooldownTag": "CD {{turns}}"
+      "cooldownTag": "CD {{turns}}",
+      "policySectionTitleTouch": "Duel Directives",
+      "clashCounterSeal": "COUNTER!",
+      "clashBreakSeal": "GUARD BROKEN"
     }
   },
   "battleView": {
@@ -670,7 +673,23 @@
       "retreatStoryLocked": "Story-critical battle — withdrawal is forbidden.",
       "stratAmbush": "Forest Ambush (15 SP)",
       "stratHalfFord": "Half-Ford Strike (18 SP)",
-      "stratSupplyRaid": "Raid Supply (25 SP)"
+      "stratSupplyRaid": "Raid Supply (25 SP)",
+      "nextUnitTouchBtn": "Next Unit",
+      "tacticsDrawer": "Tactics",
+      "tacticsDrawerCount": "Tactics ({{count}})"
+    },
+    "camera": {
+      "overview": "1× Fit",
+      "focus": "1.5× Zoom",
+      "resetPan": "Reset"
+    },
+    "touchConfirm": {
+      "move": "March ({{x}},{{y}})",
+      "attack": "Confirm Strike",
+      "fire": "Ignite Tile",
+      "ram": "Ram Gate",
+      "ladder": "Set Ladder",
+      "cancel": "Cancel"
     },
     "advisor": {
       "estMorale": "Est. Morale: Attacker {{attacker}} / Defender {{defender}}",

@@ -549,7 +549,10 @@
       "momentumEnemy": "敵方氣勢",
       "doubleClickHint": "雙擊方針或按 Space 直出招",
       "resonanceBadge": "★ 招意合一",
-      "cooldownTag": "調息 {{turns}} 合"
+      "cooldownTag": "調息 {{turns}} 合",
+      "policySectionTitleTouch": "一騎討四方針",
+      "clashCounterSeal": "招法剋制",
+      "clashBreakSeal": "識破破綻"
     }
   },
   "battleView": {
@@ -670,7 +673,23 @@
       "retreatStoryLocked": "此係關鍵劇情戰局，不可臨陣退兵。",
       "stratAmbush": "密林設伏 (15略)",
       "stratHalfFord": "半渡而擊 (18略)",
-      "stratSupplyRaid": "夜襲斷糧 (25略)"
+      "stratSupplyRaid": "夜襲斷糧 (25略)",
+      "nextUnitTouchBtn": "下一待命營",
+      "tacticsDrawer": "奇謀/器械",
+      "tacticsDrawerCount": "奇謀/器械 ({{count}})"
+    },
+    "camera": {
+      "overview": "1× 全覽",
+      "focus": "1.5× 聚焦",
+      "resetPan": "復位"
+    },
+    "touchConfirm": {
+      "move": "移陣 ({{x}},{{y}})",
+      "attack": "揮兵迎擊",
+      "fire": "順風縱火",
+      "ram": "衝車撞門",
+      "ladder": "架設雲梯",
+      "cancel": "取消"
     },
     "advisor": {
       "estMorale": "預計士氣：攻方 {{attacker}} / 守方 {{defender}}",

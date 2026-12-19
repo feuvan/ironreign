@@ -13,6 +13,11 @@ import {
   triggerSan9ExchangeVfx,
 } from "../../ink/duelArenaCanvas";
 import {
+  getTactilePreferences,
+  subscribeTactilePreferences,
+  triggerHaptic,
+} from "../../platform/tactile";
+import {
   applyDuelFateChoice,
   completeDuel,
   ensureSan9State,
@@ -88,6 +93,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
     enemySpirit: number;
   } | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(
+    () => getTactilePreferences().reducedMotion
+  );
+  useEffect(() => {
+    return subscribeTactilePreferences((prefs) => {
+      setReducedMotion(prefs.reducedMotion);
+    });
+  }, []);
 
   const playerUnit = duel?.units.find((u) => u.isPlayer) ?? null;
   const activeEnemyUnit = useMemo(() => {
@@ -153,9 +166,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
     enemyImg: HTMLImageElement | null;
     momentum: number;
     bout: number;
+    playerHpRatio: number;
+    enemyHpRatio: number;
+    reducedMotion: boolean;
   } | null>(null);
 
   if (duel && san9) {
+    const curPlayerHp = displayVitals ? displayVitals.playerHp : playerUnit?.hp ?? 0;
+    const curEnemyHp = displayVitals ? displayVitals.enemyHp : activeEnemyUnit?.hp ?? 0;
     renderDataRef.current = {
       mode: duel.mode,
       isBattleCutIn,
@@ -171,6 +189,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
       enemyImg: enemyChar ? getPortraitArtImage(enemyChar) : null,
       momentum: san9.momentum,
       bout: san9.bout,
+      playerHpRatio: playerUnit ? curPlayerHp / Math.max(1, playerUnit.maxHp) : 1,
+      enemyHpRatio: activeEnemyUnit ? curEnemyHp / Math.max(1, activeEnemyUnit.maxHp) : 1,
+      reducedMotion,
     };
   }
 
@@ -259,20 +280,30 @@ export const DuelView: React.FC<DuelViewProps> = ({
       counterTag: t("duelView.san9.counterTag"),
       guardBreakTag: t("duelView.san9.guardBreakTag"),
       healTag: t("duelView.san9.healTag"),
+      clashCounterSeal: t("duelView.san9.clashCounterSeal"),
+      clashBreakSeal: t("duelView.san9.clashBreakSeal"),
     };
 
     const stepMs = animSpeed2x ? 110 : 230;
     setIsAnimatingBout(true);
     boutRes.exchanges.forEach((ex, idx) => {
       const tid = window.setTimeout(() => {
-        triggerSan9ExchangeVfx(animRef.current, ex, w, h, labels);
+        triggerSan9ExchangeVfx(animRef.current, ex, w, h, labels, reducedMotion);
         setDisplayVitals({
           playerHp: ex.playerHpAfter,
           enemyHp: ex.enemyHpAfter,
           playerSpirit: ex.playerSpiritAfter,
           enemySpirit: ex.enemySpiritAfter,
         });
-        playCue(ex.kind === "finisher" || ex.kind === "ko" ? "finisher_impact" : "blade_clash");
+        if (ex.kind === "finisher" || ex.kind === "ko") {
+          triggerHaptic("heavy", true);
+          playCue("finisher_impact");
+        } else {
+          if (ex.crit || ex.kind === "guard_break" || ex.kind === "counter") {
+            triggerHaptic("heavy");
+          }
+          playCue("blade_clash");
+        }
       }, idx * stepMs);
       vfxTimersRef.current.push(tid);
     });
@@ -854,12 +885,12 @@ export const DuelView: React.FC<DuelViewProps> = ({
               }}
             >
               {/* Player Side */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
-                  <strong style={{ fontSize: 14.5, color: "#f6dfaa" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                <div className="ir-duel-fighter-head">
+                  <strong className="ir-duel-fighter-name" style={{ color: "#f6dfaa" }}>
                     {playerUnit?.name ?? playerChar?.name}
                   </strong>
-                  <span style={{ fontSize: 11.5, color: "#d5c6ad" }}>
+                  <span className="ir-duel-fighter-stats">
                     {t("duelView.san9.statBrief", {
                       martial: playerUnit?.martial ?? 60,
                       art: playerUnit?.combatArt ?? 1,
@@ -930,15 +961,15 @@ export const DuelView: React.FC<DuelViewProps> = ({
               </div>
 
               {/* Opponent Side */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
-                  <span style={{ fontSize: 11.5, color: "#d5c6ad" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                <div className="ir-duel-fighter-head ir-duel-fighter-head--enemy">
+                  <span className="ir-duel-fighter-stats">
                     {t("duelView.san9.statBrief", {
                       martial: activeEnemyUnit?.martial ?? 60,
                       art: activeEnemyUnit?.combatArt ?? 1,
                     })}
                   </span>
-                  <strong style={{ fontSize: 14.5, color: "#f8b4a6" }}>
+                  <strong className="ir-duel-fighter-name" style={{ color: "#f8b4a6" }}>
                     {activeEnemyUnit?.name ?? enemyChar?.name}
                   </strong>
                 </div>
@@ -1035,7 +1066,8 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     }}
                   >
                     <span>
-                      {t("duelView.san9.policySectionTitle")}
+                      <span className="ir-desktop-only">{t("duelView.san9.policySectionTitle")}</span>
+                      <span className="ir-touch-only">{t("duelView.san9.policySectionTitleTouch")}</span>
                       <span className="ir-desktop-only" style={{ fontWeight: 500, fontSize: 10.5, marginLeft: 6, color: "#786958" }}>
                         · {t("duelView.san9.doubleClickHint")}
                       </span>
@@ -1111,7 +1143,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                             <strong className="ir-san9-policy-title">
                               {t(`duelView.policies.${p.id}.short`)}
                             </strong>
-                            <span style={{ fontSize: 10, opacity: 0.7 }}>[{p.hotkey}]</span>
+                            <span className="ir-kbd-hint" style={{ fontSize: 10, opacity: 0.7 }}>[{p.hotkey}]</span>
                           </div>
                           <div className="ir-san9-policy-desc">
                             {t(`duelView.policies.${p.id}.desc`)}
@@ -1172,7 +1204,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
                         >
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
                             <strong className="ir-san9-finisher-name">
-                              {hotkey && <span style={{ fontSize: 10, opacity: 0.72, marginRight: 3 }}>[{hotkey}]</span>}
+                              {hotkey && <span className="ir-kbd-hint" style={{ fontSize: 10, opacity: 0.72, marginRight: 3 }}>[{hotkey}]</span>}
                               {fin.name}
                             </strong>
                             <span className="ir-san9-finisher-cost">
@@ -1222,9 +1254,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
                   </div>
                 </div>
 
-                {/* Row 3: Bout Execution Bar (sticky at bottom on mobile) */}
+                {/* Row 3: Bout Execution Bar (sleek single thumb-row on mobile) */}
                 <div className="ir-duel-exec-bar">
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <div className="ir-duel-exec-aux" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     <button
                       type="button"
                       className={`ir-ink-btn ${autoClash ? "active" : ""}`}

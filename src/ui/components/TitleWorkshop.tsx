@@ -1109,8 +1109,8 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               <div className="ir-title-chop" aria-hidden="true">
                 {t("title:setup.chop")}
               </div>
-              <div>
-                <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.14em", color: "#fbf3e3" }}>
+              <div style={{ minWidth: 0 }}>
+                <div className="ir-setup-banner-title" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.14em", color: "#fbf3e3" }}>
                   {setupMode === "workshop" ? t("title:workshop.headerTitle") : t("title:setup.title")}
                 </div>
                 <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.76)", marginTop: 1 }}>

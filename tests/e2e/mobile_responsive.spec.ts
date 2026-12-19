@@ -57,11 +57,33 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     await assertNoMobileOverflow(page, "mobile workshop");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_03_workshop.png") });
 
-    // 3. World Map (Goal Compass defaults collapsed on mobile!)
+    // 3. World Map (Goal Compass defaults collapsed on mobile, compact 2-row HUD & peek-mode sheet!)
     await page.locator('[data-testid="start-campaign-btn"]').click();
     await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
     await expect(page.locator('[data-testid="expand-compass-btn"]')).toBeVisible();
     await assertNoMobileOverflow(page, "mobile map");
+
+    const mapHudBox = await page.locator('[data-testid="map-hud-bar"]').boundingBox();
+    expect(mapHudBox, "mobile map HUD box").not.toBeNull();
+    expect(mapHudBox!.height, "mobile map HUD fits within compact 2 rows").toBeLessThanOrEqual(112);
+
+    const inspector = page.locator('[data-testid="location-inspector"]');
+    if (await inspector.isVisible().catch(() => false)) {
+      await expect(inspector).toHaveAttribute("data-expanded", "false");
+      const peekBox = await inspector.boundingBox();
+      expect(peekBox!.height, "mobile inspector peek height").toBeLessThanOrEqual(275);
+      await page.locator('[data-testid="inspector-toggle-expand-btn"]').click();
+      await expect(inspector).toHaveAttribute("data-expanded", "true");
+      await page.locator('[data-testid="inspector-toggle-expand-btn"]').click();
+      await expect(inspector).toHaveAttribute("data-expanded", "false");
+    }
+
+    // Verify Tactile Haptics & Motion VFX toggles in Settings Drawer
+    await page.locator('[data-testid="settings-drawer-btn"]').click();
+    await expect(page.locator('[data-testid="settings-haptics-toggle"]')).toBeVisible();
+    await expect(page.locator('[data-testid="settings-motion-toggle"]')).toBeVisible();
+    await page.locator('[data-testid="settings-drawer-btn"]').click();
+
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_04_map.png") });
 
     // 4. Market Modal
@@ -78,11 +100,19 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     await assertNoMobileOverflow(page, "mobile city");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_06_city.png") });
 
-    // 6. Rhetoric Modal (2x2 mobile card grid)
+    // 6. Rhetoric Modal (2x2 mobile card grid even on 390px narrow phones!)
     await page.locator(".ir-resident-card").nth(1).click();
     await page.locator('[data-testid="npc-debate-btn"]').click();
     await expect(page.locator('[data-testid="rhetoric-modal"]')).toBeVisible();
     await page.waitForTimeout(220);
+    const cardFavorBox = await page.locator('[data-testid="debate-card-favor"]').boundingBox();
+    const cardBribeBox = await page.locator('[data-testid="debate-card-bribe"]').boundingBox();
+    expect(cardFavorBox).not.toBeNull();
+    expect(cardBribeBox).not.toBeNull();
+    expect(
+      Math.abs(cardFavorBox!.y - cardBribeBox!.y),
+      "rhetoric cards render side-by-side 2x2 on 390px phone"
+    ).toBeLessThanOrEqual(8);
     await assertNoMobileOverflow(page, "mobile rhetoric");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_07_rhetoric.png") });
 
@@ -100,6 +130,12 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     expect(duelCanvasBox, "mobile duel canvas box").not.toBeNull();
     expect(duelCanvasBox!.width, "mobile duel canvas width").toBeGreaterThanOrEqual(300);
     expect(duelCanvasBox!.height, "mobile duel canvas height").toBeGreaterThanOrEqual(190);
+    const fighterNameBox = await page.locator(".ir-duel-fighter-name").first().boundingBox();
+    expect(fighterNameBox, "fighter name box").not.toBeNull();
+    expect(fighterNameBox!.height, "3-char fighter name stays on 1 line").toBeLessThanOrEqual(28);
+    const duelExecBox = await page.locator(".ir-duel-exec-bar").boundingBox();
+    expect(duelExecBox, "mobile single-row duel exec bar").not.toBeNull();
+    expect(duelExecBox!.height, "duel exec bar fits single row").toBeLessThanOrEqual(62);
     await assertNoMobileOverflow(page, "mobile duel");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_08_duel.png") });
 
@@ -120,7 +156,25 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     const battleCanvasBox = await page.locator('[data-testid="battle-tactical-canvas"]').boundingBox();
     expect(battleCanvasBox, "mobile battle canvas box").not.toBeNull();
     expect(battleCanvasBox!.width, "mobile battle canvas width").toBeGreaterThanOrEqual(300);
-    expect(battleCanvasBox!.height, "mobile battle canvas height").toBeGreaterThanOrEqual(220);
+    expect(battleCanvasBox!.height, "mobile battle canvas height").toBeGreaterThanOrEqual(270);
+    const battleCmdBox = await page.locator(".ir-battle-command-card").boundingBox();
+    expect(battleCmdBox, "mobile battle command card").not.toBeNull();
+    expect(
+      battleCanvasBox!.y,
+      "tactical canvas sits above thumb-zone command deck on mobile"
+    ).toBeLessThan(battleCmdBox!.y);
+
+    // Verify camera 1.5x zoom toggle and collapsible tactics drawer
+    await page.locator('[data-testid="battle-camera-zoom-btn"]').click();
+    await page.waitForTimeout(160);
+    await expect(page.locator('[data-testid="battle-camera-zoom-btn"]')).toHaveClass(/active/);
+    await page.locator('[data-testid="battle-camera-zoom-btn"]').click();
+    await page.waitForTimeout(160);
+
+    await page.locator('[data-testid="battle-tactics-drawer-toggle"]').click();
+    await expect(page.locator(".ir-battle-tactics-drawer")).toHaveClass(/open/);
+    await page.locator('[data-testid="battle-tactics-drawer-toggle"]').click();
+
     await assertNoMobileOverflow(page, "mobile battle");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_09_battle.png") });
 

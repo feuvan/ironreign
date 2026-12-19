@@ -2,7 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { pentatonicSynth, playCue } from "../audio/pentatonicSynth";
 import { normalizeLocale, useTranslation } from "../i18n";
 import { preloadCoreArtwork } from "../ink/artAssets";
-import { createWeatherParticles, type WeatherParticle } from "../ink/paperShader";
+import {
+  createWeatherParticles,
+  spawnInkTouchRipple,
+  type InkTouchRipple,
+  type WeatherParticle,
+} from "../ink/paperShader";
+import { PointerVelocityTracker, stepInertial2D } from "../ink/scrollPhysics";
 import {
   computeFittedViewport,
   hitTestWorldMap,
@@ -11,6 +17,10 @@ import {
   type MapViewport,
 } from "../ink/worldMapCanvas";
 import { platformBridge, type PackSourceInfo } from "../platform/bridge";
+import {
+  getTactilePreferences,
+  subscribeTactilePreferences,
+} from "../platform/tactile";
 import {
   resolvePendingDefenseBattle,
   runDailyAiTick,
@@ -1332,6 +1342,22 @@ export const App: React.FC = () => {
     mapPreviewPath,
     seasonPreview,
     hasBlockingMapModal,
+    reducedMotion: getTactilePreferences().reducedMotion,
+  });
+  const [reducedMotionPref, setReducedMotionPref] = useState(
+    () => getTactilePreferences().reducedMotion
+  );
+  useEffect(() => {
+    return subscribeTactilePreferences((prefs) => {
+      setReducedMotionPref(prefs.reducedMotion);
+    });
+  }, []);
+  const mapRipplesRef = useRef<InkTouchRipple[]>([]);
+  const mapVelocityTrackerRef = useRef<PointerVelocityTracker>(new PointerVelocityTracker());
+  const mapInertiaRef = useRef<{ vx: number; vy: number; active: boolean }>({
+    vx: 0,
+    vy: 0,
+    active: false,
   });
   mapRenderRef.current = {
     worldState,
@@ -1341,6 +1367,7 @@ export const App: React.FC = () => {
     mapPreviewPath,
     seasonPreview,
     hasBlockingMapModal,
+    reducedMotion: reducedMotionPref,
   };
 
   const mapCanvasBoundsRef = useRef<{ width: number; height: number }>({
@@ -1405,18 +1432,52 @@ export const App: React.FC = () => {
           if (targetViewportRef.current && viewportRef.current) {
             const tv = targetViewportRef.current;
             const cv = viewportRef.current;
-            const alpha = Math.min(1, Math.max(0.05, dtSec * 8.5));
-            cv.zoom += (tv.zoom - cv.zoom) * alpha;
-            cv.panX += (tv.panX - cv.panX) * alpha;
-            cv.panY += (tv.panY - cv.panY) * alpha;
-            if (
-              Math.abs(tv.zoom - cv.zoom) < 0.002 &&
-              Math.abs(tv.panX - cv.panX) < 0.8 &&
-              Math.abs(tv.panY - cv.panY) < 0.8
-            ) {
-              viewportRef.current = { ...tv };
+            if (snap.reducedMotion) {
+              viewportRef.current = clampMapViewport(tv, w, h, ws.mapWidth, ws.mapHeight);
               targetViewportRef.current = null;
+            } else {
+              const alpha = Math.min(1, Math.max(0.05, dtSec * 8.5));
+              cv.zoom += (tv.zoom - cv.zoom) * alpha;
+              cv.panX += (tv.panX - cv.panX) * alpha;
+              cv.panY += (tv.panY - cv.panY) * alpha;
+              if (
+                Math.abs(tv.zoom - cv.zoom) < 0.002 &&
+                Math.abs(tv.panX - cv.panX) < 0.8 &&
+                Math.abs(tv.panY - cv.panY) < 0.8
+              ) {
+                viewportRef.current = clampMapViewport({ ...tv }, w, h, ws.mapWidth, ws.mapHeight);
+                targetViewportRef.current = null;
+              }
             }
+          } else if (
+            mapInertiaRef.current.active &&
+            mapPointersRef.current.size === 0 &&
+            viewportRef.current &&
+            !snap.reducedMotion
+          ) {
+            const cv = viewportRef.current;
+            const step = stepInertial2D(
+              cv.panX,
+              cv.panY,
+              mapInertiaRef.current.vx,
+              mapInertiaRef.current.vy,
+              dtSec
+            );
+            const clamped = clampMapViewport(
+              { zoom: cv.zoom, panX: step.x, panY: step.y },
+              w,
+              h,
+              ws.mapWidth,
+              ws.mapHeight
+            );
+            const nextVx = Math.abs(clamped.panX - step.x) > 0.5 ? 0 : step.vx;
+            const nextVy = Math.abs(clamped.panY - step.y) > 0.5 ? 0 : step.vy;
+            viewportRef.current = clamped;
+            mapInertiaRef.current = {
+              vx: nextVx,
+              vy: nextVy,
+              active: Math.hypot(nextVx, nextVy) >= 14,
+            };
           }
           renderWorldMap(ctx, ws, w, h, {
             viewport: viewportRef.current,
@@ -1428,6 +1489,8 @@ export const App: React.FC = () => {
             timeSec: ts / 1000,
             dtSec,
             particles: mapParticlesRef.current,
+            ripples: mapRipplesRef.current,
+            reducedMotion: snap.reducedMotion,
           });
           drewAtLeastOnce = true;
         }
@@ -1448,6 +1511,7 @@ export const App: React.FC = () => {
     const vp = viewportRef.current;
     if (!vp) return;
     targetViewportRef.current = null;
+    mapInertiaRef.current = { vx: 0, vy: 0, active: false };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -1469,10 +1533,13 @@ export const App: React.FC = () => {
       };
       mapDragRef.current.dragging = false;
       mapDragRef.current.moved = true;
+      mapVelocityTrackerRef.current.reset();
       setHoveredMapInfo(null);
       return;
     }
 
+    mapVelocityTrackerRef.current.reset();
+    mapVelocityTrackerRef.current.record(e.clientX, e.clientY, performance.now());
     mapDragRef.current = {
       dragging: true,
       startX: e.clientX,
@@ -1544,6 +1611,7 @@ export const App: React.FC = () => {
         mapDragRef.current.moved = true;
         setHoveredMapInfo(null);
       }
+      mapVelocityTrackerRef.current.record(e.clientX, e.clientY, performance.now());
       const rect = canvas.getBoundingClientRect();
       viewportRef.current = clampMapViewport(
         {
@@ -1576,7 +1644,16 @@ export const App: React.FC = () => {
       mapPinchRef.current = null;
     }
     const wasMoved = mapDragRef.current.moved;
+    const wasDragging = mapDragRef.current.dragging;
     mapDragRef.current.dragging = false;
+
+    if (!wasPinching && wasDragging && wasMoved && !reducedMotionPref) {
+      const vel = mapVelocityTrackerRef.current.computeVelocity(performance.now());
+      if (Math.hypot(vel.vx, vel.vy) > 48) {
+        mapInertiaRef.current = { vx: vel.vx, vy: vel.vy, active: true };
+      }
+    }
+
     if (
       wasPinching ||
       (e.pointerType !== "touch" && e.button !== 0) ||
@@ -1589,17 +1666,38 @@ export const App: React.FC = () => {
     }
 
     const rect = mapCanvasRef.current.getBoundingClientRect();
-    const hit = hitTestWorldMap(
-      worldState,
-      viewportRef.current,
-      e.clientX - rect.left,
-      e.clientY - rect.top
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const isTouch = e.pointerType === "touch";
+    const hit = hitTestWorldMap(worldState, viewportRef.current, sx, sy, isTouch);
+    spawnInkTouchRipple(
+      mapRipplesRef.current,
+      sx,
+      sy,
+      hit ? "vermilion" : "gold",
+      hit ? 34 : 26
     );
     if (hit?.kind === "location") {
       playCue("wood_clack");
       setSelectedSquadId(null);
       setSelectedLocationId(hit.locationId);
       setTravelNotice(null);
+      // On narrow mobile screens, smoothly keep tapped city above the bottom inspector sheet
+      if (isTouch && rect.width <= 768 && sy > rect.height * 0.5) {
+        const vp = viewportRef.current;
+        const desiredScreenY = rect.height * 0.36;
+        targetViewportRef.current = clampMapViewport(
+          {
+            zoom: vp.zoom,
+            panX: vp.panX,
+            panY: desiredScreenY - hit.y * vp.zoom,
+          },
+          rect.width,
+          rect.height,
+          worldState.mapWidth,
+          worldState.mapHeight
+        );
+      }
     } else if (hit?.kind === "squad") {
       playCue("wood_clack");
       setSelectedLocationId(null);
@@ -2089,7 +2187,7 @@ export const App: React.FC = () => {
               <div style={{ fontSize: 12, letterSpacing: "0.24em", color: "#f2cf84", marginBottom: 4 }}>
                 {openingCurtain.era}
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "0.18em", color: "#fff8eb" }}>
+              <div className="ir-opening-curtain-headline" style={{ fontSize: 24, fontWeight: 800, letterSpacing: "0.18em", color: "#fff8eb" }}>
                 {openingCurtain.headline}
               </div>
               <div style={{ fontSize: 13, letterSpacing: "0.1em", color: "rgba(235, 222, 198, 0.88)", marginTop: 4 }}>

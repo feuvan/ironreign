@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
+import { triggerHaptic } from "../../platform/tactile";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
   canForfeitDebate,
@@ -39,6 +40,16 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
   const debate = state.pendingDebate;
   const playCardRef = useRef<(card: DebateCardType) => void>(() => {});
   const [confirmForfeit, setConfirmForfeit] = useState(false);
+  const [composureHitFlash, setComposureHitFlash] = useState(false);
+  const flashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setConfirmForfeit(false);
@@ -103,7 +114,15 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
     onMutateState((draft) => {
       const res = playDebateCard(draft, card, simHooks, defaultNarrativeProvider);
       if (res.matched) {
+        triggerHaptic("clash", true);
         playCue("guqin_pluck");
+        setComposureHitFlash(true);
+        if (flashTimerRef.current !== null && typeof window !== "undefined") {
+          window.clearTimeout(flashTimerRef.current);
+        }
+        if (typeof window !== "undefined") {
+          flashTimerRef.current = window.setTimeout(() => setComposureHitFlash(false), 420);
+        }
       } else {
         playCue("bamboo_tick");
       }
@@ -337,6 +356,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                     </strong>
                   </div>
                   <div
+                    className={composureHitFlash ? "ir-composure-track ir-composure-track--hit" : "ir-composure-track"}
                     style={{
                       width: "100%",
                       height: 12,
@@ -488,7 +508,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                     >
                       <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
                         <strong style={{ fontSize: 16 }}>
-                          <span style={{ fontSize: 11, opacity: 0.8, marginRight: 4 }}>[{idx + 1}]</span>
+                          <span className="ir-kbd-hint" style={{ fontSize: 11, opacity: 0.8, marginRight: 4 }}>[{idx + 1}]</span>
                           {t(`rhetoric.cards.${cardType}.label`)}
                         </strong>
                         <span

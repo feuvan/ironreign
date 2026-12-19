@@ -2821,7 +2821,8 @@ html[lang="zh-TW"] .ir-title-brush {
     display: none;
   }
   .ir-rhetoric-cards-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
 }
 
@@ -4169,5 +4170,484 @@ html[lang="en"] .ir-outcome-chop {
   }
   .ir-city-canvas {
     touch-action: pan-y;
+  }
+}
+
+/* ================= MOBILE FEEL & VISUAL EXPERIENCE UPGRADE ================= */
+
+/* Desktop defaults for mobile-only / desktop-only helpers */
+.ir-touch-only {
+  display: none;
+}
+
+.ir-hud-group--identity {
+  margin-right: auto;
+}
+
+.ir-inspector-sheet-grabber,
+.ir-inspector-expand-btn {
+  display: none;
+}
+
+.ir-battle-tactics-toggle {
+  display: none;
+}
+
+.ir-battle-tactics-drawer {
+  display: contents;
+}
+
+/* Duel Fighter Header (prevents CJK 3-char name wrapping like "沈清 / 秋") */
+.ir-duel-fighter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ir-duel-fighter-name {
+  font-size: 14.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ir-duel-fighter-stats {
+  font-size: 11.5px;
+  color: #d5c6ad;
+  white-space: nowrap;
+}
+
+/* Rhetoric Composure Hit Flash when playing a matched card */
+@keyframes ir-composure-hit-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(242, 207, 132, 0.9), 0 0 14px rgba(194, 53, 44, 0.85);
+    border-color: #f2cf84;
+    transform: scaleY(1.18);
+  }
+  100% {
+    box-shadow: 0 0 0 6px rgba(242, 207, 132, 0);
+    border-color: #2b251f;
+    transform: scaleY(1);
+  }
+}
+
+.ir-composure-track--hit {
+  animation: ir-composure-hit-pulse 0.38s ease-out;
+}
+
+/* Floating Tactical Board Camera Chip & One-Tap Touch Confirmation Bar */
+.ir-battle-camera-bar {
+  position: absolute;
+  bottom: 3px;
+  left: 6px;
+  z-index: 7;
+  display: flex;
+  gap: 5px;
+}
+
+.ir-battle-camera-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  min-height: 20px;
+  border-radius: 3px;
+  background: rgba(18, 15, 12, 0.9);
+  color: #f5ebd6;
+  border: 1px solid rgba(216, 186, 124, 0.65);
+  font-family: var(--font-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36);
+  transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.ir-battle-camera-chip.active {
+  background: linear-gradient(180deg, #a62c22 0%, #781c15 100%);
+  border-color: #f6d89e;
+  color: #fff8eb;
+}
+
+.ir-battle-touch-confirm-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(18, 14, 11, 0.93);
+  border: 1.5px solid rgba(242, 207, 132, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  max-width: calc(100% - 16px);
+  animation: ir-scroll-unfurl 0.14s ease-out;
+}
+
+.ir-battle-touch-confirm-bar .ir-seal-btn {
+  padding: 6px 13px;
+  font-size: 12.5px;
+}
+
+.ir-battle-touch-cancel {
+  padding: 5px 9px !important;
+  font-size: 11.5px !important;
+  background: rgba(38, 31, 25, 0.92) !important;
+  color: #e8dcc8 !important;
+  border-color: rgba(214, 178, 104, 0.4) !important;
+}
+
+/* Balanced Display Typography to eliminate CJK orphan wraps */
+.ir-setup-banner-title,
+.ir-opening-curtain-headline,
+.ir-modal-title {
+  text-wrap: balance;
+}
+
+/* Reduced Motion Global Accessibility Override */
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.05s !important;
+}
+
+/* Coarse Touch Kinesthetics: Springy Lacquer/Plaque Press & Keyboard Hint Removal */
+@media (pointer: coarse) {
+  .ir-kbd-hint,
+  .ir-dock-kbd {
+    display: none !important;
+  }
+  .ir-desktop-only {
+    display: none !important;
+  }
+  .ir-touch-only {
+    display: inline !important;
+  }
+
+  /* Prevent sticky hover lift on touchscreens and add tactile active compression */
+  .ir-plaque-btn:hover:not(:disabled),
+  .ir-ink-btn:hover:not(:disabled),
+  .ir-seal-btn:hover:not(:disabled),
+  .ir-san9-policy-btn:hover:not(:disabled),
+  .ir-san9-finisher-btn.ready:hover:not(:disabled),
+  .ir-char-card:hover {
+    transform: none;
+  }
+
+  .ir-plaque-btn:active:not(:disabled),
+  .ir-ink-btn:active:not(:disabled),
+  .ir-san9-policy-btn:active:not(:disabled),
+  .ir-san9-finisher-btn:active:not(:disabled),
+  .ir-char-card:active,
+  .ir-resident-card:active,
+  .ir-battle-camera-chip:active {
+    transform: scale(0.962) !important;
+    transition-duration: 60ms !important;
+  }
+
+  .ir-seal-btn:active:not(:disabled) {
+    transform: scale(0.948) !important;
+    filter: brightness(1.12);
+    transition-duration: 60ms !important;
+  }
+}
+
+/* Mobile Layout & Viewport Liberation (<= 768px) */
+@media (max-width: 768px) {
+  .ir-kbd-hint,
+  .ir-dock-kbd {
+    display: none !important;
+  }
+  .ir-touch-only {
+    display: inline !important;
+  }
+
+  /* Setup & Opening Curtain Orphan-Wrap Fix */
+  .ir-setup-banner-title {
+    font-size: clamp(16px, 4.4vw, 20px) !important;
+    letter-spacing: 0.06em !important;
+    line-height: 1.3;
+  }
+  .ir-opening-curtain {
+    top: calc(114px + env(safe-area-inset-top)) !important;
+    width: max-content !important;
+    max-width: calc(100vw - 20px) !important;
+    padding: 9px 20px !important;
+  }
+  .ir-opening-curtain-headline {
+    font-size: clamp(17.5px, 4.9vw, 21px) !important;
+    letter-spacing: 0.1em !important;
+    line-height: 1.35;
+  }
+
+  /* 1. World Map Top HUD: Sleek 2-Row Grid (saves ~44px vertical space!) */
+  .ir-map-hud-bar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 8px !important;
+    padding: 6px 8px !important;
+  }
+  .ir-hud-group--identity {
+    grid-column: 1;
+    grid-row: 1;
+    margin-right: 0;
+    flex-wrap: nowrap !important;
+    min-width: 0;
+  }
+  .ir-hud-settings-btn {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+  .ir-hud-group--time {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    gap: 4px !important;
+  }
+  .ir-hud-date-pill {
+    padding: 3px 7px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap;
+  }
+  .ir-compass-toggle,
+  .ir-compass-card {
+    top: calc(106px + env(safe-area-inset-top)) !important;
+  }
+  .ir-map-zoom-cluster--inspector-open {
+    top: calc(146px + env(safe-area-inset-top)) !important;
+  }
+
+  /* 2. Two-Stage Peek / Expand Bottom-Sheet Location Inspector */
+  .ir-inspector-sheet-grabber {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 5px 0 3px;
+    background: rgba(18, 15, 12, 0.96);
+    cursor: pointer;
+  }
+  .ir-inspector-sheet-pill {
+    width: 34px;
+    height: 3.5px;
+    border-radius: 2px;
+    background: rgba(216, 186, 124, 0.55);
+  }
+  .ir-inspector-expand-btn {
+    display: inline-flex !important;
+  }
+  .ir-map-inspector--peek {
+    max-height: 31dvh !important;
+  }
+  .ir-map-inspector--peek .ir-inspector-header-art {
+    height: 62px !important;
+    padding: 6px 10px !important;
+  }
+  .ir-map-inspector--peek .ir-inspector-title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ir-map-inspector--peek .ir-inspector-title-row > strong {
+    font-size: 16px !important;
+  }
+  .ir-map-inspector--peek .ir-inspector-body {
+    padding: 7px 10px 10px !important;
+  }
+  .ir-map-inspector--peek .ir-inspector-lore {
+    display: none;
+  }
+  .ir-map-inspector--peek .ir-inspector-metrics {
+    margin-top: 0 !important;
+    padding: 4px 7px !important;
+    font-size: 11.5px !important;
+    gap: 2px 8px !important;
+  }
+  .ir-map-inspector--peek .ir-inspector-body > div:last-child {
+    margin-top: 7px !important;
+  }
+  .ir-map-inspector--peek .ir-inspector-attack-block--disabled {
+    display: none !important;
+  }
+
+  /* 3. Silk Scroll-Edge Fade Masks for Horizontal Strips */
+  .ir-hud-dock,
+  .ir-city-hotspot-strip,
+  .ir-plaque-list {
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), rgba(0, 0, 0, 0.16) 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), rgba(0, 0, 0, 0.16) 100%);
+    padding-right: 18px !important;
+    scrollbar-width: none;
+  }
+  .ir-hud-dock::-webkit-scrollbar,
+  .ir-city-hotspot-strip::-webkit-scrollbar,
+  .ir-plaque-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 4. City Scroll Header: Compact 2-Row Layout (anchors Exit City top-right) */
+  .ir-city-hud-bar {
+    position: relative;
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 4px !important;
+    padding: 6px 8px !important;
+  }
+  .ir-city-hud-title {
+    padding-right: 112px;
+    gap: 4px 6px !important;
+  }
+  .ir-city-hud-metrics {
+    width: 100%;
+    font-size: 11px !important;
+  }
+  .ir-city-hud-controls {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .ir-city-exit-btn {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+  }
+
+  /* 5. 14x10 Tactical Battle: Canvas First at Eye Level + Thumb-Zone Collapsible Command Deck */
+  .ir-toast-stack--combat {
+    top: calc(74px + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+  }
+  .ir-battle-center-col {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+  }
+  .ir-battle-center-col > .ir-tactical-canvas-box {
+    order: 1;
+    height: clamp(286px, 40dvh, 356px) !important;
+    min-height: 286px !important;
+    flex: 0 0 auto !important;
+  }
+  .ir-battle-center-col > .ir-tactical-stepper {
+    order: 2;
+    padding: 4px 7px !important;
+    font-size: 10.5px !important;
+    overflow-x: auto;
+    flex-wrap: nowrap !important;
+    white-space: nowrap;
+  }
+  .ir-battle-center-col > .ir-battle-advisor-drawer {
+    order: 3;
+  }
+  .ir-battle-center-col > .ir-battle-command-card {
+    order: 4;
+    padding: 6px 7px !important;
+    gap: 5px !important;
+  }
+  .ir-battle-primary-modes {
+    width: 100%;
+    display: flex;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+  }
+  .ir-battle-primary-modes > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 34px;
+    padding: 5px 5px !important;
+    font-size: 11.5px !important;
+  }
+  .ir-battle-tactics-toggle {
+    display: inline-flex !important;
+  }
+  .ir-battle-tactics-toggle.has-ready:not(.active) {
+    border-color: #d99b26;
+    background: linear-gradient(180deg, #fff8e6 0%, #f3e0b5 100%);
+    color: #5e3c08;
+    box-shadow: 0 0 0 1px rgba(217, 155, 38, 0.35);
+  }
+  .ir-battle-tactics-drawer {
+    display: none;
+    width: 100%;
+    padding-top: 5px;
+    margin-top: 2px;
+    border-top: 1px dashed rgba(94, 76, 54, 0.28);
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ir-battle-tactics-drawer.open {
+    display: flex;
+  }
+  .ir-battle-tactics-drawer > button {
+    flex: 1 1 calc(33.3% - 5px);
+    min-height: 33px;
+    font-size: 11.5px;
+  }
+  .ir-battle-exec-row {
+    width: 100%;
+    padding-top: 5px;
+    border-top: 1px solid rgba(94, 76, 54, 0.2);
+    justify-content: space-between;
+  }
+  .ir-battle-exec-row > .ir-seal-btn {
+    flex: 1 1 auto;
+    min-height: 36px;
+  }
+
+  /* 6. San9 Duel: Non-Wrapping Fighter Names & Single-Row Compact Thumb Execution Bar */
+  .ir-duel-fighter-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .ir-duel-fighter-head--enemy {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+  .ir-duel-fighter-name {
+    font-size: 14px;
+  }
+  .ir-duel-fighter-stats {
+    font-size: 10.5px;
+  }
+  .ir-duel-exec-bar {
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    padding: 7px 10px calc(7px + env(safe-area-inset-bottom)) !important;
+  }
+  .ir-duel-exec-aux {
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    flex-shrink: 0;
+  }
+  .ir-duel-exec-aux .ir-ink-btn {
+    padding: 6px 8px;
+    font-size: 11.5px;
+    min-height: 34px;
+  }
+  .ir-duel-exec-bar .ir-seal-btn {
+    flex: 1 1 auto;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    min-height: 36px;
+  }
+
+  /* 7. Rhetoric Cards: Compact 2x2 Thumb Grid so all 4 cards fit above the fold */
+  .ir-rhetoric-cards-grid .ir-plaque-btn {
+    padding: 8px 9px !important;
+    gap: 3px !important;
   }
 }

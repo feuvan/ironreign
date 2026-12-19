@@ -98,7 +98,9 @@
     "residentsLabel": "在城人物：",
     "switchTrailDepartBtn": "改走密径并启程",
     "squadTroops": "随行兵力：{{count}} 人",
-    "squadCargo": "商队载货：{{count}} 件"
+    "squadCargo": "商队载货：{{count}} 件",
+    "expandDetails": "详览卷宗 ▴",
+    "collapseDetails": "收起详略 ▾"
   },
   "compass": {
     "expandBtn": "天命指引",
@@ -380,7 +382,13 @@
       "sourceProcedural": "丝竹拟音"
     },
     "confirmReturnTitle": "确认返回题首？（请先存档）",
-    "ambienceVolLabel": "环境音量"
+    "ambienceVolLabel": "环境音量",
+    "hapticsLabel": "触感震动",
+    "hapticsOn": "开启",
+    "hapticsOff": "关闭",
+    "reducedMotionLabel": "水墨动效",
+    "reducedMotionOn": "精简省电",
+    "reducedMotionOff": "全效丹青"
   },
   "missionChip": {
     "prefix": "主命：",

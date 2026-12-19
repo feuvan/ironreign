@@ -98,7 +98,9 @@
     "residentsLabel": "Residents: ",
     "switchTrailDepartBtn": "Use Trail & Depart",
     "squadTroops": "Troops: {{count}}",
-    "squadCargo": "Cargo: {{count}} units"
+    "squadCargo": "Cargo: {{count}} units",
+    "expandDetails": "More Details ▴",
+    "collapseDetails": "Compact View ▾"
   },
   "compass": {
     "expandBtn": "Compass",
@@ -380,7 +382,13 @@
       "sourceProcedural": "Synth"
     },
     "confirmReturnTitle": "Return to Title? (Save first)",
-    "ambienceVolLabel": "Ambience"
+    "ambienceVolLabel": "Ambience",
+    "hapticsLabel": "Haptics",
+    "hapticsOn": "On",
+    "hapticsOff": "Off",
+    "reducedMotionLabel": "Motion VFX",
+    "reducedMotionOn": "Reduced",
+    "reducedMotionOff": "Full Ink"
   },
   "missionChip": {
     "prefix": "Mission:",

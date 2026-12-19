@@ -549,7 +549,10 @@
       "momentumEnemy": "敵軍の勢い",
       "doubleClickHint": "方針ダブルクリック／Space で即交戦",
       "resonanceBadge": "★ 招意合一",
-      "cooldownTag": "調息 {{turns}} 合"
+      "cooldownTag": "調息 {{turns}} 合",
+      "policySectionTitleTouch": "一騎討ち四方針",
+      "clashCounterSeal": "相性優勢",
+      "clashBreakSeal": "見切り破り"
     }
   },
   "battleView": {
@@ -670,7 +673,23 @@
       "retreatStoryLocked": "物語上の決戦のため撤退できません。",
       "stratAmbush": "密林伏兵 (15略)",
       "stratHalfFord": "半渡急襲 (18略)",
-      "stratSupplyRaid": "夜襲断糧 (25略)"
+      "stratSupplyRaid": "夜襲断糧 (25略)",
+      "nextUnitTouchBtn": "次の待機部隊",
+      "tacticsDrawer": "奇策・兵器",
+      "tacticsDrawerCount": "奇策・兵器 ({{count}})"
+    },
+    "camera": {
+      "overview": "1× 全体",
+      "focus": "1.5× 拡大",
+      "resetPan": "中央"
+    },
+    "touchConfirm": {
+      "move": "移動 ({{x}},{{y}})",
+      "attack": "攻撃実行",
+      "fire": "火計実行",
+      "ram": "衝車突撃",
+      "ladder": "雲梯架設",
+      "cancel": "取消"
     },
     "advisor": {
       "estMorale": "予測士気：攻撃側 {{attacker}} / 守備側 {{defender}}",

@@ -98,7 +98,9 @@
     "residentsLabel": "在城人物：",
     "switchTrailDepartBtn": "間道へ切替えて出発",
     "squadTroops": "随行兵力：{{count}} 名",
-    "squadCargo": "積荷：{{count}} 点"
+    "squadCargo": "積荷：{{count}} 点",
+    "expandDetails": "詳細を見る ▴",
+    "collapseDetails": "詳細を畳む ▾"
   },
   "compass": {
     "expandBtn": "天命指針",
@@ -380,7 +382,13 @@
       "sourceProcedural": "自動合奏"
     },
     "confirmReturnTitle": "タイトルへ戻りますか？（先に保存推奨）",
-    "ambienceVolLabel": "環境音量"
+    "ambienceVolLabel": "環境音量",
+    "hapticsLabel": "触覚振動",
+    "hapticsOn": "有効",
+    "hapticsOff": "無効",
+    "reducedMotionLabel": "演出軽減",
+    "reducedMotionOn": "軽量",
+    "reducedMotionOff": "標準"
   },
   "missionChip": {
     "prefix": "主命：",

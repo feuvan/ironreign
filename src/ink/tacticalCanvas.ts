@@ -18,9 +18,67 @@ import {
   drawFeiBaiStroke,
   drawInkWashBlob,
   fillRicePaperBackdrop,
+  updateAndDrawInkTouchRipples,
   updateAndDrawWeatherParticles,
+  type InkTouchRipple,
   type WeatherParticle,
 } from "./paperShader";
+
+export interface TacticalCamera {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+export function clampTacticalCamera(
+  camera: TacticalCamera,
+  canvasWidth: number,
+  canvasHeight: number
+): TacticalCamera {
+  const zoom = Math.max(1, Math.min(1.85, camera.zoom));
+  if (zoom <= 1.01) {
+    return { zoom: 1, panX: 0, panY: 0 };
+  }
+  const scaledW = canvasWidth * zoom;
+  const scaledH = canvasHeight * zoom;
+  const margin = 12;
+  const minPanX = canvasWidth - scaledW - margin;
+  const maxPanX = margin;
+  const minPanY = canvasHeight - scaledH - margin;
+  const maxPanY = margin;
+  return {
+    zoom,
+    panX: Math.max(minPanX, Math.min(maxPanX, camera.panX)),
+    panY: Math.max(minPanY, Math.min(maxPanY, camera.panY)),
+  };
+}
+
+export function focusTacticalCameraOnCell(
+  canvasWidth: number,
+  canvasHeight: number,
+  cellX: number,
+  cellY: number,
+  zoom = 1.5
+): TacticalCamera {
+  const metrics = computeTacticalGridMetrics(
+    canvasWidth,
+    canvasHeight,
+    BATTLE_GRID_WIDTH,
+    BATTLE_GRID_HEIGHT,
+    getBattleBoardPadding(canvasWidth)
+  );
+  const center = cellToCanvasCenter(metrics, cellX, cellY);
+  const z = Math.max(1, Math.min(1.85, zoom));
+  return clampTacticalCamera(
+    {
+      zoom: z,
+      panX: canvasWidth * 0.5 - center.cx * z,
+      panY: canvasHeight * 0.5 - center.cy * z,
+    },
+    canvasWidth,
+    canvasHeight
+  );
+}
 
 export interface TacticalBoardMetrics {
   cols: number;
@@ -194,7 +252,11 @@ export function triggerCombatStrike(
   }
 }
 
-function stepCombatJuice(juice: CombatJuiceState | undefined, dtSec: number): { shakeX: number; shakeY: number } {
+function stepCombatJuice(
+  juice: CombatJuiceState | undefined,
+  dtSec: number,
+  reducedMotion = false
+): { shakeX: number; shakeY: number } {
   if (!juice) return { shakeX: 0, shakeY: 0 };
   const dt = Math.min(0.08, Math.max(0.001, dtSec));
 
@@ -225,7 +287,7 @@ function stepCombatJuice(juice: CombatJuiceState | undefined, dtSec: number): { 
 
   let shakeX = 0;
   let shakeY = 0;
-  if (juice.shakePx > 0.15) {
+  if (!reducedMotion && juice.shakePx > 0.15) {
     const angle = performance.now() * 0.085;
     shakeX = Math.cos(angle) * juice.shakePx;
     shakeY = Math.sin(angle * 1.4) * juice.shakePx * 0.7;
@@ -457,7 +519,8 @@ export function drawTacticalGridBackdrop(
   season: Season,
   timeSec: number,
   dtSec: number,
-  particles?: WeatherParticle[]
+  particles?: WeatherParticle[],
+  reducedMotion = false
 ): void {
   const { canvasWidth, canvasHeight, originX, originY, boardWidth, boardHeight, cols, rows, cellWidth, cellHeight } =
     metrics;
@@ -555,7 +618,7 @@ export function drawTacticalGridBackdrop(
   }
 
   if (particles && particles.length > 0) {
-    updateAndDrawWeatherParticles(ctx, particles, canvasWidth, canvasHeight, season, dtSec, timeSec);
+    updateAndDrawWeatherParticles(ctx, particles, canvasWidth, canvasHeight, season, dtSec, timeSec, reducedMotion);
   }
   ctx.restore();
 }
@@ -667,16 +730,21 @@ export function updateAndDrawInkSplashes(
 export interface BattleRenderOptions {
   hoveredCell?: { x: number; y: number } | null;
   selectedCell?: { x: number; y: number } | null;
+  touchPreviewCell?: { x: number; y: number } | null;
+  touchPreviewTone?: "move" | "attack" | "gold";
   validMoveCells?: Array<{ x: number; y: number }>;
   validTargetCells?: Array<{ x: number; y: number }>;
   targetHighlightTone?: "crimson" | "gold";
   activeUnitId?: string | null;
+  camera?: TacticalCamera;
   seasonOverride?: Season;
   timeSec: number;
   dtSec: number;
   particles?: WeatherParticle[];
   splashes?: InkSplashEffect[];
+  ripples?: InkTouchRipple[];
   juice?: CombatJuiceState;
+  reducedMotion?: boolean;
 }
 
 export interface BattleCellInspection {
@@ -708,7 +776,7 @@ function getBattleBoardPadding(canvasWidth: number): {
   left: number;
 } {
   if (canvasWidth < 460) {
-    return { top: 22, right: 10, bottom: 30, left: 24 };
+    return { top: 17, right: 6, bottom: 22, left: 19 };
   }
   return { top: 26, right: 26, bottom: 32, left: 32 };
 }
@@ -717,7 +785,8 @@ export function hitTestBattleCell(
   canvasWidth: number,
   canvasHeight: number,
   px: number,
-  py: number
+  py: number,
+  camera?: TacticalCamera
 ): { x: number; y: number } | null {
   const metrics = computeTacticalGridMetrics(
     canvasWidth,
@@ -726,7 +795,9 @@ export function hitTestBattleCell(
     BATTLE_GRID_HEIGHT,
     getBattleBoardPadding(canvasWidth)
   );
-  return hitTestGridCell(metrics, px, py);
+  const bx = camera ? (px - camera.panX) / Math.max(0.1, camera.zoom) : px;
+  const by = camera ? (py - camera.panY) / Math.max(0.1, camera.zoom) : py;
+  return hitTestGridCell(metrics, bx, by);
 }
 
 export function inspectBattleCell(
@@ -1368,6 +1439,109 @@ function drawBattleUnitToken(
   ctx.restore();
 }
 
+function drawTouchPreviewReticleAndArc(
+  ctx: CanvasRenderingContext2D,
+  metrics: TacticalBoardMetrics,
+  fromCell: { x: number; y: number } | null,
+  targetCell: { x: number; y: number },
+  tone: "move" | "attack" | "gold",
+  timeSec: number,
+  reducedMotion = false
+): void {
+  const { originX, originY, cellWidth, cellHeight } = metrics;
+  const tx = originX + targetCell.x * cellWidth;
+  const ty = originY + targetCell.y * cellHeight;
+  const pulse = reducedMotion ? 1 : 1 + Math.sin(timeSec * 7.2) * 0.12;
+  const primary =
+    tone === "attack"
+      ? "#ff6b57"
+      : tone === "gold"
+      ? "#f6cf78"
+      : "#68b5e8";
+
+  ctx.save();
+
+  // 1. Curved calligraphic FeiBai trajectory arc from active unit to target cell
+  if (fromCell && (fromCell.x !== targetCell.x || fromCell.y !== targetCell.y)) {
+    const a = cellToCanvasCenter(metrics, fromCell.x, fromCell.y);
+    const b = cellToCanvasCenter(metrics, targetCell.x, targetCell.y);
+    const dx = b.cx - a.cx;
+    const dy = b.cy - a.cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const lift = Math.min(28, dist * 0.18);
+    const ctrlX = (a.cx + b.cx) * 0.5 - (dy / dist) * lift * 0.35;
+    const ctrlY = (a.cy + b.cy) * 0.5 - Math.abs(dx / dist) * lift - 6;
+
+    const arcPts: Array<{ x: number; y: number }> = [];
+    const steps = 10;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const inv = 1 - u;
+      arcPts.push({
+        x: inv * inv * a.cx + 2 * inv * u * ctrlX + u * u * b.cx,
+        y: inv * inv * a.cy + 2 * inv * u * ctrlY + u * u * b.cy,
+      });
+    }
+    drawFeiBaiStroke(ctx, arcPts, primary, Math.max(2.2, cellWidth * 0.11), 0.88);
+
+    // Crisp arrowhead tip pointing into target cell center
+    const prev = arcPts[arcPts.length - 2]!;
+    const end = arcPts[arcPts.length - 1]!;
+    const ang = Math.atan2(end.y - prev.y, end.x - prev.x);
+    const headLen = Math.max(5.5, cellWidth * 0.24);
+    ctx.fillStyle = primary;
+    ctx.beginPath();
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(
+      end.x - Math.cos(ang - 0.52) * headLen,
+      end.y - Math.sin(ang - 0.52) * headLen
+    );
+    ctx.lineTo(
+      end.x - Math.cos(ang + 0.52) * headLen,
+      end.y - Math.sin(ang + 0.52) * headLen
+    );
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. Luminous pulsing target wash + 4-corner Song lacquer brackets
+  ctx.fillStyle = hexWithAlpha(primary, 0.22 * pulse);
+  ctx.fillRect(tx + 1.5, ty + 1.5, cellWidth - 3, cellHeight - 3);
+
+  const inset = Math.max(0.5, 1.5 / pulse);
+  const arm = Math.max(5, Math.min(cellWidth, cellHeight) * 0.3);
+  const x0 = tx + inset;
+  const y0 = ty + inset;
+  const x1 = tx + cellWidth - inset;
+  const y1 = ty + cellHeight - inset;
+
+  ctx.strokeStyle = "rgba(14, 11, 8, 0.9)";
+  ctx.lineWidth = 3.4;
+  const drawBrackets = () => {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + arm);
+    ctx.lineTo(x0, y0);
+    ctx.lineTo(x0 + arm, y0);
+    ctx.moveTo(x1 - arm, y0);
+    ctx.lineTo(x1, y0);
+    ctx.lineTo(x1, y0 + arm);
+    ctx.moveTo(x0, y1 - arm);
+    ctx.lineTo(x0, y1);
+    ctx.lineTo(x0 + arm, y1);
+    ctx.moveTo(x1 - arm, y1);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x1, y1 - arm);
+    ctx.stroke();
+  };
+  drawBrackets();
+
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 2.0;
+  drawBrackets();
+
+  ctx.restore();
+}
+
 export function renderBattleBoard(
   ctx: CanvasRenderingContext2D,
   state: WorldState,
@@ -1384,10 +1558,21 @@ export function renderBattleBoard(
     getBattleBoardPadding(width)
   );
   const season = options.seasonOverride ?? state.season;
-  const { shakeX, shakeY } = stepCombatJuice(options.juice, options.dtSec);
+  const reducedMotion = Boolean(options.reducedMotion);
+  const { shakeX, shakeY } = stepCombatJuice(options.juice, options.dtSec, reducedMotion);
+  const cam = options.camera;
 
   ctx.save();
-  ctx.translate(shakeX, shakeY);
+  if (cam && cam.zoom > 1.005) {
+    ctx.fillStyle = "#14110e";
+    ctx.fillRect(0, 0, width, height);
+    ctx.save();
+    ctx.translate(cam.panX + shakeX, cam.panY + shakeY);
+    ctx.scale(cam.zoom, cam.zoom);
+  } else {
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+  }
 
   drawTacticalGridBackdrop(
     ctx,
@@ -1395,7 +1580,8 @@ export function renderBattleBoard(
     season,
     options.timeSec,
     options.dtSec,
-    options.particles
+    options.particles,
+    reducedMotion
   );
 
   const { originX, originY, cellWidth, cellHeight } = metrics;
@@ -1471,6 +1657,22 @@ export function renderBattleBoard(
     ctx.restore();
   }
 
+  // 3.5 Touch 2-Tap Tactical Reticle & Calligraphic Marching/Strike Arc
+  if (options.touchPreviewCell) {
+    const activeObj = options.activeUnitId
+      ? battle.units.find((u) => u.alive && u.id === options.activeUnitId) ?? null
+      : null;
+    drawTouchPreviewReticleAndArc(
+      ctx,
+      metrics,
+      activeObj ? { x: activeObj.x, y: activeObj.y } : null,
+      options.touchPreviewCell,
+      options.touchPreviewTone ?? "move",
+      options.timeSec,
+      reducedMotion
+    );
+  }
+
   // 4. Units (smoothly gliding banners with charge lunges & hit-flash)
   for (const unit of battle.units) {
     if (!unit.alive) continue;
@@ -1500,7 +1702,15 @@ export function renderBattleBoard(
     }
   }
 
-  // 5. Wind Compass Badge in bottom-right margin (clamped inside canvas bounds)
+  // 5. Ink-Splash & Combat Juice Overlays (in board space)
+  if (options.splashes) {
+    updateAndDrawInkSplashes(ctx, metrics, options.splashes, options.dtSec);
+  }
+  drawCombatJuiceOverlays(ctx, metrics, options.juice);
+
+  ctx.restore();
+
+  // 6. Screen-Space Wind Compass Badge & Xuan-Paper Touch Ripples
   ctx.save();
   const windText = t("map:tactical.battle.windCompass", {
     wind: getWindLabel(battle.windDir),
@@ -1510,7 +1720,7 @@ export function renderBattleBoard(
   const badgeW = Math.max(compactBadge ? 82 : 94, Math.ceil(ctx.measureText(windText).width) + 16);
   const badgeH = compactBadge ? 18 : 20;
   const bx = Math.max(6, Math.min(width - badgeW - 6, originX + metrics.boardWidth - badgeW));
-  const by = Math.min(height - badgeH - 4, originY + metrics.boardHeight + 6);
+  const by = Math.min(height - badgeH - 4, originY + metrics.boardHeight + 3);
   ctx.fillStyle = "rgba(18, 15, 12, 0.90)";
   ctx.strokeStyle = "rgba(216, 186, 124, 0.65)";
   ctx.lineWidth = 1.2;
@@ -1522,11 +1732,9 @@ export function renderBattleBoard(
   ctx.fillText(windText, bx + badgeW * 0.5, by + badgeH * 0.5);
   ctx.restore();
 
-  // 6. Ink-Splash & Combat Juice Overlays
-  if (options.splashes) {
-    updateAndDrawInkSplashes(ctx, metrics, options.splashes, options.dtSec);
+  if (options.ripples) {
+    updateAndDrawInkTouchRipples(ctx, options.ripples, options.dtSec, reducedMotion);
   }
-  drawCombatJuiceOverlays(ctx, metrics, options.juice);
 
   ctx.restore();
   return metrics;
