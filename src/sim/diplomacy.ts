@@ -6,7 +6,7 @@
 import { t } from "../i18n/core";
 import { appendChronicle, getEffectiveStats, hasRankAuthority } from "./characterStats";
 import { DeterministicRNG } from "./rng";
-import { getActionDay, setActionDay } from "./stateStore";
+import { getActionDay, isCharacterImprisoned, setActionDay } from "./stateStore";
 import type { Organization, WorldState } from "./types";
 
 export type DiplomacyActionKind =
@@ -297,6 +297,9 @@ export function canExecuteDiplomacy(
   const actor = state.characters[actorCharId];
   if (!actor || !actor.orgId) {
     return { ok: false, reason: t("sim:diplomacy.noOrg"), costSilver: 0 };
+  }
+  if (isCharacterImprisoned(state, actor.id)) {
+    return { ok: false, reason: t("sim:time.imprisonActionLocked"), costSilver: 0 };
   }
   const myOrg = state.organizations[actor.orgId];
   const targetOrg = state.organizations[targetOrgId];
@@ -731,6 +734,8 @@ export function resolveAiPeaceTreaties(state: WorldState, rng: DeterministicRNG)
   const orgs = Object.values(state.organizations).sort((a, b) => a.id.localeCompare(b.id));
   const seenPairs = new Set<string>();
   let treatiesSigned = 0;
+  const player = state.characters[state.playerCharId];
+  const playerMission = state.activeMissions?.[state.playerCharId];
 
   for (const a of orgs) {
     for (const enemyId of a.atWarWith.slice()) {
@@ -739,6 +744,28 @@ export function resolveAiPeaceTreaties(state: WorldState, rng: DeterministicRNG)
       const pairKey = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
       if (seenPairs.has(pairKey)) continue;
       seenPairs.add(pairKey);
+
+      // Never sign unilateral AI peace behind the player's back when the player leads either faction,
+      // or when the player is actively executing a war/conquest mission or battle between these factions.
+      if (a.leaderId === state.playerCharId || b.leaderId === state.playerCharId) {
+        continue;
+      }
+      if (player?.orgId === a.id || player?.orgId === b.id) {
+        const rivalId = player?.orgId === a.id ? b.id : a.id;
+        const activeBattleVsRival =
+          state.pendingBattle &&
+          ((state.pendingBattle.attackerOrgId === player?.orgId &&
+            state.pendingBattle.defenderOrgId === rivalId) ||
+            (state.pendingBattle.defenderOrgId === player?.orgId &&
+              state.pendingBattle.attackerOrgId === rivalId));
+        const missionTargetOwner =
+          playerMission?.targetLocationId
+            ? state.locations[playerMission.targetLocationId]?.ownerOrgId
+            : null;
+        if (activeBattleVsRival || missionTargetOwner === rivalId) {
+          continue;
+        }
+      }
 
       const exhausted = a.treasury < 650 || b.treasury < 650;
       const peaceChance = exhausted ? 0.24 : 0.11;

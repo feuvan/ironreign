@@ -554,7 +554,7 @@
       "healTag": "RECOVER",
       "sparWinPrompt": "A crisp victory in friendly sparring! Sheathe your blade to claim Martial XP.",
       "sparConcludeBtn": "Conclude Spar",
-      "guideTitle": "RTK9-Style Duel Guide:",
+      "guideTitle": "Ink-Wash Duel & Momentum Guide:",
       "guideBody": "No grid walking! Choose Assault, Guard, Focus, or Feint each bout (or toggle Auto Clash and switch live). Build Spirit to unleash learned martial Finishers with ink-brush cut-ins!",
       "policyCounterDiagram": "Assault ⚔▶ Feint ⚡▶ Focus 🔥▶ Guard 🛡▶ Assault",
       "enemyLastPolicy": "Enemy Last: {{policy}}",

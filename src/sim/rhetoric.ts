@@ -20,6 +20,7 @@ import {
   getDailyCounter,
   hasDailyFlag,
   incrementDailyCounter,
+  isCharacterImprisoned,
   nextMonotonicMemoryId,
   setDailyFlag,
 } from "./stateStore";
@@ -339,6 +340,9 @@ export function canInitiateVoluntaryDebate(
   const target = state.characters[targetCharId];
   if (!player || !player.alive || !target || !target.alive || target.id === player.id || state.pendingDebate) {
     return { ok: false, reason: t("sim:rhetoric.scoutInvalidTarget") };
+  }
+  if (isCharacterImprisoned(state, player.id) || isCharacterImprisoned(state, target.id)) {
+    return { ok: false, reason: t("sim:time.imprisonActionLocked") };
   }
   if (hasDebatedTargetToday(state, target.id)) {
     return {

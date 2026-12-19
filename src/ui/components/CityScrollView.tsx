@@ -99,6 +99,7 @@ import {
   recruitCompanion,
   resolveImprisonment,
   restAtHome,
+  restInPrisonDay,
   sellMarketItem,
   studyManual,
   swearBrotherhood,
@@ -1109,7 +1110,22 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
               <strong style={{ fontSize: 13, color: "#8F221D" }}>
                 {t("cityScroll.phase1.imprisonBanner")}
               </strong>
-              <div style={{ display: "flex", gap: 6 }}>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="ir-ink-btn"
+                  data-testid="imprison-rest-day-btn"
+                  onClick={() => {
+                    onMutateState((draft) => {
+                      const res = restInPrisonDay(draft, simHooks, defaultNarrativeProvider);
+                      playCue(res.released ? "seal_stamp" : "wood_clack");
+                      if (res.message) setFeedbackMsg(res.message);
+                      return res.released ? res.message : null;
+                    });
+                  }}
+                >
+                  {t("cityScroll.phase1.imprisonRestDayBtn")}
+                </button>
                 <button
                   type="button"
                   className="ir-ink-btn"

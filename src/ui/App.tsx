@@ -34,6 +34,7 @@ import {
   type BattleOutcome,
 } from "../sim/battle";
 import {
+  acknowledgeCareerEndgame,
   evaluateCareerEndgame,
   getActiveCouncilMission,
   openCouncil,
@@ -60,6 +61,7 @@ import {
   drainSimNotices,
   ensurePackCatalogAttached,
   getRegisteredPackCatalog,
+  isCharacterImprisoned,
   shallowPatchWorldState,
 } from "../sim/stateStore";
 import {
@@ -789,7 +791,7 @@ export const App: React.FC = () => {
       setDebateSummary(null);
       setDuelSummary(null);
       setBattleSummary(null);
-      setShowEndgameModal(Boolean(restored.endgameResult));
+      setShowEndgameModal(Boolean(restored.endgameResult && !restored.endgameAcknowledged));
       setShowRosterModal(false);
       setMemoryGraphCharId(undefined);
       setScreenMode("map");
@@ -823,16 +825,18 @@ export const App: React.FC = () => {
     [packs, handleLoadWorld, pushGlobalToast, t]
   );
 
-  // Auto-open EndgameScrollModal when worldState.endgameResult is newly produced
+  // Auto-open EndgameScrollModal when worldState.endgameResult is newly produced (unacknowledged)
   const prevEndgameRef = useRef<boolean>(false);
   useEffect(() => {
-    const hasEndgame = Boolean(worldState?.endgameResult);
-    if (hasEndgame && !prevEndgameRef.current) {
+    const hasUnackedEndgame = Boolean(
+      worldState?.endgameResult && !worldState.endgameAcknowledged
+    );
+    if (hasUnackedEndgame && !prevEndgameRef.current) {
       playCue("seal_stamp");
       setShowEndgameModal(true);
     }
-    prevEndgameRef.current = hasEndgame;
-  }, [worldState?.endgameResult]);
+    prevEndgameRef.current = hasUnackedEndgame;
+  }, [worldState?.endgameResult, worldState?.endgameAcknowledged]);
 
   // Automatic rotating saves driven by pure sim evaluateAutosaveTransition()
   useEffect(() => {
@@ -920,6 +924,7 @@ export const App: React.FC = () => {
       worldState?.pendingDebate ||
       worldState?.pendingDuel ||
       worldState?.pendingBattle ||
+      worldState?.pendingDefenseBattle ||
       worldState?.pendingEvent ||
       worldState?.pendingInheritance
   );
@@ -929,7 +934,11 @@ export const App: React.FC = () => {
     if (!worldState || screenMode !== "map") return;
     const dps = getDaysPerSecond(worldState.speed);
     if (dps <= 0) return;
-    if (hasBlockingMapModal || worldState.pendingInterception || worldState.endgameResult) {
+    if (
+      hasBlockingMapModal ||
+      worldState.pendingInterception ||
+      (worldState.endgameResult && !worldState.endgameAcknowledged)
+    ) {
       return;
     }
 
@@ -967,8 +976,10 @@ export const App: React.FC = () => {
     worldState?.pendingDebate,
     worldState?.pendingDuel,
     worldState?.pendingBattle,
+    worldState?.pendingDefenseBattle,
     worldState?.pendingInheritance,
     worldState?.endgameResult,
+    worldState?.endgameAcknowledged,
     manualCouncilOpen,
     marketModalTab,
     debateSummary,
@@ -1024,6 +1035,7 @@ export const App: React.FC = () => {
         const inCombatOrMandatory = Boolean(
           curWorld.pendingDuel ||
             curWorld.pendingBattle ||
+            curWorld.pendingDefenseBattle ||
             curWorld.pendingDebate ||
             curWorld.pendingEvent ||
             curWorld.pendingInterception ||
@@ -1087,6 +1099,7 @@ export const App: React.FC = () => {
           curWorld.pendingDebate ||
           curWorld.pendingDuel ||
           curWorld.pendingBattle ||
+          curWorld.pendingDefenseBattle ||
           curWorld.pendingInheritance ||
           curWorld.pendingEvent ||
           curWorld.pendingInterception
@@ -1125,6 +1138,7 @@ export const App: React.FC = () => {
         curWorld.pendingDebate ||
         curWorld.pendingDuel ||
         curWorld.pendingBattle ||
+        curWorld.pendingDefenseBattle ||
         curWorld.pendingInheritance ||
         curWorld.pendingEvent ||
         curWorld.pendingInterception
@@ -1135,6 +1149,11 @@ export const App: React.FC = () => {
       // Cross-screen quick modal shortcuts (work seamlessly on both World Map and City Scroll)
       if (e.key === "c" || e.key === "C") {
         const cur = worldStateRef.current;
+        if (cur && isCharacterImprisoned(cur, cur.playerCharId)) {
+          playCue("alert");
+          pushGlobalToast(t("sim:time.imprisonActionLocked"), "warning");
+          return;
+        }
         if (cur) {
           const next = cloneWorld(cur);
           const res = openCouncil(next, next.playerCharId, undefined, defaultNarrativeProvider);
@@ -1146,10 +1165,22 @@ export const App: React.FC = () => {
         setManualCouncilOpen(true);
         return;
       } else if (e.key === "d" || e.key === "D") {
+        const cur = worldStateRef.current;
+        if (cur && isCharacterImprisoned(cur, cur.playerCharId)) {
+          playCue("alert");
+          pushGlobalToast(t("sim:time.imprisonActionLocked"), "warning");
+          return;
+        }
         playCue("paper_unfurl");
         setShowDiplomacyModal(true);
         return;
       } else if (e.key === "t" || e.key === "T") {
+        const cur = worldStateRef.current;
+        if (cur && isCharacterImprisoned(cur, cur.playerCharId)) {
+          playCue("alert");
+          pushGlobalToast(t("sim:time.imprisonActionLocked"), "warning");
+          return;
+        }
         playCue("wood_clack");
         setMarketModalTab("trade");
         return;
@@ -1741,10 +1772,11 @@ export const App: React.FC = () => {
       const res = startPlayerTravel(next, destId, modeToUse);
       if (!res) {
         playCue("alert");
-        const errMsg =
-          modeToUse === "regular"
-            ? t("map:travel.blockedRegular")
-            : t("map:travel.blockedAny");
+        const errMsg = isCharacterImprisoned(cur, cur.playerCharId)
+          ? t("sim:time.imprisonActionLocked")
+          : modeToUse === "regular"
+          ? t("map:travel.blockedRegular")
+          : t("map:travel.blockedAny");
         setTravelNotice(errMsg);
         pushGlobalToast(errMsg, "warning");
         return;
@@ -1783,6 +1815,11 @@ export const App: React.FC = () => {
 
   const handleOpenCouncilModal = useCallback(() => {
     const cur = worldStateRef.current;
+    if (cur && isCharacterImprisoned(cur, cur.playerCharId)) {
+      playCue("alert");
+      pushGlobalToast(t("sim:time.imprisonActionLocked"), "warning");
+      return;
+    }
     if (cur) {
       const next = cloneWorld(cur);
       const res = openCouncil(next, next.playerCharId, undefined, defaultNarrativeProvider);
@@ -1792,7 +1829,30 @@ export const App: React.FC = () => {
       }
     }
     setManualCouncilOpen(true);
-  }, [commitWorldState]);
+  }, [commitWorldState, pushGlobalToast, t]);
+
+  const handleOpenDiplomacyModal = useCallback(() => {
+    const cur = worldStateRef.current;
+    if (cur && isCharacterImprisoned(cur, cur.playerCharId)) {
+      playCue("alert");
+      pushGlobalToast(t("sim:time.imprisonActionLocked"), "warning");
+      return;
+    }
+    setShowDiplomacyModal(true);
+  }, [pushGlobalToast, t]);
+
+  const handleOpenMarketModal = useCallback(
+    (tab: "trade" | "domestic" = "trade") => {
+      const cur = worldStateRef.current;
+      if (cur && isCharacterImprisoned(cur, cur.playerCharId)) {
+        playCue("alert");
+        pushGlobalToast(t("sim:time.imprisonActionLocked"), "warning");
+        return;
+      }
+      setMarketModalTab(tab);
+    },
+    [pushGlobalToast, t]
+  );
 
   const handleLaunchBattle = useCallback(
     (locationId: string, isSiege: boolean) => {
@@ -2000,7 +2060,7 @@ export const App: React.FC = () => {
             if (caravanMsg) setTravelNotice(caravanMsg);
           }}
           onOpenCouncil={handleOpenCouncilModal}
-          onOpenMarketModal={(tab = "trade") => setMarketModalTab(tab)}
+          onOpenMarketModal={(tab = "trade") => handleOpenMarketModal(tab)}
           onOpenMemoryGraph={(charId) => setMemoryGraphCharId(charId ?? null)}
           onLaunchBattle={handleLaunchBattle}
           onOpenSaveLoad={() => setShowSaveLoad(true)}
@@ -2121,8 +2181,8 @@ export const App: React.FC = () => {
             }}
             onOpenGazette={() => setShowGazette(true)}
             onOpenCouncil={handleOpenCouncilModal}
-            onOpenDiplomacy={() => setShowDiplomacyModal(true)}
-            onOpenMarket={() => setMarketModalTab("trade")}
+            onOpenDiplomacy={handleOpenDiplomacyModal}
+            onOpenMarket={() => handleOpenMarketModal("trade")}
             onOpenMemoryGraph={(charId) => setMemoryGraphCharId(charId ?? null)}
             onOpenEndgameScroll={handleOpenEndgameScroll}
             onOpenSaveLoad={() => setShowSaveLoad(true)}
@@ -2353,6 +2413,13 @@ export const App: React.FC = () => {
             commitWorldState(next);
             if (notice) setTravelNotice(notice);
             if (outcome !== undefined) setBattleSummary(outcome);
+            const pLoc = next.characters[next.playerCharId]?.locationId;
+            if (pLoc) {
+              setSelectedLocationId(pLoc);
+              if (screenMode === "city" && pLoc !== activeCityId) {
+                setActiveCityId(pLoc);
+              }
+            }
           }}
           onDismissSummary={() => setBattleSummary(null)}
         />
@@ -2402,7 +2469,15 @@ export const App: React.FC = () => {
       {worldState && showEndgameModal && worldState.endgameResult && (
         <EndgameScrollModal
           state={worldState}
-          onClose={() => setShowEndgameModal(false)}
+          onClose={() => {
+            const cur = worldStateRef.current;
+            if (cur && cur.endgameResult && !cur.endgameAcknowledged) {
+              const next = cloneWorld(cur);
+              acknowledgeCareerEndgame(next);
+              commitWorldState(next);
+            }
+            setShowEndgameModal(false);
+          }}
           onReturnTitle={() => {
             setShowEndgameModal(false);
             pentatonicSynth.startAmbient();
@@ -2449,6 +2524,11 @@ export const App: React.FC = () => {
             const next = cloneWorld(cur);
             submitChoice(next, choiceIdx, simHooks, defaultNarrativeProvider);
             commitWorldState(next);
+            const pLoc = next.characters[next.playerCharId]?.locationId;
+            if (pLoc && screenMode === "city" && pLoc !== activeCityId) {
+              setActiveCityId(pLoc);
+              setSelectedLocationId(pLoc);
+            }
           }}
         />
       )}

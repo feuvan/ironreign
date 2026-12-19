@@ -125,5 +125,13 @@
     "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Noto Serif CJK / Playfair Display (SIL OFL)",
     "githubRepo": "GitHub リポジトリ ↗",
     "footerNote": "鉄血の治 v{{version}}・山河と江湖の夢を胸に抱くすべての友へ"
+  },
+  "errorBoundary": {
+    "title": "絵巻の異常中断・緊急復旧",
+    "subtitle": "描画中に予期せぬエラーが発生しました。最新のセーブデータを書き出してバックアップしてから再読み込みしてください。",
+    "exportBtn": "最新セーブを書き出し (.json)",
+    "exportDone": "緊急バックアップを書き出しました。",
+    "exportEmpty": "書き出し可能なセーブデータがありません。",
+    "reloadBtn": "再読み込み"
   }
 }

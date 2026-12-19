@@ -23,6 +23,7 @@ import { DeterministicRNG } from "./rng";
 import {
   ensurePlayerCareerStats,
   hasDailyFlag,
+  isCharacterImprisoned,
   pushSimNotice,
   setDailyFlag,
 } from "./stateStore";
@@ -465,6 +466,9 @@ export function dispatchCaravanSquad(
   if (!owner || !owner.alive || !fromLoc || !toLoc || fromLocId === toLocId) {
     return { ok: false, expectedProfit: 0, message: t("sim:economy.caravanInvalidRoute") };
   }
+  if (isCharacterImprisoned(state, owner.id)) {
+    return { ok: false, expectedProfit: 0, message: t("sim:time.imprisonActionLocked") };
+  }
 
   if (isOrgEmbargoedByLocal(state, owner.orgId, toLoc.ownerOrgId)) {
     const blockerName = toLoc.ownerOrgId
@@ -790,6 +794,16 @@ export function executeDomesticAction(
       cost: 0,
       triggeredEventId: null,
       message: t("sim:economy.domesticInvalid"),
+    };
+  }
+  if (isCharacterImprisoned(state, actor.id)) {
+    return {
+      ok: false,
+      action,
+      locationId: locId,
+      cost: 0,
+      triggeredEventId: null,
+      message: t("sim:time.imprisonActionLocked"),
     };
   }
 

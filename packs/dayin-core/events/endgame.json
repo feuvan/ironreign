@@ -6,6 +6,7 @@
       "category": "endgame",
       "once": true,
       "priority": 200,
+      "allowTraveling": false,
       "trigger": {
         "op": "all",
         "clauses": [
@@ -50,6 +51,7 @@
       "category": "endgame",
       "once": true,
       "priority": 200,
+      "allowTraveling": false,
       "trigger": {
         "op": "all",
         "clauses": [
@@ -94,6 +96,7 @@
       "category": "endgame",
       "once": true,
       "priority": 200,
+      "allowTraveling": false,
       "trigger": {
         "op": "all",
         "clauses": [
@@ -138,6 +141,7 @@
       "category": "endgame",
       "once": true,
       "priority": 200,
+      "allowTraveling": false,
       "trigger": {
         "op": "all",
         "clauses": [

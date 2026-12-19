@@ -1040,6 +1040,7 @@
                   "op": "start_duel",
                   "enemyRef": "$wanderingMaster",
                   "mode": "duel",
+                  "isSparring": true,
                   "onWin": [
                     {
                       "op": "dialogue",
@@ -1216,6 +1217,7 @@
                   "op": "start_duel",
                   "enemyRef": "$sectElder",
                   "mode": "duel",
+                  "isSparring": true,
                   "onWin": [
                     {
                       "op": "dialogue",
@@ -1561,6 +1563,7 @@
                   "op": "start_duel",
                   "enemyRef": "$fatedHero",
                   "mode": "duel",
+                  "isSparring": true,
                   "onWin": [
                     {
                       "op": "dialogue",

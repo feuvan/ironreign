@@ -1228,6 +1228,7 @@ export function applyLegacyInheritance(
   );
 
   // 5. Organization leadership continuity
+  const prevSuccOrgId = successor.orgId;
   if (deceased.orgId && state.organizations[deceased.orgId]) {
     const org = state.organizations[deceased.orgId]!;
     if (org.leaderId === deceased.id) {
@@ -1235,6 +1236,29 @@ export function applyLegacyInheritance(
       successor.orgId = org.id;
       successor.track = org.track;
       successor.rank = Math.max(successor.rank, deceased.rank);
+      const rankTitle = state.tracks?.[org.track]?.ranks.find(
+        (r) => r.rank === successor.rank
+      )?.title;
+      if (rankTitle) {
+        successor.title = rankTitle;
+      }
+      if (prevSuccOrgId && prevSuccOrgId !== org.id) {
+        const prevOrg = state.organizations[prevSuccOrgId];
+        if (prevOrg && prevOrg.leaderId === successor.id) {
+          const replacement = Object.values(state.characters)
+            .filter((c) => c.alive && c.orgId === prevOrg.id && c.id !== successor.id)
+            .sort((a, b) => b.rank - a.rank || b.fame - a.fame || a.id.localeCompare(b.id))[0];
+          prevOrg.leaderId = replacement ? replacement.id : null;
+          if (replacement && replacement.rank < 4) {
+            replacement.rank = 4;
+          }
+        }
+        for (const loc of Object.values(state.locations)) {
+          if (loc.ownerOrgId === prevSuccOrgId && loc.rulerCharId === successor.id) {
+            loc.rulerCharId = prevOrg?.leaderId ?? null;
+          }
+        }
+      }
     }
     for (const loc of Object.values(state.locations)) {
       if (loc.ownerOrgId === org.id && loc.rulerCharId === deceased.id) {
@@ -1243,7 +1267,12 @@ export function applyLegacyInheritance(
     }
   }
 
-  // 6. Seamless protagonist switch
+  // 6. Seamless protagonist switch (remove any lingering NPC squad previously owned by successor)
+  for (const [sqId, sq] of Object.entries(state.squads)) {
+    if (sqId !== state.playerSquadId && sq.ownerCharId === successor.id) {
+      delete state.squads[sqId];
+    }
+  }
   state.playerCharId = successor.id;
   successor.affinityToPlayer = 100;
   const pSquad = state.squads[state.playerSquadId];

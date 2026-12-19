@@ -465,6 +465,21 @@ export function validateTriggerExpr(
       }
       break;
     }
+    case "is_imprisoned": {
+      if (input.target !== undefined && !isNonEmptyString(input.target)) {
+        pushErr(errors, `${path}.target`, "expected target ref");
+      }
+      if (input.value !== undefined && typeof input.value !== "boolean") {
+        pushErr(errors, `${path}.value`, "expected boolean");
+      }
+      break;
+    }
+    case "is_traveling": {
+      if (input.value !== undefined && typeof input.value !== "boolean") {
+        pushErr(errors, `${path}.value`, "expected boolean");
+      }
+      break;
+    }
     default:
       pushErr(errors, `${path}.op`, `unsupported trigger op "${op}"`);
   }
@@ -491,6 +506,9 @@ export function validateScopeSelector(
   }
   if (input.maxDistance !== undefined && !isFiniteNumber(input.maxDistance)) {
     pushErr(errors, `${path}.maxDistance`, "expected finite number");
+  }
+  if (input.allowImprisoned !== undefined && typeof input.allowImprisoned !== "boolean") {
+    pushErr(errors, `${path}.allowImprisoned`, "expected boolean");
   }
   if (input.limit !== undefined && (!isFiniteNumber(input.limit) || input.limit < 1)) {
     pushErr(errors, `${path}.limit`, "expected positive number");
@@ -709,6 +727,9 @@ export function validateEffectStmt(
     }
     case "start_duel": {
       if (!isNonEmptyString(input.enemyRef)) pushErr(errors, `${path}.enemyRef`, "expected enemyRef");
+      if (input.isSparring !== undefined && typeof input.isSparring !== "boolean") {
+        pushErr(errors, `${path}.isSparring`, "expected boolean");
+      }
       if (Array.isArray(input.onWin)) {
         for (let i = 0; i < input.onWin.length; i++) {
           errors.push(...validateEffectStmt(input.onWin[i], `${path}.onWin[${i}]`));
@@ -718,6 +739,23 @@ export function validateEffectStmt(
         for (let i = 0; i < input.onLose.length; i++) {
           errors.push(...validateEffectStmt(input.onLose[i], `${path}.onLose[${i}]`));
         }
+      }
+      if (Array.isArray(input.onDraw)) {
+        for (let i = 0; i < input.onDraw.length; i++) {
+          errors.push(...validateEffectStmt(input.onDraw[i], `${path}.onDraw[${i}]`));
+        }
+      }
+      break;
+    }
+    case "set_imprisoned": {
+      if (input.target !== undefined && !isNonEmptyString(input.target)) {
+        pushErr(errors, `${path}.target`, "expected target ref");
+      }
+      if (typeof input.imprisoned !== "boolean") {
+        pushErr(errors, `${path}.imprisoned`, "expected boolean");
+      }
+      if (input.durationDays !== undefined && (!isFiniteNumber(input.durationDays) || input.durationDays < 1)) {
+        pushErr(errors, `${path}.durationDays`, "expected positive finite number");
       }
       break;
     }
@@ -1214,6 +1252,12 @@ export function validateEventScript(input: unknown, path = "event"): ValidationR
   if (!isNonEmptyString(input.title)) pushErr(errors, `${path}.title`, "expected title");
   if (!isOneOf(input.category, EVENT_CATEGORIES)) {
     pushErr(errors, `${path}.category`, "invalid event category");
+  }
+  if (input.allowImprisoned !== undefined && typeof input.allowImprisoned !== "boolean") {
+    pushErr(errors, `${path}.allowImprisoned`, "expected boolean");
+  }
+  if (input.allowTraveling !== undefined && typeof input.allowTraveling !== "boolean") {
+    pushErr(errors, `${path}.allowTraveling`, "expected boolean");
   }
   errors.push(...validateTriggerExpr(input.trigger, `${path}.trigger`));
   if (input.scopes !== undefined) {

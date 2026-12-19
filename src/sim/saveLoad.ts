@@ -3,6 +3,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../i18n/core";
+import { validateEventScript } from "./interpreter/schema";
 import {
   attachPackCatalog,
   extractPackCatalogFromState,
@@ -66,6 +67,166 @@ export class SaveCorruptedError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "SaveCorruptedError";
+  }
+}
+
+const UNSAFE_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertFiniteNum(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new SaveCorruptedError(`Invalid numeric field "${label}" in save worldState`);
+  }
+  return value;
+}
+
+function assertNoUnsafeOwnKeys(rec: Record<string, unknown>, label: string): void {
+  for (const key of Object.getOwnPropertyNames(rec)) {
+    if (UNSAFE_OBJECT_KEYS.has(key)) {
+      throw new SaveCorruptedError(`Unsafe prototype key "${key}" detected in ${label}`);
+    }
+  }
+}
+
+function validateInlineEventsList(events: unknown, label: string): void {
+  if (events === undefined) return;
+  if (!Array.isArray(events)) {
+    throw new SaveCorruptedError(`${label} must be an array of EventScript entries`);
+  }
+  for (let i = 0; i < events.length; i += 1) {
+    const res = validateEventScript(events[i], `${label}[${i}]`);
+    if (!res.ok) {
+      const first = res.errors[0];
+      throw new SaveCorruptedError(
+        `Invalid inline EventScript at ${first?.path ?? `${label}[${i}]`}: ${
+          first?.message ?? "schema error"
+        }`
+      );
+    }
+  }
+}
+
+/**
+ * Validates runtime structural invariants of a deserialized `WorldState` before
+ * migrating, registering catalogs, or mounting into the simulation / React UI.
+ */
+export function validateWorldStateStructure(ws: unknown): asserts ws is WorldState {
+  if (!isPlainRecord(ws)) {
+    throw new SaveCorruptedError("Save worldState is not a plain object");
+  }
+  assertNoUnsafeOwnKeys(ws, "worldState");
+
+  if (typeof ws.packId !== "string" || !ws.packId) {
+    throw new SaveCorruptedError("Save worldState missing packId");
+  }
+  if (typeof ws.scenarioId !== "string" || !ws.scenarioId) {
+    throw new SaveCorruptedError("Save worldState missing scenarioId");
+  }
+
+  const year = assertFiniteNum(ws.year, "year");
+  const month = assertFiniteNum(ws.month, "month");
+  const day = assertFiniteNum(ws.day, "day");
+  const totalDays = assertFiniteNum(ws.totalDays, "totalDays");
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+    throw new SaveCorruptedError("Save worldState has out-of-range year/month");
+  }
+  if (!Number.isInteger(day) || day < 1 || day > 30 || !Number.isInteger(totalDays) || totalDays < 0) {
+    throw new SaveCorruptedError("Save worldState has out-of-range day/totalDays");
+  }
+
+  const requiredRecords = [
+    "characters",
+    "locations",
+    "organizations",
+    "squads",
+    "vars",
+    "flags",
+    "firedEvents",
+  ] as const;
+  for (const field of requiredRecords) {
+    const table = ws[field];
+    if (!isPlainRecord(table)) {
+      throw new SaveCorruptedError(`Save worldState.${field} is missing or not an object`);
+    }
+    assertNoUnsafeOwnKeys(table, `worldState.${field}`);
+  }
+
+  const requiredArrays = ["memoryGraph", "chronicleLog", "gazette"] as const;
+  for (const field of requiredArrays) {
+    if (!Array.isArray(ws[field])) {
+      throw new SaveCorruptedError(`Save worldState.${field} is missing or not an array`);
+    }
+  }
+
+  const characters = ws.characters as Record<string, unknown>;
+  const locations = ws.locations as Record<string, unknown>;
+  const organizations = ws.organizations as Record<string, unknown>;
+  if (Object.keys(characters).length === 0 || Object.keys(locations).length === 0) {
+    throw new SaveCorruptedError("Save worldState must contain non-empty characters and locations");
+  }
+
+  if (
+    typeof ws.playerCharId !== "string" ||
+    !ws.playerCharId ||
+    UNSAFE_OBJECT_KEYS.has(ws.playerCharId) ||
+    !Object.prototype.hasOwnProperty.call(characters, ws.playerCharId)
+  ) {
+    throw new SaveCorruptedError("Save worldState playerCharId does not reference a valid character");
+  }
+
+  for (const [locId, rawLoc] of Object.entries(locations)) {
+    if (!isPlainRecord(rawLoc) || typeof rawLoc.id !== "string" || typeof rawLoc.name !== "string") {
+      throw new SaveCorruptedError(`Corrupted location entry "${locId}" in save worldState`);
+    }
+    assertNoUnsafeOwnKeys(rawLoc, `worldState.locations.${locId}`);
+    assertFiniteNum(rawLoc.x, `locations.${locId}.x`);
+    assertFiniteNum(rawLoc.y, `locations.${locId}.y`);
+    assertFiniteNum(rawLoc.population, `locations.${locId}.population`);
+    assertFiniteNum(rawLoc.prosperity, `locations.${locId}.prosperity`);
+    assertFiniteNum(rawLoc.order, `locations.${locId}.order`);
+    assertFiniteNum(rawLoc.treasury, `locations.${locId}.treasury`);
+    assertFiniteNum(rawLoc.granary, `locations.${locId}.granary`);
+    assertFiniteNum(rawLoc.totalGarrison, `locations.${locId}.totalGarrison`);
+  }
+
+  for (const [charId, rawChar] of Object.entries(characters)) {
+    if (
+      !isPlainRecord(rawChar) ||
+      typeof rawChar.id !== "string" ||
+      typeof rawChar.name !== "string" ||
+      typeof rawChar.locationId !== "string" ||
+      !isPlainRecord(rawChar.stats) ||
+      !isPlainRecord(rawChar.arts)
+    ) {
+      throw new SaveCorruptedError(`Corrupted character entry "${charId}" in save worldState`);
+    }
+    assertNoUnsafeOwnKeys(rawChar, `worldState.characters.${charId}`);
+    assertFiniteNum(rawChar.health, `characters.${charId}.health`);
+    assertFiniteNum(rawChar.maxHealth, `characters.${charId}.maxHealth`);
+    assertFiniteNum(rawChar.wealth, `characters.${charId}.wealth`);
+    assertFiniteNum(rawChar.age, `characters.${charId}.age`);
+    assertFiniteNum(rawChar.rank, `characters.${charId}.rank`);
+  }
+
+  const player = characters[ws.playerCharId] as Record<string, unknown>;
+  if (!Object.prototype.hasOwnProperty.call(locations, String(player.locationId))) {
+    throw new SaveCorruptedError("Protagonist locationId does not exist in worldState.locations");
+  }
+
+  for (const [orgId, rawOrg] of Object.entries(organizations)) {
+    if (!isPlainRecord(rawOrg) || typeof rawOrg.id !== "string" || typeof rawOrg.name !== "string") {
+      throw new SaveCorruptedError(`Corrupted organization entry "${orgId}" in save worldState`);
+    }
+    assertNoUnsafeOwnKeys(rawOrg, `worldState.organizations.${orgId}`);
+    assertFiniteNum(rawOrg.treasury, `organizations.${orgId}.treasury`);
+    assertFiniteNum(rawOrg.granary, `organizations.${orgId}.granary`);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(ws, "events")) {
+    validateInlineEventsList(ws.events, "worldState.events");
   }
 }
 
@@ -247,9 +408,11 @@ export function serializeSave(
  * from enumerable worldState fields, and promotes stringly-typed `state.vars` entries.
  */
 export function migrateSaveDataToLatest(saveData: SaveData): SaveData {
+  validateWorldStateStructure(saveData.worldState);
   const ws = saveData.worldState;
   const inlineCatalog = extractPackCatalogFromState(ws);
   if (inlineCatalog) {
+    validateInlineEventsList(inlineCatalog.events, "inlineCatalog.events");
     if (!getRegisteredPackCatalog(saveData.packId, saveData.packVersion)) {
       registerPackCatalog(saveData.packId, saveData.packVersion, "migrated", inlineCatalog);
     }
@@ -325,6 +488,7 @@ export function deserializeSave(rawJson: string): SaveData {
   }
 
   const validData = data as SaveData;
+  validateWorldStateStructure(validData.worldState);
   if (validData.schemaVersion === LEGACY_SAVE_SCHEMA_VERSION) {
     return migrateSaveDataToLatest(validData);
   }
@@ -336,6 +500,9 @@ export function deserializeSave(rawJson: string): SaveData {
     const wsRec = validData.worldState as unknown as Record<string, unknown>;
     for (const key of PACK_CATALOG_KEYS) {
       if (Object.prototype.hasOwnProperty.call(wsRec, key) && wsRec[key] !== undefined) {
+        if (key === "events") {
+          validateInlineEventsList(wsRec[key], "worldState.events");
+        }
         (inlineOverrides as Record<string, unknown>)[key] = wsRec[key];
       }
       delete wsRec[key];
@@ -573,6 +740,7 @@ export function restoreWorldFromSave(
   if (availablePacks) {
     validateSaveCompatibility(saveData, availablePacks);
   }
+  validateWorldStateStructure(saveData.worldState);
   const restored = JSON.parse(JSON.stringify(saveData.worldState)) as WorldState;
   restored.rngState = saveData.rngState >>> 0;
   migrateLegacyVarsIntoTypedFields(restored);
@@ -584,6 +752,9 @@ export function restoreWorldFromSave(
       Object.prototype.hasOwnProperty.call(restoredRecord, key) &&
       restoredRecord[key] !== undefined
     ) {
+      if (key === "events") {
+        validateInlineEventsList(restoredRecord[key], "restored.events");
+      }
       (inlineOverrides as Record<string, unknown>)[key] = restoredRecord[key];
       delete restoredRecord[key];
     }

@@ -74,6 +74,8 @@
     "giftAlreadyToday": "今日已向{{name}}奉上厚禮，禮多必詐，改日再表心意吧。",
     "bondMasterCooldown": "新近方才行過拜師大禮，須沉澱修習 {{days}} 日後方可改投名師。",
     "imprisonJailbreakCooldown": "今日越獄已驚動獄卒嚴加看守，請待明日再尋良機或破財贖身。",
+    "imprisonActionLocked": "身陷囹圄，無法執行此行動！請先在牢中靜養、散銀贖身或趁夜越獄。",
+    "imprisonReleasedTerm": "{{player}}熬過牢獄羈押之期，終獲開釋重見天日。",
     "restQuickHealed": "{{name}}小憩調息片刻，體力恢復 {{healed}} 點。",
     "manualAlreadyToday": "今日已潛心參悟過一卷秘籍，欲速則不達，請待明日再研。",
     "conscriptAlreadyToday": "今日已在{{loc}}徵募過守軍，民力未復，請待明日再募。",

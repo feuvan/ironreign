@@ -328,6 +328,7 @@
       "imprisonBanner": "身陷囹圄：你因先前敗戰仍被收押於此地牢獄！",
       "imprisonRansomBtn": "散銀贖身 (250兩)",
       "imprisonJailbreakBtn": "趁夜越獄",
+      "imprisonRestDayBtn": "獄中靜養 (1日 · +35體)",
       "councilStatusReady": "已達成 · 可復命領賞",
       "councilStatusPending": "進行中 · 餘 {{days}} 日（赴目標地/完成交鋒或內政後復命）"
     }
@@ -774,7 +775,9 @@
       "pre_duel": "死鬥之前",
       "inheritance": "衣缽承繼"
     },
-    "importSlotsFullError": "10 個手動存檔槽已滿，請先刪除一個手動槽後再匯入。"
+    "importSlotsFullError": "10 個手動存檔槽已滿，請先刪除一個手動槽後再匯入。",
+    "importFileTooLargeError": "匯入檔卷體積過大（上限 {{maxMb}} MB）。",
+    "volatileStorageWarn": "當前瀏覽器處於隱私/受限儲存模式，存檔僅保留於本頁工作階段記憶體，關閉頁面前請點擊「匯出」備份 .json 檔卷。"
   },
   "inheritance": {
     "relations": {

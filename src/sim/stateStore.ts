@@ -360,17 +360,41 @@ export function isCharacterImprisoned(state: WorldState, charId: string): boolea
   return false;
 }
 
+export const DEFAULT_IMPRISONMENT_DAYS = 45;
+
 export function setCharacterImprisoned(
   state: WorldState,
   charId: string,
-  imprisoned: boolean
+  imprisoned: boolean,
+  durationDays = DEFAULT_IMPRISONMENT_DAYS
 ): void {
   const ch = state.characters[charId];
   if (ch) {
     if (imprisoned) {
       ch.imprisoned = true;
+      ch.imprisonedUntilDay = state.totalDays + Math.max(1, Math.round(durationDays));
+      if (charId === state.playerCharId) {
+        const pSquad = state.squads[state.playerSquadId];
+        const loc = state.locations[ch.locationId];
+        if (pSquad) {
+          pSquad.path = [ch.locationId];
+          pSquad.edgeIndex = 0;
+          pSquad.edgeProgress = 0;
+          pSquad.destinationId = ch.locationId;
+          if (loc) {
+            pSquad.pos = { x: loc.x, y: loc.y };
+          }
+        }
+      } else {
+        for (const [sqId, sq] of Object.entries(state.squads)) {
+          if (sqId !== state.playerSquadId && sq.ownerCharId === charId) {
+            delete state.squads[sqId];
+          }
+        }
+      }
     } else {
       delete ch.imprisoned;
+      delete ch.imprisonedUntilDay;
     }
   }
   delete state.vars[`imprisoned_${charId}`];
@@ -449,6 +473,20 @@ export function nextMonotonicMemoryId(state: WorldState): string {
   return `mem_${state.totalDays}_${next}`;
 }
 
+function isSafeRecordKey(id: string): boolean {
+  return Boolean(id) && id !== "__proto__" && id !== "constructor" && id !== "prototype";
+}
+
+function getOwnCharacter(
+  state: WorldState,
+  charId: string
+): WorldState["characters"][string] | undefined {
+  if (!isSafeRecordKey(charId)) return undefined;
+  return Object.prototype.hasOwnProperty.call(state.characters, charId)
+    ? state.characters[charId]
+    : undefined;
+}
+
 /**
  * Migrates v1 stringly-typed `state.vars` entries into v2 typed WorldState & Character fields.
  */
@@ -464,69 +502,78 @@ export function migrateLegacyVarsIntoTypedFields(state: WorldState): void {
   }
 
   for (const [key, val] of Object.entries(state.vars)) {
+    if (!isSafeRecordKey(key)) {
+      continue;
+    }
     if (key.startsWith("merit_")) {
       const charId = key.slice("merit_".length);
-      const ch = state.characters[charId];
+      const ch = getOwnCharacter(state, charId);
       if (ch && typeof val === "number" && Number.isFinite(val)) {
         ch.merit = Math.max(0, Math.round(val));
       }
       delete state.vars[key];
     } else if (key.startsWith("council_session_") && typeof val === "string") {
       const orgId = key.slice("council_session_".length);
-      try {
-        const parsed = JSON.parse(val) as CouncilSession;
-        if (parsed && typeof parsed === "object" && parsed.orgId) {
-          state.councilSessions[orgId] = parsed;
+      if (isSafeRecordKey(orgId)) {
+        try {
+          const parsed = JSON.parse(val) as CouncilSession;
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.orgId) {
+            state.councilSessions[orgId] = parsed;
+          }
+        } catch {
+          // Ignore malformed legacy session string
         }
-      } catch {
-        // Ignore malformed legacy session string
       }
       delete state.vars[key];
     } else if (key.startsWith("active_mission_") && typeof val === "string") {
       const charId = key.slice("active_mission_".length);
-      try {
-        const parsed = JSON.parse(val) as CouncilMission;
-        if (parsed && typeof parsed === "object" && parsed.id) {
-          state.activeMissions[charId] = parsed;
+      if (isSafeRecordKey(charId)) {
+        try {
+          const parsed = JSON.parse(val) as CouncilMission;
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.id) {
+            state.activeMissions[charId] = parsed;
+          }
+        } catch {
+          // Ignore malformed legacy mission string
         }
-      } catch {
-        // Ignore malformed legacy mission string
       }
       delete state.vars[key];
     } else if (key.startsWith("debate_scout_") && typeof val === "string") {
       const charId = key.slice("debate_scout_".length);
-      try {
-        const parsed = JSON.parse(val) as DebateLeverage[];
-        if (Array.isArray(parsed)) {
-          const ch = state.characters[charId];
-          state.debateScoutCache[charId] = {
-            leverages: parsed,
-            updatedDay: state.totalDays,
-            affinitySnapshot: ch?.affinityToPlayer ?? 0,
-            memoryEdgeCount: state.memoryGraph.length,
-          };
+      if (isSafeRecordKey(charId)) {
+        try {
+          const parsed = JSON.parse(val) as DebateLeverage[];
+          if (Array.isArray(parsed)) {
+            const ch = getOwnCharacter(state, charId);
+            state.debateScoutCache[charId] = {
+              leverages: parsed,
+              updatedDay: state.totalDays,
+              affinitySnapshot: ch?.affinityToPlayer ?? 0,
+              memoryEdgeCount: state.memoryGraph.length,
+            };
+          }
+        } catch {
+          // Ignore malformed legacy scout cache
         }
-      } catch {
-        // Ignore malformed legacy scout cache
       }
       delete state.vars[key];
     } else if (key.startsWith("imprisoned_")) {
       const charId = key.slice("imprisoned_".length);
-      if (val === 1) {
+      if (val === 1 && getOwnCharacter(state, charId)) {
         setCharacterImprisoned(state, charId, true);
       } else {
         delete state.vars[key];
       }
     } else if (key.startsWith("jailbreak_bonus_")) {
       const charId = key.slice("jailbreak_bonus_".length);
-      const ch = state.characters[charId];
+      const ch = getOwnCharacter(state, charId);
       if (ch && typeof val === "number" && Number.isFinite(val)) {
         ch.jailbreakBonus = Math.max(0, Math.round(val));
       }
       delete state.vars[key];
     } else if (key.startsWith("intimidation_bonus_")) {
       const charId = key.slice("intimidation_bonus_".length);
-      const ch = state.characters[charId];
+      const ch = getOwnCharacter(state, charId);
       if (ch && typeof val === "number" && Number.isFinite(val)) {
         ch.intimidationBonus = Math.max(0, Math.round(val));
       }
@@ -534,9 +581,10 @@ export function migrateLegacyVarsIntoTypedFields(state: WorldState): void {
     } else if (key.startsWith("feared_")) {
       const rest = key.slice("feared_".length);
       for (const chId of Object.keys(state.characters)) {
+        if (!isSafeRecordKey(chId)) continue;
         if (rest.startsWith(`${chId}_`)) {
           const fearedId = rest.slice(chId.length + 1);
-          if (val === 1 && fearedId) {
+          if (val === 1 && isSafeRecordKey(fearedId)) {
             markCharacterFeared(state, chId, fearedId);
           }
           break;

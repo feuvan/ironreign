@@ -102,6 +102,7 @@ export interface Character {
   infamy: number;
   merit?: number;
   imprisoned?: boolean;
+  imprisonedUntilDay?: number;
   jailbreakBonus?: number;
   intimidationBonus?: number;
   fearedCharIds?: string[];
@@ -516,13 +517,16 @@ export type TriggerExpr =
       target?: string;
       trait: keyof PersonalityVector;
       value: number;
-    };
+    }
+  | { op: "is_imprisoned"; target?: string; value?: boolean }
+  | { op: "is_traveling"; value?: boolean };
 
 export interface ScopeSelector {
   target: "character" | "location" | "org";
   filter?: TriggerExpr;
   sameLocationAs?: string;
   maxDistance?: number;
+  allowImprisoned?: boolean;
   sortBy?: string;
   sortOrder?: "asc" | "desc";
   limit?: number;
@@ -645,8 +649,16 @@ export type EffectStmt =
       enemyRef: string;
       mode?: "duel" | "brawl" | "escort_vip" | "night_raid";
       companionRefs?: string[];
+      isSparring?: boolean;
       onWin?: EffectStmt[];
       onLose?: EffectStmt[];
+      onDraw?: EffectStmt[];
+    }
+  | {
+      op: "set_imprisoned";
+      target?: string;
+      imprisoned: boolean;
+      durationDays?: number;
     }
   | {
       op: "start_battle";
@@ -668,6 +680,8 @@ export interface EventScript {
   once?: boolean;
   cooldownDays?: number;
   priority?: number;
+  allowImprisoned?: boolean;
+  allowTraveling?: boolean;
   trigger: TriggerExpr;
   scopes?: Record<string, ScopeSelector>;
   steps: EffectStmt[];
@@ -718,6 +732,7 @@ export interface EventContinuation {
   scopeBindings: Record<string, string>;
   onWinBranch?: EffectStmt[];
   onLoseBranch?: EffectStmt[];
+  onDrawBranch?: EffectStmt[];
 }
 
 export interface SimHooks {
@@ -1327,6 +1342,8 @@ export interface WorldState {
   } | null;
   pendingInheritance: PendingInheritanceState | null;
   endgameResult: EndgameResult | null;
+  /** True once the player dismisses EndgameScrollModal via "Continue Playing" so post-victory sandbox time resumes */
+  endgameAcknowledged?: boolean;
   /** Whether Month-1 council auto-pauses map travel (default false for smoother travel; opt-in) */
   autoPauseOnCouncil?: boolean;
   /** Active outlaw bounty contracts available/accepted by player */

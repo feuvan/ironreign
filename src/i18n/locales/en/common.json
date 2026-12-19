@@ -125,5 +125,13 @@
     "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Noto Serif CJK / Playfair Display (SIL OFL)",
     "githubRepo": "GitHub Repository ↗",
     "footerNote": "Iron Reign v{{version}} · For everyone who still carries old dreams of worlds untold."
+  },
+  "errorBoundary": {
+    "title": "Scroll Interrupted · Crash Recovery",
+    "subtitle": "An unexpected rendering error occurred. You may export your latest save backup (.json) before reloading the scroll.",
+    "exportBtn": "Export Latest Save Backup (.json)",
+    "exportDone": "Emergency backup exported.",
+    "exportEmpty": "No saved slot available to export.",
+    "reloadBtn": "Reload Application"
   }
 }

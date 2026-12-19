@@ -33,28 +33,47 @@ interface IdbSaveRecord {
 }
 
 let idbPromise: Promise<IDBDatabase | null> | null = null;
+let idbAvailableState: boolean | null = null;
 let webIdbMetaCache: Map<string, SaveSlotMeta> | null = null;
 
+function getSafeIndexedDb(): IDBFactory | null {
+  try {
+    if (typeof globalThis !== "undefined" && "indexedDB" in globalThis && globalThis.indexedDB) {
+      return globalThis.indexedDB;
+    }
+  } catch {
+    // Restricted iframe or browser privacy policy blocking indexedDB getter
+  }
+  return null;
+}
+
 function openSavesDb(): Promise<IDBDatabase | null> {
-  if (typeof globalThis === "undefined" || !("indexedDB" in globalThis) || !globalThis.indexedDB) {
+  const idb = getSafeIndexedDb();
+  if (!idb) {
+    idbAvailableState = false;
     return Promise.resolve(null);
   }
   if (idbPromise) return idbPromise;
   idbPromise = new Promise<IDBDatabase | null>((resolve) => {
     try {
-      const req = globalThis.indexedDB.open(IDB_NAME, 1);
+      const req = idb.open(IDB_NAME, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(IDB_STORE)) {
           db.createObjectStore(IDB_STORE, { keyPath: "slotId" });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        idbAvailableState = true;
+        resolve(req.result);
+      };
       req.onerror = () => {
+        idbAvailableState = false;
         idbPromise = null;
         resolve(null);
       };
     } catch {
+      idbAvailableState = false;
       idbPromise = null;
       resolve(null);
     }
@@ -163,22 +182,77 @@ interface StorageLike {
   keys(): string[];
 }
 
+function getSafeLocalStorage(): Storage | null {
+  try {
+    if (
+      typeof globalThis !== "undefined" &&
+      "localStorage" in globalThis &&
+      globalThis.localStorage
+    ) {
+      return globalThis.localStorage;
+    }
+  } catch {
+    // SecurityError when cookies/site-data are blocked
+  }
+  return null;
+}
+
+function canWriteLocalStorage(): boolean {
+  const ls = getSafeLocalStorage();
+  if (!ls) return false;
+  try {
+    const probeKey = "__ironreign_storage_probe__";
+    ls.setItem(probeKey, "1");
+    ls.removeItem(probeKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function getStorage(): StorageLike {
-  if (typeof globalThis !== "undefined" && "localStorage" in globalThis && globalThis.localStorage) {
-    const ls = globalThis.localStorage;
+  const ls = getSafeLocalStorage();
+  if (ls) {
     return {
-      getItem: (k) => ls.getItem(k),
-      setItem: (k, v) => ls.setItem(k, v),
-      removeItem: (k) => ls.removeItem(k),
-      keys: () => {
-        const out: string[] = [];
-        for (let i = 0; i < ls.length; i += 1) {
-          const key = ls.key(i);
-          if (key !== null) {
-            out.push(key);
-          }
+      getItem: (k) => {
+        if (memoryStorage.has(k)) {
+          return memoryStorage.get(k) ?? null;
         }
-        return out;
+        try {
+          return ls.getItem(k);
+        } catch {
+          return memoryStorage.get(k) ?? null;
+        }
+      },
+      setItem: (k, v) => {
+        try {
+          ls.setItem(k, v);
+          memoryStorage.delete(k);
+        } catch {
+          memoryStorage.set(k, v);
+        }
+      },
+      removeItem: (k) => {
+        memoryStorage.delete(k);
+        try {
+          ls.removeItem(k);
+        } catch {
+          // Ignore storage restriction errors
+        }
+      },
+      keys: () => {
+        const keySet = new Set<string>(memoryStorage.keys());
+        try {
+          for (let i = 0; i < ls.length; i += 1) {
+            const key = ls.key(i);
+            if (key !== null) {
+              keySet.add(key);
+            }
+          }
+        } catch {
+          // Ignore storage restriction errors
+        }
+        return Array.from(keySet);
       },
     };
   }
@@ -368,6 +442,22 @@ function extractSaveMeta(slotId: string, raw: string, updatedAt: string): SaveSl
 export const platformBridge = {
   isDesktop(): boolean {
     return isMyGo();
+  },
+
+  isStorageVolatile(): boolean {
+    if (isMyGo()) {
+      return false;
+    }
+    if (idbAvailableState === true) {
+      return false;
+    }
+    if (canWriteLocalStorage()) {
+      return false;
+    }
+    if (idbAvailableState === false || getSafeIndexedDb() === null) {
+      return true;
+    }
+    return false;
   },
 
   async getEnv(): Promise<AppEnv> {

@@ -170,11 +170,15 @@ export class AudioDirector {
     this.loader = new AudioAssetLoader({ maxBgmEntries: 5 });
     this.sfxBank = new SfxBank(this.loader);
 
-    if (typeof window !== "undefined" && window.localStorage) {
-      const vols = loadPersistedVolumes(window.localStorage);
-      this.musicVolume = vols.music;
-      this.ambienceVolume = vols.ambience;
-      this.sfxVolume = vols.sfx;
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        const vols = loadPersistedVolumes(window.localStorage);
+        this.musicVolume = vols.music;
+        this.ambienceVolume = vols.ambience;
+        this.sfxVolume = vols.sfx;
+      }
+    } catch {
+      // Ignore storage getter restrictions in private/sandboxed browsers
     }
 
     this.installGestureAutoUnlock();
@@ -233,8 +237,8 @@ export class AudioDirector {
   }
 
   private persistVolumes(): void {
-    if (typeof window !== "undefined" && window.localStorage) {
-      try {
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
         window.localStorage.setItem(
           VOLUME_STORAGE_KEY_V2,
           JSON.stringify({
@@ -243,9 +247,9 @@ export class AudioDirector {
             sfx: this.sfxVolume,
           })
         );
-      } catch {
-        // ignore storage failures
       }
+    } catch {
+      // ignore storage failures
     }
   }
 

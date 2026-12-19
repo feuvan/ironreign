@@ -328,6 +328,7 @@
       "imprisonBanner": "投獄中：先の敗戦により牢に繋がれている！",
       "imprisonRansomBtn": "保釈金を払う (250両)",
       "imprisonJailbreakBtn": "闇夜に脱獄",
+      "imprisonRestDayBtn": "牢内で静養 (1日・+35体)",
       "councilStatusReady": "達成済・報告可能",
       "councilStatusPending": "遂行中・残 {{days}} 日（現地到達・交鋒・内政で達成）"
     }
@@ -774,7 +775,9 @@
       "pre_duel": "真剣勝負前",
       "inheritance": "衣鉢継承"
     },
-    "importSlotsFullError": "手動スロット10件が満杯です。先に不要な手動セーブを削除してください。"
+    "importSlotsFullError": "手動スロット10件が満杯です。先に不要な手動セーブを削除してください。",
+    "importFileTooLargeError": "読み込むセーブファイルが大きすぎます（上限 {{maxMb}} MB）。",
+    "volatileStorageWarn": "現在のブラウザはプライベート／制限付き保存モードのため、セーブはこのタブのメモリ上にのみ保持されます。閉じる前に「書出」で .json を保存してください。"
   },
   "inheritance": {
     "relations": {

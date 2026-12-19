@@ -2,6 +2,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { DeterministicRNG } from "../rng";
+import { isCharacterImprisoned } from "../stateStore";
 import type {
   Character,
   EventScript,
@@ -106,7 +107,11 @@ export function findCharacters(
   let list = Object.values(state.characters)
     .slice()
     .sort((a, b) => a.id.localeCompare(b.id))
-    .filter((ch) => ch.alive);
+    .filter(
+      (ch) =>
+        ch.alive &&
+        (selector.allowImprisoned === true || !isCharacterImprisoned(state, ch.id))
+    );
 
   if (selector.sameLocationAs) {
     if (!sameLocId) return [];

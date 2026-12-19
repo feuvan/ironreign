@@ -7,7 +7,12 @@ import { getRankTitle, grantConcurrentTitle } from "../career";
 import { prepareLegacyInheritance } from "../memoryGraph";
 import { defaultNarrativeProvider } from "../narrative";
 import { DeterministicRNG } from "../rng";
-import { nextMonotonicMemoryId, pushSimNotice } from "../stateStore";
+import {
+  isCharacterImprisoned,
+  nextMonotonicMemoryId,
+  pushSimNotice,
+  setCharacterImprisoned,
+} from "../stateStore";
 import { getCharacterPassAccessOrgIds, pathfind } from "../timeEngine";
 import type {
   BattleSpec,
@@ -62,6 +67,18 @@ export function evaluateEligibleEvents(
   state: WorldState,
   rng?: DeterministicRNG
 ): EligibleEventMatch[] {
+  const player = state.characters[state.playerCharId];
+  if (!player || !player.alive) {
+    return [];
+  }
+  const playerImprisoned = isCharacterImprisoned(state, player.id);
+  const playerSquad = state.squads[state.playerSquadId];
+  const playerTraveling = Boolean(
+    playerSquad &&
+      playerSquad.path.length >= 2 &&
+      playerSquad.edgeIndex < playerSquad.path.length - 1
+  );
+
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
   const ctx = makeCtx(state, {});
 
@@ -74,6 +91,8 @@ export function evaluateEligibleEvents(
 
   const matches: EligibleEventMatch[] = [];
   for (const event of sorted) {
+    if (playerImprisoned && !event.allowImprisoned) continue;
+    if (playerTraveling && event.allowTraveling === false) continue;
     const lastFired = state.firedEvents[event.id];
     if (event.once && lastFired !== undefined) continue;
     if (
@@ -196,6 +215,10 @@ function runStepQueue(
             ch.alive = false;
             if (ch.id === state.playerCharId) {
               prepareLegacyInheritance(state, ch.id, rng);
+              state.pendingEvent = null;
+              state.pendingContinuation = null;
+              state.rngState = rng.getState();
+              return { status: "completed", dialogueLines };
             }
           }
         }
@@ -210,7 +233,7 @@ function runStepQueue(
       }
       case "modify_affinity": {
         const ch = resolveChar(state, stmt.target, ctx);
-        if (ch) {
+        if (ch && ch.alive) {
           ch.affinityToPlayer = clamp(ch.affinityToPlayer + stmt.delta, -100, 100);
         }
         break;
@@ -288,6 +311,14 @@ function runStepQueue(
         const fromId = resolveCharId(state, stmt.from, ctx);
         const toId = resolveCharId(state, stmt.to, ctx);
         if (fromId && toId && fromId !== toId) {
+          const fromChar = state.characters[fromId];
+          const isGratitude =
+            stmt.type === "saved_life" ||
+            stmt.type === "mentored" ||
+            stmt.type === "generous_gift";
+          if (fromChar && !fromChar.alive && isGratitude) {
+            break;
+          }
           state.memoryGraph.push({
             id: nextMonotonicMemoryId(state),
             fromCharId: fromId,
@@ -300,6 +331,13 @@ function runStepQueue(
             createdDay: state.day,
           });
           state.statsCounters.memoryEdgesCreated += 1;
+        }
+        break;
+      }
+      case "set_imprisoned": {
+        const ch = resolveChar(state, stmt.target, ctx);
+        if (ch) {
+          setCharacterImprisoned(state, ch.id, stmt.imprisoned, stmt.durationDays);
         }
         break;
       }
@@ -551,6 +589,10 @@ function runStepQueue(
         const speaker = stmt.speakerRef
           ? resolveChar(state, stmt.speakerRef, ctx)
           : resolveChar(state, undefined, ctx);
+        // Never allow an explicitly named dead NPC (e.g. executed in a preceding duel) to speak living dialogue
+        if (stmt.speakerRef && (!speaker || !speaker.alive)) {
+          break;
+        }
         const params = renderParamsWithBindings(state, stmt.params, ctx);
         const loc = speaker ? state.locations[speaker.locationId] : undefined;
         const hasTpl = state.narrativeTemplates[stmt.templateKey] !== undefined;
@@ -673,12 +715,14 @@ function runStepQueue(
             scopeBindings: { ...ctx.bindings },
             onWinBranch: [...(stmt.onWin ?? []), ...remainingBranch],
             onLoseBranch: [...(stmt.onLose ?? []), ...remainingBranch],
+            onDrawBranch: [...(stmt.onDraw ?? stmt.onLose ?? []), ...remainingBranch],
           };
           const spec: DuelSpec = {
             enemyCharIds: [enemyId],
             mode: stmt.mode ?? "duel",
             companionCharIds,
             locationId: ctx.locationId,
+            ...(stmt.isSparring ? { isSparring: true } : {}),
           };
           if (hooks?.onStartDuel) {
             state.pendingContinuation = cont;
@@ -915,7 +959,7 @@ export function submitChoice(
 export function resumeContinuation(
   state: WorldState,
   cont: EventContinuation,
-  outcome: "win" | "lose",
+  outcome: "win" | "lose" | "draw",
   hooks?: SimHooks,
   narrative: NarrativeProvider = defaultNarrativeProvider,
   rng?: DeterministicRNG
@@ -928,7 +972,12 @@ export function resumeContinuation(
   state.pendingContinuation = null;
   const activeRng = rng ?? new DeterministicRNG(state.rngState);
   const ctx = makeCtx(state, { ...cont.scopeBindings });
-  const branch = outcome === "win" ? cont.onWinBranch ?? [] : cont.onLoseBranch ?? [];
+  const branch =
+    outcome === "win"
+      ? cont.onWinBranch ?? []
+      : outcome === "draw"
+      ? cont.onDrawBranch ?? cont.onLoseBranch ?? []
+      : cont.onLoseBranch ?? [];
 
   const res = runStepQueue(
     state,

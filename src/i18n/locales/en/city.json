@@ -328,6 +328,7 @@
       "imprisonBanner": "Imprisoned: You are held captive following a recent defeat!",
       "imprisonRansomBtn": "Pay Ransom (250s)",
       "imprisonJailbreakBtn": "Attempt Jailbreak",
+      "imprisonRestDayBtn": "Rest in Cell (1d · +35 Stam)",
       "councilStatusReady": "Ready · Report for Reward",
       "councilStatusPending": "In Progress · {{days}}d left (act at target first)"
     }
@@ -774,7 +775,9 @@
       "pre_duel": "Pre-Duel",
       "inheritance": "Legacy Heir"
     },
-    "importSlotsFullError": "All 10 manual save slots are full. Delete one before importing."
+    "importSlotsFullError": "All 10 manual save slots are full. Delete one before importing.",
+    "importFileTooLargeError": "Imported save file exceeds the {{maxMb}} MB size limit.",
+    "volatileStorageWarn": "Persistent browser storage is restricted or in private mode; saves exist only in this tab's memory. Please Export (.json) before closing."
   },
   "inheritance": {
     "relations": {

@@ -13,6 +13,7 @@ import {
   ensurePlayerCareerStats,
   getActionDay,
   hasDailyFlag,
+  isCharacterImprisoned,
   pushSimNotice,
   setActionDay,
   setDailyFlag,
@@ -1459,6 +1460,14 @@ export function openCouncil(
       message: t("sim:career.councilNoOrg"),
     };
   }
+  if (isCharacterImprisoned(state, ch.id)) {
+    state.pendingCouncil = false;
+    return {
+      ok: false,
+      session: null,
+      message: t("sim:time.imprisonActionLocked"),
+    };
+  }
   const org = state.organizations[ch.orgId];
   if (!org) {
     state.pendingCouncil = false;
@@ -2188,7 +2197,9 @@ export function evaluateCareerEndgame(
   const allOrgs = Object.values(state.organizations).sort((a, b) => a.id.localeCompare(b.id));
 
   const hasTopRank = Boolean(
-    actor && (actor.rank >= 4 || (actorOrg && actorOrg.leaderId === actor.id))
+    actor &&
+      !isCharacterImprisoned(state, actor.id) &&
+      (actor.rank >= 4 || (actorOrg && actorOrg.leaderId === actor.id))
   );
 
   const isControlledByActor = (loc: Location): boolean => {
@@ -2529,6 +2540,7 @@ export function triggerCareerEndgame(
   };
 
   state.endgameResult = result;
+  state.endgameAcknowledged = false;
   state.speed = "paused";
   state.autoPauseReason = "endgame";
 
@@ -2571,6 +2583,14 @@ export function triggerCareerEndgame(
   });
 
   return result;
+}
+
+export function acknowledgeCareerEndgame(state: WorldState): void {
+  if (!state.endgameResult) return;
+  state.endgameAcknowledged = true;
+  if (state.autoPauseReason === "endgame") {
+    state.autoPauseReason = null;
+  }
 }
 
 // ============================================================================
@@ -3127,6 +3147,9 @@ export function executeRankZeroDuty(
   const loc = state.locations[locationId ?? actor?.locationId ?? ""];
   if (!actor || !actor.alive || !loc) {
     return { ok: false, meritGained: 0, silverGained: 0, promoted: false, message: t("sim:career.commandInvalidTarget") };
+  }
+  if (isCharacterImprisoned(state, actor.id)) {
+    return { ok: false, meritGained: 0, silverGained: 0, promoted: false, message: t("sim:time.imprisonActionLocked") };
   }
   if (hasExecutedRankZeroDutyToday(state, actor.id)) {
     return { ok: false, meritGained: 0, silverGained: 0, promoted: false, message: t("sim:career.rank0DutyAlreadyToday") };

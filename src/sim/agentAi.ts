@@ -638,6 +638,13 @@ function ensureSuccessorsAndRulers(
 
   for (const orgId of orgIds) {
     const org = state.organizations[orgId]!;
+    if (
+      state.pendingInheritance &&
+      org.leaderId === state.pendingInheritance.deceasedCharId
+    ) {
+      // Preserve leadership slot until player picks their dynastic heir in InheritanceModal
+      continue;
+    }
     const currentLeader = org.leaderId
       ? state.characters[org.leaderId]
       : undefined;
@@ -695,6 +702,13 @@ function ensureSuccessorsAndRulers(
     a.id.localeCompare(b.id)
   )) {
     if (!loc.ownerOrgId) continue;
+    if (
+      state.pendingInheritance &&
+      loc.rulerCharId === state.pendingInheritance.deceasedCharId
+    ) {
+      // Preserve governed cities until player selects heir in InheritanceModal
+      continue;
+    }
     const org = state.organizations[loc.ownerOrgId];
     if (!org) {
       loc.ownerOrgId = null;
@@ -886,7 +900,7 @@ function maintainWorldPopulationAndRoster(
         state.month === 1 &&
         ch.age >= 72 &&
         !state.pendingInheritance &&
-        !state.endgameResult
+        (!state.endgameResult || Boolean(state.endgameAcknowledged))
       ) {
         const playerDeathChance = clamp((ch.age - 71) * 0.08, 0.05, 0.45);
         if (rng.next() < playerDeathChance) {
@@ -898,7 +912,7 @@ function maintainWorldPopulationAndRoster(
             day: state.day,
             text: t("sim:agentAi.leaderNaturalDeath", { name: ch.name }),
           });
-          prepareLegacyInheritance(state, ch.id);
+          prepareLegacyInheritance(state, ch.id, rng);
         }
       }
       continue;
@@ -1018,6 +1032,8 @@ function evaluateMemoryDrivenDiplomacyAndGrudges(
         if (
           !courtOutlawConflict &&
           !hasBloodFeud &&
+          org.leaderId !== state.playerCharId &&
+          other.leaderId !== state.playerCharId &&
           (org.relations[other.id] ?? 0) >= 60 &&
           !org.allies.includes(other.id) &&
           !org.atWarWith.includes(other.id)
@@ -1228,6 +1244,7 @@ function runFactionMilitaryAndTradeAi(
     (o) => o.track === "court" || o.track === "outlaw"
   );
   for (const org of militaryOrgs) {
+    if (org.leaderId === state.playerCharId) continue;
     const leader = org.leaderId ? state.characters[org.leaderId] : undefined;
     if (!leader || !leader.alive) continue;
 

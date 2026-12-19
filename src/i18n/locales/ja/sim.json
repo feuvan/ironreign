@@ -74,6 +74,8 @@
     "giftAlreadyToday": "本日すでに{{name}}へ進物を贈った。重ねての贈答は控え、日を改めよう。",
     "bondMasterCooldown": "先の入門より日が浅い。新たな師に就くにはあと {{days}} 日の修養が必要である。",
     "imprisonJailbreakCooldown": "本日の脱獄騒ぎで獄卒の警戒が厳重になっている。明日再び機を窺うか保釈金を払え。",
+    "imprisonActionLocked": "投獄中のためこの行動は行えません。牢内で静養するか、保釈金・脱獄を試みてください。",
+    "imprisonReleasedTerm": "{{player}}は拘留期間を耐え抜き、ついに釈放されて日の目を見た。",
     "restQuickHealed": "{{name}}はしばし調息して小憩し、体力が {{healed}} 回復した。",
     "manualAlreadyToday": "本日はすでに秘伝書を一巻修得した。急いては事を仕損じる、明日改めて研鑽せよ。",
     "conscriptAlreadyToday": "本日はすでに{{loc}}で徴兵を行った。明日改めて募兵せよ。",

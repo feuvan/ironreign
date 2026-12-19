@@ -74,6 +74,8 @@
     "giftAlreadyToday": "You have already presented a gift to {{name}} today; offer another token some other day.",
     "bondMasterCooldown": "You recently took a master—dedicate {{days}} more day(s) to training before seeking a new mentor.",
     "imprisonJailbreakCooldown": "Today's escape attempt put the wardens on high alert—wait until tomorrow or pay ransom.",
+    "imprisonActionLocked": "Imprisoned — action unavailable! Rest in prison, pay ransom, or attempt a jailbreak first.",
+    "imprisonReleasedTerm": "{{player}} served out the detention term and was released back into the realm.",
     "restQuickHealed": "{{name}} took a brief breather and recovered {{healed}} stamina.",
     "manualAlreadyToday": "You have already studied a martial manual today; let the insights settle until tomorrow.",
     "conscriptAlreadyToday": "You have already conscripted troops in {{loc}} today; wait until tomorrow.",

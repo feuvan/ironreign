@@ -34,6 +34,7 @@ import {
   getDailyCounter,
   hasDailyFlag,
   incrementDailyCounter,
+  isCharacterImprisoned,
   markCharacterFeared,
   setDailyFlag,
 } from "./stateStore";
@@ -407,6 +408,12 @@ export function canInitiateVoluntaryDuel(
       reason: t("combat:duelSim.dailyDuelLimitReached", { max: DAILY_VOLUNTARY_DUEL_LIMIT }),
     };
   }
+  if (isCharacterImprisoned(state, player.id)) {
+    return {
+      ok: false,
+      reason: t("sim:time.imprisonActionLocked"),
+    };
+  }
   if (player.health < DUEL_MIN_HEALTH) {
     return {
       ok: false,
@@ -486,6 +493,16 @@ export function canExecuteCouncilFieldOperation(state: WorldState): CouncilField
   const status = checkCouncilMissionStatus(state, state.playerCharId);
   if (!player || !player.alive || !active || active.status !== "accepted" || status.ready || status.expired) {
     return { supported: false, atEligibleLocation: false, ok: false, staminaCost: 0, minHealth: 0 };
+  }
+  if (isCharacterImprisoned(state, player.id)) {
+    return {
+      supported: true,
+      atEligibleLocation: false,
+      ok: false,
+      staminaCost: 0,
+      minHealth: 0,
+      reason: t("sim:time.imprisonActionLocked"),
+    };
   }
   if (
     active.category !== "bandit_hunt" &&
@@ -1416,7 +1433,7 @@ export function completeDuel(
     resumeContinuation(
       state,
       cont,
-      outcome === "lose" ? "lose" : "win",
+      outcome,
       hooks,
       narrative,
       activeRng

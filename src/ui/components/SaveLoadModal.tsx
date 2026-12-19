@@ -34,6 +34,8 @@ export interface SaveLoadModalProps {
   onClose: () => void;
 }
 
+const MAX_IMPORT_SAVE_BYTES = 16 * 1024 * 1024;
+
 const TRACK_COLORS: Record<TrackId, string> = {
   sect: "#2e6d8a",
   court: "#9e2d25",
@@ -87,12 +89,16 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
   const [confirmOverwriteSlot, setConfirmOverwriteSlot] = useState<string | null>(null);
   const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"all" | "manual" | "auto">("all");
+  const [volatileStorage, setVolatileStorage] = useState<boolean>(() =>
+    platformBridge.isStorageVolatile()
+  );
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const refreshSlots = useCallback(async () => {
     try {
       const list = await platformBridge.listSlots();
       setSlots(list);
+      setVolatileStorage(platformBridge.isStorageVolatile());
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     }
@@ -274,9 +280,22 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
     try {
+      if (file.size > MAX_IMPORT_SAVE_BYTES) {
+        setErrorMsg(
+          t("city:saveLoad.importFileTooLargeError", {
+            maxMb: Math.round(MAX_IMPORT_SAVE_BYTES / (1024 * 1024)),
+          })
+        );
+        playCue("alert");
+        return;
+      }
       const raw = await file.text();
       const packs = availablePacks.length > 0 ? availablePacks : await platformBridge.listPacks();
       const { saveData } = validateSaveImportJson(raw, packs);
+      if (onEnsurePackLoaded) {
+        await onEnsurePackLoaded(saveData.packId);
+      }
+      restoreWorldFromSave(saveData, packs);
       const targetSlot = MANUAL_SLOT_IDS.find((id) => !slotMap.has(id));
       if (!targetSlot) {
         setErrorMsg(t("city:saveLoad.importSlotsFullError"));
@@ -605,6 +624,21 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
         </div>
 
         <div className="ir-modal-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {volatileStorage && (
+            <div
+              className="ir-aged-card"
+              style={{
+                padding: "8px 12px",
+                borderColor: "#A66A2C",
+                background: "#FDF3E4",
+                color: "#734210",
+                fontSize: 13,
+              }}
+              data-testid="saveload-volatile-warning"
+            >
+              {t("city:saveLoad.volatileStorageWarn")}
+            </div>
+          )}
           {errorMsg && (
             <div className="ir-error-banner" data-testid="saveload-error">
               {errorMsg}

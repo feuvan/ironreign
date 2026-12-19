@@ -40,6 +40,8 @@ import { DeterministicRNG } from "./rng";
 import {
   ensurePlayerCareerStats,
   hasDailyFlag,
+  isCharacterImprisoned,
+  setCharacterImprisoned,
   setDailyFlag,
 } from "./stateStore";
 import type {
@@ -3493,14 +3495,37 @@ export function syncBattleDuelCutIn(
         }
       : null;
 
-    defeatAdventure =
-      resolvedOutcome.defeatAdventure ??
-      resolveDefeatAdventure(state, playerCmdId, {
-        context: "battle",
+    if (preCutInPlayer && !preCutInPlayer.alive) {
+      defeatAdventure = resolvedOutcome.defeatAdventure ?? {
+        ok: true,
+        outcome: "death",
+        charId: playerCmdId,
         victorCharId: enemyCmdId ?? undefined,
-        rng: activeRng,
-        narrative,
-      });
+        healthAfter: 0,
+        inheritanceTriggered: Boolean(state.pendingInheritance),
+        message: "",
+      };
+    } else if (isCharacterImprisoned(state, playerCmdId)) {
+      defeatAdventure = resolvedOutcome.defeatAdventure ?? {
+        ok: true,
+        outcome: "captured_jailbreak",
+        charId: playerCmdId,
+        victorCharId: enemyCmdId ?? undefined,
+        imprisoned: true,
+        healthAfter: preCutInPlayer?.health ?? 20,
+        inheritanceTriggered: false,
+        message: "",
+      };
+    } else {
+      defeatAdventure =
+        resolvedOutcome.defeatAdventure ??
+        resolveDefeatAdventure(state, playerCmdId, {
+          context: "battle",
+          victorCharId: enemyCmdId ?? undefined,
+          rng: activeRng,
+          narrative,
+        });
+    }
 
     // Defer world-map relocation if battle continues under a surviving deputy!
     const remainingAfterShock = playerIsAttacker
@@ -3523,14 +3548,43 @@ export function syncBattleDuelCutIn(
       }
     }
 
-    if (defeatAdventure.outcome === "death") {
+    if (defeatAdventure.outcome === "death" || (preCutInPlayer && !preCutInPlayer.alive)) {
       playerCmdStatus = "dead";
     } else if (defeatAdventure.outcome === "broken_arm_pivot") {
       playerCmdStatus = "crippled";
-    } else if (defeatAdventure.outcome === "captured_jailbreak") {
+    } else if (
+      defeatAdventure.outcome === "captured_jailbreak" ||
+      isCharacterImprisoned(state, playerCmdId)
+    ) {
       playerCmdStatus = "captured";
     } else {
       playerCmdStatus = "active";
+    }
+
+    // Apply commander casualty shock to player's personal unit on the 14x10 board (preventing 0-loss zombie commander)
+    if (playerCmdId) {
+      const pCmdUnit = battle.units.find(
+        (u) => u.alive && u.team === battle.playerTeam && u.charId === playerCmdId
+      );
+      if (pCmdUnit) {
+        if (playerCmdStatus === "dead" || playerCmdStatus === "captured") {
+          pCmdUnit.charId = null;
+          const shockKeep = playerCmdStatus === "dead" ? 0.62 : 0.72;
+          pCmdUnit.troops = Math.max(0, Math.round(pCmdUnit.troops * shockKeep));
+          if (pCmdUnit.troops <= 0) pCmdUnit.alive = false;
+        } else if (playerCmdStatus === "crippled") {
+          pCmdUnit.troops = Math.max(10, Math.round(pCmdUnit.troops * 0.82));
+        }
+      }
+    }
+
+    if (playerCmdStatus === "dead") {
+      // Supreme commander slain in front of the army collapses army morale so battle concludes cleanly before InheritanceModal
+      if (playerIsAttacker) {
+        battle.attackerMorale = 0;
+      } else {
+        battle.defenderMorale = 0;
+      }
     }
 
     if (playerIsAttacker) {
@@ -3571,6 +3625,25 @@ export function syncBattleDuelCutIn(
   const battleOutcome = updateBattleOutcome(battle);
   if (battleOutcome === "ongoing") {
     state.autoPauseReason = "battle";
+  } else if (playerCmdStatus === "dead") {
+    state.rngState = activeRng.getState();
+    completeBattle(state, undefined, activeRng, narrative);
+    if (state.pendingInheritance) {
+      state.autoPauseReason = "inheritance";
+      state.speed = "paused";
+    }
+    return {
+      ok: true,
+      duelOutcome: resolvedOutcome.outcome,
+      fate: resolvedOutcome.fate,
+      enemyCommanderStatus: enemyCmdStatus,
+      playerCommanderStatus: playerCmdStatus,
+      attackerMorale: battle.attackerMorale,
+      defenderMorale: battle.defenderMorale,
+      battleOutcome,
+      defeatAdventure,
+      message,
+    };
   }
   state.rngState = activeRng.getState();
 
@@ -3800,7 +3873,11 @@ export function completeBattle(
   }
 
   // Apply deferred world-map relocation if player suffered exile/capture during a mid-battle duel cut-in
-  if (battle.deferredExileLocationId) {
+  // (If player's remaining forces still won the battle, rescue the captured commander instead of locking them in their conquered city!)
+  if (playerWon && isCharacterImprisoned(state, state.playerCharId)) {
+    setCharacterImprisoned(state, state.playerCharId, false);
+    battle.deferredExileLocationId = undefined;
+  } else if (battle.deferredExileLocationId) {
     const pChar = state.characters[state.playerCharId];
     const destLoc = state.locations[battle.deferredExileLocationId];
     if (pChar && pChar.alive && destLoc) {
@@ -4075,6 +4152,15 @@ export function canLaunchCampaign(
     };
   }
 
+  if (isCharacterImprisoned(state, attacker.id)) {
+    return {
+      ok: false,
+      reason: t("sim:time.imprisonActionLocked"),
+      availableTroops: 0,
+      committedTroops: 0,
+      isWinter,
+    };
+  }
   if (attackerCharId === state.playerCharId) {
     if (hasDailyFlag(state, "campaign_launched_day")) {
       return {

@@ -125,5 +125,13 @@
     "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Noto Serif CJK / Playfair Display (SIL OFL)",
     "githubRepo": "GitHub 仓库 ↗",
     "footerNote": "铁血之治 v{{version}} · 献给所有心怀山河与江湖旧梦的同路人"
+  },
+  "errorBoundary": {
+    "title": "画卷异常中断 · 灾变自愈",
+    "subtitle": "界面渲染遭遇意外异常。你可先导出最近一卷自动/手动存档备份，再重新展开长卷。",
+    "exportBtn": "导出最近存档备份 (.json)",
+    "exportDone": "应急备份已导出。",
+    "exportEmpty": "当前无可导出的存档槽。",
+    "reloadBtn": "重新展开长卷"
   }
 }

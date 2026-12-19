@@ -24,11 +24,13 @@ import { defaultNarrativeProvider } from "./narrative";
 import { resolveSeasonForMonth } from "./packLoader";
 import { DeterministicRNG } from "./rng";
 import {
+  DEFAULT_IMPRISONMENT_DAYS,
   getActionDay,
   getCharacterJailbreakBonus,
   hasDailyFlag,
   isCharacterImprisoned,
   nextMonotonicMemoryId,
+  pushSimNotice,
   setActionDay,
   setCharacterImprisoned,
   setDailyFlag,
@@ -461,7 +463,7 @@ export function startPlayerTravel(
 ): PathfindResult | null {
   const player = state.characters[state.playerCharId];
   const squad = state.squads[state.playerSquadId];
-  if (!player || !squad) return null;
+  if (!player || !squad || isCharacterImprisoned(state, player.id)) return null;
 
   const chosenMode: MovementMode =
     mode ?? (player.track === "sect" || player.track === "outlaw" ? "martial" : squad.mode);
@@ -917,12 +919,17 @@ function handleMonthBoundary(
     state.gazette.push(entry);
   }
 
-  // Monthly Council refresh (auto-pauses map only when autoPauseOnCouncil !== false)
+  // Monthly Council refresh (auto-pauses map only when autoPauseOnCouncil !== false; suppressed while imprisoned)
   const player = state.characters[state.playerCharId];
   const isLeader =
     player &&
     Object.values(state.organizations).some((o) => o.leaderId === player.id);
-  if (player && player.orgId && (player.rank >= 1 || isLeader)) {
+  if (
+    player &&
+    player.orgId &&
+    !isCharacterImprisoned(state, player.id) &&
+    (player.rank >= 1 || isLeader)
+  ) {
     state.rngState = rng.getState();
     openCouncil(state, player.id, rng, narrative);
     if (state.autoPauseOnCouncil === false) {
@@ -964,7 +971,7 @@ export function tickDay(
     state.pendingDuel ||
     state.pendingBattle ||
     state.pendingInheritance ||
-    state.endgameResult
+    (state.endgameResult && !state.endgameAcknowledged)
   ) {
     state.speed = "paused";
     return false;
@@ -982,6 +989,23 @@ export function tickDay(
     if (state.month > 12) {
       state.month = 1;
       state.year += 1;
+    }
+  }
+
+  // Process finite imprisonment terms so captured NPCs and players never remain imprisoned indefinitely
+  for (const ch of Object.values(state.characters)) {
+    if (!ch.alive) continue;
+    if (!isCharacterImprisoned(state, ch.id)) continue;
+    if (typeof ch.imprisonedUntilDay !== "number") {
+      ch.imprisonedUntilDay = state.totalDays + DEFAULT_IMPRISONMENT_DAYS;
+    }
+    if (state.totalDays >= ch.imprisonedUntilDay) {
+      setCharacterImprisoned(state, ch.id, false);
+      if (ch.id === state.playerCharId) {
+        const releaseMsg = t("sim:time.imprisonReleasedTerm", { player: ch.name });
+        appendChronicle(state, releaseMsg);
+        pushSimNotice(state, releaseMsg, "wood_clack");
+      }
     }
   }
 
@@ -1006,6 +1030,12 @@ export function tickDay(
 
   if (monthChanged) {
     handleMonthBoundary(state, hooks, narrative, rng);
+  }
+
+  // Halt immediately if protagonist died of old age / triggered dynastic inheritance at month boundary
+  if (state.pendingInheritance || !state.characters[state.playerCharId]?.alive) {
+    state.rngState = rng.getState();
+    return true;
   }
 
   // Evaluate eligible IronScript events (only if no modal is already pending)
@@ -1154,6 +1184,14 @@ export function talkToResident(
   if (!player || !target || !target.alive) {
     return { ok: false, text: t("sim:time.talkNotInCity"), affinity: 0, staminaCost: 0 };
   }
+  if (isCharacterImprisoned(state, player.id) || isCharacterImprisoned(state, target.id)) {
+    return {
+      ok: false,
+      text: t("sim:time.imprisonActionLocked"),
+      affinity: target.affinityToPlayer,
+      staminaCost: 0,
+    };
+  }
   const talkedKey = `talked_day_${targetCharId}`;
   if (hasDailyFlag(state, talkedKey)) {
     return {
@@ -1232,6 +1270,9 @@ export function giftResident(
   const target = state.characters[targetCharId];
   if (!player || !target || !target.alive) {
     return { ok: false, affinityDelta: 0, message: t("sim:time.giftInvalidTarget") };
+  }
+  if (isCharacterImprisoned(state, player.id) || isCharacterImprisoned(state, target.id)) {
+    return { ok: false, affinityDelta: 0, message: t("sim:time.imprisonActionLocked") };
   }
   if (hasGiftedToday(state, target.id)) {
     return {
@@ -1347,6 +1388,18 @@ export function trainCharacterArt(
   const player = state.characters[state.playerCharId];
   if (!player) {
     return { ok: false, art, xpGained: 0, artRank: 1, combatRank: 1, martialStat: 1 };
+  }
+  if (isCharacterImprisoned(state, player.id)) {
+    return {
+      ok: false,
+      art,
+      xpGained: 0,
+      artRank: player.arts[art],
+      combatRank: player.arts.combat,
+      martialStat: player.stats.martial,
+      staminaCost: 0,
+      message: t("sim:time.imprisonActionLocked"),
+    };
   }
 
   if (hasTrainedToday(state)) {
@@ -1487,6 +1540,15 @@ export function tavernDrink(
       message: t("sim:time.talkInvalidTarget"),
     };
   }
+  if (isCharacterImprisoned(state, player.id)) {
+    return {
+      ok: false,
+      silverSpent: 0,
+      staminaRestored: 0,
+      rumor: null,
+      message: t("sim:time.imprisonActionLocked"),
+    };
+  }
   if (hasDrunkInTavernToday(state)) {
     return {
       ok: false,
@@ -1599,6 +1661,9 @@ export function studyManual(
   if (!player || !item || item.kind !== "manual") {
     return { ok: false, message: t("sim:time.manualInvalid") };
   }
+  if (isCharacterImprisoned(state, player.id)) {
+    return { ok: false, message: t("sim:time.imprisonActionLocked") };
+  }
 
   const cardId = item.grantsCardId;
   const innerArtId = item.grantsInnerArtId;
@@ -1681,6 +1746,9 @@ export function canSwearBrotherhood(
   if (!player || !target || !target.alive || target.id === player.id) {
     return { ok: false, reason: t("sim:time.bondInvalidTarget") };
   }
+  if (isCharacterImprisoned(state, player.id) || isCharacterImprisoned(state, target.id)) {
+    return { ok: false, reason: t("sim:time.imprisonActionLocked") };
+  }
   if (isSwornSiblingPair(player, target)) {
     return { ok: false, reason: t("sim:time.bondAlreadySworn", { target: target.name }) };
   }
@@ -1758,6 +1826,9 @@ export function canApprenticeToMaster(
   const master = state.characters[masterCharId];
   if (!player || !master || !master.alive || master.id === player.id) {
     return { ok: false, reason: t("sim:time.bondInvalidTarget") };
+  }
+  if (isCharacterImprisoned(state, player.id) || isCharacterImprisoned(state, master.id)) {
+    return { ok: false, reason: t("sim:time.imprisonActionLocked") };
   }
   if (player.masterId === master.id) {
     return { ok: false, reason: t("sim:time.bondAlreadyMaster", { target: master.name }) };
@@ -1859,6 +1930,9 @@ export function canRecruitCompanion(
   const target = state.characters[targetCharId];
   if (!player || !target || !target.alive || target.id === player.id) {
     return { ok: false, reason: t("sim:time.bondInvalidTarget") };
+  }
+  if (isCharacterImprisoned(state, player.id) || isCharacterImprisoned(state, target.id)) {
+    return { ok: false, reason: t("sim:time.imprisonActionLocked") };
   }
   const current = state.playerCompanions ?? [];
   if (current.includes(target.id)) {
@@ -2024,6 +2098,14 @@ export function playerConscriptTroops(
   const loc = state.locations[locationId];
   if (!player || !loc) {
     return { ok: false, recruited: 0, springWarning: false, message: t("sim:time.conscriptInvalid") };
+  }
+  if (isCharacterImprisoned(state, player.id)) {
+    return {
+      ok: false,
+      recruited: 0,
+      springWarning: false,
+      message: t("sim:time.imprisonActionLocked"),
+    };
   }
   const controlsCity =
     loc.rulerCharId === player.id || (Boolean(player.orgId) && loc.ownerOrgId === player.orgId);
@@ -2210,6 +2292,42 @@ export function resolveImprisonment(
   return { ok: true, escaped: false, message: t("sim:time.imprisonJailbreakFail") };
 }
 
+export function restInPrisonDay(
+  state: WorldState,
+  hooks?: SimHooks,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): { healed: number; health: number; daysAdvanced: number; released: boolean; message: string } {
+  const player = state.characters[state.playerCharId];
+  if (!player) {
+    return { healed: 0, health: 0, daysAdvanced: 0, released: false, message: "" };
+  }
+  const ticked = tickDay(state, hooks, narrative);
+  if (!ticked) {
+    return {
+      healed: 0,
+      health: player.health,
+      daysAdvanced: 0,
+      released: !isCharacterImprisoned(state, player.id),
+      message: "",
+    };
+  }
+  const activePlayer = state.characters[state.playerCharId] ?? player;
+  const before = activePlayer.health;
+  activePlayer.health = clamp(activePlayer.health + 35, 0, activePlayer.maxHealth);
+  const healed = activePlayer.health - before;
+  const released = !isCharacterImprisoned(state, activePlayer.id);
+  const message = released
+    ? t("sim:time.imprisonReleasedTerm", { player: activePlayer.name })
+    : t("sim:time.restHealed", { name: activePlayer.name, healed });
+  return {
+    healed,
+    health: activePlayer.health,
+    daysAdvanced: 1,
+    released,
+    message,
+  };
+}
+
 export function getBlacksmithItemPrice(
   state: WorldState,
   itemId: string,
@@ -2295,6 +2413,9 @@ export function visitBlacksmith(
   const player = state.characters[state.playerCharId];
   const item = state.items[itemId];
   if (!player || !item) return { ok: false, message: t("sim:time.blacksmithInvalidItem") };
+  if (isCharacterImprisoned(state, player.id)) {
+    return { ok: false, message: t("sim:time.imprisonActionLocked") };
+  }
 
   if (action === "buy") {
     const quote = getBlacksmithItemPrice(state, itemId, player.locationId);
@@ -2341,6 +2462,9 @@ export function buyMarketItem(
 ): { ok: boolean; totalCost: number; message: string } {
   const player = state.characters[state.playerCharId];
   if (!player || quantity <= 0) return { ok: false, totalCost: 0, message: t("sim:time.marketInvalidQty") };
+  if (isCharacterImprisoned(state, player.id)) {
+    return { ok: false, totalCost: 0, message: t("sim:time.imprisonActionLocked") };
+  }
   const loc = state.locations[player.locationId];
   if (!loc) return { ok: false, totalCost: 0, message: t("sim:time.marketInvalidLocation") };
 
@@ -2384,6 +2508,9 @@ export function sellMarketItem(
 ): { ok: boolean; revenue: number; message: string } {
   const player = state.characters[state.playerCharId];
   if (!player || quantity <= 0) return { ok: false, revenue: 0, message: t("sim:time.marketInvalidQty") };
+  if (isCharacterImprisoned(state, player.id)) {
+    return { ok: false, revenue: 0, message: t("sim:time.imprisonActionLocked") };
+  }
   const loc = state.locations[player.locationId];
   if (!loc) return { ok: false, revenue: 0, message: t("sim:time.marketInvalidLocation") };
 

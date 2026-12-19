@@ -421,7 +421,8 @@ describe("M3 San9 Personal Duel Modes, Inner Arts, Martial Finishers, MemoryGrap
     duelWin.units.find((u) => u.team === "enemy")!.alive = false;
     applyDuelFateChoice(vmWinState, "spare", hooks);
     expect(getActiveDuel(vmWinState)).toBeNull();
-    expect(challenger.affinityToPlayer).toBe(affWinBefore + 15 + 20);
+    expect(duelWin.isSparring).toBe(true);
+    expect(challenger.affinityToPlayer).toBe(affWinBefore + 8 + 20);
     expect(
       vmWinState.memoryGraph.some(
         (m) => m.fromCharId === challenger.id && m.type === "generous_gift"

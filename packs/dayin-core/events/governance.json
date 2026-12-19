@@ -7,6 +7,7 @@
       "once": false,
       "cooldownDays": 150,
       "priority": 70,
+      "allowTraveling": false,
       "trigger": {
         "op": "all",
         "clauses": [
@@ -1777,6 +1778,7 @@
       "once": false,
       "cooldownDays": 180,
       "priority": 75,
+      "allowTraveling": false,
       "trigger": {
         "op": "all",
         "clauses": [

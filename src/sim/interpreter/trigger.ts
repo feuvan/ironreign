@@ -2,6 +2,7 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { DeterministicRNG } from "../rng";
+import { isCharacterImprisoned } from "../stateStore";
 import type {
   Character,
   Location,
@@ -347,6 +348,18 @@ export function evaluateTrigger(
     case "personality_gte": {
       const ch = resolveChar(state, expr.target, ctx);
       return ch ? ch.personality[expr.trait] >= expr.value : false;
+    }
+    case "is_imprisoned": {
+      const ch = resolveChar(state, expr.target, ctx);
+      if (!ch) return false;
+      const expected = expr.value ?? true;
+      return isCharacterImprisoned(state, ch.id) === expected;
+    }
+    case "is_traveling": {
+      const sq = state.squads[state.playerSquadId];
+      const traveling = Boolean(sq && sq.path.length >= 2 && sq.edgeIndex < sq.path.length - 1);
+      const expected = expr.value ?? true;
+      return traveling === expected;
     }
   }
 }
