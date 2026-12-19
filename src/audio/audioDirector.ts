@@ -159,7 +159,7 @@ export class AudioDirector {
   // Sound Room ("Jukebox") audition mode
   private jukeboxActive = false;
   private jukeboxTrackId: BgmTrackId = "title";
-  private jukeboxLoopMode: JukeboxLoopMode = "single";
+  private jukeboxLoopMode: JukeboxLoopMode = "list";
   private jukeboxLoading = false;
   private jukeboxPaused = false;
 
@@ -803,11 +803,17 @@ export class AudioDirector {
     this.ambienceDeck?.stop(0.6);
 
     if (ctx) {
-      this.requestBgmTrack(target, {
-        loop: this.jukeboxLoopMode === "single",
-        fadeSec: 0.45,
-        isJukebox: true,
-      });
+      const wantLoop = this.jukeboxLoopMode === "single";
+      if (this.bgmDeck?.getActiveTrackId() === target && this.bgmDeck.isPlaying()) {
+        this.jukeboxLoading = false;
+        this.bgmDeck.setLoop(wantLoop);
+      } else {
+        this.requestBgmTrack(target, {
+          loop: wantLoop,
+          fadeSec: 0.45,
+          isJukebox: true,
+        });
+      }
     }
     this.notifyScoreListeners();
     this.notifyJukeboxListeners();
@@ -824,11 +830,15 @@ export class AudioDirector {
     if (this.ambientRunning && this.ctx) {
       const targetTrack = resolveBgmTrackId(this.adaptiveCtx);
       const targetAmb = resolveAmbienceForContext(this.adaptiveCtx);
-      this.requestBgmTrack(targetTrack, {
-        loop: true,
-        fadeSec: 0.9,
-        isJukebox: false,
-      });
+      if (this.bgmDeck?.getActiveTrackId() === targetTrack && this.bgmDeck.isPlaying()) {
+        this.bgmDeck.setLoop(true);
+      } else {
+        this.requestBgmTrack(targetTrack, {
+          loop: true,
+          fadeSec: 0.9,
+          isJukebox: false,
+        });
+      }
       this.syncAmbienceDeck(targetAmb);
     } else {
       this.bgmDeck?.stop(0.4);

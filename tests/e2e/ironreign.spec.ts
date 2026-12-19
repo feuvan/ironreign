@@ -219,9 +219,15 @@ test.describe("Iron Reign (《铁血之治》) Full End-to-End Verification", ()
     ).toBeVisible();
     await page.locator('[data-testid="title-open-jukebox-btn"]').click();
     await expect(page.locator('[data-testid="music-player-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="jukebox-loop-btn"]')).toContainText(
+      /顺序|順序|全曲|Sequence/
+    );
     await expect(page.locator('[data-testid="jukebox-track-list"] button')).toHaveCount(18);
     await page.locator('[data-testid="jukebox-track-map_spring"]').click();
     await page.locator('[data-testid="jukebox-loop-btn"]').click();
+    await expect(page.locator('[data-testid="jukebox-loop-btn"]')).toContainText(
+      /单曲|單曲|1曲|Single/
+    );
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01d_sound_room_jukebox.png") });
     await page.locator('[data-testid="jukebox-close-btn"]').click();
     await expect(page.locator('[data-testid="music-player-modal"]')).toBeHidden();

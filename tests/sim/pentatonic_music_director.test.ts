@@ -291,7 +291,10 @@ describe("Song-Dynasty Eight-Tone Adaptive Music Director & Three-Bus Audio Engi
     const entered = pentatonicSynth.enterJukeboxMode("duel");
     expect(entered.active).toBe(true);
     expect(entered.trackId).toBe("duel");
+    expect(entered.loopMode).toBe("list");
 
+    pentatonicSynth.setJukeboxLoopMode("single");
+    expect(pentatonicSynth.getJukeboxState().loopMode).toBe("single");
     pentatonicSynth.setJukeboxLoopMode("list");
     expect(pentatonicSynth.getJukeboxState().loopMode).toBe("list");
 
