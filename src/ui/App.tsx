@@ -906,6 +906,11 @@ export const App: React.FC = () => {
   const handleQuickSave = useCallback(async () => {
     const cur = worldStateRef.current;
     if (!cur) return;
+    if (cur.pendingDuel !== null || cur.pendingDebate !== null) {
+      playCue("alert");
+      flashSaveToast(t("common:safeguard.quickSaveBlockedInDuel"), "error");
+      return;
+    }
     const res = await performQuickSave(cur);
     if (res.ok) {
       markProgressSaved(cur);
@@ -1153,6 +1158,15 @@ export const App: React.FC = () => {
 
       // F5 Quick Save / F9 Quick Load across map & city screens (when no mandatory combat/modal active)
       if (e.key === "F5" || e.key === "F9") {
+        if (
+          e.key === "F5" &&
+          !showSaveLoad &&
+          (curWorld.pendingDuel !== null || curWorld.pendingDebate !== null)
+        ) {
+          e.preventDefault();
+          void handleQuickSave();
+          return;
+        }
         const inCombatOrMandatory = Boolean(
           curWorld.pendingDuel ||
             curWorld.pendingBattle ||
@@ -2202,14 +2216,6 @@ export const App: React.FC = () => {
             }
             commitWorldState(next);
             if (msg ?? simNotice) setTravelNotice(msg ?? simNotice);
-          }}
-          onAdvanceOneDay={() => {
-            const cur = worldStateRef.current;
-            if (!cur) return;
-            const next = cloneWorld(cur);
-            const { caravanMsg } = runTickDayWithM2Hooks(next, cur.pendingCouncil);
-            commitWorldState(next);
-            if (caravanMsg) setTravelNotice(caravanMsg);
           }}
           onOpenCouncil={handleOpenCouncilModal}
           onOpenMarketModal={(tab = "trade") => handleOpenMarketModal(tab)}

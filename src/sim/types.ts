@@ -110,6 +110,7 @@ export interface Character {
   heirIds?: string[];
   discipleIds?: string[];
   masterId?: string | null;
+  generatedNameIndices?: { surnameIdx: number; givenIdx: number };
 }
 
 export interface CustomCharacterInput {

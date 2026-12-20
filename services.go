@@ -455,6 +455,28 @@ func (s *SaveService) ExportChronicle(ctx context.Context, defaultName string, c
 	return chosen, nil
 }
 
+// osExecutableFn resolves the running binary path; tests may override this hook.
+var osExecutableFn = os.Executable
+
+func userModsDir() (string, error) {
+	return userDataSubdir("mods")
+}
+
+func isDevPackOverrideAllowed() bool {
+	return mygo.IsDev() || os.Getenv("IRONREIGN_DEV_PACKS") == "1"
+}
+
+func portableModsDir() string {
+	exePath, err := osExecutableFn()
+	if err != nil || strings.TrimSpace(exePath) == "" {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(exePath); err == nil && strings.TrimSpace(resolved) != "" {
+		exePath = resolved
+	}
+	return filepath.Join(filepath.Dir(exePath), "mods")
+}
+
 // PackSourceInfo describes a discovered official pack or external mod.
 type PackSourceInfo struct {
 	ID           string `json:"id"`
@@ -479,7 +501,23 @@ type resolvedPack struct {
 // PackService discovers and safely reads built-in scenario packs, external mods,
 // and per-pack custom characters.
 type PackService struct {
-	mu sync.Mutex
+	mu              sync.Mutex
+	cacheValid      bool
+	cachedPacks     map[string]resolvedPack
+	cachedSummaries []PackSourceInfo
+}
+
+// InvalidateCache clears cached pack discovery state so the next lookup re-scans disk.
+func (p *PackService) InvalidateCache() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.invalidateCacheLocked()
+}
+
+func (p *PackService) invalidateCacheLocked() {
+	p.cacheValid = false
+	p.cachedPacks = nil
+	p.cachedSummaries = nil
 }
 
 func readManifestFromFS(fsys fs.FS, fallbackID, source string) (PackSourceInfo, bool) {
@@ -516,10 +554,14 @@ func readManifestFromFS(fsys fs.FS, fallbackID, source string) (PackSourceInfo, 
 }
 
 func scanDiskPackDir(baseDir, source string, into map[string]resolvedPack, allowOverrideBuiltin bool) {
-	if strings.TrimSpace(baseDir) == "" {
+	trimmed := strings.TrimSpace(baseDir)
+	if trimmed == "" {
 		return
 	}
-	entries, err := os.ReadDir(baseDir)
+	if abs, err := filepath.Abs(trimmed); err == nil {
+		trimmed = abs
+	}
+	entries, err := os.ReadDir(trimmed)
 	if err != nil {
 		return
 	}
@@ -531,7 +573,7 @@ func scanDiskPackDir(baseDir, source string, into map[string]resolvedPack, allow
 		if validateID("packId", dirName) != nil {
 			continue
 		}
-		packDir := filepath.Join(baseDir, dirName)
+		packDir := filepath.Join(trimmed, dirName)
 		fsys := os.DirFS(packDir)
 		info, ok := readManifestFromFS(fsys, dirName, source)
 		if !ok {
@@ -549,6 +591,10 @@ func scanDiskPackDir(baseDir, source string, into map[string]resolvedPack, allow
 }
 
 func (p *PackService) discoverPacks() map[string]resolvedPack {
+	if p.cacheValid && p.cachedPacks != nil {
+		return p.cachedPacks
+	}
+
 	packs := make(map[string]resolvedPack)
 
 	// 1. Embedded built-in packs (always available in single-binary builds).
@@ -576,19 +622,62 @@ func (p *PackService) discoverPacks() map[string]resolvedPack {
 		}
 	}
 
-	// 2. Working-directory ./packs overrides embedded built-in packs during local dev.
-	scanDiskPackDir("packs", "builtin", packs, true)
+	// 2. Working-directory ./packs overrides embedded built-in packs ONLY in dev
+	// or when explicitly opted in via IRONREIGN_DEV_PACKS=1.
+	if isDevPackOverrideAllowed() {
+		scanDiskPackDir("packs", "builtin", packs, true)
+	}
 
-	// 3. External mods directories: ./mods, <UserData>/mods, IRONREIGN_MODS_DIR.
-	scanDiskPackDir("mods", "mod", packs, false)
-	if userModsDir, err := userDataSubdir("mods"); err == nil {
-		scanDiskPackDir(userModsDir, "mod", packs, false)
+	// 3. External mods directories:
+	//    - relative ./mods (dev/test only)
+	//    - portable <exeDir>/mods next to executable
+	//    - <UserData>/mods
+	//    - IRONREIGN_MODS_DIR
+	scannedModDirs := make(map[string]struct{}, 4)
+	scanModDirOnce := func(dir string) {
+		trimmed := strings.TrimSpace(dir)
+		if trimmed == "" {
+			return
+		}
+		norm := filepath.Clean(trimmed)
+		if abs, err := filepath.Abs(norm); err == nil {
+			norm = abs
+		}
+		if _, seen := scannedModDirs[norm]; seen {
+			return
+		}
+		scannedModDirs[norm] = struct{}{}
+		scanDiskPackDir(norm, "mod", packs, false)
+	}
+
+	if mygo.IsDev() {
+		scanModDirOnce("mods")
+	}
+	if exeMods := portableModsDir(); exeMods != "" {
+		scanModDirOnce(exeMods)
+	}
+	if uMods, err := userModsDir(); err == nil {
+		scanModDirOnce(uMods)
 	}
 	if envMods := strings.TrimSpace(os.Getenv("IRONREIGN_MODS_DIR")); envMods != "" {
-		scanDiskPackDir(envMods, "mod", packs, false)
+		scanModDirOnce(envMods)
 	}
 
-	return packs
+	summaries := make([]PackSourceInfo, 0, len(packs))
+	for _, rp := range packs {
+		summaries = append(summaries, rp.info)
+	}
+	sort.Slice(summaries, func(i, j int) bool {
+		if summaries[i].Source != summaries[j].Source {
+			return summaries[i].Source == "builtin"
+		}
+		return summaries[i].ID < summaries[j].ID
+	})
+
+	p.cachedPacks = packs
+	p.cachedSummaries = summaries
+	p.cacheValid = true
+	return p.cachedPacks
 }
 
 // ListPacks enumerates all built-in packs and external mods.
@@ -596,17 +685,9 @@ func (p *PackService) ListPacks() ([]PackSourceInfo, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	discovered := p.discoverPacks()
-	out := make([]PackSourceInfo, 0, len(discovered))
-	for _, rp := range discovered {
-		out = append(out, rp.info)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Source != out[j].Source {
-			return out[i].Source == "builtin"
-		}
-		return out[i].ID < out[j].ID
-	})
+	_ = p.discoverPacks()
+	out := make([]PackSourceInfo, len(p.cachedSummaries))
+	copy(out, p.cachedSummaries)
 	return out, nil
 }
 
@@ -730,7 +811,7 @@ func (p *PackService) ImportModFiles(packId string, files map[string]string) err
 		return fmt.Errorf("cannot overwrite builtin pack %q", packId)
 	}
 
-	modsRoot, err := userDataSubdir("mods")
+	modsRoot, err := userModsDir()
 	if err != nil {
 		return err
 	}
@@ -776,6 +857,7 @@ func (p *PackService) ImportModFiles(packId string, files map[string]string) err
 	}
 
 	targetDir := filepath.Join(modsRoot, packId)
+	p.invalidateCacheLocked()
 	_ = os.RemoveAll(targetDir)
 	if err := os.Rename(stageDir, targetDir); err != nil {
 		return err
@@ -798,11 +880,12 @@ func (p *PackService) RemoveMod(packId string) error {
 		return fmt.Errorf("cannot remove builtin pack %q", packId)
 	}
 
-	modsRoot, err := userDataSubdir("mods")
+	modsRoot, err := userModsDir()
 	if err != nil {
 		return err
 	}
 	targetDir := filepath.Join(modsRoot, packId)
+	p.invalidateCacheLocked()
 	return os.RemoveAll(targetDir)
 }
 

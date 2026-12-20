@@ -36,15 +36,22 @@ jobs:
 
       - name: Resolve and verify release version parity
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          TAG="${{ inputs.tag || github.ref_name }}"
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then
+            TAG="$REF_NAME"
+          fi
           VERSION="${TAG#v}"
           node scripts/version.mjs --check "$TAG"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Run quality gate
         run: |
+          npm run version:check
           npm run typecheck
           npm test
 
@@ -52,13 +59,16 @@ jobs:
         env:
           VITE_BASE: ./
           VITE_GIT_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
           npm run build:web
           touch dist/.nojekyll
-          tar -czf "ironreign-web-${{ steps.meta.outputs.tag }}.tar.gz" -C dist .
+          tar -czf "ironreign-web-${RELEASE_TAG}.tar.gz" -C dist .
 
       - name: Extract CHANGELOG notes
-        run: node scripts/version.mjs --extract-notes "${{ steps.meta.outputs.version }}" > release-notes.md
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: node scripts/version.mjs --extract-notes "$RELEASE_VERSION" > release-notes.md
 
       - name: Upload web release artifact & notes
         uses: actions/upload-artifact@v7
@@ -94,16 +104,29 @@ jobs:
       - name: Run Go host unit tests
         env:
           CGO_ENABLED: "0"
-        run: go test ./...
+        run: |
+          go vet ./...
+          go test ./...
 
       - name: Build IronReign.app via MyGo
         env:
           VITE_GIT_SHA: ${{ github.sha }}
+        run: go tool mygo build -skip-dmg
+
+      - name: Verify native macOS binary smoke test
         run: |
-          go tool mygo build -skip-dmg
+          SMOKE_LOG="$(mktemp)"
+          IRONREIGN_SMOKE_TEST=1 ./build/darwin-arm64/IronReign.app/Contents/MacOS/IronReign | tee "$SMOKE_LOG"
+          grep -Fq '"ok":true' "$SMOKE_LOG"
+          rm -f "$SMOKE_LOG"
+
+      - name: Package IronReign.app archive
+        env:
+          RELEASE_TAG: ${{ needs.verify-and-build-web.outputs.tag }}
+        run: |
           ditto -c -k --sequesterRsrc --keepParent \
             build/darwin-arm64/IronReign.app \
-            "IronReign-${{ needs.verify-and-build-web.outputs.tag }}-darwin-arm64.zip"
+            "IronReign-${RELEASE_TAG}-darwin-arm64.zip"
 
       - name: Upload macOS release artifact
         uses: actions/upload-artifact@v7

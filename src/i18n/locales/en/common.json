@@ -122,7 +122,7 @@
     "roleArt": "Ink-Wash Art & Pentatonic Audio",
     "roleArtValue": "Northern Song Blue-Green Gongbi Scrolls · WebAudio Pentatonic Synthesizer",
     "roleTech": "Open-Source Stack & Typography",
-    "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Noto Serif CJK / Playfair Display (SIL OFL)",
+    "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Palatino / Songti / Hiragino Mincho / Noto Serif CJK",
     "githubRepo": "GitHub Repository ↗",
     "footerNote": "Iron Reign v{{version}} · For everyone who still carries old dreams of worlds untold."
   },
@@ -135,6 +135,7 @@
     "reloadBtn": "Reload Application"
   },
   "safeguard": {
+    "quickSaveBlockedInDuel": "Quick save (F5) is locked during an active duel or debate — use the pre-combat autosave instead.",
     "quickLoadConfirm": "Unsaved progress — press F9 again within 4s to confirm quick load.",
     "unsavedLoadWarn": "Progress since your last save will be lost.",
     "confirmLoadBtn": "Confirm Load",

@@ -28,6 +28,7 @@ import {
   recordMemoryEdge,
 } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
+import { deriveLeaderBannerSymbol, resolveProceduralNpcName } from "./packLoader";
 import { DeterministicRNG } from "./rng";
 import {
   cleanupCharacterWorldPresence,
@@ -719,6 +720,10 @@ function ensureSuccessorsAndRulers(
     if (successor) {
       org.leaderId = successor.id;
       successor.rank = 4;
+      if (successor.generatedNameIndices) {
+        const nextBanner = deriveLeaderBannerSymbol(state, successor);
+        if (nextBanner) org.bannerSymbol = nextBanner;
+      }
       const hq = state.locations[org.hqLocationId];
       if (hq && hq.ownerOrgId === org.id) {
         successor.locationId = org.hqLocationId;
@@ -790,17 +795,21 @@ export function generateArchetypeNpc(
   const givenFirst = getNamePool("sim:agentAi.nameGivenFirst");
   const givenSecond = getNamePool("sim:agentAi.nameGivenSecond");
   const useCompound = compoundSurnames.length > 0 && rng.next() < 0.14;
-  const surname = useCompound
-    ? rng.pick(compoundSurnames) ?? compoundSurnames[0] ?? ""
-    : rng.pick(surnames) ?? surnames[0] ?? "";
-  const g1 = rng.pick(givenFirst) ?? givenFirst[0] ?? "";
-  const g2 = rng.pick(givenSecond) ?? givenSecond[0] ?? "";
-  const g2Cap = g2.length > 0 ? g2.charAt(0).toUpperCase() + g2.slice(1) : g2;
+  const surnameIdx = useCompound
+    ? surnames.length +
+      (compoundSurnames.length > 0 ? Math.floor(rng.next() * compoundSurnames.length) : 0)
+    : surnames.length > 0
+    ? Math.floor(rng.next() * surnames.length)
+    : 0;
+  const g1Idx = givenFirst.length > 0 ? Math.floor(rng.next() * givenFirst.length) : 0;
+  const g2Idx = givenSecond.length > 0 ? Math.floor(rng.next() * givenSecond.length) : 0;
   const twoCharGivenChance = useCompound ? 0.45 : 0.72;
-  const name =
+  const givenIdx =
     rng.next() < twoCharGivenChance
-      ? t("sim:agentAi.nameFormatThree", { surname, g1, g2 })
-      : t("sim:agentAi.nameFormatTwo", { surname, g2: g2Cap });
+      ? givenSecond.length + g1Idx * Math.max(1, givenSecond.length) + g2Idx
+      : g2Idx;
+  const generatedNameIndices = { surnameIdx, givenIdx };
+  const { name, surname } = resolveProceduralNpcName(generatedNameIndices);
   const gender: "male" | "female" = rng.next() < 0.25 ? "female" : "male";
 
   const baseStat = 45 + rng.int(0, 35);
@@ -825,6 +834,7 @@ export function generateArchetypeNpc(
     id: charId,
     name,
     ...(surname ? { surname } : {}),
+    generatedNameIndices,
     title: org
       ? t("sim:agentAi.npcTitleWithOrg", { org: org.name })
       : t("sim:agentAi.npcTitleWanderer"),
@@ -1122,6 +1132,40 @@ export function maintainWorldPopulationAndRoster(
       activeOutlaw.treasury = Math.max(activeOutlaw.treasury, 1200);
       activeOutlaw.granary = Math.max(activeOutlaw.granary, 1600);
     }
+  }
+
+  // 6. Promote rising-generation legends to core status when veteran core pool thins
+  promoteRisingGenerationCoreLegends(state);
+}
+
+export function promoteRisingGenerationCoreLegends(state: WorldState): void {
+  const leaderSet = new Set<string>(
+    Object.values(state.organizations)
+      .map((o) => o.leaderId)
+      .filter((id): id is string => Boolean(id))
+  );
+  let aliveCoreNpcs = 0;
+  for (const ch of Object.values(state.characters)) {
+    if (ch.alive && ch.id !== state.playerCharId && ch.isCore) {
+      aliveCoreNpcs += 1;
+    }
+  }
+  if (aliveCoreNpcs >= 24) return;
+
+  const risingLegends = Object.values(state.characters)
+    .filter(
+      (c) =>
+        c.alive &&
+        c.id !== state.playerCharId &&
+        !c.isCore &&
+        (c.rank >= 4 || (leaderSet.has(c.id) && c.fame >= 240) || c.fame >= 300)
+    )
+    .sort((a, b) => b.rank - a.rank || b.fame - a.fame || a.id.localeCompare(b.id));
+
+  for (const legend of risingLegends) {
+    if (aliveCoreNpcs >= 24) break;
+    legend.isCore = true;
+    aliveCoreNpcs += 1;
   }
 }
 
@@ -1975,8 +2019,13 @@ export function runMonthlyAiTick(
   // 5. Low-order peasant/outlaw uprisings & anti-stagnation balance
   handleUprisingsAndUnrest(state, activeRng);
 
+  // 5b. Promote rising-generation rank-4 / high-fame legends into core hero roster
+  promoteRisingGenerationCoreLegends(state);
+
   // 6. Final strict numerical safety clamp
   sanitizeBoundedWorld(state);
 
   state.rngState = activeRng.getState();
 }
+
+export const runMonthlyAiAndWorldEvolution = runMonthlyAiTick;

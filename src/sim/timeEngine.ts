@@ -1644,7 +1644,7 @@ export function tavernDrink(
       });
     } else {
       const nearby = Object.values(state.characters)
-        .filter((c) => c.alive && c.isCore && c.id !== player.id)
+        .filter((c) => c.alive && c.id !== player.id && (c.isCore || c.rank >= 4 || c.fame >= 260))
         .sort((a, b) => a.id.localeCompare(b.id));
       if (nearby.length > 0) {
         const picked = nearby[Math.floor(activeRng.next() * nearby.length)]!;

@@ -606,6 +606,7 @@ export function applyPackLocaleToWorldState(
     }
   }
 
+  const rosterCharIds = new Set(localized.roster.characters.map((c) => c.id));
   for (const c of localized.roster.characters) {
     const target = state.characters[c.id];
     if (target) {
@@ -622,12 +623,24 @@ export function applyPackLocaleToWorldState(
     }
   }
 
-  if (isShuffledScenario) {
-    for (const org of Object.values(state.organizations)) {
-      const leader = org.leaderId ? state.characters[org.leaderId] : undefined;
-      const symbol = deriveLeaderBannerSymbol(state, leader);
-      if (symbol) org.bannerSymbol = symbol;
+  const proceduralRenamedIds = new Set<string>();
+  for (const ch of Object.values(state.characters)) {
+    if (rosterCharIds.has(ch.id) || !ch.generatedNameIndices) continue;
+    const resolved = resolveProceduralNpcName(ch.generatedNameIndices, targetLocale);
+    if (resolved.name) {
+      ch.name = resolved.name;
+      if (resolved.surname) ch.surname = resolved.surname;
+      proceduralRenamedIds.add(ch.id);
     }
+  }
+
+  for (const org of Object.values(state.organizations)) {
+    if (!isShuffledScenario && !(org.leaderId && proceduralRenamedIds.has(org.leaderId))) {
+      continue;
+    }
+    const leader = org.leaderId ? state.characters[org.leaderId] : undefined;
+    const symbol = deriveLeaderBannerSymbol(state, leader);
+    if (symbol) org.bannerSymbol = symbol;
   }
 
   if (crossTitleToTarget.size > 0) {
@@ -1278,6 +1291,63 @@ function applyShuffledChaos(state: WorldState, rng: DeterministicRNG): void {
 function resolveTrackRankTitle(state: WorldState, track: TrackId, rank: number): string | undefined {
   const r = Math.max(0, Math.min(4, Math.floor(rank)));
   return state.tracks[track]?.ranks.find((entry) => entry.rank === r)?.title;
+}
+
+function splitLocalePool(key: string, locale: AppLocale): string[] {
+  return t(key, { lng: locale })
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Deterministically derives a procedural NPC's localized full name and surname from
+ * stored `generatedNameIndices` across `zh-CN`, `zh-TW`, `ja`, and `en`.
+ */
+export function resolveProceduralNpcName(
+  indices: { surnameIdx: number; givenIdx: number },
+  localeInput: string | AppLocale = getLocale()
+): { name: string; surname: string } {
+  const locale = normalizeLocale(localeInput);
+  const surnames = splitLocalePool("sim:agentAi.nameSurnames", locale);
+  const compoundSurnames = splitLocalePool("sim:agentAi.nameCompoundSurnames", locale);
+  const givenFirst = splitLocalePool("sim:agentAi.nameGivenFirst", locale);
+  const givenSecond = splitLocalePool("sim:agentAi.nameGivenSecond", locale);
+
+  const totalSurnames = surnames.length + compoundSurnames.length;
+  let surname = "";
+  if (totalSurnames > 0) {
+    const rawS = Number.isFinite(indices.surnameIdx) ? Math.floor(indices.surnameIdx) : 0;
+    const normS = ((rawS % totalSurnames) + totalSurnames) % totalSurnames;
+    surname =
+      normS < surnames.length
+        ? surnames[normS] ?? ""
+        : compoundSurnames[normS - surnames.length] ?? "";
+  }
+
+  const secondLen = givenSecond.length;
+  const firstLen = givenFirst.length;
+  const totalGiven = secondLen + firstLen * secondLen;
+  if (totalGiven <= 0 || secondLen <= 0) {
+    return { name: surname, surname };
+  }
+
+  const rawG = Number.isFinite(indices.givenIdx) ? Math.floor(indices.givenIdx) : 0;
+  const normG = ((rawG % totalGiven) + totalGiven) % totalGiven;
+  if (normG < secondLen) {
+    const rawG2 = givenSecond[normG] ?? "";
+    const g2Cap = rawG2.length > 0 ? rawG2.charAt(0).toUpperCase() + rawG2.slice(1) : rawG2;
+    const given = locale === "en" ? g2Cap : rawG2;
+    const name = locale === "en" ? `${surname} ${given}`.trim() : `${surname}${given}`;
+    return { name, surname };
+  }
+
+  const pairIdx = normG - secondLen;
+  const g1 = firstLen > 0 ? givenFirst[Math.floor(pairIdx / secondLen) % firstLen] ?? "" : "";
+  const g2 = givenSecond[pairIdx % secondLen] ?? "";
+  const given = `${g1}${g2}`;
+  const name = locale === "en" ? `${surname} ${given}`.trim() : `${surname}${given}`;
+  return { name, surname };
 }
 
 /** Derives an organization banner glyph from its leader's (possibly compound) surname. */

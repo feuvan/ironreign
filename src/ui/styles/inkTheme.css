@@ -1108,23 +1108,6 @@ input[type="checkbox"] {
   color: #ffe3d8;
 }
 
-.ir-martial-card {
-  position: relative;
-  border-radius: 5px;
-  overflow: hidden;
-  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.14s ease;
-}
-
-.ir-martial-card:hover:not(.disabled) {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 18px rgba(20, 14, 10, 0.28);
-}
-
-.ir-martial-card.selected {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 20px rgba(184, 49, 42, 0.35), 0 0 0 1px #c2352c;
-}
-
 /* ================= FLOATING GOAL COMPASS & WORLD TICKER ================= */
 .ir-compass-toggle {
   position: absolute;
@@ -1823,23 +1806,6 @@ html[lang="en"] .ir-title-chop {
   font-size: 12px;
 }
 
-html[lang="en"] [data-testid="duel-stance-panel"] button {
-  padding: 5px 8px !important;
-}
-
-html[lang="en"] [data-testid="duel-stance-panel"] span {
-  line-height: 1.28;
-}
-
-html[lang="en"] [data-testid="duel-card-hand"] {
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)) !important;
-  max-height: 205px !important;
-}
-
-html[lang="en"] .ir-martial-card {
-  min-height: 108px;
-}
-
 html[lang="en"] .ir-game-menu-btn {
   font-size: 14.5px;
   letter-spacing: 0.04em;
@@ -2403,16 +2369,6 @@ html[lang="zh-TW"] .ir-title-brush {
   -webkit-overflow-scrolling: touch;
 }
 
-.ir-duel-body-grid {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 270px 1fr 270px;
-  gap: 10px;
-  padding: 10px;
-  overflow: hidden;
-}
-
 .ir-battle-body-grid {
   flex: 1 1 auto;
   min-height: 0;
@@ -2431,16 +2387,14 @@ html[lang="zh-TW"] .ir-title-brush {
   touch-action: none;
 }
 
-/* Tablet breakpoint (<= 1040px): Duel & Battle collapse cleanly to scrollable layout */
+/* Tablet breakpoint (<= 1040px): Battle collapses cleanly to scrollable layout */
 @media (max-width: 1040px) {
-  .ir-duel-body-grid,
   .ir-battle-body-grid {
     grid-template-columns: 1fr 1fr;
     align-content: start;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
-  .ir-duel-center-col,
   .ir-battle-center-col {
     grid-column: 1 / -1;
     order: -1;
@@ -2759,7 +2713,6 @@ html[lang="zh-TW"] .ir-title-brush {
   }
 
   /* Duel & Battle Tactical Views */
-  .ir-duel-body-grid,
   .ir-battle-body-grid,
   .ir-san9-deck-grid {
     display: flex !important;
@@ -2776,12 +2729,10 @@ html[lang="zh-TW"] .ir-title-brush {
   .ir-san9-policy-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
-  .ir-duel-center-col,
   .ir-battle-center-col {
     flex: 0 0 auto;
     overflow: visible !important;
   }
-  .ir-duel-body-grid > aside,
   .ir-battle-body-grid > aside {
     flex: 0 0 auto;
     overflow: visible !important;
@@ -2790,10 +2741,6 @@ html[lang="zh-TW"] .ir-title-brush {
     height: 270px;
     min-height: 270px !important;
     flex: 0 0 270px !important;
-  }
-  [data-testid="duel-stance-panel"] > div:last-child {
-    grid-template-columns: 1fr !important;
-    gap: 5px !important;
   }
   .ir-clash-banner {
     font-size: 14px;

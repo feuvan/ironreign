@@ -156,6 +156,7 @@ export interface BattleActionResult {
   message: string;
   damageDealt?: number;
   troopsLost?: number;
+  counterDamageTaken?: number;
   ambushTriggered?: boolean;
   gateHp?: number;
   gateOpen?: boolean;
@@ -1597,15 +1598,6 @@ export function attackBattleUnit(
     defenderTile,
     didChargeMove
   );
-  const baseCounterExpected = computeMeleeCounterDamage(
-    state,
-    battle,
-    attacker,
-    defender,
-    attackerTile,
-    defenderTile,
-    baseExpectedDmg
-  );
   const dmg = Math.max(minFloor, Math.round(baseExpectedDmg * variance));
   attacker.ambushReady = false;
   if (wasAmbushReady && defender.troops - dmg > 0) {
@@ -1624,7 +1616,19 @@ export function attackBattleUnit(
       ? 2
       : 0;
 
-  // Apply melee clash retaliation when defender survives in close combat
+  // Evaluate melee clash retaliation strictly from actual post-roll surviving troops
+  const baseCounterExpected =
+    defender.troops > 0
+      ? computeMeleeCounterDamage(
+          state,
+          battle,
+          attacker,
+          defender,
+          attackerTile,
+          defenderTile,
+          0
+        )
+      : 0;
   let counterLoss = 0;
   if (defender.troops > 0 && baseCounterExpected > 0) {
     counterLoss = Math.max(4, Math.round(baseCounterExpected * variance));
@@ -1702,6 +1706,7 @@ export function attackBattleUnit(
     }),
     damageDealt: dmg,
     troopsLost: dmg,
+    counterDamageTaken: counterLoss,
     outcome,
   };
 }

@@ -122,7 +122,7 @@
     "roleArt": "水墨丹青與五音雅樂",
     "roleArtValue": "宋韻青綠工筆人物長卷 · 宮商角徵羽五音合成引擎",
     "roleTech": "開源基石與字體",
-    "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Noto Serif CJK / Playfair Display (SIL OFL)",
+    "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Palatino / Songti / Hiragino Mincho / Noto Serif CJK",
     "githubRepo": "GitHub 倉庫 ↗",
     "footerNote": "鐵血之治 v{{version}} · 獻給所有心懷山河與江湖舊夢的同路人"
   },
@@ -135,6 +135,7 @@
     "reloadBtn": "重新展開長卷"
   },
   "safeguard": {
+    "quickSaveBlockedInDuel": "單挑或舌戰交鋒期間禁止快速存檔（F5），系統已為你保留戰前自動存檔。",
     "quickLoadConfirm": "尚有未存檔的進度——請在 4 秒內再次按 F9 以確認快速讀檔。",
     "unsavedLoadWarn": "上次存檔之後的進度將會遺失。",
     "confirmLoadBtn": "確認讀檔",

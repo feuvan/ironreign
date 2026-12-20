@@ -36,14 +36,27 @@ jobs:
           npm run typecheck
           npm test
 
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E verification
+        run: npx playwright test
+
       - name: Build web bundle for GitHub Pages
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
           VITE_GIT_SHA: ${{ github.sha }}
         run: npm run build:web
 
-      - name: Ensure .nojekyll for static pack indices
-        run: touch dist/.nojekyll
+      - name: Ensure .nojekyll and verify static Pages bundle
+        env:
+          EXPECTED_BASE: /${{ github.event.repository.name }}/
+        run: |
+          touch dist/.nojekyll
+          test -f dist/index.html
+          test -f dist/packs/index.json
+          test -f dist/mods/index.json
+          grep -Fq "${EXPECTED_BASE}assets/" dist/index.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

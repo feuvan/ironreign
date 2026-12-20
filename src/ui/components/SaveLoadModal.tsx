@@ -141,6 +141,49 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
     return sorted[0] ?? null;
   }, [slots]);
 
+  const confirmContinueLatest = Boolean(
+    latestSlot && confirmLoadSlot === latestSlot.slotId && requiresLoadConfirm
+  );
+
+  // QA-039: Two-step Escape key — cancel any active overwrite/delete/load/continue confirmation
+  // and return to the slot list instead of closing the entire SaveLoadModal.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || busy) return;
+      if (
+        confirmOverwriteSlot !== null ||
+        confirmDeleteSlot !== null ||
+        confirmLoadSlot !== null ||
+        confirmContinueLatest
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        playCue("wood_clack");
+        setConfirmOverwriteSlot(null);
+        setConfirmDeleteSlot(null);
+        setConfirmLoadSlot(null);
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      playCue("wood_clack");
+      onClose();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [
+    busy,
+    confirmContinueLatest,
+    confirmDeleteSlot,
+    confirmLoadSlot,
+    confirmOverwriteSlot,
+    onClose,
+  ]);
+
   const autosaveSlotsSorted = useMemo(() => {
     const existing = slots.filter((s) => isAutosaveSlotId(s.slotId));
     return sortSlotsNewestFirst(existing);

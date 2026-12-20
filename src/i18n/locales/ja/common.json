@@ -122,7 +122,7 @@
     "roleArt": "水墨美術・五音雅楽",
     "roleArtValue": "北宋青緑水墨絵巻・宮商角徴羽 五音シンセサイザー",
     "roleTech": "オープンソース技術・書体",
-    "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Noto Serif CJK / Playfair Display (SIL OFL)",
+    "roleTechValue": "React · TypeScript · Vite · MyGo · i18next · Palatino / Songti / Hiragino Mincho / Noto Serif CJK",
     "githubRepo": "GitHub リポジトリ ↗",
     "footerNote": "鉄血の治 v{{version}}・山河と江湖の夢を胸に抱くすべての友へ"
   },
@@ -135,6 +135,7 @@
     "reloadBtn": "再読み込み"
   },
   "safeguard": {
+    "quickSaveBlockedInDuel": "一騎討ちまたは舌戦の最中はクイックセーブ（F5）できません。開戦前のオートセーブをご利用ください。",
     "quickLoadConfirm": "未保存の進行があります——4 秒以内にもう一度 F9 を押すとクイックロードします。",
     "unsavedLoadWarn": "前回のセーブ以降の進行は失われます。",
     "confirmLoadBtn": "ロードを確定",

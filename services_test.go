@@ -394,3 +394,238 @@ func TestPackServiceImportRemoveModAndBoundedReads(t *testing.T) {
 		t.Fatal("expected readBoundedFile to reject file exceeding maxBytes")
 	}
 }
+
+func TestPackServiceProductionGatingAndPortableMods(t *testing.T) {
+	setupTestUserData(t)
+
+	// Simulate launching the binary from an untrusted directory (e.g. ~/Downloads)
+	// containing a rogue ./packs/dayin-core override, a rogue ./packs/rogue-pack,
+	// and an untrusted relative ./mods/cwd-mod.
+	untrustedCWD := t.TempDir()
+	writeTestMod(t, filepath.Join(untrustedCWD, "packs"), "dayin-core", "HIJACKED_DAYIN_CORE", map[string]string{
+		"hijack.json": `{"hijacked":true}`,
+	})
+	writeTestMod(t, filepath.Join(untrustedCWD, "packs"), "rogue-pack", "Rogue Builtin", nil)
+	writeTestMod(t, filepath.Join(untrustedCWD, "mods"), "cwd-only-mod", "CWD Relative Mod", nil)
+
+	// Set up a portable install directory next to the executable (accessed via symlink).
+	portableRoot := t.TempDir()
+	realExe := filepath.Join(portableRoot, "IronReign")
+	if err := os.WriteFile(realExe, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTestMod(t, filepath.Join(portableRoot, "mods"), "portable-mod", "Portable Exe Mod", map[string]string{
+		"events/custom.json": `{"events":[{"id":"portable_evt"}]}`,
+	})
+	symlinkDir := t.TempDir()
+	symlinkExe := filepath.Join(symlinkDir, "ironreign-symlink")
+	if err := os.Symlink(realExe, symlinkExe); err != nil {
+		t.Fatal(err)
+	}
+
+	origExeFn := osExecutableFn
+	t.Cleanup(func() { osExecutableFn = origExeFn })
+	osExecutableFn = func() (string, error) {
+		return symlinkExe, nil
+	}
+
+	t.Chdir(untrustedCWD)
+
+	// 1. Production mode (MYGO_ENV=production, IRONREIGN_DEV_PACKS unset):
+	//    CWD ./packs and CWD ./mods MUST be ignored; embedded dayin-core is protected,
+	//    and portable <exeDir>/mods (via EvalSymlinks) IS discovered.
+	t.Setenv("MYGO_ENV", "production")
+	t.Setenv("IRONREIGN_DEV_PACKS", "")
+	if mygo.IsDev() {
+		t.Fatal("expected mygo.IsDev() == false when MYGO_ENV=production")
+	}
+
+	svc := &PackService{}
+	packs, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("ListPacks in production failed: %v", err)
+	}
+	byID := make(map[string]PackSourceInfo, len(packs))
+	for _, p := range packs {
+		byID[p.ID] = p
+	}
+
+	core, ok := byID["dayin-core"]
+	if !ok || core.Source != "builtin" {
+		t.Fatalf("expected embedded builtin dayin-core, got %+v (ok=%v)", core, ok)
+	}
+	if core.Name == "HIJACKED_DAYIN_CORE" || core.Version == "1.2.3" {
+		t.Fatalf("production binary allowed CWD ./packs to hijack builtin dayin-core: %+v", core)
+	}
+	if _, err := svc.ReadPackFile("dayin-core", "hijack.json"); err == nil {
+		t.Fatal("expected hijack.json from untrusted CWD ./packs/dayin-core to be unreachable in production")
+	}
+	if _, rogueFound := byID["rogue-pack"]; rogueFound {
+		t.Fatal("expected untrusted CWD ./packs/rogue-pack to be ignored in production")
+	}
+	if _, cwdModFound := byID["cwd-only-mod"]; cwdModFound {
+		t.Fatal("expected untrusted CWD ./mods/cwd-only-mod to be ignored in production")
+	}
+	if pMod, portableFound := byID["portable-mod"]; !portableFound || pMod.Source != "mod" {
+		t.Fatalf("expected portable <exeDir>/mods/portable-mod to be discovered in production, got %+v", byID)
+	}
+
+	// Verify EvalSymlinks fallback when executable path cannot be resolved via EvalSymlinks.
+	osExecutableFn = func() (string, error) {
+		return filepath.Join(portableRoot, "unresolvable-binary"), nil
+	}
+	svc.InvalidateCache()
+	packsFallback, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("ListPacks with EvalSymlinks fallback failed: %v", err)
+	}
+	foundFallbackPortable := false
+	for _, p := range packsFallback {
+		if p.ID == "portable-mod" && p.Source == "mod" {
+			foundFallbackPortable = true
+		}
+	}
+	if !foundFallbackPortable {
+		t.Fatalf("expected EvalSymlinks fallback to still resolve portable mods dir, got %+v", packsFallback)
+	}
+
+	// 2. Production mode with explicit IRONREIGN_DEV_PACKS=1 opt-in enables ./packs override.
+	t.Setenv("IRONREIGN_DEV_PACKS", "1")
+	svc.InvalidateCache()
+	packsOptIn, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("ListPacks with IRONREIGN_DEV_PACKS=1 failed: %v", err)
+	}
+	foundOptInOverride := false
+	for _, p := range packsOptIn {
+		if p.ID == "dayin-core" && p.Name == "HIJACKED_DAYIN_CORE" {
+			foundOptInOverride = true
+		}
+	}
+	if !foundOptInOverride {
+		t.Fatalf("expected IRONREIGN_DEV_PACKS=1 to allow ./packs override, got %+v", packsOptIn)
+	}
+
+	// 3. Development mode (MYGO_ENV="") enables both CWD ./packs override and CWD ./mods.
+	t.Setenv("MYGO_ENV", "")
+	t.Setenv("IRONREIGN_DEV_PACKS", "")
+	if !mygo.IsDev() {
+		t.Fatal("expected mygo.IsDev() == true in default test/dev mode")
+	}
+	svc.InvalidateCache()
+	packsDev, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("ListPacks in dev mode failed: %v", err)
+	}
+	var devIDs []string
+	for _, p := range packsDev {
+		devIDs = append(devIDs, p.ID+":"+p.Name)
+	}
+	if !slices.Contains(devIDs, "dayin-core:HIJACKED_DAYIN_CORE") || !slices.Contains(devIDs, "cwd-only-mod:CWD Relative Mod") {
+		t.Fatalf("expected dev mode to include CWD ./packs override and CWD ./mods, got %v", devIDs)
+	}
+}
+
+func TestPackServiceDiscoveryCacheAndInvalidation(t *testing.T) {
+	userData := setupTestUserData(t)
+	userMods := filepath.Join(userData, "mods")
+	modDir := writeTestMod(t, userMods, "mod-cached", "Cached Mod v1", map[string]string{
+		"events/custom.json": `{"events":[{"id":"v1"}]}`,
+	})
+
+	svc := &PackService{}
+
+	// Populate discovery cache.
+	packs1, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("initial ListPacks failed: %v", err)
+	}
+	findPack := func(list []PackSourceInfo, id string) (PackSourceInfo, bool) {
+		for _, p := range list {
+			if p.ID == id {
+				return p, true
+			}
+		}
+		return PackSourceInfo{}, false
+	}
+	if got, ok := findPack(packs1, "mod-cached"); !ok || got.Name != "Cached Mod v1" {
+		t.Fatalf("expected Cached Mod v1, got %+v (ok=%v)", got, ok)
+	}
+
+	// Mutating caller's returned slice must not corrupt cachedSummaries.
+	packs1[0].Name = "CORRUPTED_BY_CALLER"
+
+	// Mutate manifest on disk and add an out-of-band mod directory without invalidating cache.
+	if err := os.WriteFile(
+		filepath.Join(modDir, "manifest.json"),
+		[]byte(`{"id":"mod-cached","name":"Cached Mod v2","version":"2.0.0"}`),
+		0o644,
+	); err != nil {
+		t.Fatal(err)
+	}
+	writeTestMod(t, userMods, "mod-out-of-band", "Out Of Band Mod", nil)
+
+	// Cache hit: ListPacks and ReadPackFile use cached discovery without re-walking disk.
+	packs2, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("cached ListPacks failed: %v", err)
+	}
+	if packs2[0].Name == "CORRUPTED_BY_CALLER" {
+		t.Fatal("ListPacks returned aliased internal cache slice")
+	}
+	if got, ok := findPack(packs2, "mod-cached"); !ok || got.Name != "Cached Mod v1" {
+		t.Fatalf("expected cache hit to retain 'Cached Mod v1', got %+v", got)
+	}
+	if _, foundOOB := findPack(packs2, "mod-out-of-band"); foundOOB {
+		t.Fatal("expected cache hit not to re-scan disk for out-of-band mod before invalidation")
+	}
+	if _, err := svc.ReadPackFile("dayin-core", "manifest.json"); err != nil {
+		t.Fatalf("ReadPackFile with warm cache failed: %v", err)
+	}
+
+	// Explicit InvalidateCache forces fresh scan.
+	svc.InvalidateCache()
+	packs3, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("ListPacks after InvalidateCache failed: %v", err)
+	}
+	if got, ok := findPack(packs3, "mod-cached"); !ok || got.Name != "Cached Mod v2" {
+		t.Fatalf("expected InvalidateCache to observe 'Cached Mod v2', got %+v", got)
+	}
+	if _, foundOOB := findPack(packs3, "mod-out-of-band"); !foundOOB {
+		t.Fatal("expected InvalidateCache to discover mod-out-of-band")
+	}
+
+	// ImportModFiles must automatically invalidate the warm cache.
+	if err := svc.ImportModFiles("mod-hot-import", map[string]string{
+		"manifest.json":      `{"id":"mod-hot-import","name":"Hot Imported Mod","version":"0.5.0"}`,
+		"events/hot_ev.json": `{"events":[{"id":"hot_1"}]}`,
+	}); err != nil {
+		t.Fatalf("ImportModFiles failed: %v", err)
+	}
+	packsAfterImport, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("ListPacks after ImportModFiles failed: %v", err)
+	}
+	if got, ok := findPack(packsAfterImport, "mod-hot-import"); !ok || got.Name != "Hot Imported Mod" {
+		t.Fatalf("expected ImportModFiles to invalidate cache and expose mod-hot-import, got %+v", packsAfterImport)
+	}
+	if raw, err := svc.ReadPackFile("mod-hot-import", "events/hot_ev.json"); err != nil || !strings.Contains(raw, "hot_1") {
+		t.Fatalf("expected ReadPackFile on newly imported mod to succeed immediately, raw=%q err=%v", raw, err)
+	}
+
+	// RemoveMod must automatically invalidate the warm cache.
+	if err := svc.RemoveMod("mod-hot-import"); err != nil {
+		t.Fatalf("RemoveMod failed: %v", err)
+	}
+	packsAfterRemove, err := svc.ListPacks()
+	if err != nil {
+		t.Fatalf("ListPacks after RemoveMod failed: %v", err)
+	}
+	if _, stillPresent := findPack(packsAfterRemove, "mod-hot-import"); stillPresent {
+		t.Fatal("expected RemoveMod to invalidate cache so mod-hot-import disappears immediately")
+	}
+	if _, err := svc.ReadPackFile("mod-hot-import", "manifest.json"); err == nil {
+		t.Fatal("expected ReadPackFile on removed mod to fail immediately without manual InvalidateCache")
+	}
+}
