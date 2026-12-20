@@ -2,6 +2,26 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，记录《Iron Reign（铁血之治）》每个版本的核心特性、体验优化与工程演进。
 
+## [0.34.0] - 2026-12-20
+
+<!-- theme: 百炼封版 · 全维度商业级质量治理（39项清零）、双端模组工坊、离线分包与无障碍精修 -->
+<!-- summary: 面向商业级正式发版的全维度质量封版里程碑（P0~P3 共 39 项审计议题 100% 清零）：新增跨平台 `.zip` / 文件夹双端模组工坊（含 Schema 与 AST 深度/原型污染护栏）、终局后无尽沙盒续玩、完整阶下囚赎身/越狱/调息闭环、顶层 `ErrorBoundary` 与深度存档结构校验、首小时四轨新锐指引与 0 阶散人投效、多语种水墨画布字体引擎及全模态框焦点陷阱无障碍体系；实现 100% 纯离线首屏启动、Vite 14 分包代码分割（全分包 `< 500 kB`）、`CityScrollView` 与 `BattleView` 模块化拆解、Web Audio 环境声 LRU 缓存与 WebKit 中断自愈、60 年长线地缘演化与新秀 `isCore` 晋升及四语程序化人名/18 势力旗字实时重本地化；全面修复继承爵位领地保留、玩家首领 AI 越权、阵前斩将/近战反击生死判定、商情迷雾选城与月度物价粘性、多匪夹击护镖、主轨 4 阶终局、道号复姓与多语译名规范及生产宿主安全门禁。 -->
+
+### 新增
+- **跨平台 `.zip` 与文件夹双端模组工坊及安全沙箱校验（`src/platform/zipModReader.ts` / `bridge.ts` / `services.go` / `schema.ts` / `TitleWorkshop.tsx`）**：新增纯前端零依赖 `.zip` / 目录模组解析器与 Web `ironreign_mods_v1` IndexedDB 持久化存储，打通 Go 桌面宿主 `ImportModFiles` / `RemoveMod` 便携式用户模组导入与移除接口；在模组加载链路内置严格的 JSON Schema 校验、IronScript AST 递归深度上限与 `__proto__ / constructor / prototype` 原型链污染阻断护栏。
+- **终局后无尽沙盒续玩与阶下囚赎身/越狱/调息完整闭环（`EndgameScrollModal.tsx` / `CityHomePanel.tsx` / `timeEngine.ts` / `duel.ts`）**：达成四轨任一霸业终章画卷后新增**「续写春秋（无尽沙盒）」**模式，允许保留全九州版图与势力生态继续推演；补齐主角战败被俘后的牢狱交互闭环——支持倾囊缴纳赎金脱困、暗影夜袭 `night_raid` 破牢越狱及狱中吐纳休整推进时日，彻底消除被俘死锁。
+- **首小时四轨新锐生涯指引、0 阶散人投效与顶层容错护栏（`MapHUD.tsx` / `TitleWorkshop.tsx` / `CityHallPanel.tsx` / `ErrorBoundary.tsx` / `saveLoad.ts`）**：新增可折叠的「首小时四轨立身指引」与自建/0 阶在野角色在城内官署/总舵一键投效入仕通道；新增顶层水墨风 `ErrorBoundary` 崩溃自救面（支持导出故障快照与安全返回主卷）及读档深度结构完整性校验，杜绝损坏存档引发白屏。
+- **多语种水墨 Canvas 字体引擎与全弹窗无障碍焦点陷阱（`src/ink/canvasFonts.ts` / `src/ui/hooks/useModalFocusTrap.ts`）**：新增按 `zh-CN / zh-TW / ja / en` 自动调度衬线与书法字族栈的 `canvasFonts.ts` 引擎，消除日文与西文水墨画布缺字回退；为全局模态框统一接入 `useModalFocusTrap`（`Tab / Shift+Tab` 循环锁焦、打开自动聚焦、关闭归还原触发焦点与分步 `Escape` 响应）。
+
+### 优化
+- **100% 纯离线首屏启动、Vite 14 分包架构与巨型视图模块化拆解（`index.html` / `vite.config.ts` / `CityScrollView.tsx` / `BattleView.tsx`）**：彻底移除 `index.html` 与样式表中的 Google Fonts 外部 CDN 请求并统一本地系统古典字族栈，达成桌面与离线静态包零外网依赖秒开；配置 Vite 14 块精细化 `manualChunks`（主包降至 `~302 kB`，最大模拟包 `434.6 kB`，全部分包 `< 500 kB` 且零循环依赖警告）；将 `CityScrollView.tsx`（`3,268 → 1,065` 行）拆解为 `src/ui/components/city/*` 七大场所面板，将 `BattleView.tsx`（`2,736 → 1,545` 行）拆解为 `src/ui/components/battle/*` 顶栏、指令舱、侧栏与结算组件。
+- **60 年长线地缘动态平衡、新秀 `isCore` 晋升与四语动态重本地化（`agentAi.ts` / `timeEngine.ts` / `packLoader.ts`）**：校准 60 年跨度下的 AI 攻伐烈度、兵粮复苏与反滚雪球制衡，为高潜力后起之秀引入 `isCore` 核心历史人物晋升通道与酒肆传闻播报；支持在简/繁/日/英实时切换语言时，动态重算程序化生成武将姓名与全九州 18 势力大纛单字旗号（`bannerSymbol`）。
+- **Web Audio 环境声 3 槽 LRU 缓存、WebKit 中断自愈与史诗事件节奏精修（`audioAssetLoader.ts` / `audioDirector.ts` / `sfxBank.ts` / `epic.json`）**：为大体积环境声景引入 3 槽有界 LRU 缓存防内存膨胀，新增 iOS/macOS WebKit `AudioContext` `"interrupted"` 状态自动恢复与 SFX 播放完毕音频节点即时断连回收；拉长四章史诗事件跨年演进节奏并升级为 Top-6 加权随机事件抽样。
+- **战场计略/回合透明化、城卷动态热区、桌面单实例锁与 WCAG AA 对比度（`cityScroll.ts` / `duelArenaCanvas.ts` / `main.go` / `App.tsx` / `SaveLoadModal.tsx` / `inkTheme.css`）**：在战棋顶栏与指令舱直观标示 20 回合守城上限与各计略 SP 消耗；城市长卷牌匾改为随文案宽度自适应碰撞热区，一骑讨同造型对手启用镜像翻转与阵营色相区分；桌面端新增单实例文件锁、页面 `pagehide` 紧急自动存档、删档/覆盖两步确认（含 `Escape` 分级取消）及宣纸次级文本 WCAG AA 对比度提亮。
+
+### 修复
+- **P0~P3 全量玩法、叙事、国际化与宿主安全漏洞清零（`memoryGraph.ts` / `battle.ts` / `duel.ts` / `rhetoric.ts` / `economy.ts` / `career.ts` / `honorifics.ts` / `services.go` / `.github/workflows/*`）**：修复衣钵传承后原官职兼衔与直辖城池丢失、玩家任势力首领时被 AI 自动越权外交/调兵、阵前斗将斩首或平局后战棋状态不同步、近战掷骰判定阵亡后仍触发幽灵反击，以及一骑讨/舌战交锋中途按 `F5` 快捷存档破坏状态机的问题；修复行商出发选城列表泄露未探索城池商情迷雾与跨月物价弹性粘性残留、多匪劫镖 `escort_vip` 夹击站位重叠及舌战「利诱」双方银两扣减不对称问题；收紧四轨终局仅主修路线满 4 阶可触发并持久化 `imperial_tyrant_slain` 诛佞标记；修正道号「青云子」误拆姓氏、日/英姓名拆解与英文 `"Nine Provinces"` / `"Lu"`（鲁/陆）译名规范；补齐 Go 生产环境 `./packs` 宿主目录门禁与模组发现缓存失效机制，并在 CI 接入 GitHub Pages Playwright E2E 门禁、零脚本插值防注入与 macOS 原生二进制 `IRONREIGN_SMOKE_TEST=1` 启动冒烟校验（全库 **36 个 Vitest 测试文件共 214 项单元与长线压力测试 + 6 项 Go 宿主单测 + 4 套 Playwright E2E** 100% 全绿）。
+
 ## [0.33.0] - 2026-12-19
 
 <!-- theme: 整军领命 · 兵种编制透明化、全四轨评定任务闭环与宽屏水墨长卷精修 -->
