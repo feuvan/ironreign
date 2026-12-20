@@ -246,74 +246,92 @@
   "organizations": {
     "org_dayin_court": {
       "name": "Great Yin Imperial Court",
+      "bannerSymbol": "YN",
       "description": "Seated in Luodu Imperial City under the iron grip of Grand Preceptor Xiao Jingxuan, still commanding crack Zhongzhou legions and the mantle of imperial legitimacy."
     },
     "org_shuofang_zhen": {
       "name": "Shuofang Military Command",
+      "bannerSymbol": "SF",
       "description": "Led by Han Tieyi from Taiyuan with tens of thousands of armored cavalry, dominating the northern marches while maintaining only nominal deference to Luodu."
     },
     "org_guanzhong_jun": {
       "name": "Guanzhong Iron Cavalry",
+      "bannerSymbol": "GZ",
       "description": "Entrenched behind Chang'an and Tongguan Pass under Murong Lie, wielding a ferocious cavalry force that forever eyes the throne in Luodu."
     },
     "org_xishu_wang": {
       "name": "Western Shu Princely House",
+      "bannerSymbol": "XS",
       "description": "Imperial Uncle Zhao Xuance keeps peace and prosperity within the Land of Abundance, shielded by the impregnable gates of Jianmen and Baidi."
     },
     "org_jiangdong_meng": {
       "name": "Jiangdong Gentry League",
+      "bannerSymbol": "JD",
       "description": "Xie Qingyan unites Jiangnan's great aristocratic clans and river fleets behind the Yangtze barrier—wealthy, refined, and formidably armed."
     },
     "org_qilu_du": {
       "name": "Qilu Pacification Commission",
+      "bannerSymbol": "QL",
       "description": "Gao Canglan holds Donghai and Qilu alongside Yangzhou's lucrative salt revenues, professing loyalty to Luodu for now while biding his time."
     },
     "org_sect_kuangdao": {
       "name": "Frontier Mad-Blade Sect",
+      "bannerSymbol": "MB",
       "description": "The premier martial house of Shuofang; its fierce, fiercely loyal disciples swear by overwhelming saber power to cleave through all subtlety."
     },
     "org_sect_songyang": {
       "name": "Songyang Academy",
+      "bannerSymbol": "SY",
       "description": "A thousand-year-old bastion uniting scholar and knight-errant; its alumni serve as upright ministers at court and draw three-foot blades to defend the righteous."
     },
     "org_sect_qingcheng": {
       "name": "Qingcheng Sword Sect",
+      "bannerSymbol": "QC",
       "description": "Orthodox Daoist sword lineage of Western Shu, closely allied with the Shu Princely House and famed for fluid, cloud-and-water sword intent."
     },
     "org_sect_yaowang": {
       "name": "Medicine King Vale",
+      "bannerSymbol": "MK",
       "description": "A reclusive sect equally supreme in healing and venom—one soul-restoring pill can mend bleached bones, while a wisp of frost poison can seal a hundred miles."
     },
     "org_sect_taihu": {
       "name": "Taihu Sword Retreat",
+      "bannerSymbol": "TH",
       "description": "A century-old sword-forging sect of Jiangnan, renowned for its Wandering Dragon swordplay and enduring old ties with the Taihu Canal Gang."
     },
     "org_sect_taiyue": {
       "name": "Mount Tai Orthodox Sect",
+      "bannerSymbol": "MT",
       "description": "Recognized standard-bearer of the righteous martial world across the Nine Provinces, with disciples spanning Qilu and Zhongzhou."
     },
     "org_merchant_qilu": {
       "name": "Qilu Salt & Iron League",
+      "bannerSymbol": "SI",
       "description": "A northern maritime salt-and-iron syndicate led by Shen Wanjin, anchoring great fleets at Denglai while conducting brisk frontier trade with Shuofang."
     },
     "org_merchant_huaiyang": {
       "name": "Huaiyang Salt & Tea Guild",
+      "bannerSymbol": "HY",
       "description": "The grand commercial guild controlling Jiangnan canal shipping, fine teas, and Huai salt—said to hold half the realm's fiscal lifeblood."
     },
     "org_merchant_shujin": {
       "name": "Jinguan Shu Brocade House",
+      "bannerSymbol": "SB",
       "description": "A premier southwestern trading house dealing in Shu brocades and rare Medicine King Vale elixirs, linked to Jiangnan via Three Gorges fleets."
     },
     "org_outlaw_caobang": {
       "name": "Taihu Canal Gang",
+      "bannerSymbol": "CG",
       "description": "Outlaws in name yet bound by brotherhood and honor, protecting poor boatmen and waterfolk along the bustling waterways of Jiangnan."
     },
     "org_outlaw_funiu": {
       "name": "Funiu Righteous Army",
+      "bannerSymbol": "FN",
       "description": "Dispossessed peasants and drifters rallied at Funiu Mountain by Yan Potian, raiding corrupt officials' grain convoys in irreconcilable defiance of the court."
     },
     "org_outlaw_yanyuge": {
       "name": "Misty Rain Shadow Pavilion",
+      "bannerSymbol": "SP",
       "description": "A covert guild of assassins and spies veiled behind urban taverns and tea shops, taking contracts for blades in the dark and stolen tallies."
     }
   },

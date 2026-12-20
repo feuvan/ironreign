@@ -246,74 +246,92 @@
   "organizations": {
     "org_dayin_court": {
       "name": "大胤朝廷",
+      "bannerSymbol": "胤",
       "description": "洛都皇城に拠り、権臣・蕭敬軒が朝政を握るも、なお中州の精兵と天下正統の大義名分を保つ。"
     },
     "org_shuofang_zhen": {
       "name": "朔方節度府",
+      "bannerSymbol": "韓",
       "description": "韓鉄衣が太原に鎮座し、重甲鉄騎数万を擁して燕雲・并州を睥睨。中州朝廷とは表向き従いつつも心を異にする。"
     },
     "org_guanzhong_jun": {
       "name": "関中鉄騎営",
+      "bannerSymbol": "慕",
       "description": "慕容烈が長安・潼関の険を拠り所とし、鋭利な兵鋒をもって常に洛都の天子を窺う。"
     },
     "org_xishu_wang": {
       "name": "西蜀宗室府",
+      "bannerSymbol": "蜀",
       "description": "大胤皇叔・趙玄策が天府の国に拠って民を安んじ、剣門・白帝の要害は金城湯池のごとし。"
     },
     "org_jiangdong_meng": {
       "name": "江東士族盟",
+      "bannerSymbol": "謝",
       "description": "謝清晏が江南の名門貴族と水軍を束ね、長江の天険に拠る。豊かな財力と精強な兵を兼ね備える。"
     },
     "org_qilu_du": {
       "name": "斉魯鎮撫司",
+      "bannerSymbol": "斉",
       "description": "高滄瀾が東海斉魯を鎮守し、揚州の塩道税課も兼領。今はひとまず洛都の正朔を奉じている。"
     },
     "org_sect_kuangdao": {
       "name": "塞外狂刀門",
+      "bannerSymbol": "狂",
       "description": "朔方随一の武林豪門。門弟は義を重んじ武を好み、覇烈なる刀法をもって天下の玄虚を悉く断ち切るを信条とする。"
     },
     "org_sect_songyang": {
       "name": "嵩陽書院",
+      "bannerSymbol": "嵩",
       "description": "儒と侠が融和した千年の名門。門人は朝廷に出でては清流の名臣となり、ひとたび三尺の青鋒を執れば道を護る。"
     },
     "org_sect_qingcheng": {
       "name": "青城剣宗",
+      "bannerSymbol": "青",
       "description": "西蜀道家剣脈の正統。蜀王府との交誼が厚く、軽妙洒脱なる雲水剣意を尊ぶ。"
     },
     "org_sect_yaowang": {
       "name": "薬王幽谷",
+      "bannerSymbol": "薬",
       "description": "医と毒の双方を極めた隠世の奇門。一粒の還魂丹は白骨に肉を蘇らせ、一縷の寒毒は百里を凍てつかせる。"
     },
     "org_sect_taihu": {
       "name": "太湖剣廬",
+      "bannerSymbol": "廬",
       "description": "太湖の煙波に浮かぶ孤島に隠棲する百年鍛剣の名門。遊龍の霊剣を伝え、太湖漕幇とも古き縁を結ぶ。"
     },
     "org_sect_taiyue": {
       "name": "泰岳正宗",
+      "bannerSymbol": "岳",
       "description": "九州武林が公認する正道の雄。門弟は斉魯・中州の各地に広く根を張る。"
     },
     "org_merchant_qilu": {
       "name": "斉魯塩鉄会",
+      "bannerSymbol": "商",
       "description": "沈万金が統べる北方海貿・塩鉄の大商盟。巨船が登莱に集い、朔方との辺境貿易も手掛ける。"
     },
     "org_merchant_huaiyang": {
       "name": "淮揚塩茶幇",
+      "bannerSymbol": "塩",
       "description": "江南の漕運・銘茶・淮塩を牛耳る大商団。『淮揚を制する者は天下半壁の財賦を制す』と謳われる。"
     },
     "org_merchant_shujin": {
       "name": "錦官蜀錦坊",
+      "bannerSymbol": "錦",
       "description": "蜀錦と幽谷の奇薬を専売する西南の大商会。三峡の水路を通じて江南と広く交易する。"
     },
     "org_outlaw_caobang": {
       "name": "太湖漕幇",
+      "bannerSymbol": "漕",
       "description": "名は緑林の水寨なれど、実態は義を第一に掲げ、江南水路の貧しき舟人たちを庇護している。"
     },
     "org_outlaw_funiu": {
       "name": "伏牛義軍",
+      "bannerSymbol": "義",
       "description": "燕破天が中州で田畑を失った流民を伏牛山寨に結集。汚吏の兵糧車を幾度も襲い、朝廷と激しく対立する。"
     },
     "org_outlaw_yanyuge": {
       "name": "煙雨暗影閣",
+      "bannerSymbol": "影",
       "description": "天下の市井や酒肆に潜む刺客・諜報の秘密結社。懸賞暗殺から密偵・割符奪取まで一切を請け負う。"
     }
   },

@@ -78,6 +78,8 @@ export const SaveService = {
  * and per-pack custom characters.
  */
 export const PackService = {
+  /** ImportModFiles atomically installs a validated JSON mod bundle into <UserData>/mods/<packId>. */
+  importModFiles: bind<[string, Record<string, string>], void>("PackService.ImportModFiles", (packId: string, files: Record<string, string>) => [packId, files]),
   /** ListPackFiles lists all relative .json paths within a validated pack or mod. */
   listPackFiles: bind<[string], string[]>("PackService.ListPackFiles", (packId: string) => [packId]),
   /** ListPacks enumerates all built-in packs and external mods. */
@@ -86,6 +88,8 @@ export const PackService = {
   loadCustomCharacters: bind<[string], string>("PackService.LoadCustomCharacters", (packId: string) => [packId]),
   /** ReadPackFile safely reads a relative file inside the specified pack or mod. */
   readPackFile: bind<[string, string], string>("PackService.ReadPackFile", (packId: string, relPath: string) => [packId, relPath]),
+  /** RemoveMod deletes an external mod directory from <UserData>/mods/<packId>. */
+  removeMod: bind<[string], void>("PackService.RemoveMod", (packId: string) => [packId]),
   /** SaveCustomCharacters persists per-pack custom characters to <UserData>/custom_characters/<packId>.json. */
   saveCustomCharacters: bind<[string, string], void>("PackService.SaveCustomCharacters", (packId: string, charsJson: string) => [packId, charsJson]),
 } as const;

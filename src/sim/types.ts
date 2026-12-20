@@ -641,6 +641,7 @@ export type EffectStmt =
       targetRef: string;
       topicKey: string;
       stakes?: string;
+      stakeKind?: DebateStakeKind;
       onWin?: EffectStmt[];
       onLose?: EffectStmt[];
     }
@@ -693,10 +694,13 @@ export interface EventFileData {
 
 // --- SimHooks, Continuations & Pending States ---
 
+export type DebateStakeKind = "discourse" | "recruit" | "alliance" | "scripted";
+
 export interface DebateSpec {
   targetCharId: string;
   topicKey: string;
   stakes?: string;
+  stakeKind?: DebateStakeKind;
 }
 
 export interface DuelSpec {
@@ -788,6 +792,7 @@ export interface PendingDebateState {
   targetCharId: string;
   topicKey: string;
   stakes?: string;
+  stakeKind?: DebateStakeKind;
   round: number;
   maxRounds: number;
   composure: number;
@@ -1246,7 +1251,7 @@ export interface PackLocaleOverlay {
   locations?: Record<string, { name?: string; description?: string }>;
   tracks?: Record<string, { name?: string; description?: string; rankTitles?: string[] }>;
   crossTrackRules?: Record<string, { name?: string; description?: string }>;
-  organizations?: Record<string, { name?: string; description?: string }>;
+  organizations?: Record<string, { name?: string; description?: string; bannerSymbol?: string }>;
   characters?: Record<
     string,
     { name?: string; courtesyName?: string; title?: string; bio?: string }

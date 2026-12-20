@@ -713,6 +713,12 @@ export function validateEffectStmt(
     case "start_debate": {
       if (!isNonEmptyString(input.targetRef)) pushErr(errors, `${path}.targetRef`, "expected targetRef");
       if (!isNonEmptyString(input.topicKey)) pushErr(errors, `${path}.topicKey`, "expected topicKey");
+      if (
+        input.stakeKind !== undefined &&
+        !isOneOf(input.stakeKind, ["discourse", "recruit", "alliance", "scripted"] as const)
+      ) {
+        pushErr(errors, `${path}.stakeKind`, "invalid debate stakeKind");
+      }
       if (Array.isArray(input.onWin)) {
         for (let i = 0; i < input.onWin.length; i++) {
           errors.push(...validateEffectStmt(input.onWin[i], `${path}.onWin[${i}]`));

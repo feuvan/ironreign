@@ -10,7 +10,7 @@
     "locationLabel": "所在：",
     "inTransit": "移動中",
     "wealthLabel": "銀両：",
-    "healthLabel": "体力：",
+    "healthLabel": "精力：",
     "seasonPreviewAria": "四季景観プレビュー",
     "seasonPreviewTitle": "四季の天光プレビュー",
     "seasonAuto": "季節連動",
@@ -116,7 +116,8 @@
     "focusAction": "注目 →",
     "resumeSim": "半リアルタイム進行開始 (1x・Spaceで一時停止)",
     "playAction": "進行 ▶",
-    "gazettePrefix": "【邸報速報】"
+    "gazettePrefix": "【邸報速報】",
+    "openGuideBtn": "四軌道コアループ＆操作指南"
   },
   "zoom": {
     "ariaLabel": "地図ズーム",
@@ -169,7 +170,12 @@
     "diplomacySaveDesc": "諸侯外交 / セーブ・ロード",
     "battleTabDesc": "未行動部隊切替 / 攻城兵器",
     "helpKeyDesc": "操作一覧を開閉",
-    "duelDescV2": "一騎討ち方針（1–4）・秘技（Q–R）・Space決着"
+    "duelDescV2": "一騎討ち方針（1–4）・秘技（Q–R）・Space決着",
+    "coreLoopHeading": "四軌道コアループ要覧",
+    "coreLoop1": "精力と宿泊：城内の会談・修練・当番で精力を消費し、客桟での休息・宿泊で回復します。",
+    "coreLoop2": "功績と月朔評定：0階は当番で功績100を貯めて1階へ昇進。毎月1日の評定で主命を遂行し4階頭領を目指します。",
+    "coreLoop3": "六芸と弱点：酒楼の情報収集で舌戦の弱点を突き、武館と鍛冶屋で一騎討ち・14×10合戦を強化します。",
+    "coreLoop4": "終局目標：下部バー「勢勝」から朝廷統一・武林至尊・商道覇権・義軍奪鼎の達成進度をいつでも確認できます。"
   },
   "legend": {
     "imperialRoad": "官道・街道",

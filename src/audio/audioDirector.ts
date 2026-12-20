@@ -212,6 +212,8 @@ export class AudioDirector {
     };
 
     window.addEventListener("pointerdown", onFirstGesture, { passive: true, capture: true });
+    window.addEventListener("touchend", onFirstGesture, { passive: true, capture: true });
+    window.addEventListener("click", onFirstGesture, { passive: true, capture: true });
     window.addEventListener("keydown", onFirstGesture, { passive: true, capture: true });
   }
 
@@ -227,7 +229,8 @@ export class AudioDirector {
         this.masterGain.gain.cancelScheduledValues(now);
         this.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
       } else {
-        if (this.ctx.state === "suspended" && !this.muted) {
+        const ctxState = this.ctx.state as string;
+        if ((ctxState === "suspended" || ctxState === "interrupted") && !this.muted) {
           void this.ctx.resume().catch(() => {});
         }
         this.masterGain.gain.cancelScheduledValues(now);
@@ -431,11 +434,19 @@ export class AudioDirector {
 
         // Warm up frequent tactile UI & combat cues in the background
         this.sfxBank.warmupFrequentCues(ctx);
+
+        ctx.addEventListener("statechange", () => {
+          const st = ctx.state as string;
+          if (!this.tabHidden && !this.muted && (st === "suspended" || st === "interrupted")) {
+            void ctx.resume().catch(() => {});
+          }
+        });
       } catch {
         return null;
       }
     }
-    if (this.ctx.state === "suspended") {
+    const curState = this.ctx.state as string;
+    if (curState === "suspended" || curState === "interrupted") {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;

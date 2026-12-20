@@ -21,6 +21,10 @@ import {
   resolvePortraitArtKey,
 } from "../../ink/artAssets";
 import { platformBridge, type PackSourceInfo, type SaveSlotMeta } from "../../platform/bridge";
+import {
+  extractJsonFilesFromZip,
+  stripCommonModRootPrefix,
+} from "../../platform/zipModReader";
 import { validateCustomCharacterInput } from "../../sim/interpreter/schema";
 import type {
   Character,
@@ -343,6 +347,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const [modStatus, setModStatus] = useState<string | null>(null);
   const [latestSaveMeta, setLatestSaveMeta] = useState<SaveSlotMeta | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dirInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -374,6 +379,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
   const [customGender, setCustomGender] = useState<"male" | "female">("male");
   const [customAge, setCustomAge] = useState<number>(22);
   const [customTrack, setCustomTrack] = useState<TrackId>("sect");
+  const [customOrgId, setCustomOrgId] = useState<string>("");
   const [customLocId, setCustomLocId] = useState<string>("loc_sect_taihu");
   const [sandboxUnbound, setSandboxUnbound] = useState<boolean>(false);
   const [customBio, setCustomBio] = useState<string>(() => t("title:workshop.defaultBio"));
@@ -571,6 +577,14 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     [customSurname, customGivenName, i18n.language]
   );
 
+  const effectiveCustomOrgId = useMemo(() => {
+    if (!bundle || !customOrgId) return null;
+    const found = bundle.organizations.organizations.find(
+      (o) => o.id === customOrgId && o.track === customTrack
+    );
+    return found ? found.id : null;
+  }, [bundle, customOrgId, customTrack]);
+
   const workshopPreviewInput: CustomCharacterInput = useMemo(
     () => ({
       id: `custom_${composedCustomName || "hero"}_${customCharacters.length + 1}`.replace(
@@ -595,7 +609,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
         vengeful: 40,
       },
       track: customTrack,
-      orgId: null,
+      orgId: effectiveCustomOrgId,
       rank: 0,
       locationId: effectiveWorkshopLoc,
       traits: customTraits,
@@ -612,6 +626,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
       customStats,
       customArts,
       customTrack,
+      effectiveCustomOrgId,
       effectiveWorkshopLoc,
       customTraits,
       customGene,
@@ -765,20 +780,28 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     const files = e.target.files;
     if (!files || files.length === 0) return;
     try {
-      const fileMap: Record<string, string> = {};
-      for (const f of Array.from(files)) {
-        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
-        const normalized = rel.includes("/") ? rel.slice(rel.indexOf("/") + 1) : rel;
-        fileMap[normalized] = await f.text();
+      let fileMap: Record<string, string> = {};
+      const list = Array.from(files);
+      if (list.length === 1 && list[0]!.name.toLowerCase().endsWith(".zip")) {
+        fileMap = await extractJsonFilesFromZip(await list[0]!.arrayBuffer());
+      } else {
+        const rawMap: Record<string, string> = {};
+        for (const f of list) {
+          if (!f.name.toLowerCase().endsWith(".json")) continue;
+          const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+          rawMap[rel] = (await f.text()).replace(/^\uFEFF/, "");
+        }
+        fileMap = stripCommonModRootPrefix(rawMap);
       }
       const manifestRaw = fileMap["manifest.json"];
       if (!manifestRaw) {
         setModStatus(t("title:mods.missingManifest"));
+        playCue("alert");
         return;
       }
       const parsed = JSON.parse(manifestRaw) as { id?: string };
       const packId = parsed.id || `mod_${Date.now()}`;
-      platformBridge.importBrowserMod(packId, fileMap);
+      await platformBridge.importMod(packId, fileMap);
       await onRefreshPacks();
       onSelectPack(packId);
       setModStatus(t("title:mods.imported", { packId }));
@@ -788,6 +811,22 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
       playCue("alert");
     } finally {
       e.target.value = "";
+    }
+  };
+
+  const handleRemoveExternalMod = async () => {
+    if (!activePackMeta || activePackMeta.source === "builtin") return;
+    const removedId = activePackMeta.id;
+    try {
+      await platformBridge.removeMod(removedId);
+      await onRefreshPacks();
+      const fallbackBuiltin = packs.find((p) => p.source === "builtin")?.id ?? "dayin-core";
+      onSelectPack(fallbackBuiltin);
+      setModStatus(t("title:mods.removed", { packId: removedId }));
+      playCue("wood_clack");
+    } catch (err) {
+      setModStatus(err instanceof Error ? err.message : String(err));
+      playCue("alert");
     }
   };
 
@@ -1954,6 +1993,7 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                   onClick={() => {
                                     playCue("wood_clack");
                                     setCustomTrack(tr);
+                                    setCustomOrgId("");
                                   }}
                                   data-testid={`custom-track-select-option-${tr}`}
                                 >
@@ -1963,6 +2003,38 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                             })}
                           </div>
                         </div>
+
+                        <label className="ir-koei-field">
+                          <span>{t("title:workshop.startingOrgLabel")}</span>
+                          <InkSelect
+                            variant="obsidian"
+                            compact
+                            style={{ width: "100%" }}
+                            value={effectiveCustomOrgId ?? ""}
+                            onChange={(val) => {
+                              setCustomOrgId(val);
+                              if (val && bundle) {
+                                const org = bundle.organizations.organizations.find((o) => o.id === val);
+                                if (org?.hqLocationId) {
+                                  setCustomLocId(org.hqLocationId);
+                                }
+                              }
+                            }}
+                            testId="custom-org-select"
+                            options={[
+                              {
+                                value: "",
+                                label: t("title:workshop.startingOrgWanderer"),
+                              },
+                              ...(bundle?.organizations.organizations ?? [])
+                                .filter((o) => o.track === customTrack)
+                                .map((o) => ({
+                                  value: o.id,
+                                  label: o.name,
+                                })),
+                            ]}
+                          />
+                        </label>
 
                         <label className="ir-koei-field">
                           <span>{t("title:workshop.locationLabel")}</span>
@@ -2425,12 +2497,20 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
               <div className="ir-aged-card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
                 <strong style={{ fontSize: 14 }}>{t("title:mods.importHeading")}</strong>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                  <div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                     <input
                       ref={fileInputRef}
                       type="file"
                       multiple
-                      accept=".json"
+                      accept=".zip,.json,application/zip,application/json"
+                      style={{ display: "none" }}
+                      onChange={(e) => void handleImportBrowserModFiles(e)}
+                    />
+                    <input
+                      ref={dirInputRef}
+                      type="file"
+                      multiple
+                      {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
                       style={{ display: "none" }}
                       onChange={(e) => void handleImportBrowserModFiles(e)}
                     />
@@ -2442,6 +2522,25 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                     >
                       {t("title:mods.importBtn")}
                     </button>
+                    <button
+                      type="button"
+                      className="ir-ink-btn"
+                      onClick={() => dirInputRef.current?.click()}
+                      data-testid="import-mod-dir-btn"
+                    >
+                      {t("title:mods.importDirBtn")}
+                    </button>
+                    {activePackMeta && activePackMeta.source !== "builtin" && (
+                      <button
+                        type="button"
+                        className="ir-ink-btn"
+                        style={{ color: "#8F221D", borderColor: "rgba(143, 34, 29, 0.45)" }}
+                        onClick={() => void handleRemoveExternalMod()}
+                        data-testid="remove-mod-btn"
+                      >
+                        {t("title:mods.removeBtn")}
+                      </button>
+                    )}
                   </div>
 
                   <div className="ir-landing-footer-controls" style={{ display: "flex", alignItems: "center", gap: 8 }}>

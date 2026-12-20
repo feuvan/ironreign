@@ -167,9 +167,20 @@ export function getCharacterPassAccessOrgIds(
   if (!ch) return [];
   const ids = new Set<string>();
   if (ch.orgId) ids.add(ch.orgId);
+  const primaryOrg = ch.orgId ? state.organizations[ch.orgId] : undefined;
+  const primaryIsMilitaryBelligerent =
+    primaryOrg?.track === "court" || primaryOrg?.track === "outlaw";
   for (const title of ch.concurrentTitles) {
+    if (!title.orgId) continue;
+    const titleOrg = state.organizations[title.orgId];
+    const atWarWithPrimary = Boolean(
+      ch.orgId &&
+        primaryIsMilitaryBelligerent &&
+        (primaryOrg?.atWarWith.includes(title.orgId) ||
+          titleOrg?.atWarWith.includes(ch.orgId))
+    );
     if (
-      title.orgId &&
+      !atWarWithPrimary &&
       (!title.permits || title.permits.length === 0 || title.permits.includes("pass_access"))
     ) {
       ids.add(title.orgId);
@@ -221,6 +232,20 @@ function isPassOrFerryBlocked(
 ): boolean {
   if (loc.type !== "pass" && loc.type !== "ferry") return false;
   if (!loc.ownerOrgId) return false;
+  if (actorOrgId && graph.organizations) {
+    const actorOrg = graph.organizations[actorOrgId];
+    const passOrg = graph.organizations[loc.ownerOrgId];
+    const actorIsMilitaryBelligerent =
+      actorOrg?.track === "court" || actorOrg?.track === "outlaw";
+    if (
+      actorOrg &&
+      passOrg &&
+      actorIsMilitaryBelligerent &&
+      (actorOrg.atWarWith.includes(loc.ownerOrgId) || passOrg.atWarWith.includes(actorOrgId))
+    ) {
+      return true;
+    }
+  }
 
   const candidateOrgIds = new Set<string>();
   if (actorOrgId) candidateOrgIds.add(actorOrgId);
@@ -497,9 +522,15 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
 
   for (const id of squadIds) {
     const sq = state.squads[id]!;
-    if (sq.path.length < 2 || sq.edgeIndex >= sq.path.length - 1) continue;
-
     const ownerForSpeed = state.characters[sq.ownerCharId];
+    if (
+      id !== state.playerSquadId &&
+      (!ownerForSpeed || !ownerForSpeed.alive || sq.ownerCharId === state.playerCharId)
+    ) {
+      delete state.squads[id];
+      continue;
+    }
+    if (sq.path.length < 2 || sq.edgeIndex >= sq.path.length - 1) continue;
     let remainingMove = getCharacterDailyTravelSpeed(
       state,
       ownerForSpeed,
@@ -599,6 +630,11 @@ export function checkSquadProximity(
   for (const id of candidateIds) {
     if (id === pSquad.id) continue;
     const target = state.squads[id]!;
+    const targetOwner = state.characters[target.ownerCharId];
+    if (!targetOwner || !targetOwner.alive || target.ownerCharId === state.playerCharId) {
+      delete state.squads[id];
+      continue;
+    }
     if (target.path.length < 2) continue;
     // Skip squads that recently intercepted or were avoided by the player
     const lastInterceptDay = getActionDay(state, `intercept_cd_${id}`);
@@ -813,8 +849,8 @@ export function conscriptTroops(
 ): number {
   const loc = state.locations[locationId];
   if (!loc || amount <= 0) return 0;
-  const maxAllowed = Math.floor(loc.population * 0.25);
-  const availableRoom = Math.max(0, maxAllowed - loc.totalGarrison);
+  const maxCap = Math.floor(loc.population * 0.25);
+  const availableRoom = Math.max(0, maxCap - loc.totalGarrison);
   const actual = Math.min(amount, availableRoom, Math.floor(loc.population * 0.1));
   if (actual <= 0) return 0;
 
@@ -1898,8 +1934,8 @@ export function apprenticeToMaster(
   if (!wasFormerDisciple) {
     state.memoryGraph.push({
       id: nextMonotonicMemoryId(state),
-      fromCharId: master.id,
-      toCharId: player.id,
+      fromCharId: player.id,
+      toCharId: master.id,
       type: "mentored",
       weight: 35,
       noteKey: "mem.mentored_by_master",

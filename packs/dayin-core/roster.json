@@ -10839,7 +10839,7 @@
     {
       "fromCharId": "char_lu_canghai",
       "toCharId": "char_shen_qingqiu",
-      "type": "mentored",
+      "type": "generous_gift",
       "weight": 80,
       "noteKey": "mem.proud_disciple",
       "params": {
@@ -11037,8 +11037,8 @@
       }
     },
     {
-      "fromCharId": "char_wander_003",
-      "toCharId": "char_yue_yunfei",
+      "fromCharId": "char_yue_yunfei",
+      "toCharId": "char_wander_003",
       "type": "mentored",
       "weight": 60,
       "noteKey": "mem.frontier_aid",

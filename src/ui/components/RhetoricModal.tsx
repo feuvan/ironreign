@@ -130,7 +130,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
       if (res.finished) {
         const won = Boolean(res.won);
         playCue(won ? "seal_stamp" : "xiao_defeat");
-        const summaryObj: DebateOutcomeResult = {
+        const summaryObj: DebateOutcomeResult = res.outcomeResult ?? {
           ok: true,
           won,
           targetCharId: targetId,

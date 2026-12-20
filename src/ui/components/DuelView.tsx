@@ -1009,6 +1009,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
             {/* Center Dramatic Ink-Wash Arena Stage */}
             <div
+              className="ir-duel-arena-box"
               style={{
                 position: "relative",
                 flex: "1 1 230px",
@@ -1042,7 +1043,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
             >
               {/* Left: 4 Policies + Learned Martial Finishers + Action Buttons */}
               <div
-                className="ir-aged-card"
+                className="ir-aged-card ir-duel-left-deck"
                 style={{
                   padding: "10px 12px",
                   display: "flex",

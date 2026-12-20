@@ -345,3 +345,52 @@ func TestAppServiceEnvAndSmokeResult(t *testing.T) {
 		t.Fatalf("expected smokeExitFn(true) to be called, got %v", exitedWith)
 	}
 }
+
+func TestPackServiceImportRemoveModAndBoundedReads(t *testing.T) {
+	userData := setupTestUserData(t)
+	packSvc := &PackService{}
+
+	// Builtin packs cannot be overwritten or removed.
+	if err := packSvc.ImportModFiles("dayin-core", map[string]string{
+		"manifest.json": `{"id":"dayin-core","name":"Hijack","version":"9.9.9"}`,
+	}); err == nil {
+		t.Fatal("expected ImportModFiles to reject overwriting builtin pack")
+	}
+	if err := packSvc.RemoveMod("dayin-core"); err == nil {
+		t.Fatal("expected RemoveMod to reject removing builtin pack")
+	}
+
+	// Valid external mod import with nested events/ and i18n/ relative paths.
+	modFiles := map[string]string{
+		"manifest.json":       `{"id":"mod-imported","name":"Imported Scroll","version":"0.2.0","eventFiles":["events/mod_evt.json"]}`,
+		"events/mod_evt.json": `{"events":[]}`,
+		"i18n/en.json":        `{"manifest":{"name":"Imported Scroll EN"}}`,
+	}
+	if err := packSvc.ImportModFiles("mod-imported", modFiles); err != nil {
+		t.Fatalf("ImportModFiles failed: %v", err)
+	}
+
+	listedFiles, err := packSvc.ListPackFiles("mod-imported")
+	if err != nil {
+		t.Fatalf("ListPackFiles(mod-imported) failed: %v", err)
+	}
+	if !slices.Equal(listedFiles, []string{"events/mod_evt.json", "i18n/en.json", "manifest.json"}) {
+		t.Fatalf("unexpected imported mod files: %v", listedFiles)
+	}
+
+	if err := packSvc.RemoveMod("mod-imported"); err != nil {
+		t.Fatalf("RemoveMod(mod-imported) failed: %v", err)
+	}
+	if _, err := packSvc.ListPackFiles("mod-imported"); err == nil {
+		t.Fatal("expected removed mod to no longer exist")
+	}
+
+	// Bounded read helper rejects files exceeding maxBytes.
+	oversized := filepath.Join(userData, "oversized.json")
+	if err := os.WriteFile(oversized, []byte(strings.Repeat("a", 256)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readBoundedFile(oversized, 128); err == nil {
+		t.Fatal("expected readBoundedFile to reject file exceeding maxBytes")
+	}
+}

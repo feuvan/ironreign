@@ -373,7 +373,10 @@ function drawLocationMarker(
     ctx.stroke();
 
     ctx.fillStyle = "#fff7e8";
-    ctx.font = 'bold 8.5px "Songti SC", "Noto Serif SC", serif';
+    ctx.font =
+      org.bannerSymbol.length > 1
+        ? 'bold 7.2px "Noto Serif", Georgia, serif'
+        : 'bold 8.5px "Noto Serif TC", "Noto Serif JP", "Songti SC", "Noto Serif SC", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(org.bannerSymbol, 18.5, -11.5 + wave * 0.45);

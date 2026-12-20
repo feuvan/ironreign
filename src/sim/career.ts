@@ -817,6 +817,15 @@ export function changeTrack(
   ch.rank = newRank;
   ch.merit = 0;
   delete state.vars[meritVarKey(charId)];
+  if (finalOrgId) {
+    ch.concurrentTitles = (ch.concurrentTitles ?? []).filter((ct) => ct.orgId !== finalOrgId);
+  }
+  if (prevOrgId !== finalOrgId) {
+    const active = getActiveCouncilMission(state, charId);
+    if (active && active.orgId !== finalOrgId) {
+      setActiveCouncilMission(state, charId, null);
+    }
+  }
   const newTitle = getRankTitle(state, targetTrack, newRank);
   ch.title = resolvedOrg
     ? t("sim:career.orgTitleFormat", { org: resolvedOrg.name, title: newTitle })
@@ -1820,7 +1829,11 @@ export function abandonCouncilMission(
 
   const status = checkCouncilMissionStatus(state, charId);
   const est = estimateCouncilMission(state, active, charId);
+  const targetDead = Boolean(
+    active.targetCharId && !state.characters[active.targetCharId]?.alive
+  );
   const impossible =
+    targetDead ||
     status.expired ||
     !est.reachableInTime ||
     est.bestTravelDays === null ||
@@ -1887,6 +1900,16 @@ export function completeCouncilMission(
 
   const active = getActiveCouncilMission(state, charId);
   if (!active || (missionId && active.id !== missionId)) {
+    return {
+      ok: false,
+      meritGained: 0,
+      silverGained: 0,
+      promoted: false,
+      message: t("sim:career.missionNoActive"),
+    };
+  }
+  if (!ch.orgId || active.orgId !== ch.orgId) {
+    setActiveCouncilMission(state, charId, null);
     return {
       ok: false,
       meritGained: 0,
@@ -2027,9 +2050,7 @@ export function issueDelegationPolicy(
       message: t("sim:career.delegationRankTooLow"),
     };
   }
-  const hasOrgControl =
-    loc.ownerOrgId === ch.orgId ||
-    ch.concurrentTitles.some((tItem) => tItem.orgId === loc.ownerOrgId);
+  const hasOrgControl = Boolean(ch.orgId && loc.ownerOrgId === ch.orgId);
   if (!hasOrgControl) {
     return {
       ok: false,
@@ -3099,6 +3120,8 @@ export function declareIndependenceOrUsurp(
   actor.orgId = newOrgId;
   actor.rank = 4;
   actor.title = getRankTitle(state, actor.track, 4);
+  actor.concurrentTitles = (actor.concurrentTitles ?? []).filter((ct) => ct.orgId !== newOrgId);
+  setActiveCouncilMission(state, actor.id, null);
   if (loc.rulerCharId === actor.id || !loc.ownerOrgId) {
     loc.ownerOrgId = newOrgId;
     loc.rulerCharId = actor.id;
@@ -3150,6 +3173,15 @@ export function executeRankZeroDuty(
   }
   if (isCharacterImprisoned(state, actor.id)) {
     return { ok: false, meritGained: 0, silverGained: 0, promoted: false, message: t("sim:time.imprisonActionLocked") };
+  }
+  if (!actor.orgId) {
+    return {
+      ok: false,
+      meritGained: 0,
+      silverGained: 0,
+      promoted: false,
+      message: t("city:cityScroll.gov.rank0NeedJoinOrg"),
+    };
   }
   if (hasExecutedRankZeroDutyToday(state, actor.id)) {
     return { ok: false, meritGained: 0, silverGained: 0, promoted: false, message: t("sim:career.rank0DutyAlreadyToday") };

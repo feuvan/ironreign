@@ -29,6 +29,7 @@ import type {
   DebateCardType,
   DebateLeverage,
   DebateSpec,
+  DebateStakeKind,
   EventContinuation,
   NarrativeProvider,
   PendingDebateState,
@@ -61,6 +62,7 @@ export interface DebateCardPlayResult {
   playerLine?: string;
   opponentLine?: string;
   logEntry: string;
+  outcomeResult?: DebateOutcomeResult;
 }
 
 export interface DebateOutcomeResult {
@@ -711,10 +713,19 @@ export function startDebate(
     115
   );
 
+  const inferredStakeKind: DebateStakeKind | undefined =
+    spec.stakeKind ??
+    (cont
+      ? "scripted"
+      : spec.stakes === "discourse" || spec.stakes === "recruit" || spec.stakes === "alliance"
+      ? spec.stakes
+      : undefined);
+
   const debate: PendingDebateState = {
     targetCharId: spec.targetCharId,
     topicKey: spec.topicKey,
     stakes: spec.stakes,
+    ...(inferredStakeKind ? { stakeKind: inferredStakeKind } : {}),
     round: 1,
     maxRounds: 3,
     composure: 100,
@@ -828,12 +839,19 @@ export function resolveDebateOutcome(
 
   const stakes = debate.stakes ?? "";
   const stakesLower = stakes.toLowerCase();
-  const wantsRecruit = getStakeKeywords("sim:rhetoric.recruitStakeKeywords").some(
-    (kw) => stakesLower.includes(kw)
-  );
-  const wantsAlliance = getStakeKeywords("sim:rhetoric.allianceStakeKeywords").some(
-    (kw) => stakesLower.includes(kw)
-  );
+  const explicitKind = debate.stakeKind;
+  const wantsRecruit =
+    explicitKind !== undefined
+      ? explicitKind === "recruit"
+      : getStakeKeywords("sim:rhetoric.recruitStakeKeywords").some((kw) =>
+          stakesLower.includes(kw)
+        );
+  const wantsAlliance =
+    explicitKind !== undefined
+      ? explicitKind === "alliance"
+      : getStakeKeywords("sim:rhetoric.allianceStakeKeywords").some((kw) =>
+          stakesLower.includes(kw)
+        );
   const isHighStakes = wantsRecruit || wantsAlliance;
 
   const playerBroken =
@@ -908,6 +926,12 @@ export function resolveDebateOutcome(
         target.orgId = player.orgId;
         target.track = player.track;
         target.rank = Math.min(2, target.rank);
+        target.concurrentTitles = (target.concurrentTitles ?? []).filter(
+          (ct) => ct.orgId !== player.orgId
+        );
+        if (state.activeMissions && state.activeMissions[target.id]) {
+          delete state.activeMissions[target.id];
+        }
         logs.push(
           t("sim:rhetoric.debateRecruited", { target: target.name, player: player.name })
         );
@@ -1223,6 +1247,7 @@ export function playDebateCard(
       playerLine,
       opponentLine,
       logEntry,
+      outcomeResult: outcome,
     };
   }
 

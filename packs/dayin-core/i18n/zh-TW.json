@@ -224,74 +224,92 @@
   "organizations": {
     "org_dayin_court": {
       "name": "大胤朝廷",
+      "bannerSymbol": "胤",
       "description": "居洛都皇城之中，權臣蕭敬軒執朝柄，仍領中州精兵與天下正統名分。"
     },
     "org_shuofang_zhen": {
       "name": "朔方節度府",
+      "bannerSymbol": "韓",
       "description": "韓鐵衣坐鎮太原，握重甲鐵騎數萬，雄視燕雲并州，與中州貌合神離。"
     },
     "org_guanzhong_jun": {
       "name": "關中鐵騎營",
+      "bannerSymbol": "慕",
       "description": "慕容烈據長安潼關之險，兵鋒凌厲，常覬覦洛都天子。"
     },
     "org_xishu_wang": {
       "name": "西蜀宗室府",
+      "bannerSymbol": "蜀",
       "description": "大胤皇叔趙玄策保境安民於天府之國，劍門白帝固若金湯。"
     },
     "org_jiangdong_meng": {
       "name": "江東士族盟",
+      "bannerSymbol": "謝",
       "description": "謝清晏聯結江南門閥與水師，據長江天塹，富庶兵精。"
     },
     "org_qilu_du": {
       "name": "齊魯鎮撫司",
+      "bannerSymbol": "齊",
       "description": "高滄瀾鎮守東海齊魯，兼領揚州鹽道稅課，暫奉洛都正朔。"
     },
     "org_sect_kuangdao": {
       "name": "塞外狂刀門",
+      "bannerSymbol": "狂",
       "description": "朔方第一武林豪門，門人重義嗜武，崇尚以霸烈刀法破盡天下玄虛。"
     },
     "org_sect_songyang": {
       "name": "嵩陽書院",
+      "bannerSymbol": "嵩",
       "description": "儒俠合流之千年名宗，門人既入朝堂為清流名臣，亦提三尺青鋒衛道。"
     },
     "org_sect_qingcheng": {
       "name": "青城劍宗",
+      "bannerSymbol": "青",
       "description": "西蜀道家劍脈正宗，與蜀王府相交甚篤，尤重輕靈雲水劍意。"
     },
     "org_sect_yaowang": {
       "name": "藥王幽谷",
+      "bannerSymbol": "藥",
       "description": "醫毒雙絕的隱世奇門，一粒還魂丹可救白骨，一縷寒毒可封百里。"
     },
     "org_sect_taihu": {
       "name": "太湖劍廬",
+      "bannerSymbol": "廬",
       "description": "江南百年鑄劍宗門，兼蓄游龍靈劍與太湖漕幫舊誼。"
     },
     "org_sect_taiyue": {
       "name": "泰岳正宗",
+      "bannerSymbol": "岳",
       "description": "九州武林公認之正道牛耳，門下弟子遍及齊魯中州。"
     },
     "org_merchant_qilu": {
       "name": "齊魯鹽鐵會",
+      "bannerSymbol": "商",
       "description": "沈萬金統領之北方海貿鹽鐵大盟，巨舶雲集登萊，兼與朔方做邊貿。"
     },
     "org_merchant_huaiyang": {
       "name": "淮揚鹽茶幫",
+      "bannerSymbol": "鹽",
       "description": "掌江南漕運、名茶與淮鹽之大商幫，號稱『得淮揚者得半壁財賦』。"
     },
     "org_merchant_shujin": {
       "name": "錦官蜀錦坊",
+      "bannerSymbol": "錦",
       "description": "專營蜀錦與幽谷奇藥之西南大商號，沿三峽水路通聯江南。"
     },
     "org_outlaw_caobang": {
       "name": "太湖漕幫",
+      "bannerSymbol": "漕",
       "description": "雖名綠林水寨，實以義字當先，護持江南水路貧苦舟子。"
     },
     "org_outlaw_funiu": {
       "name": "伏牛義軍",
+      "bannerSymbol": "義",
       "description": "燕破天聚中州失地流民於伏牛山寨，屢劫貪官糧車，與朝廷勢不兩立。"
     },
     "org_outlaw_yanyuge": {
       "name": "煙雨暗影閣",
+      "bannerSymbol": "影",
       "description": "隱於天下市井酒肆的刺客諜報秘閣，承接懸賞買兇與密探竊符。"
     }
   },

@@ -38,6 +38,7 @@ import {
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import {
+  cleanupCharacterWorldPresence,
   ensurePlayerCareerStats,
   hasDailyFlag,
   isCharacterImprisoned,
@@ -123,6 +124,8 @@ export interface BattleState extends PendingBattleState {
   logs: string[];
   outcome: "ongoing" | "attacker_win" | "defender_win";
   stagingLocationId?: string;
+  defenderIsMilitiaFallback?: boolean;
+  attackerIsSyntheticFallback?: boolean;
   continuation?: EventContinuation | null;
 }
 
@@ -1231,6 +1234,14 @@ export function startBattle(
       .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id)),
   ];
 
+  const hadRealDefenderGarrison =
+    Boolean(options.defenderStacks && options.defenderStacks.length > 0) ||
+    Boolean(
+      loc &&
+        (loc.totalGarrison > 0 ||
+          Object.values(loc.garrisonTroops).some((cnt) => typeof cnt === "number" && cnt > 0))
+    );
+  const attackerIsSyntheticFallback = !(options.attackerStacks && options.attackerStacks.length > 0);
   const atkStacks = options.attackerStacks ?? getDefaultAttackerStacks(state, spec);
   const defStacks = options.defenderStacks ?? getDefaultDefenderStacks(state, spec);
 
@@ -1354,6 +1365,8 @@ export function startBattle(
     logs: [openingLine],
     outcome: "ongoing",
     stagingLocationId: options.stagingLocationId,
+    ...(!hadRealDefenderGarrison ? { defenderIsMilitiaFallback: true } : {}),
+    ...(attackerIsSyntheticFallback ? { attackerIsSyntheticFallback: true } : {}),
     continuation: cont ?? null,
   };
 
@@ -1858,9 +1871,15 @@ export function openGateFromInside(
   if (!battle || battle.outcome !== "ongoing") {
     return { ok: false, message: t("combat:battleSim.noActiveBattle") };
   }
+  if (!battle.isSiege || battle.gateOpen || battle.awaitingDuelCutIn) {
+    return { ok: false, message: t("combat:battleSim.noActiveBattle") };
+  }
   const unit = battle.units.find((u) => u.id === unitId && u.alive);
   if (!unit) {
     return { ok: false, message: t("combat:battleSim.invalidDeadSquad") };
+  }
+  if (unit.team !== "attacker" || unit.acted || battle.activeTeam !== unit.team) {
+    return { ok: false, message: t("combat:battleSim.onlyDeadSquadOpenGate") };
   }
   const troopDef = state.troopTypes[unit.troopType];
   if (!troopDef?.canScaleWalls && unit.troopType !== "dead_squad") {
@@ -1909,6 +1928,7 @@ export function openGateFromInside(
     }
   }
   unit.acted = true;
+  unit.moveBudget = 0;
   battle.defenderMorale = clamp(battle.defenderMorale - 15, 0, 100);
   battle.logs.push(t("combat:battleSim.gateOpenedInsideLog", { name: unit.name }));
 
@@ -2482,7 +2502,128 @@ export function stepBattleAiTurn(
         return dA + rpsA + campThreatA - (dB + rpsB + campThreatB);
       });
     const target = enemies[0];
-    if (!target) break;
+    if (!target) {
+      const anyLivingOpponent = battle.units.some((u) => u.team !== aiTeam && u.alive);
+      if (!anyLivingOpponent) break;
+
+      const canRamSweep = troopDef
+        ? Boolean(troopDef.canOperateRam)
+        : ai.troopType === "sword_shield";
+      const canLadderSweep = troopDef
+        ? Boolean(troopDef.canDeployLadder)
+        : ai.troopType === "halberd";
+      const tryHiddenSweepSiegeBreach = () => {
+        if (!battle.isSiege || battle.gateOpen || ai.team !== "attacker" || ai.acted) return;
+        if (canRamSweep) {
+          const adjGate = [
+            getBattleTile(battle, ai.x + 1, ai.y),
+            getBattleTile(battle, ai.x - 1, ai.y),
+            getBattleTile(battle, ai.x, ai.y + 1),
+            getBattleTile(battle, ai.x, ai.y - 1),
+          ].find((tTile) => tTile?.terrain === "gate" && !tTile.gateOpen);
+          if (adjGate) {
+            const ramRes = ramGate(state, ai.id, adjGate.x, adjGate.y);
+            if (ramRes.ok) {
+              aiActions.push({
+                unitId: ai.id,
+                unitName: ai.name,
+                kind: "ram",
+                fromX: ai.x,
+                fromY: ai.y,
+                toX: adjGate.x,
+                toY: adjGate.y,
+                damage: ramRes.damageDealt ?? 90,
+              });
+            }
+          }
+        } else if (canLadderSweep) {
+          deployLadder(state, ai.id);
+        } else if (ai.troopType === "dead_squad" && ai.x >= 9) {
+          openGateFromInside(state, ai.id);
+        }
+      };
+
+      tryHiddenSweepSiegeBreach();
+      if (ai.moveBudget > 0 && !ai.acted) {
+        let sweepGoalX = ai.team === "attacker" ? 12 : 2;
+        let sweepGoalY = 5;
+        if (battle.isSiege && !battle.gateOpen && ai.team === "attacker") {
+          if (ai.troopType === "dead_squad") {
+            sweepGoalX = 9;
+            sweepGoalY = Math.abs(ai.y - 3) <= Math.abs(ai.y - 6) ? 3 : 6;
+          } else {
+            sweepGoalX = 8;
+            sweepGoalY = Math.abs(ai.y - 4) <= Math.abs(ai.y - 5) ? 4 : 5;
+          }
+        } else if (battle.isSiege && ai.team === "attacker" && !battle.defenderSupplyCut) {
+          sweepGoalX = 13;
+          sweepGoalY = 5;
+        } else {
+          let bestForestDist = Infinity;
+          for (let fy = 0; fy < BATTLE_GRID_HEIGHT; fy++) {
+            for (let fx = 0; fx < BATTLE_GRID_WIDTH; fx++) {
+              const ft = getBattleTile(battle, fx, fy);
+              if (ft?.terrain !== "forest") continue;
+              const allyOnTile = battle.units.some(
+                (u) => u.alive && u.team === aiTeam && u.x === fx && u.y === fy
+              );
+              if (allyOnTile) continue;
+              const fd = manhattan(ai.x, ai.y, fx, fy);
+              if (fd < bestForestDist) {
+                bestForestDist = fd;
+                sweepGoalX = fx;
+                sweepGoalY = fy;
+              }
+            }
+          }
+        }
+
+        let bestStep: { x: number; y: number } | null = null;
+        let bestScore = Infinity;
+        for (let ty = 0; ty < BATTLE_GRID_HEIGHT; ty++) {
+          for (let tx = 0; tx < BATTLE_GRID_WIDTH; tx++) {
+            const dFromSelf = manhattan(ai.x, ai.y, tx, ty);
+            if (dFromSelf === 0 || dFromSelf > ai.moveBudget) continue;
+            const p = findBattleMovePath(state, battle, ai, tx, ty);
+            if (!p || p.path.length === 0) continue;
+            const dToGoal = manhattan(tx, ty, sweepGoalX, sweepGoalY);
+            if (dToGoal < bestScore) {
+              bestScore = dToGoal;
+              bestStep = { x: tx, y: ty };
+            }
+          }
+        }
+        if (bestStep) {
+          const oldX = ai.x;
+          const oldY = ai.y;
+          const mRes = moveBattleUnit(state, ai.id, bestStep.x, bestStep.y, activeRng);
+          if (mRes.ok) {
+            aiActions.push({
+              unitId: ai.id,
+              unitName: ai.name,
+              kind: "move",
+              fromX: oldX,
+              fromY: oldY,
+              toX: ai.x,
+              toY: ai.y,
+              damage: 0,
+            });
+          }
+        }
+        for (const hiddenFoe of battle.units) {
+          if (
+            hiddenFoe.alive &&
+            hiddenFoe.team !== aiTeam &&
+            hiddenFoe.hidden &&
+            manhattan(ai.x, ai.y, hiddenFoe.x, hiddenFoe.y) <= 1
+          ) {
+            hiddenFoe.hidden = false;
+          }
+        }
+      }
+      tryHiddenSweepSiegeBreach();
+      continue;
+    }
 
     const range = troopDef?.range ?? 1;
     const canRam = troopDef ? Boolean(troopDef.canOperateRam) : ai.troopType === "sword_shield";
@@ -3418,6 +3559,7 @@ export function syncBattleDuelCutIn(
       if (enemyCmdId && state.characters[enemyCmdId]) {
         state.characters[enemyCmdId]!.alive = false;
         state.characters[enemyCmdId]!.health = 0;
+        cleanupCharacterWorldPresence(state, enemyCmdId);
       }
       message = t("combat:battleSim.syncExecuteMsg");
     } else if (fate === "cripple") {
@@ -3813,15 +3955,51 @@ export function completeBattle(
     if (battle.attackerCommanderId && state.characters[battle.attackerCommanderId]?.alive) {
       loc.rulerCharId = battle.attackerCommanderId;
     }
-    const newGarrison: Partial<Record<TroopType, number>> = {};
+    const rawGarrison: Partial<Record<TroopType, number>> = {};
     for (const u of battle.units) {
       if (u.team === "attacker" && u.alive && u.troops > 0) {
-        newGarrison[u.troopType] = (newGarrison[u.troopType] ?? 0) + u.troops;
+        rawGarrison[u.troopType] = (rawGarrison[u.troopType] ?? 0) + u.troops;
       }
     }
-    const cap = Math.max(200, Math.floor(loc.population * 0.25));
-    loc.garrisonTroops = newGarrison;
-    loc.totalGarrison = Math.min(cap, Math.max(0, attackerRemainingTroops));
+    const cap = Math.min(200_000, Math.max(200, Math.floor(loc.population * 0.25)));
+    const effectiveCap = battle.attackerIsSyntheticFallback
+      ? Math.min(cap, Math.max(loc.totalGarrison, 600))
+      : cap;
+    if (attackerRemainingTroops > effectiveCap && attackerRemainingTroops > 0) {
+      const scale = effectiveCap / attackerRemainingTroops;
+      const keptGarrison: Partial<Record<TroopType, number>> = {};
+      const overflowGarrison: Partial<Record<TroopType, number>> = {};
+      let keptSum = 0;
+      for (const [tKey, cnt] of Object.entries(rawGarrison) as Array<[TroopType, number]>) {
+        const kept = Math.floor((cnt ?? 0) * scale);
+        keptGarrison[tKey] = kept;
+        keptSum += kept;
+        const extra = Math.max(0, (cnt ?? 0) - kept);
+        if (extra > 0) overflowGarrison[tKey] = extra;
+      }
+      loc.garrisonTroops = keptGarrison;
+      loc.totalGarrison = keptSum;
+
+      if (!battle.attackerIsSyntheticFallback && battle.stagingLocationId) {
+        const staging = state.locations[battle.stagingLocationId];
+        if (staging && staging.id !== loc.id && staging.ownerOrgId === battle.attackerOrgId) {
+          const stagingCap = Math.min(200_000, Math.max(200, Math.floor(staging.population * 0.25)));
+          let room = Math.max(0, stagingCap - staging.totalGarrison);
+          for (const [tKey, extraCnt] of Object.entries(overflowGarrison) as Array<[TroopType, number]>) {
+            if (room <= 0) break;
+            const add = Math.min(room, extraCnt ?? 0);
+            if (add > 0) {
+              staging.garrisonTroops[tKey] = (staging.garrisonTroops[tKey] ?? 0) + add;
+              staging.totalGarrison += add;
+              room -= add;
+            }
+          }
+        }
+      }
+    } else {
+      loc.garrisonTroops = rawGarrison;
+      loc.totalGarrison = Math.max(0, attackerRemainingTroops);
+    }
     loc.order = clamp(loc.order - 10, 15, 100);
 
     if (
@@ -3841,15 +4019,32 @@ export function completeBattle(
       );
     }
   } else if (loc && outcome === "defender_win") {
-    const newGarrison: Partial<Record<TroopType, number>> = {};
-    for (const u of battle.units) {
-      if (u.team === "defender" && u.alive && u.troops > 0) {
-        newGarrison[u.troopType] = (newGarrison[u.troopType] ?? 0) + u.troops;
+    if (battle.defenderIsMilitiaFallback) {
+      loc.garrisonTroops = {};
+      loc.totalGarrison = 0;
+    } else {
+      const rawGarrison: Partial<Record<TroopType, number>> = {};
+      for (const u of battle.units) {
+        if (u.team === "defender" && u.alive && u.troops > 0) {
+          rawGarrison[u.troopType] = (rawGarrison[u.troopType] ?? 0) + u.troops;
+        }
+      }
+      const cap = Math.min(200_000, Math.max(200, Math.floor(loc.population * 0.25)));
+      if (defenderRemainingTroops > cap && defenderRemainingTroops > 0) {
+        const scale = cap / defenderRemainingTroops;
+        let keptSum = 0;
+        for (const tKey of Object.keys(rawGarrison) as TroopType[]) {
+          const kept = Math.floor((rawGarrison[tKey] ?? 0) * scale);
+          rawGarrison[tKey] = kept;
+          keptSum += kept;
+        }
+        loc.garrisonTroops = rawGarrison;
+        loc.totalGarrison = keptSum;
+      } else {
+        loc.garrisonTroops = rawGarrison;
+        loc.totalGarrison = Math.max(0, defenderRemainingTroops);
       }
     }
-    const cap = Math.max(200, Math.floor(loc.population * 0.25));
-    loc.garrisonTroops = newGarrison;
-    loc.totalGarrison = Math.min(cap, Math.max(0, defenderRemainingTroops));
 
     // Return 35% of surviving un-routed attacker remnants to staging city when defeated without prior retreatBattle
     if (!battle.wasRetreat && battle.stagingLocationId && attackerRemainingTroops > 0) {
@@ -4292,20 +4487,19 @@ export function launchPlayerCampaign(
   const target = state.locations[targetLocationId]!;
   const allOrgIds = Object.keys(state.organizations);
   const attackerOrgId = player.orgId ?? allOrgIds[0] ?? "";
-  const defenderOrgId =
-    target.ownerOrgId ??
-    allOrgIds.find((id) => id !== attackerOrgId) ??
-    attackerOrgId;
+  const defenderOrgId = target.ownerOrgId ?? "";
 
-  // Launching an unprovoked assault against a neutral org escalates into formal war
+  // Launching an unprovoked assault against a neutral org escalates into formal war (and dissolves any prior alliance)
   const atkOrgObj = state.organizations[attackerOrgId];
-  const defOrgObj = state.organizations[defenderOrgId];
+  const defOrgObj = defenderOrgId ? state.organizations[defenderOrgId] : undefined;
   if (
     atkOrgObj &&
     defOrgObj &&
     atkOrgObj.id !== defOrgObj.id &&
     !atkOrgObj.atWarWith.includes(defOrgObj.id)
   ) {
+    atkOrgObj.allies = atkOrgObj.allies.filter((id) => id !== defOrgObj.id);
+    defOrgObj.allies = defOrgObj.allies.filter((id) => id !== atkOrgObj.id);
     atkOrgObj.atWarWith.push(defOrgObj.id);
     if (!defOrgObj.atWarWith.includes(atkOrgObj.id)) {
       defOrgObj.atWarWith.push(atkOrgObj.id);

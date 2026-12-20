@@ -229,6 +229,25 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
+              },
+              {
                 "op": "rank_gte",
                 "rank": 2
               },
@@ -245,20 +264,30 @@
         },
         "battlefield": {
           "target": "location",
+          "maxDistance": 780,
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "location_tag",
-                "tag": "walled_city"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "location_tag",
-                "tag": "central"
-              },
-              {
-                "op": "location_tag",
-                "tag": "north"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "walled_city"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "central"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "north"
+                  }
+                ]
               }
             ]
           },
@@ -506,6 +535,25 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
+              },
+              {
                 "op": "rank_gte",
                 "rank": 1
               },
@@ -522,20 +570,30 @@
         },
         "fortressPass": {
           "target": "location",
+          "maxDistance": 780,
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "location_tag",
-                "tag": "pass"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "location_tag",
-                "tag": "chokepoint"
-              },
-              {
-                "op": "location_tag",
-                "tag": "fortress"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "pass"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "chokepoint"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "fortress"
+                  }
+                ]
               }
             ]
           },
@@ -684,6 +742,12 @@
                       }
                     },
                     {
+                      "op": "modify_location",
+                      "target": "$fortressPass",
+                      "ownerOrgRef": "player_org",
+                      "orderDelta": 6
+                    },
+                    {
                       "op": "modify_art",
                       "target": "player",
                       "art": "stealth",
@@ -772,6 +836,25 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
+              },
+              {
                 "op": "stat_gte",
                 "stat": "command",
                 "value": 62
@@ -784,20 +867,30 @@
         },
         "riverFerry": {
           "target": "location",
+          "maxDistance": 780,
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "location_tag",
-                "tag": "ferry"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "location_tag",
-                "tag": "river"
-              },
-              {
-                "op": "location_tag",
-                "tag": "river_port"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "ferry"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "river"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "river_port"
+                  }
+                ]
               }
             ]
           },
@@ -978,6 +1071,25 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -20
+                  }
+                ]
+              },
+              {
                 "op": "stat_gte",
                 "stat": "command",
                 "value": 65
@@ -990,16 +1102,26 @@
         },
         "supplyCity": {
           "target": "location",
+          "maxDistance": 780,
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "location_tag",
-                "tag": "walled_city"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "location_tag",
-                "tag": "frontier"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "walled_city"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "frontier"
+                  }
+                ]
               }
             ]
           },
@@ -1256,6 +1378,25 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_at_war",
+                    "targetOrgRef": "player_org"
+                  },
+                  {
+                    "op": "org_relation_cmp",
+                    "orgBRef": "player_org",
+                    "cmp": "lte",
+                    "value": -10
+                  }
+                ]
+              },
+              {
                 "op": "not",
                 "clause": {
                   "op": "rank_gte",
@@ -1287,6 +1428,7 @@
         },
         "clashLoc": {
           "target": "location",
+          "maxDistance": 780,
           "filter": {
             "op": "location_tag",
             "tag": "walled_city"
@@ -1463,6 +1605,10 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
                 "op": "rank_gte",
                 "rank": 3
               }
@@ -1474,20 +1620,30 @@
         },
         "strategicCity": {
           "target": "location",
+          "maxDistance": 850,
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "location_tag",
-                "tag": "imperial_capital"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "location_tag",
-                "tag": "capital_tier"
-              },
-              {
-                "op": "location_tag",
-                "tag": "walled_city"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "imperial_capital"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "capital_tier"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "walled_city"
+                  }
+                ]
               }
             ]
           },
@@ -1627,6 +1783,7 @@
                   "targetRef": "$rivalHegemon",
                   "topicKey": "endgame_coalition_summit",
                   "stakes": "九州盟约",
+                  "stakeKind": "alliance",
                   "onWin": [
                     {
                       "op": "dialogue",

@@ -939,10 +939,30 @@ export function getInheritanceCandidates(
     }
   }
 
+  const isElderOrMentorOfDeceased = (char: Character): boolean => {
+    if (deceased.masterId === char.id) return true;
+    if (char.discipleIds?.includes(deceasedCharId)) return true;
+    if (char.heirIds?.includes(deceasedCharId)) return true;
+    const isTrueDisciple =
+      Boolean(deceased.discipleIds?.includes(char.id)) || char.masterId === deceasedCharId;
+    if (
+      !isTrueDisciple &&
+      state.memoryGraph.some(
+        (e) =>
+          e.fromCharId === deceasedCharId &&
+          e.toCharId === char.id &&
+          e.type === "mentored"
+      )
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   for (const edge of state.memoryGraph) {
     if (edge.toCharId === deceasedCharId && isGratitudeEdge(edge.type)) {
       const ch = state.characters[edge.fromCharId];
-      if (ch && ch.alive && ch.id !== deceasedCharId) {
+      if (ch && ch.alive && ch.id !== deceasedCharId && !isElderOrMentorOfDeceased(ch)) {
         const rel =
           edge.type === "mentored"
             ? "disciple"
@@ -950,12 +970,6 @@ export function getInheritanceCandidates(
             ? "sworn_sibling"
             : "disciple";
         register(ch, rel, 50 + edge.weight);
-      }
-    }
-    if (edge.fromCharId === deceasedCharId && edge.type === "mentored") {
-      const ch = state.characters[edge.toCharId];
-      if (ch && ch.alive && ch.id !== deceasedCharId) {
-        register(ch, "disciple", 65 + edge.weight);
       }
     }
   }

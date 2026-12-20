@@ -1392,11 +1392,18 @@ export function applyMonthlyEconomyAndUpkeep(
   // 2b. Settle concurrent-title stipends from the actual issuing organization's treasury
   for (const ch of Object.values(state.characters).sort((a, b) => a.id.localeCompare(b.id))) {
     if (!ch.alive || ch.concurrentTitles.length === 0) continue;
+    const primaryOrg = ch.orgId ? state.organizations[ch.orgId] : undefined;
     for (const ct of ch.concurrentTitles) {
       if (!Number.isFinite(ct.stipend) || ct.stipend <= 0) continue;
+      if (ch.orgId && ch.orgId === ct.orgId) continue;
       const issuer = state.organizations[ct.orgId];
       if (!issuer || issuer.treasury <= 0) continue;
-      if (ch.orgId && issuer.atWarWith.includes(ch.orgId)) continue;
+      if (
+        ch.orgId &&
+        (issuer.atWarWith.includes(ch.orgId) || Boolean(primaryOrg?.atWarWith.includes(ct.orgId)))
+      ) {
+        continue;
+      }
       const cap = ch.id === state.playerCharId ? issuer.treasury : Math.floor(issuer.treasury * 0.15);
       const paid = Math.min(Math.round(ct.stipend), Math.max(0, cap));
       if (paid > 0) {

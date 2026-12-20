@@ -341,6 +341,7 @@
         },
         "famineCity": {
           "target": "location",
+          "maxDistance": 650,
           "filter": {
             "op": "location_tag",
             "tag": "walled_city"
@@ -371,13 +372,13 @@
                 "target": "$famineCity",
                 "metric": "granary",
                 "cmp": "gte",
-                "value": 500
+                "value": 800
               },
               "effects": [
                 {
                   "op": "modify_location",
                   "target": "$famineCity",
-                  "granaryDelta": -500,
+                  "granaryDelta": -800,
                   "orderDelta": 14,
                   "populationDelta": 1200
                 },
@@ -407,7 +408,7 @@
                 {
                   "op": "modify_location",
                   "target": "$famineCity",
-                  "granaryDelta": 550,
+                  "granaryDelta": 900,
                   "orderDelta": -14
                 },
                 {
@@ -854,8 +855,8 @@
                     },
                     {
                       "op": "add_memory",
-                      "from": "$courtEnvoy",
-                      "to": "player",
+                      "from": "player",
+                      "to": "$courtEnvoy",
                       "type": "mentored",
                       "weight": 35,
                       "noteKey": "mem.amnesty_commission"
@@ -1194,8 +1195,8 @@
                 },
                 {
                   "op": "add_memory",
-                  "from": "$lordEnvoy",
-                  "to": "player",
+                  "from": "player",
+                  "to": "$lordEnvoy",
                   "type": "mentored",
                   "weight": 35,
                   "noteKey": "mem.court_retainer"
@@ -1608,6 +1609,10 @@
                 }
               },
               {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
                 "op": "stat_gte",
                 "stat": "command",
                 "value": 60
@@ -1620,6 +1625,7 @@
         },
         "chokepointPass": {
           "target": "location",
+          "maxDistance": 750,
           "filter": {
             "op": "any",
             "clauses": [
@@ -1658,6 +1664,11 @@
             {
               "id": "opt_strict_seize",
               "textKey": "gov.checkpoint_smuggling.choice.seize",
+              "condition": {
+                "op": "track_is",
+                "target": "player",
+                "track": "court"
+              },
               "effects": [
                 {
                   "op": "modify_location",
@@ -1687,6 +1698,11 @@
             {
               "id": "opt_quiet_bribe",
               "textKey": "gov.checkpoint_smuggling.choice.bribe",
+              "condition": {
+                "op": "track_is",
+                "target": "player",
+                "track": "court"
+              },
               "effects": [
                 {
                   "op": "modify_wealth",
@@ -1709,10 +1725,23 @@
               "id": "opt_debate_pass",
               "textKey": "gov.checkpoint_smuggling.choice.debate",
               "condition": {
-                "op": "art_gte",
-                "target": "player",
-                "art": "rhetoric",
-                "value": 2
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "not",
+                    "clause": {
+                      "op": "track_is",
+                      "target": "player",
+                      "track": "court"
+                    }
+                  },
+                  {
+                    "op": "art_gte",
+                    "target": "player",
+                    "art": "rhetoric",
+                    "value": 2
+                  }
+                ]
               },
               "effects": [
                 {

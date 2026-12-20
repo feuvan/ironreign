@@ -30,6 +30,7 @@ import {
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import {
+  cleanupCharacterWorldPresence,
   ensurePlayerCareerStats,
   getDailyCounter,
   hasDailyFlag,
@@ -1134,6 +1135,7 @@ export function applyDuelFateChoice(
       // execute
       primaryEnemy.alive = false;
       primaryEnemy.health = 0;
+      cleanupCharacterWorldPresence(state, primaryEnemy.id);
       const silentNightRaid =
         duel.mode === "night_raid" &&
         duel.alertLevel < duel.alertThreshold &&

@@ -177,8 +177,12 @@
       "confirmOutnumberedBtn": "敵眾我寡 · 確認強攻",
       "cancelOutnumberedBtn": "暫緩",
       "joinOrgBtn": "投效 {{org}}",
+      "joinCrossTrackWarn": "「{{org}}」屬【{{toTrack}}】路線，投效後你的生涯路線將由【{{fromTrack}}】改換為【{{toTrack}}】，確認改換？",
+      "joinCrossTrackConfirmBtn": "確認改換並投效 {{org}}",
       "infiltrateBtn": "潛入煽動民變 (120兩)",
       "rank0DutyHeading": "新銳當值 · 基層歷練（功勳 {{merit}} / {{req}}）",
+      "rank0NeedJoinOrg": "在野散人尚無功勳名冊，請先投效所屬勢力或自立後再行基層當值。",
+      "rank0DutyNeedOrgBtn": "需先投效勢力",
       "rank0DutyBtn": {
         "court": "巡街緝盜 (-14體 · +35功勳)",
         "sect": "演武執事 (-14體 · +35功勳)",

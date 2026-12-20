@@ -1103,7 +1103,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   const handleOpenGateFromInside = () => {
     if (!battle || !activeUnit || isAiAnimating) return;
-    if (activeUnit.troopType !== "dead_squad" || battle.gateOpen) return;
+    if (
+      activeUnit.troopType !== "dead_squad" ||
+      activeUnit.team !== "attacker" ||
+      activeUnit.acted ||
+      battle.gateOpen ||
+      battle.awaitingDuelCutIn ||
+      battle.activeTeam !== battle.playerTeam
+    ) {
+      return;
+    }
     onMutateState((draft) => {
       const res = openGateFromInside(draft, activeUnit.id);
       playCue(res.ok ? "war_drum" : "alert");
@@ -2098,7 +2107,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                             battle.gateOpen ||
                             battle.awaitingDuelCutIn ||
                             isAiAnimating ||
-                            activeUnit?.troopType !== "dead_squad"
+                            battle.activeTeam !== battle.playerTeam ||
+                            activeUnit?.troopType !== "dead_squad" ||
+                            activeUnit?.team !== "attacker" ||
+                            Boolean(activeUnit?.acted) ||
+                            playerSp < 25
                           }
                           onClick={handleOpenGateFromInside}
                           data-testid="battle-open-gate-btn"

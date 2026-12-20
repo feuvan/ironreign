@@ -159,6 +159,7 @@ export const App: React.FC = () => {
   const [showCredits, setShowCredits] = useState<boolean>(false);
   const [showMusicPlayer, setShowMusicPlayer] = useState<boolean>(false);
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
+  const [showWorldLedger, setShowWorldLedger] = useState<boolean>(false);
   const [showDiplomacyModal, setShowDiplomacyModal] = useState<boolean>(false);
   const [openingCurtain, setOpeningCurtain] = useState<{
     id: number;
@@ -412,6 +413,9 @@ export const App: React.FC = () => {
             "auto"
           );
         }
+      } else if (res.error) {
+        flashSaveToast(res.error, "error");
+        pushGlobalToast(res.error, "warning");
       }
     } finally {
       autosaveInFlightRef.current = false;
@@ -419,7 +423,7 @@ export const App: React.FC = () => {
         void flushAutosaveQueue();
       }
     }
-  }, [flashSaveToast, t]);
+  }, [flashSaveToast, pushGlobalToast, t]);
 
   const lastDailyAutosaveTsRef = useRef<number>(0);
 
@@ -727,6 +731,7 @@ export const App: React.FC = () => {
       setBattleSummary(null);
       setShowEndgameModal(false);
       setShowRosterModal(false);
+      setShowWorldLedger(false);
       setMemoryGraphCharId(undefined);
       setScreenMode("map");
       viewportRef.current = null;
@@ -793,6 +798,7 @@ export const App: React.FC = () => {
       setBattleSummary(null);
       setShowEndgameModal(Boolean(restored.endgameResult && !restored.endgameAcknowledged));
       setShowRosterModal(false);
+      setShowWorldLedger(false);
       setMemoryGraphCharId(undefined);
       setScreenMode("map");
       setShowSaveLoad(false);
@@ -905,6 +911,38 @@ export const App: React.FC = () => {
     }
   }, [flashSaveToast, handleLoadWorld, packs, t]);
 
+  const resetSessionToTitle = useCallback(() => {
+    pentatonicSynth.startAmbient();
+    commitWorldState(null);
+    prevWorldMetaRef.current = null;
+    pendingAutosaveRef.current = null;
+    setActiveCityId(null);
+    setSelectedLocationId(null);
+    setSelectedSquadId(null);
+    setShowRosterModal(false);
+    setShowWorldLedger(false);
+    setShowDiplomacyModal(false);
+    setShowGazette(false);
+    setManualCouncilOpen(false);
+    setMarketModalTab(null);
+    setDebateSummary(null);
+    setDuelSummary(null);
+    setBattleSummary(null);
+    setShowEndgameModal(false);
+    setMemoryGraphCharId(undefined);
+    setOpeningCurtain(null);
+    setTravelNotice(null);
+    setScreenMode("title");
+  }, [commitWorldState]);
+
+  const playerLocationId = worldState?.characters[worldState.playerCharId]?.locationId ?? null;
+  useEffect(() => {
+    if (screenMode === "city" && playerLocationId && activeCityId && activeCityId !== playerLocationId) {
+      setActiveCityId(playerLocationId);
+      setSelectedLocationId(playerLocationId);
+    }
+  }, [screenMode, playerLocationId, activeCityId]);
+
   const hasBlockingMapModal = Boolean(
     showGazette ||
       showSaveLoad ||
@@ -912,6 +950,7 @@ export const App: React.FC = () => {
       showCredits ||
       showMusicPlayer ||
       showRosterModal ||
+      showWorldLedger ||
       showDiplomacyModal ||
       manualCouncilOpen ||
       marketModalTab !== null ||
@@ -944,6 +983,7 @@ export const App: React.FC = () => {
 
     const intervalMs = Math.max(180, Math.round(1000 / dps));
     const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       const cur = worldStateRef.current;
       if (!cur || cur.speed === "paused") return;
       const next = cloneWorld(cur);
@@ -987,6 +1027,7 @@ export const App: React.FC = () => {
     battleSummary,
     showEndgameModal,
     showRosterModal,
+    showWorldLedger,
     showDiplomacyModal,
     showGazette,
     showSaveLoad,
@@ -1062,6 +1103,10 @@ export const App: React.FC = () => {
           setShowRosterModal(false);
           return;
         }
+        if (showWorldLedger) {
+          setShowWorldLedger(false);
+          return;
+        }
         if (showDiplomacyModal) {
           setShowDiplomacyModal(false);
           return;
@@ -1126,6 +1171,7 @@ export const App: React.FC = () => {
         showCredits ||
         showMusicPlayer ||
         showRosterModal ||
+        showWorldLedger ||
         showDiplomacyModal ||
         manualCouncilOpen ||
         marketModalTab !== null ||
@@ -1440,6 +1486,11 @@ export const App: React.FC = () => {
       const snap = mapRenderRef.current;
       const ws = snap.worldState;
       const canvas = mapCanvasRef.current;
+      if (typeof document !== "undefined" && document.hidden && drewAtLeastOnce) {
+        lastTs = ts;
+        rafId = requestAnimationFrame(frame);
+        return;
+      }
       if (canvas && ws && (!snap.hasBlockingMapModal || !drewAtLeastOnce)) {
         if (!ro) syncBounds();
         const bounds = mapCanvasBoundsRef.current;
@@ -2189,6 +2240,8 @@ export const App: React.FC = () => {
             onQuickSave={() => void handleQuickSave()}
             showRosterModal={showRosterModal}
             onSetShowRosterModal={setShowRosterModal}
+            showWorldLedger={showWorldLedger}
+            onSetShowWorldLedger={setShowWorldLedger}
             onCloseLocationInspector={() => setSelectedLocationId(null)}
             onCloseSquadInspector={() => setSelectedSquadId(null)}
             onFocusLocation={handleFocusLocation}
@@ -2196,12 +2249,7 @@ export const App: React.FC = () => {
             onQuickSpar={handleQuickSpar}
             onOpenChangelog={() => setShowChangelog(true)}
             onOpenCredits={() => setShowCredits(true)}
-            onReturnTitle={() => {
-              pentatonicSynth.startAmbient();
-              setShowRosterModal(false);
-              setOpeningCurtain(null);
-              setScreenMode("title");
-            }}
+            onReturnTitle={resetSessionToTitle}
           />
 
           {seasonBanner && (
@@ -2479,9 +2527,7 @@ export const App: React.FC = () => {
             setShowEndgameModal(false);
           }}
           onReturnTitle={() => {
-            setShowEndgameModal(false);
-            pentatonicSynth.startAmbient();
-            setScreenMode("title");
+            resetSessionToTitle();
           }}
         />
       )}
@@ -2543,7 +2589,7 @@ export const App: React.FC = () => {
 
       {showSaveLoad && (
         <SaveLoadModal
-          state={worldState}
+          state={screenMode === "title" ? null : worldState}
           availablePacks={packs}
           autosaveSettings={autosaveSettings}
           onChangeAutosaveSettings={handleUpdateAutosaveSettings}

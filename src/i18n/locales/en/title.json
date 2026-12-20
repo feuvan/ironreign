@@ -3,12 +3,12 @@
   "landing": {
     "fallbackPackName": "Twilight of Great Yin · Fractured Provinces",
     "eraYear": "Yin Era, Year {{year}}",
-    "eraFallback": "Storms of Kyushu",
+    "eraFallback": "Storms of the Nine Provinces",
     "chopSeal": "鐵血之治",
     "mainTitle": "Iron Reign",
     "subline": "IRON REIGN · SONG INK-WASH SCROLL",
     "menuAria": "Main Menu",
-    "newCampaign": "Enter Kyushu",
+    "newCampaign": "Enter the Nine Provinces",
     "newCampaignSub": "New Campaign · Pick Hero →",
     "continueSave": "Continue Chronicle",
     "continueSaveSub": "Load Archive · Manage Saves",
@@ -142,7 +142,9 @@
     "artsBudget": "Arts {{total}} / {{budget}}",
     "sandboxOn": "Sandbox: ON",
     "sandboxOff": "Point-Buy",
-    "budgetExceeded": "Point-buy budget exceeded ({{detail}}). Lower stats/arts or enable Sandbox mode."
+    "budgetExceeded": "Point-buy budget exceeded ({{detail}}). Lower stats/arts or enable Sandbox mode.",
+    "startingOrgLabel": "Starting Faction",
+    "startingOrgWanderer": "Unaffiliated Wanderer"
   },
   "mods": {
     "ariaLabel": "Scenario Scrolls & Mods",
@@ -156,7 +158,10 @@
     "packDescLoaded": "{{description}} ({{regions}} Regions · {{locations}} Holds · {{characters}} Characters)",
     "packDescLoading": "Loading scenario scroll…",
     "importHeading": "Import Custom Mod & Fate Seed",
-    "importBtn": "Import Mod (.json)",
+    "importBtn": "Import Mod (.zip / .json)",
+    "importDirBtn": "Import Mod Folder",
+    "removeBtn": "Remove External Mod",
+    "removed": "Removed external mod \"{{packId}}\".",
     "seedLabel": "Fate Seed:",
     "missingManifest": "Import failed: selected JSON files do not include manifest.json.",
     "imported": "Imported external mod \"{{packId}}\".",

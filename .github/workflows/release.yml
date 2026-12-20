@@ -50,7 +50,7 @@ jobs:
 
       - name: Build web release bundle
         env:
-          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_BASE: ./
           VITE_GIT_SHA: ${{ github.sha }}
         run: |
           npm run build:web

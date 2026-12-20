@@ -28,6 +28,13 @@ func main() {
 	mygo.App.WhenReady(func() {
 		smokeTest := os.Getenv("IRONREIGN_SMOKE_TEST") == "1"
 
+		pageOpts := mygo.PageOptions{}
+		if smokeTest {
+			// Prevent WKWebView from throttling requestAnimationFrame and timers
+			// during automated headless/non-foreground smoke verification.
+			pageOpts.BackgroundThrottling = mygo.ThrottlingOff
+		}
+
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "Iron Reign · 铁血之治",
 			URL:       "/",
@@ -35,11 +42,7 @@ func main() {
 			Height:    900,
 			MinWidth:  1100,
 			MinHeight: 720,
-			Page: mygo.PageOptions{
-				// Prevent WKWebView from throttling requestAnimationFrame and timers
-				// when occluded or launched in non-foreground macOS sessions.
-				BackgroundThrottling: mygo.ThrottlingOff,
-			},
+			Page:      pageOpts,
 		})
 
 		if smokeTest {

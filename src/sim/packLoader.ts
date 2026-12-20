@@ -251,6 +251,7 @@ export function localizePackBundle(
       if (!ov) continue;
       if (ov.name) o.name = ov.name;
       if (ov.description) o.description = ov.description;
+      if (ov.bannerSymbol) o.bannerSymbol = ov.bannerSymbol;
     }
   }
 
@@ -479,6 +480,7 @@ export function applyPackLocaleToWorldState(
     if (target) {
       target.name = o.name;
       target.description = o.description;
+      if (o.bannerSymbol) target.bannerSymbol = o.bannerSymbol;
     }
   }
 
@@ -697,6 +699,23 @@ export function applyPackLocaleToWorldState(
       } else if (state.troopTypes[u.troopType]) {
         u.name = state.troopTypes[u.troopType].name;
       }
+    }
+  }
+
+  for (const sq of Object.values(state.squads)) {
+    const owner = state.characters[sq.ownerCharId];
+    const org = sq.orgId ? state.organizations[sq.orgId] : undefined;
+    if (!owner) continue;
+    if (sq.id === state.playerSquadId) {
+      sq.name = t("sim:packLoader.playerSquadName", { name: owner.name, lng: targetLocale });
+    } else if (sq.kind === "assassin") {
+      sq.name = t("sim:agentAi.vendettaSquadName", { name: owner.name, lng: targetLocale });
+    } else if (sq.kind === "army" && sq.intent === "raid" && org) {
+      sq.name = t("sim:agentAi.armySquadName", { org: org.name, lng: targetLocale });
+    } else if (sq.kind === "caravan" && !sq.loopPatrol) {
+      sq.name = t("sim:economy.caravanSquadName", { owner: owner.name, lng: targetLocale });
+    } else {
+      sq.name = t("sim:packLoader.ambientSquadName", { name: owner.name, lng: targetLocale });
     }
   }
 }

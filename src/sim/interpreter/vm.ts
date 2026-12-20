@@ -8,6 +8,7 @@ import { prepareLegacyInheritance } from "../memoryGraph";
 import { defaultNarrativeProvider } from "../narrative";
 import { DeterministicRNG } from "../rng";
 import {
+  cleanupCharacterWorldPresence,
   isCharacterImprisoned,
   nextMonotonicMemoryId,
   pushSimNotice,
@@ -213,6 +214,7 @@ function runStepQueue(
           ch.health = clamp(ch.health + stmt.delta, minFloor, ch.maxHealth);
           if (stmt.lethal === true && ch.health <= 0 && ch.alive) {
             ch.alive = false;
+            cleanupCharacterWorldPresence(state, ch.id);
             if (ch.id === state.playerCharId) {
               prepareLegacyInheritance(state, ch.id, rng);
               state.pendingEvent = null;
@@ -373,9 +375,24 @@ function runStepQueue(
           } else {
             ch.track = resolvedTrack;
             ch.orgId = nextOrgId;
-            ch.rank = clamp(stmt.rank ?? 0, 0, 4);
+            const fallbackRank =
+              stmt.rank !== undefined
+                ? stmt.rank
+                : ch.id !== state.playerCharId && prevRank >= 1
+                ? Math.max(1, prevRank - 1)
+                : 0;
+            ch.rank = clamp(fallbackRank, 0, 4);
           }
           ch.title = getRankTitle(state, ch.track, ch.rank);
+
+          if (prevOrgId !== nextOrgId) {
+            if (state.activeMissions && state.activeMissions[ch.id]?.orgId !== nextOrgId) {
+              delete state.activeMissions[ch.id];
+            }
+            if (nextOrgId && ch.concurrentTitles?.length) {
+              ch.concurrentTitles = ch.concurrentTitles.filter((ct) => ct.orgId !== nextOrgId);
+            }
+          }
 
           if (prevOrgId && prevOrgId !== nextOrgId) {
             const prevOrg = state.organizations[prevOrgId];
@@ -688,6 +705,7 @@ function runStepQueue(
             targetCharId: targetId,
             topicKey: stmt.topicKey,
             stakes: stmt.stakes,
+            stakeKind: stmt.stakeKind ?? "scripted",
           };
           if (hooks?.onStartDebate) {
             state.pendingContinuation = cont;

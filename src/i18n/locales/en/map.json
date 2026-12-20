@@ -3,14 +3,14 @@
     "fallbackRegion": "Nine Provinces",
     "fallbackTrack": "Jianghu",
     "era": "Great Yin, Year {{year}} · {{season}}",
-    "headline": "{{name}} · Enters Kyushu",
+    "headline": "{{name}} · Enters the Nine Provinces",
     "subline": "Standing in {{location}} ({{track}}), the storm begins"
   },
   "hud": {
     "locationLabel": "Hold: ",
     "inTransit": "In Transit",
     "wealthLabel": "Silver: ",
-    "healthLabel": "HP: ",
+    "healthLabel": "Stamina: ",
     "seasonPreviewAria": "Season Preview",
     "seasonPreviewTitle": "Preview Seasonal Atmosphere",
     "seasonAuto": "Natural Seasons",
@@ -25,7 +25,7 @@
     "helpBtn": "? Keys"
   },
   "dock": {
-    "ariaLabel": "Kyushu Command Bar",
+    "ariaLabel": "Nine Provinces Command Bar",
     "regular": "Roads",
     "regularTitle": "Imperial Roads (Requires pass access; cross ice in winter)",
     "martial": "Trails",
@@ -37,7 +37,7 @@
     "market": "Market",
     "marketTitle": "Trade & Arbitrage Market (T)",
     "gazette": "Gazette",
-    "gazetteTitle": "Kyushu Gazette (G)",
+    "gazetteTitle": "Nine Provinces Gazette (G)",
     "roster": "Roster",
     "rosterTitle": "Character Directory (R)",
     "memory": "Bonds",
@@ -49,9 +49,9 @@
     "quickSave": "Quick Save",
     "quickSaveTitle": "Quick Save (F5) · Quick Load (F9)",
     "diplomacy": "Diplomacy",
-    "diplomacyTitle": "Kyushu Grand Diplomacy (D)",
+    "diplomacyTitle": "Nine Provinces Grand Diplomacy (D)",
     "ledger": "Ledger",
-    "ledgerTitle": "Inspect 4-track victory progress and Kyushu faction power rankings"
+    "ledgerTitle": "Inspect 4-track victory progress and Nine Provinces faction power rankings"
   },
   "travel": {
     "statusMarching": "Marching toward {{dest}} ({{mode}})",
@@ -116,7 +116,8 @@
     "focusAction": "Focus →",
     "resumeSim": "Start simulation (1x · Space to pause)",
     "playAction": "Play ▶",
-    "gazettePrefix": "[Gazette] "
+    "gazettePrefix": "[Gazette] ",
+    "openGuideBtn": "Four-Track Core Loop & Controls Guide"
   },
   "zoom": {
     "ariaLabel": "Map Zoom Controls",
@@ -152,7 +153,7 @@
     "hereNow": "Currently here"
   },
   "help": {
-    "title": "Kyushu Atlas · Controls & Shortcuts",
+    "title": "Nine Provinces Atlas · Controls & Shortcuts",
     "spaceDesc": "Pause / Resume 1x simulation",
     "speedDesc": "Switch 1x / 2x / 4x speed",
     "rightClickKey": "Right-Click Hold",
@@ -169,7 +170,12 @@
     "diplomacySaveDesc": "Diplomacy / Save & Load",
     "battleTabDesc": "Battle next unacted unit / siege engines",
     "helpKeyDesc": "Toggle shortcut help",
-    "duelDescV2": "Duel stance (1–4), finishers (Q–R) & Space"
+    "duelDescV2": "Duel stance (1–4), finishers (Q–R) & Space",
+    "coreLoopHeading": "Four-Track Core Loop",
+    "coreLoop1": "Stamina & Rest: City talks, training, and duties spend Stamina; rest or stay overnight at the Inn to recover.",
+    "coreLoop2": "Merit & Monthly Council: Reach 100 Merit via Rank-0 duties to unlock Monthly Council missions (1st of each month) up to Rank 4.",
+    "coreLoop3": "Six Arts & Leverage: Scout NPC weaknesses at Taverns for Debate advantage, and train/forge gear for Duels & 14×10 Battles.",
+    "coreLoop4": "Victory Paths: Open Ledger in the bottom dock anytime to track Court, Sect, Merchant, and Outlaw endgame progress."
   },
   "legend": {
     "imperialRoad": "Imperial Road",
@@ -178,13 +184,13 @@
     "winterFord": "Winter Frozen Ford"
   },
   "rosterModal": {
-    "title": "Kyushu Character Roster ({{count}})",
+    "title": "Nine Provinces Character Roster ({{count}})",
     "searchPlaceholder": "Search name or title…",
     "stats": "MAR {{martial}} CMD {{command}} INT {{intellect}}",
     "affinity": "Affinity {{value}}",
     "rosterTab": "Roster",
     "chronicleTab": "Chronicle ({{count}})",
-    "chronicleEmpty": "Your legend has only begun—step into Kyushu to write your chronicle.",
+    "chronicleEmpty": "Your legend has only begun—step into the Nine Provinces to write your chronicle.",
     "companionsLabel": "Companions:",
     "swornLabel": "Sworn Siblings:",
     "steedSpeedLabel": "Steed Speed: {{mult}}x",
@@ -403,13 +409,13 @@
     "delegateBtn": "Delegate Garrison"
   },
   "ledgerModal": {
-    "title": "Kyushu Ledger · Victory Milestones & World Power",
+    "title": "Nine Provinces Ledger · Victory Milestones & World Power",
     "victoryTab": "Victory Progress",
     "factionsTab": "Faction Power Rankings",
     "achieved": "Achieved",
     "statCities": "Bases {{count}}",
     "statTroops": "Troops {{count}}",
-    "statTreasury": "Treasury {{count}}s",
+    "statTreasury": "Treasury {{count}} taels",
     "statWars": "Wars {{count}}"
   },
   "jukebox": {
@@ -425,7 +431,7 @@
     "loading": "Loading...",
     "progressAria": "Track progress",
     "chapter_overture": "Vol. I · Overture",
-    "chapter_realm": "Vol. II · Four Seasons of Kyushu",
+    "chapter_realm": "Vol. II · Four Seasons of the Nine Provinces",
     "chapter_cities": "Vol. III · Five Realms of the City",
     "chapter_conflict": "Vol. IV · Wit & Naked Blades",
     "chapter_finale": "Vol. V · Legacy & Finale",

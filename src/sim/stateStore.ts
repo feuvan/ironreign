@@ -362,6 +362,28 @@ export function isCharacterImprisoned(state: WorldState, charId: string): boolea
 
 export const DEFAULT_IMPRISONMENT_DAYS = 45;
 
+/**
+ * Cleans up lingering non-player map squads and active interceptions belonging
+ * to a character who died or ceased roaming as an independent NPC.
+ */
+export function cleanupCharacterWorldPresence(state: WorldState, charId: string): void {
+  if (!charId) return;
+  for (const [sqId, sq] of Object.entries(state.squads)) {
+    if (sqId !== state.playerSquadId && sq.ownerCharId === charId) {
+      if (state.pendingInterception?.targetSquadId === sqId) {
+        state.pendingInterception = null;
+      }
+      delete state.squads[sqId];
+    }
+  }
+  if (state.pendingInterception?.targetCharId === charId) {
+    state.pendingInterception = null;
+  }
+  if (state.activeMissions && state.activeMissions[charId]) {
+    delete state.activeMissions[charId];
+  }
+}
+
 export function setCharacterImprisoned(
   state: WorldState,
   charId: string,

@@ -722,6 +722,10 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
                 "op": "rank_gte",
                 "rank": 2
               },
@@ -739,19 +743,28 @@
         "palacePass": {
           "target": "location",
           "filter": {
-            "op": "any",
+            "op": "all",
             "clauses": [
               {
-                "op": "location_tag",
-                "tag": "imperial_capital"
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
-                "op": "location_tag",
-                "tag": "pass"
-              },
-              {
-                "op": "location_tag",
-                "tag": "chokepoint"
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "imperial_capital"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "pass"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "chokepoint"
+                  }
+                ]
               }
             ]
           },
@@ -1065,8 +1078,8 @@
                     },
                     {
                       "op": "add_memory",
-                      "from": "$wanderingMaster",
-                      "to": "player",
+                      "from": "player",
+                      "to": "$wanderingMaster",
                       "type": "mentored",
                       "weight": 35,
                       "noteKey": "mem.sword_trial"

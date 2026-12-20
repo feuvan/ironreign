@@ -4060,13 +4060,52 @@ html[lang="en"] .ir-outcome-chop {
 }
 
 .ir-duel-exec-bar {
+  position: sticky;
+  bottom: -10px;
+  z-index: 8;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(43, 37, 31, 0.18);
+  margin: 2px -12px -10px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, rgba(242, 233, 216, 0.96) 0%, rgba(232, 220, 198, 0.99) 100%);
+  border-top: 1px solid rgba(43, 37, 31, 0.24);
+  box-shadow: 0 -4px 14px rgba(18, 13, 10, 0.12);
+}
+
+@media (min-width: 769px) and (max-height: 920px) {
+  .ir-duel-arena-box {
+    flex: 0 1 196px !important;
+    min-height: 192px !important;
+    max-height: 214px !important;
+  }
+  .ir-san9-policy-btn {
+    padding: 6px 8px;
+  }
+  .ir-san9-finisher-btn {
+    padding: 5px 8px;
+  }
+  .ir-duel-left-deck {
+    gap: 6px !important;
+    padding: 8px 10px !important;
+  }
+}
+
+@media (min-width: 769px) and (max-height: 760px) {
+  .ir-duel-arena-box {
+    flex: 0 1 142px !important;
+    min-height: 124px !important;
+    max-height: 156px !important;
+  }
+  .ir-san9-policy-desc {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .ir-san9-finisher-name {
+    font-size: 11.5px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -4074,12 +4113,7 @@ html[lang="en"] .ir-outcome-chop {
     display: none;
   }
   .ir-duel-exec-bar {
-    position: sticky;
-    bottom: -10px;
-    z-index: 8;
-    margin: 2px -12px -10px;
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, rgba(242, 233, 216, 0.96) 0%, rgba(232, 220, 198, 0.99) 100%);
     border-top: 1.5px solid rgba(143, 34, 29, 0.42);
     box-shadow: 0 -6px 18px rgba(18, 13, 10, 0.25);
   }
@@ -4506,7 +4540,7 @@ html[data-reduced-motion="true"] *::after {
     padding: 6px 8px !important;
   }
   .ir-city-hud-title {
-    padding-right: 112px;
+    padding-right: 148px;
     gap: 4px 6px !important;
   }
   .ir-city-hud-metrics {
@@ -4521,14 +4555,17 @@ html[data-reduced-motion="true"] *::after {
     position: absolute;
     top: 6px;
     right: 8px;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 5px 10px !important;
     font-size: 11.5px !important;
   }
 
   /* 5. 14x10 Tactical Battle: Canvas First at Eye Level + Thumb-Zone Collapsible Command Deck */
   .ir-toast-stack--combat {
-    top: calc(74px + env(safe-area-inset-top)) !important;
-    bottom: auto !important;
+    top: auto !important;
+    bottom: calc(66px + env(safe-area-inset-bottom)) !important;
   }
   .ir-battle-center-col {
     display: flex !important;
@@ -4649,5 +4686,89 @@ html[data-reduced-motion="true"] *::after {
   .ir-rhetoric-cards-grid .ir-plaque-btn {
     padding: 8px 9px !important;
     gap: 3px !important;
+  }
+}
+
+/* Compact Short-Phone Portrait (e.g. 375x667) Rhetoric Fold Fit */
+@media (max-width: 480px) and (max-height: 700px) {
+  .ir-rhetoric-stage {
+    padding: 6px 10px !important;
+    gap: 6px 10px !important;
+  }
+  .ir-rhetoric-cards-grid .ir-plaque-btn {
+    padding: 6px 8px !important;
+    gap: 2px !important;
+  }
+}
+
+/* Compact Landscape Viewport Liberation (e.g. 844x390 / 667x375 mobile landscape) */
+@media (max-height: 560px) {
+  .ir-landing-stage {
+    overflow-y: auto !important;
+    padding: 12px 22px 14px !important;
+    gap: 10px;
+  }
+  .ir-landing-left {
+    gap: 10px !important;
+  }
+  .ir-title-brush {
+    font-size: clamp(28px, 4vw, 38px) !important;
+  }
+  .ir-title-chop-quad {
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 14px !important;
+  }
+  .ir-game-menu {
+    gap: 6px !important;
+    margin-top: 2px !important;
+  }
+  .ir-game-menu-btn,
+  .ir-game-menu-btn.primary {
+    padding: 8px 14px !important;
+    font-size: 14px !important;
+  }
+  .ir-landing-couplet {
+    display: none !important;
+  }
+
+  .ir-map-inspector {
+    bottom: 58px !important;
+    max-height: calc(100dvh - 118px) !important;
+  }
+
+  .ir-city-view {
+    overflow-y: auto !important;
+  }
+  .ir-city-canvas-wrap {
+    height: clamp(92px, 25vh, 128px) !important;
+  }
+  .ir-city-hotspot-strip {
+    padding: 5px 12px !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+  }
+  .ir-city-lower {
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+    min-height: 256px !important;
+    overflow: visible !important;
+    padding: 8px 12px 14px !important;
+    gap: 10px !important;
+  }
+  .ir-city-pane,
+  .ir-city-pane--action,
+  .ir-city-pane-scroll {
+    overflow: visible !important;
+    min-height: auto !important;
+  }
+
+  .ir-modal-backdrop {
+    padding: 6px !important;
+  }
+  .ir-modal-card {
+    max-height: calc(100dvh - 12px) !important;
+  }
+  .ir-modal-header {
+    padding: 7px 12px !important;
   }
 }

@@ -116,7 +116,8 @@
     "focusAction": "聚焦 →",
     "resumeSim": "开启半即时推演 (1x · 空格随时暂停)",
     "playAction": "推演 ▶",
-    "gazettePrefix": "【邸报快讯】"
+    "gazettePrefix": "【邸报快讯】",
+    "openGuideBtn": "四轨生涯核心循环与键位指南"
   },
   "zoom": {
     "ariaLabel": "舆图缩放",
@@ -169,7 +170,12 @@
     "diplomacySaveDesc": "诸侯外交 / 档卷存读",
     "battleTabDesc": "战场切换未动部队 / 攻城器械",
     "helpKeyDesc": "打开 / 收起键位速览",
-    "duelDescV2": "一骑讨方针（1–4）、秘技（Q–R）与空格交锋"
+    "duelDescV2": "一骑讨方针（1–4）、秘技（Q–R）与空格交锋",
+    "coreLoopHeading": "四轨核心循环速览",
+    "coreLoop1": "精力与宿夜：进城交谈/演武/当值消耗精力，客栈小憩或宿夜回满并推进一日。",
+    "coreLoop2": "功勋与月朔评定：0阶先基层当值攒够100功勋升1阶，每月朔日召开评定接主命升至4阶执掌大权。",
+    "coreLoop3": "六艺与破绽：酒楼探闻可揭露人物破绽（舌战克制2×），武馆/铁坊提升一骑讨与14×10合战战力。",
+    "coreLoop4": "终局天命：点击底栏「势胜」随时查看庙堂一统、武林至尊、富可敌国、义军夺鼎四轨终局进度。"
   },
   "legend": {
     "imperialRoad": "官道驿路",

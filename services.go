@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -20,6 +21,52 @@ import (
 )
 
 var validIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,48}$`)
+
+const (
+	maxSaveFileBytes = 32 << 20 // 32 MiB upper bound per save file
+	maxPackFileBytes = 16 << 20 // 16 MiB upper bound per pack JSON file
+	maxModTotalBytes = 48 << 20 // 48 MiB upper bound per imported mod bundle
+)
+
+func readBoundedFile(filePath string, maxBytes int64) ([]byte, error) {
+	f, err := os.Open(filePath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+
+	if info, err := f.Stat(); err == nil && info.Size() > maxBytes {
+		return nil, fmt.Errorf("file %q exceeds size limit (%d > %d bytes)", filepath.Base(filePath), info.Size(), maxBytes)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("file %q exceeds size limit (%d bytes)", filepath.Base(filePath), maxBytes)
+	}
+	return data, nil
+}
+
+func readBoundedFSFile(fsys fs.FS, relPath string, maxBytes int64) ([]byte, error) {
+	f, err := fsys.Open(relPath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+
+	if info, err := f.Stat(); err == nil && info.Size() > maxBytes {
+		return nil, fmt.Errorf("pack file %q exceeds size limit (%d > %d bytes)", relPath, info.Size(), maxBytes)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("pack file %q exceeds size limit (%d bytes)", relPath, maxBytes)
+	}
+	return data, nil
+}
 
 // smokeExitFn is invoked by AppService.ReportSmokeResult to terminate the app.
 // Tests may override this hook to verify structured smoke reporting without exiting.
@@ -120,6 +167,23 @@ type SaveSlotMeta struct {
 	Meta            *SaveSnapshotMeta `json:"meta,omitempty"`
 }
 
+type saveFastHeaderProbe struct {
+	PackID     string            `json:"packId"`
+	ScenarioID string            `json:"scenarioId"`
+	PlayerName string            `json:"playerName"`
+	Year       int               `json:"year"`
+	Month      int               `json:"month"`
+	Day        int               `json:"day"`
+	Meta       *SaveSnapshotMeta `json:"meta,omitempty"`
+	WorldState struct {
+		Year          int    `json:"year"`
+		Month         int    `json:"month"`
+		Day           int    `json:"day"`
+		PlayerCharID  string `json:"playerCharId"`
+		ProtagonistID string `json:"protagonistId"`
+	} `json:"worldState"`
+}
+
 type saveHeaderProbe struct {
 	PackID     string            `json:"packId"`
 	ScenarioID string            `json:"scenarioId"`
@@ -189,6 +253,9 @@ func (s *SaveService) ListSlots() ([]SaveSlotMeta, error) {
 		}
 		modNano := info.ModTime().UnixNano()
 		sizeBytes := info.Size()
+		if sizeBytes > maxSaveFileBytes {
+			continue
+		}
 		if s.metaCache != nil {
 			if cached, ok := s.metaCache[slotID]; ok && cached.modTimeUnixNano == modNano && cached.sizeBytes == sizeBytes {
 				slots = append(slots, cached.meta)
@@ -200,38 +267,43 @@ func (s *SaveService) ListSlots() ([]SaveSlotMeta, error) {
 			UpdatedAt: info.ModTime().UTC().Format(time.RFC3339),
 			SizeBytes: sizeBytes,
 		}
-		if raw, err := os.ReadFile(fullPath); err == nil {
-			var probe saveHeaderProbe
-			if json.Unmarshal(raw, &probe) == nil {
-				meta.PackID = probe.PackID
-				meta.ScenarioID = probe.ScenarioID
-				meta.Year = probe.WorldState.Year
+		if raw, err := readBoundedFile(fullPath, maxSaveFileBytes); err == nil {
+			var fast saveFastHeaderProbe
+			if json.Unmarshal(raw, &fast) == nil {
+				meta.PackID = fast.PackID
+				meta.ScenarioID = fast.ScenarioID
+				meta.Year = fast.WorldState.Year
 				if meta.Year == 0 {
-					meta.Year = probe.Year
+					meta.Year = fast.Year
 				}
-				meta.Month = probe.WorldState.Month
+				meta.Month = fast.WorldState.Month
 				if meta.Month == 0 {
-					meta.Month = probe.Month
+					meta.Month = fast.Month
 				}
-				meta.Day = probe.WorldState.Day
+				meta.Day = fast.WorldState.Day
 				if meta.Day == 0 {
-					meta.Day = probe.Day
+					meta.Day = fast.Day
 				}
-				if name := strings.TrimSpace(probe.PlayerName); name != "" {
+				if name := strings.TrimSpace(fast.PlayerName); name != "" {
 					meta.ProtagonistName = name
 				}
-				if meta.ProtagonistName == "" && probe.WorldState.PlayerCharID != "" {
-					if c, ok := probe.WorldState.Characters[probe.WorldState.PlayerCharID]; ok {
-						meta.ProtagonistName = strings.TrimSpace(c.Name)
-					}
+				if fast.Meta != nil {
+					meta.Meta = fast.Meta
 				}
-				if meta.ProtagonistName == "" && probe.WorldState.ProtagonistID != "" {
-					if c, ok := probe.WorldState.Characters[probe.WorldState.ProtagonistID]; ok {
-						meta.ProtagonistName = strings.TrimSpace(c.Name)
+				if meta.ProtagonistName == "" && (fast.WorldState.PlayerCharID != "" || fast.WorldState.ProtagonistID != "") {
+					var probe saveHeaderProbe
+					if json.Unmarshal(raw, &probe) == nil {
+						if probe.WorldState.PlayerCharID != "" {
+							if c, ok := probe.WorldState.Characters[probe.WorldState.PlayerCharID]; ok {
+								meta.ProtagonistName = strings.TrimSpace(c.Name)
+							}
+						}
+						if meta.ProtagonistName == "" && probe.WorldState.ProtagonistID != "" {
+							if c, ok := probe.WorldState.Characters[probe.WorldState.ProtagonistID]; ok {
+								meta.ProtagonistName = strings.TrimSpace(c.Name)
+							}
+						}
 					}
-				}
-				if probe.Meta != nil {
-					meta.Meta = probe.Meta
 				}
 			}
 		}
@@ -263,6 +335,9 @@ func (s *SaveService) SaveSlot(slotId string, payload string) error {
 	if strings.TrimSpace(payload) == "" {
 		return errors.New("save payload cannot be empty")
 	}
+	if int64(len(payload)) > maxSaveFileBytes {
+		return fmt.Errorf("save payload exceeds size limit (%d bytes)", maxSaveFileBytes)
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -290,7 +365,7 @@ func (s *SaveService) LoadSlot(slotId string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := os.ReadFile(filepath.Join(savesDir, slotId+".json"))
+	data, err := readBoundedFile(filepath.Join(savesDir, slotId+".json"), maxSaveFileBytes)
 	if err != nil {
 		return "", err
 	}
@@ -408,7 +483,7 @@ type PackService struct {
 }
 
 func readManifestFromFS(fsys fs.FS, fallbackID, source string) (PackSourceInfo, bool) {
-	raw, err := fs.ReadFile(fsys, "manifest.json")
+	raw, err := readBoundedFSFile(fsys, "manifest.json", maxPackFileBytes)
 	if err != nil {
 		return PackSourceInfo{}, false
 	}
@@ -630,11 +705,105 @@ func (p *PackService) ReadPackFile(packId string, relPath string) (string, error
 		}
 	}
 
-	data, err := fs.ReadFile(rp.fsys, cleaned)
+	data, err := readBoundedFSFile(rp.fsys, cleaned, maxPackFileBytes)
 	if err != nil {
 		return "", err
 	}
 	return string(data), nil
+}
+
+// ImportModFiles atomically installs a validated JSON mod bundle into <UserData>/mods/<packId>.
+func (p *PackService) ImportModFiles(packId string, files map[string]string) error {
+	if err := validateID("packId", packId); err != nil {
+		return err
+	}
+	manifestRaw, ok := files["manifest.json"]
+	if !ok || strings.TrimSpace(manifestRaw) == "" || !json.Valid([]byte(manifestRaw)) {
+		return errors.New("mod bundle must include valid manifest.json")
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	discovered := p.discoverPacks()
+	if existing, exists := discovered[packId]; exists && existing.info.Source == "builtin" {
+		return fmt.Errorf("cannot overwrite builtin pack %q", packId)
+	}
+
+	modsRoot, err := userDataSubdir("mods")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(modsRoot, 0o755); err != nil {
+		return err
+	}
+
+	stageDir, err := os.MkdirTemp(modsRoot, ".import-*")
+	if err != nil {
+		return err
+	}
+	cleanupStage := true
+	defer func() {
+		if cleanupStage {
+			_ = os.RemoveAll(stageDir)
+		}
+	}()
+
+	var totalBytes int64
+	for rawRel, content := range files {
+		cleaned, err := sanitizePackRelPath(rawRel)
+		if err != nil {
+			return err
+		}
+		if !strings.HasSuffix(strings.ToLower(cleaned), ".json") {
+			return fmt.Errorf("unsupported non-json file in mod bundle: %q", cleaned)
+		}
+		fileBytes := int64(len(content))
+		if fileBytes > maxPackFileBytes {
+			return fmt.Errorf("mod file %q exceeds %d bytes", cleaned, maxPackFileBytes)
+		}
+		totalBytes += fileBytes
+		if totalBytes > maxModTotalBytes {
+			return fmt.Errorf("mod bundle exceeds %d bytes limit", maxModTotalBytes)
+		}
+		if !json.Valid([]byte(content)) {
+			return fmt.Errorf("invalid JSON in mod file %q", cleaned)
+		}
+		dest := filepath.Join(stageDir, filepath.FromSlash(cleaned))
+		if err := atomicWriteFile(dest, []byte(content)); err != nil {
+			return err
+		}
+	}
+
+	targetDir := filepath.Join(modsRoot, packId)
+	_ = os.RemoveAll(targetDir)
+	if err := os.Rename(stageDir, targetDir); err != nil {
+		return err
+	}
+	cleanupStage = false
+	return nil
+}
+
+// RemoveMod deletes an external mod directory from <UserData>/mods/<packId>.
+func (p *PackService) RemoveMod(packId string) error {
+	if err := validateID("packId", packId); err != nil {
+		return err
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	discovered := p.discoverPacks()
+	if existing, exists := discovered[packId]; exists && existing.info.Source == "builtin" {
+		return fmt.Errorf("cannot remove builtin pack %q", packId)
+	}
+
+	modsRoot, err := userDataSubdir("mods")
+	if err != nil {
+		return err
+	}
+	targetDir := filepath.Join(modsRoot, packId)
+	return os.RemoveAll(targetDir)
 }
 
 // SaveCustomCharacters persists per-pack custom characters to <UserData>/custom_characters/<packId>.json.

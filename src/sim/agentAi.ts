@@ -29,7 +29,10 @@ import {
 } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
-import { pruneExpiredCooldowns } from "./stateStore";
+import {
+  cleanupCharacterWorldPresence,
+  pruneExpiredCooldowns,
+} from "./stateStore";
 import { getAiExpeditionWeight, pathfind } from "./timeEngine";
 import type {
   Character,
@@ -627,6 +630,19 @@ export function runDailyAiTick(
   state.rngState = activeRng.getState();
 }
 
+export function severDefunctOrganizationLinks(state: WorldState, defunctOrgId: string): void {
+  const defunct = state.organizations[defunctOrgId];
+  if (!defunct) return;
+  defunct.leaderId = null;
+  defunct.allies = [];
+  defunct.atWarWith = [];
+  for (const other of Object.values(state.organizations)) {
+    if (other.id === defunctOrgId) continue;
+    other.allies = other.allies.filter((id) => id !== defunctOrgId);
+    other.atWarWith = other.atWarWith.filter((id) => id !== defunctOrgId);
+  }
+}
+
 function ensureSuccessorsAndRulers(
   state: WorldState,
   rng: DeterministicRNG
@@ -635,6 +651,8 @@ function ensureSuccessorsAndRulers(
     a.id.localeCompare(b.id)
   );
   const orgIds = Object.keys(state.organizations).sort();
+  const playerOrgId = state.characters[state.playerCharId]?.orgId ?? null;
+  const allLocations = Object.values(state.locations);
 
   for (const orgId of orgIds) {
     const org = state.organizations[orgId]!;
@@ -645,6 +663,30 @@ function ensureSuccessorsAndRulers(
       // Preserve leadership slot until player picks their dynastic heir in InheritanceModal
       continue;
     }
+
+    const ownedLocCount = allLocations.filter((l) => l.ownerOrgId === org.id).length;
+    const hasActiveSquad = Object.values(state.squads).some((sq) => sq.orgId === org.id);
+
+    // Defunct landless Court regime (zero cities and zero field armies, non-player): dissolve cleanly
+    if (
+      org.track === "court" &&
+      org.id !== playerOrgId &&
+      ownedLocCount === 0 &&
+      !hasActiveSquad
+    ) {
+      for (const ch of allChars) {
+        if (ch.alive && ch.orgId === org.id && ch.id !== state.playerCharId) {
+          ch.orgId = null;
+          ch.rank = 0;
+          ch.title = t("sim:agentAi.npcTitleWanderer");
+        }
+      }
+      org.treasury = 0;
+      org.granary = 0;
+      severDefunctOrganizationLinks(state, org.id);
+      continue;
+    }
+
     const currentLeader = org.leaderId
       ? state.characters[org.leaderId]
       : undefined;
@@ -663,10 +705,10 @@ function ensureSuccessorsAndRulers(
 
     let successor = members[0];
     if (!successor) {
-      // Recruit an unaligned or low-rank wandering NPC so org never stays headless
+      // Recruit an unaligned wandering NPC for active organizations (sects, merchant guilds, outlaw brotherhoods, or territorial states)
       const unaligned = allChars
         .filter((c) => c.alive && c.id !== state.playerCharId && !c.orgId)
-        .sort((a, b) => b.fame - a.fame);
+        .sort((a, b) => b.fame - a.fame || a.id.localeCompare(b.id));
       successor = unaligned[0];
       if (successor) {
         successor.orgId = org.id;
@@ -682,11 +724,11 @@ function ensureSuccessorsAndRulers(
         successor.locationId = org.hqLocationId;
         hq.rulerCharId = successor.id;
       } else {
-        const ownedLoc = Object.values(state.locations).find(
-          (l) => l.ownerOrgId === org.id
-        );
+        const ownedLoc = allLocations.find((l) => l.ownerOrgId === org.id);
         if (ownedLoc) {
           successor.locationId = ownedLoc.id;
+        } else if (hq) {
+          successor.locationId = hq.id;
         }
       }
       state.chronicleLog.push({
@@ -695,6 +737,9 @@ function ensureSuccessorsAndRulers(
         day: state.day,
         text: t("sim:agentAi.successorElected", { org: org.name, name: successor.name }),
       });
+    } else {
+      // Never leave a deceased leader ID or stale alliances on a 0-member organization
+      severDefunctOrganizationLinks(state, org.id);
     }
   }
 
@@ -851,7 +896,7 @@ export function generateArchetypeNpc(
   };
 }
 
-function maintainWorldPopulationAndRoster(
+export function maintainWorldPopulationAndRoster(
   state: WorldState,
   rng: DeterministicRNG
 ): void {
@@ -882,7 +927,26 @@ function maintainWorldPopulationAndRoster(
       MAX_TROOPS_CAP,
       Math.floor(loc.population * 0.25)
     );
-    loc.totalGarrison = safeInt(loc.totalGarrison, 0, maxGarrison);
+    let garrisonSum = 0;
+    for (const key of Object.keys(loc.garrisonTroops) as TroopType[]) {
+      const cnt = Math.max(0, Math.round(loc.garrisonTroops[key] ?? 0));
+      loc.garrisonTroops[key] = cnt;
+      garrisonSum += cnt;
+    }
+    if (garrisonSum > maxGarrison && garrisonSum > 0) {
+      const scale = maxGarrison / garrisonSum;
+      let scaledSum = 0;
+      for (const key of Object.keys(loc.garrisonTroops) as TroopType[]) {
+        const nextCnt = Math.floor((loc.garrisonTroops[key] ?? 0) * scale);
+        loc.garrisonTroops[key] = nextCnt;
+        scaledSum += nextCnt;
+      }
+      loc.totalGarrison = scaledSum;
+    } else if (garrisonSum > 0) {
+      loc.totalGarrison = Math.min(maxGarrison, garrisonSum);
+    } else {
+      loc.totalGarrison = safeInt(loc.totalGarrison, 0, maxGarrison);
+    }
   }
 
   // 2. Gentle natural aging mortality for very elderly NPCs (never silently kills player)
@@ -922,6 +986,7 @@ function maintainWorldPopulationAndRoster(
       if (rng.next() < deathChance) {
         ch.alive = false;
         ch.health = 0;
+        cleanupCharacterWorldPresence(state, ch.id);
         if (leaderSet.has(ch.id)) {
           state.chronicleLog.push({
             year: state.year,
@@ -934,20 +999,54 @@ function maintainWorldPopulationAndRoster(
     }
   }
 
-  // 3. Replenish alive NPCs within [110, 180]
+  // 3. Replenish alive NPCs within [110, 180], keeping ~25% wandering free agents and replenishing sects/merchants/outlaws
   let aliveChars = Object.values(state.characters).filter((c) => c.alive);
   if (aliveChars.length < MIN_ALIVE_NPCS && locIds.length > 0) {
     const needed = TARGET_REPLENISH_NPCS - aliveChars.length;
     const tracks: TrackId[] = ["court", "sect", "merchant", "outlaw"];
+    const nonCourtOrgs = orgList.filter(
+      (o) => o.track === "sect" || o.track === "merchant" || o.track === "outlaw"
+    );
     for (let i = 0; i < needed; i++) {
       const locId = rng.pick(locIds)!;
       const loc = state.locations[locId]!;
-      const locOrg = loc.ownerOrgId ? state.organizations[loc.ownerOrgId] : undefined;
-      const pickedTrack = locOrg?.track ?? rng.pick(tracks) ?? "sect";
-      const matchingOrgs = orgList.filter((o) => o.track === pickedTrack);
-      const org = locOrg ?? rng.pick(matchingOrgs);
-      const npc = generateArchetypeNpc(state, pickedTrack, org, loc, rng);
+      let pickedTrack: TrackId;
+      let org: Organization | undefined;
+      if (i % 4 === 0) {
+        // 25% unaffiliated wandering heroes in taverns/cities
+        pickedTrack = rng.pick(tracks) ?? "sect";
+        org = undefined;
+      } else if (i % 4 === 1 && nonCourtOrgs.length > 0) {
+        // 25% dedicated sect / merchant / outlaw talent replenishment
+        const understaffed = nonCourtOrgs
+          .slice()
+          .sort((a, b) => {
+            const countA = aliveChars.filter((c) => c.orgId === a.id).length;
+            const countB = aliveChars.filter((c) => c.orgId === b.id).length;
+            return countA - countB || a.id.localeCompare(b.id);
+          })[0];
+        org = understaffed ?? rng.pick(nonCourtOrgs);
+        pickedTrack = org?.track ?? "outlaw";
+      } else {
+        const locOrg = loc.ownerOrgId ? state.organizations[loc.ownerOrgId] : undefined;
+        const locOrgHasLand =
+          locOrg !== undefined &&
+          (locOrg.track !== "court" ||
+            Object.values(state.locations).some((l) => l.ownerOrgId === locOrg.id));
+        const activeLocOrg = locOrgHasLand ? locOrg : undefined;
+        pickedTrack = activeLocOrg?.track ?? rng.pick(tracks) ?? "sect";
+        const matchingOrgs = orgList.filter(
+          (o) =>
+            o.track === pickedTrack &&
+            (o.track !== "court" ||
+              Object.values(state.locations).some((l) => l.ownerOrgId === o.id))
+        );
+        org = activeLocOrg ?? rng.pick(matchingOrgs);
+      }
+      const spawnLoc = (org && state.locations[org.hqLocationId]) || loc;
+      const npc = generateArchetypeNpc(state, pickedTrack, org, spawnLoc, rng);
       state.characters[npc.id] = npc;
+      aliveChars.push(npc);
     }
     aliveChars = Object.values(state.characters).filter((c) => c.alive);
   } else if (aliveChars.length > MAX_ALIVE_NPCS) {
@@ -963,11 +1062,47 @@ function maintainWorldPopulationAndRoster(
       .sort((a, b) => b.age - a.age || a.id.localeCompare(b.id));
     for (let i = 0; i < Math.min(excess, retirePool.length); i++) {
       retirePool[i]!.alive = false;
+      cleanupCharacterWorldPresence(state, retirePool[i]!.id);
     }
   }
 
   // 4. Promote successors for any headless org or location
   ensureSuccessorsAndRulers(state, rng);
+
+  // 5. Greenwood Outlaw Resurgence: if outlaw brotherhoods lose all surface holdings, unrest on frontier strongholds/passes allows resurgence
+  const outlawOrgs = orgList.filter((o) => o.track === "outlaw" && o.leaderId !== state.playerCharId);
+  const anyOutlawHolding = Object.values(state.locations).some(
+    (l) => l.ownerOrgId && state.organizations[l.ownerOrgId]?.track === "outlaw"
+  );
+  if (!anyOutlawHolding && outlawOrgs.length > 0 && rng.next() < 0.28) {
+    const playerOrgId = state.characters[state.playerCharId]?.orgId ?? null;
+    const playerLocId = state.characters[state.playerCharId]?.locationId ?? null;
+    const activeOutlaw = outlawOrgs.find((o) => o.leaderId && state.characters[o.leaderId]?.alive);
+    const restlessTargets = Object.values(state.locations)
+      .filter(
+        (l) =>
+          l.id !== playerLocId &&
+          l.ownerOrgId !== playerOrgId &&
+          (l.type === "stronghold" || l.type === "pass" || l.order <= 48) &&
+          (l.order <= 58 || !l.ownerOrgId) &&
+          l.totalGarrison <= 2200
+      )
+      .sort((a, b) => a.order - b.order || a.totalGarrison - b.totalGarrison);
+    const target = restlessTargets[0];
+    if (activeOutlaw && target) {
+      target.ownerOrgId = activeOutlaw.id;
+      target.rulerCharId = activeOutlaw.leaderId;
+      target.order = clamp(Math.max(42, target.order), 0, 100);
+      const rallyTroops = Math.max(750, Math.min(1400, Math.floor(target.population * 0.16)));
+      target.totalGarrison = rallyTroops;
+      target.garrisonTroops = {
+        sword_shield: Math.round(rallyTroops * 0.6),
+        crossbow: rallyTroops - Math.round(rallyTroops * 0.6),
+      };
+      activeOutlaw.treasury = Math.max(activeOutlaw.treasury, 1200);
+      activeOutlaw.granary = Math.max(activeOutlaw.granary, 1600);
+    }
+  }
 }
 
 function evaluateMemoryDrivenDiplomacyAndGrudges(
@@ -1284,13 +1419,26 @@ function runFactionMilitaryAndTradeAi(
     }
     for (const nOrgId of neighborOrgIds) {
       const nOrg = state.organizations[nOrgId];
-      if (
-        nOrg &&
-        (nOrg.track === "court" || nOrg.track === "outlaw") &&
+      if (!nOrg || (nOrg.track !== "court" && nOrg.track !== "outlaw")) continue;
+      if (org.atWarWith.includes(nOrg.id)) continue;
+
+      const nOwnedCount = locList.filter((l) => l.ownerOrgId === nOrg.id).length;
+      const isGreatPowerRivalry =
+        ownedLocs.length >= 6 &&
+        nOwnedCount >= 6 &&
+        nOrg.leaderId !== state.playerCharId;
+
+      if (isGreatPowerRivalry) {
+        const nextRel = clamp((org.relations[nOrg.id] ?? 0) - 4, -100, 100);
+        org.relations[nOrg.id] = nextRel;
+        nOrg.relations[org.id] = nextRel;
+        if (org.allies.includes(nOrg.id) && nextRel < 25) {
+          org.allies = org.allies.filter((id) => id !== nOrg.id);
+          nOrg.allies = nOrg.allies.filter((id) => id !== org.id);
+        }
+      } else if (
         !org.allies.includes(nOrg.id) &&
-        !org.atWarWith.includes(nOrg.id) &&
-        leader.personality.hegemon >= 60 &&
-        (org.relations[nOrg.id] ?? 0) <= 5
+        (leader.personality.hegemon >= 45 || (org.relations[nOrg.id] ?? 0) <= 10)
       ) {
         const nextRel = clamp((org.relations[nOrg.id] ?? 0) - 2, -100, 100);
         org.relations[nOrg.id] = nextRel;
@@ -1299,10 +1447,16 @@ function runFactionMilitaryAndTradeAi(
     }
 
     // Evaluate war declaration against hostile neighbors (bordering rivals prioritized)
+    const hasHostileBorderRival = Array.from(neighborOrgIds).some(
+      (nid) =>
+        !org.allies.includes(nid) &&
+        !org.atWarWith.includes(nid) &&
+        (org.relations[nid] ?? 0) < -20
+    );
+    const baseDrive =
+      ((leader.personality.hegemon + leader.personality.vengeful) / 200) * 0.22;
     const warDrive =
-      ((leader.personality.hegemon + leader.personality.vengeful) / 200) *
-      expeditionWeight *
-      0.22;
+      Math.max(hasHostileBorderRival ? 0.1 : 0, baseDrive) * expeditionWeight;
 
     if (org.atWarWith.length < 2 && rng.next() < warDrive) {
       const candidates = orgList.filter(
@@ -1701,7 +1855,26 @@ function sanitizeBoundedWorld(state: WorldState): void {
       MAX_TROOPS_CAP,
       Math.floor(loc.population * 0.25)
     );
-    loc.totalGarrison = safeInt(loc.totalGarrison, 0, maxGarrison);
+    let garrisonSum = 0;
+    for (const key of Object.keys(loc.garrisonTroops) as TroopType[]) {
+      const c = Math.max(0, Math.round(loc.garrisonTroops[key] ?? 0));
+      loc.garrisonTroops[key] = c;
+      garrisonSum += c;
+    }
+    if (garrisonSum > maxGarrison && garrisonSum > 0) {
+      const scale = maxGarrison / garrisonSum;
+      let scaledSum = 0;
+      for (const key of Object.keys(loc.garrisonTroops) as TroopType[]) {
+        const nextC = Math.floor((loc.garrisonTroops[key] ?? 0) * scale);
+        loc.garrisonTroops[key] = nextC;
+        scaledSum += nextC;
+      }
+      loc.totalGarrison = scaledSum;
+    } else if (garrisonSum > 0) {
+      loc.totalGarrison = Math.min(maxGarrison, garrisonSum);
+    } else {
+      loc.totalGarrison = safeInt(loc.totalGarrison, 0, maxGarrison);
+    }
   }
   for (const org of Object.values(state.organizations)) {
     org.treasury = safeInt(org.treasury, 0, MAX_TREASURY_CAP);

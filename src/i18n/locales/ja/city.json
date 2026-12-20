@@ -177,8 +177,12 @@
       "confirmOutnumberedBtn": "劣勢承知で強攻",
       "cancelOutnumberedBtn": "見送る",
       "joinOrgBtn": "{{org}}に仕官・入門",
+      "joinCrossTrackWarn": "「{{org}}」は【{{toTrack}}】路線です。仕官すると生涯路線が【{{fromTrack}}】から【{{toTrack}}】へ変更されます。よろしいですか？",
+      "joinCrossTrackConfirmBtn": "路線変更して{{org}}へ仕官",
       "infiltrateBtn": "潜入・治安攪乱 (120両)",
       "rank0DutyHeading": "新鋭当番 · 下積み修行（功績 {{merit}} / {{req}}）",
+      "rank0NeedJoinOrg": "在野の身では功績名簿がありません。先に勢力へ仕官・入門するか旗揚げしてください。",
+      "rank0DutyNeedOrgBtn": "先に仕官・入門が必要",
       "rank0DutyBtn": {
         "court": "市中巡邏 (-14体・+35功績)",
         "sect": "演武執事 (-14体・+35功績)",

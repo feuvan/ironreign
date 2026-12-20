@@ -142,7 +142,9 @@
     "artsBudget": "六芸点 {{total}} / {{budget}}",
     "sandboxOn": "無制限サンドボックス：ON",
     "sandboxOff": "天命ポイント制",
-    "budgetExceeded": "天命予算または六芸ポイントが超過しています（{{detail}}）。能力を下げるか無制限サンドボックスを有効にしてください。"
+    "budgetExceeded": "天命予算または六芸ポイントが超過しています（{{detail}}）。能力を下げるか無制限サンドボックスを有効にしてください。",
+    "startingOrgLabel": "初期所属",
+    "startingOrgWanderer": "在野浪人（自由に仕官）"
   },
   "mods": {
     "ariaLabel": "シナリオ・MOD管理",
@@ -156,7 +158,10 @@
     "packDescLoaded": "{{description}}（{{regions}}州・{{locations}}拠点・{{characters}}名）",
     "packDescLoading": "シナリオを読み込み中…",
     "importHeading": "外部MOD読込＆ランダム天命シード",
-    "importBtn": "外部MOD読込 (.json)",
+    "importBtn": "MOD読込 (.zip / .json)",
+    "importDirBtn": "MODフォルダ読込",
+    "removeBtn": "選択中の外部MODを削除",
+    "removed": "外部MOD「{{packId}}」を削除しました。",
     "seedLabel": "天命シード：",
     "missingManifest": "読込失敗：選択したJSONファイルに manifest.json が含まれていません。",
     "imported": "外部MOD「{{packId}}」を読み込みました。",

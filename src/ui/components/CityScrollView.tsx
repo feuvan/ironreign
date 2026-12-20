@@ -201,8 +201,12 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
   const [smithFilter, setSmithFilter] = useState<"all" | "weapon" | "armor" | "steed">("all");
   const [battleTargetLocId, setBattleTargetLocId] = useState<string>("");
   const [confirmOutnumberedLaunch, setConfirmOutnumberedLaunch] = useState<boolean>(false);
+  const [confirmCrossTrackJoin, setConfirmCrossTrackJoin] = useState<boolean>(false);
   const [conscriptTroopType, setConscriptTroopType] = useState<TroopType>("sword_shield");
   const [selectedTrainArt, setSelectedTrainArt] = useState<keyof CharacterArts>("combat");
+  useEffect(() => {
+    setConfirmCrossTrackJoin(false);
+  }, [location.id]);
   const recruitableTroops = useMemo(
     () => getRecruitableTroopTypes(state, location.id),
     [state, location.id]
@@ -1625,6 +1629,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                                 targetCharId: selectedNpc.id,
                                 topicKey: "city_persuasion",
                                 stakes: debateStakes,
+                                stakeKind: debateStakes,
                               },
                               undefined,
                               defaultNarrativeProvider
@@ -1929,23 +1934,36 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     alignItems: "center",
                     flexWrap: "wrap",
                     gap: 8,
-                    borderLeft: "3px solid #2D6A4F",
+                    borderLeft: `3px solid ${player.orgId ? "#2D6A4F" : "#8F221D"}`,
                   }}
                   data-testid="gov-rank0-duty-card"
                 >
-                  <strong style={{ fontSize: 12.5, color: "#2D4C3E" }}>
-                    {t("cityScroll.gov.rank0DutyHeading", {
-                      merit: getCharacterMerit(state, player.id),
-                      req: getPromotionThreshold(0),
-                    })}
-                  </strong>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <strong style={{ fontSize: 12.5, color: "#2D4C3E" }}>
+                      {t("cityScroll.gov.rank0DutyHeading", {
+                        merit: getCharacterMerit(state, player.id),
+                        req: getPromotionThreshold(0),
+                      })}
+                    </strong>
+                    {!player.orgId && (
+                      <span style={{ fontSize: 11.5, color: "#8F221D", fontWeight: 600 }}>
+                        {t("cityScroll.gov.rank0NeedJoinOrg")}
+                      </span>
+                    )}
+                  </div>
                   <SealStampButton
                     label={
-                      hasExecutedRankZeroDutyToday(state, player.id)
+                      !player.orgId
+                        ? t("cityScroll.gov.rank0DutyNeedOrgBtn")
+                        : hasExecutedRankZeroDutyToday(state, player.id)
                         ? t("cityScroll.gov.rank0DutyDoneToday")
                         : t(`cityScroll.gov.rank0DutyBtn.${player.track}`)
                     }
-                    disabled={hasExecutedRankZeroDutyToday(state, player.id) || player.health < 16}
+                    disabled={
+                      !player.orgId ||
+                      hasExecutedRankZeroDutyToday(state, player.id) ||
+                      player.health < 16
+                    }
                     onClick={() => {
                       onMutateState((draft) => {
                         const res = executeRankZeroDuty(draft, location.id, draft.playerCharId);
@@ -1959,25 +1977,85 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                 </div>
               )}
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                {!player?.orgId && ownerOrg && (
-                  <SealStampButton
-                    label={t("cityScroll.gov.joinOrgBtn", { org: ownerOrg.name })}
-                    onClick={() => {
-                      onMutateState((draft) => {
-                        const res = changeTrack(
-                          draft,
-                          draft.playerCharId,
-                          ownerOrg.track,
-                          ownerOrg.id,
-                          { mode: "switch", targetRank: 0 }
-                        );
-                        playCue(res.ok ? "seal_stamp" : "alert");
-                        setFeedbackMsg(res.message);
-                        return res.ok ? res.message : null;
-                      });
-                    }}
-                    testId="gov-join-org-btn"
-                  />
+                {!player?.orgId && ownerOrg && player && (
+                  confirmCrossTrackJoin && ownerOrg.track !== player.track ? (
+                    <div
+                      className="ir-aged-card"
+                      style={{
+                        padding: "7px 10px",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        flexWrap: "wrap",
+                        borderColor: "#B8312A",
+                      }}
+                      data-testid="gov-join-cross-track-confirm"
+                    >
+                      <span style={{ fontSize: 12, color: "#8F221D", fontWeight: 700 }}>
+                        {t("cityScroll.gov.joinCrossTrackWarn", {
+                          org: ownerOrg.name,
+                          fromTrack: t(`common:tracks.${player.track}`),
+                          toTrack: t(`common:tracks.${ownerOrg.track}`),
+                        })}
+                      </span>
+                      <SealStampButton
+                        label={t("cityScroll.gov.joinCrossTrackConfirmBtn", {
+                          org: ownerOrg.name,
+                        })}
+                        onClick={() => {
+                          setConfirmCrossTrackJoin(false);
+                          onMutateState((draft) => {
+                            const res = changeTrack(
+                              draft,
+                              draft.playerCharId,
+                              ownerOrg.track,
+                              ownerOrg.id,
+                              { mode: "switch", targetRank: 0 }
+                            );
+                            playCue(res.ok ? "seal_stamp" : "alert");
+                            setFeedbackMsg(res.message);
+                            return res.ok ? res.message : null;
+                          });
+                        }}
+                        testId="gov-join-org-confirm-btn"
+                      />
+                      <button
+                        type="button"
+                        className="ir-ink-btn"
+                        onClick={() => {
+                          playCue("wood_clack");
+                          setConfirmCrossTrackJoin(false);
+                        }}
+                        data-testid="gov-join-org-cancel-btn"
+                      >
+                        {t("common:actions.cancel")}
+                      </button>
+                    </div>
+                  ) : (
+                    <SealStampButton
+                      label={t("cityScroll.gov.joinOrgBtn", { org: ownerOrg.name })}
+                      onClick={() => {
+                        if (ownerOrg.track !== player.track) {
+                          playCue("alert");
+                          setConfirmCrossTrackJoin(true);
+                          return;
+                        }
+                        onMutateState((draft) => {
+                          const res = changeTrack(
+                            draft,
+                            draft.playerCharId,
+                            ownerOrg.track,
+                            ownerOrg.id,
+                            { mode: "switch", targetRank: 0 }
+                          );
+                          playCue(res.ok ? "seal_stamp" : "alert");
+                          setFeedbackMsg(res.message);
+                          return res.ok ? res.message : null;
+                        });
+                      }}
+                      testId="gov-join-org-btn"
+                    />
+                  )
                 )}
                 {(() => {
                   const chosenTroop = recruitableTroops.includes(conscriptTroopType)

@@ -116,7 +116,8 @@
     "focusAction": "聚焦 →",
     "resumeSim": "開啟半即時推演 (1x · 空白鍵隨時暫停)",
     "playAction": "推演 ▶",
-    "gazettePrefix": "【邸報快訊】"
+    "gazettePrefix": "【邸報快訊】",
+    "openGuideBtn": "四軌生涯核心循環與鍵位指南"
   },
   "zoom": {
     "ariaLabel": "輿圖縮放",
@@ -169,7 +170,12 @@
     "diplomacySaveDesc": "諸侯外交 / 檔卷存讀",
     "battleTabDesc": "戰場切換未動部隊 / 攻城器械",
     "helpKeyDesc": "開啟 / 收起鍵位速覽",
-    "duelDescV2": "一騎討方針（1–4）、秘技（Q–R）與空白鍵交鋒"
+    "duelDescV2": "一騎討方針（1–4）、秘技（Q–R）與空白鍵交鋒",
+    "coreLoopHeading": "四軌核心循環速覽",
+    "coreLoop1": "精力與宿夜：進城交談/演武/當值消耗精力，客棧小憩或宿夜回滿並推進一日。",
+    "coreLoop2": "功勳與月朔評定：0階先基層當值攢夠100功勳升1階，每月朔日召開評定接主命升至4階執掌大權。",
+    "coreLoop3": "六藝與破綻：酒樓探聞可揭露人物破綻（舌戰克制2×），武館/鐵坊提升一騎討與14×10合戰戰力。",
+    "coreLoop4": "終局天命：點擊底欄「勢勝」隨時查看廟堂一統、武林至尊、富可敵國、義軍奪鼎四軌終局進度。"
   },
   "legend": {
     "imperialRoad": "官道驛路",

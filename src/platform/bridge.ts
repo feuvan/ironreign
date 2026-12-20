@@ -1,5 +1,6 @@
 import { isMyGo } from "mygo-runtime";
 import { APP_VERSION } from "../version";
+import { buildPackBundleFromRawFiles } from "../sim/packLoader";
 import type { SaveSnapshotMeta, TrackId } from "../sim/types";
 import {
   AppService,
@@ -25,6 +26,8 @@ const BROWSER_MOD_PREFIX = "ironreign:mod:";
 
 const IDB_NAME = "ironreign_saves_v1";
 const IDB_STORE = "saves";
+const IDB_MODS_DB_NAME = "ironreign_mods_v1";
+const IDB_MODS_STORE = "mods";
 
 interface IdbSaveRecord {
   slotId: string;
@@ -32,7 +35,14 @@ interface IdbSaveRecord {
   updatedAt: string;
 }
 
+interface IdbModRecord {
+  packId: string;
+  info: PackSourceInfo;
+  files: Record<string, string>;
+}
+
 let idbPromise: Promise<IDBDatabase | null> | null = null;
+let idbModsPromise: Promise<IDBDatabase | null> | null = null;
 let idbAvailableState: boolean | null = null;
 let webIdbMetaCache: Map<string, SaveSlotMeta> | null = null;
 
@@ -55,6 +65,19 @@ function openSavesDb(): Promise<IDBDatabase | null> {
   }
   if (idbPromise) return idbPromise;
   idbPromise = new Promise<IDBDatabase | null>((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) return;
+      settled = true;
+      if (db) {
+        idbAvailableState = true;
+      } else {
+        idbAvailableState = false;
+        idbPromise = null;
+      }
+      resolve(db);
+    };
+    const blockedTimer = setTimeout(() => finish(null), 2500);
     try {
       const req = idb.open(IDB_NAME, 1);
       req.onupgradeneeded = () => {
@@ -64,18 +87,20 @@ function openSavesDb(): Promise<IDBDatabase | null> {
         }
       };
       req.onsuccess = () => {
-        idbAvailableState = true;
-        resolve(req.result);
+        clearTimeout(blockedTimer);
+        finish(req.result);
       };
       req.onerror = () => {
-        idbAvailableState = false;
-        idbPromise = null;
-        resolve(null);
+        clearTimeout(blockedTimer);
+        finish(null);
+      };
+      req.onblocked = () => {
+        clearTimeout(blockedTimer);
+        finish(null);
       };
     } catch {
-      idbAvailableState = false;
-      idbPromise = null;
-      resolve(null);
+      clearTimeout(blockedTimer);
+      finish(null);
     }
   });
   return idbPromise;
@@ -90,6 +115,8 @@ async function idbGetAll(): Promise<IdbSaveRecord[] | null> {
       const req = tx.objectStore(IDB_STORE).getAll();
       req.onsuccess = () => resolve((req.result as IdbSaveRecord[]) ?? []);
       req.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
+      tx.onerror = () => resolve(null);
     } catch {
       resolve(null);
     }
@@ -105,6 +132,8 @@ async function idbGet(slotId: string): Promise<IdbSaveRecord | null> {
       const req = tx.objectStore(IDB_STORE).get(slotId);
       req.onsuccess = () => resolve((req.result as IdbSaveRecord | undefined) ?? null);
       req.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
+      tx.onerror = () => resolve(null);
     } catch {
       resolve(null);
     }
@@ -120,6 +149,7 @@ async function idbPut(record: IdbSaveRecord): Promise<boolean> {
       tx.objectStore(IDB_STORE).put(record);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     } catch {
       resolve(false);
     }
@@ -135,6 +165,97 @@ async function idbDelete(slotId: string): Promise<boolean> {
       tx.objectStore(IDB_STORE).delete(slotId);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+function openModsDb(): Promise<IDBDatabase | null> {
+  const idb = getSafeIndexedDb();
+  if (!idb) return Promise.resolve(null);
+  if (idbModsPromise) return idbModsPromise;
+  idbModsPromise = new Promise<IDBDatabase | null>((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) return;
+      settled = true;
+      if (!db) idbModsPromise = null;
+      resolve(db);
+    };
+    const blockedTimer = setTimeout(() => finish(null), 2500);
+    try {
+      const req = idb.open(IDB_MODS_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_MODS_STORE)) {
+          db.createObjectStore(IDB_MODS_STORE, { keyPath: "packId" });
+        }
+      };
+      req.onsuccess = () => {
+        clearTimeout(blockedTimer);
+        finish(req.result);
+      };
+      req.onerror = () => {
+        clearTimeout(blockedTimer);
+        finish(null);
+      };
+      req.onblocked = () => {
+        clearTimeout(blockedTimer);
+        finish(null);
+      };
+    } catch {
+      clearTimeout(blockedTimer);
+      finish(null);
+    }
+  });
+  return idbModsPromise;
+}
+
+async function idbModsGetAll(): Promise<IdbModRecord[] | null> {
+  const db = await openModsDb();
+  if (!db || !db.objectStoreNames.contains(IDB_MODS_STORE)) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_MODS_STORE, "readonly");
+      const req = tx.objectStore(IDB_MODS_STORE).getAll();
+      req.onsuccess = () => resolve((req.result as IdbModRecord[]) ?? []);
+      req.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
+      tx.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbModPut(record: IdbModRecord): Promise<boolean> {
+  const db = await openModsDb();
+  if (!db || !db.objectStoreNames.contains(IDB_MODS_STORE)) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_MODS_STORE, "readwrite");
+      tx.objectStore(IDB_MODS_STORE).put(record);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function idbModDelete(packId: string): Promise<boolean> {
+  const db = await openModsDb();
+  if (!db || !db.objectStoreNames.contains(IDB_MODS_STORE)) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_MODS_STORE, "readwrite");
+      tx.objectStore(IDB_MODS_STORE).delete(packId);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     } catch {
       resolve(false);
     }
@@ -294,10 +415,12 @@ interface StoredBrowserMod {
 }
 
 const browserPackSourceCache = new Map<string, "builtin" | "mod" | "browser-mod">();
+const browserModMemoryCache = new Map<string, StoredBrowserMod>();
+let idbModsHydrated = false;
 
-function readBrowserMods(): StoredBrowserMod[] {
+function readBrowserModsSync(): StoredBrowserMod[] {
+  const byId = new Map<string, StoredBrowserMod>(browserModMemoryCache);
   const storage = getStorage();
-  const mods: StoredBrowserMod[] = [];
   for (const key of storage.keys()) {
     if (!key.startsWith(BROWSER_MOD_PREFIX)) {
       continue;
@@ -309,13 +432,28 @@ function readBrowserMods(): StoredBrowserMod[] {
     try {
       const parsed = JSON.parse(raw) as StoredBrowserMod;
       if (parsed?.info?.id && VALID_ID.test(parsed.info.id) && parsed.files) {
-        mods.push(parsed);
+        byId.set(parsed.info.id, parsed);
       }
     } catch {
       // Ignore malformed stored browser mod.
     }
   }
-  return mods;
+  return Array.from(byId.values());
+}
+
+async function readBrowserModsAsync(): Promise<StoredBrowserMod[]> {
+  if (!idbModsHydrated) {
+    const idbRecords = await idbModsGetAll();
+    if (idbRecords) {
+      for (const rec of idbRecords) {
+        if (rec?.packId && VALID_ID.test(rec.packId) && rec.info && rec.files) {
+          browserModMemoryCache.set(rec.packId, { info: rec.info, files: rec.files });
+        }
+      }
+      idbModsHydrated = true;
+    }
+  }
+  return readBrowserModsSync();
 }
 
 function webAssetUrl(relPath: string): string {
@@ -552,6 +690,45 @@ export const platformBridge = {
       storage.removeItem(`${SAVE_TS_PREFIX}${slotId}`);
       return;
     }
+    const ls = getSafeLocalStorage();
+    if (ls) {
+      const dataKey = `${SAVE_PREFIX}${slotId}`;
+      const tsKey = `${SAVE_TS_PREFIX}${slotId}`;
+      const prevData = (() => {
+        try {
+          return ls.getItem(dataKey);
+        } catch {
+          return null;
+        }
+      })();
+      const prevTs = (() => {
+        try {
+          return ls.getItem(tsKey);
+        } catch {
+          return null;
+        }
+      })();
+      try {
+        ls.setItem(dataKey, payload);
+        ls.setItem(tsKey, updatedAt);
+        memoryStorage.delete(dataKey);
+        memoryStorage.delete(tsKey);
+        return;
+      } catch {
+        // Roll back partial localStorage write so payload & timestamp never tear
+        try {
+          if (prevData === null) ls.removeItem(dataKey);
+          else ls.setItem(dataKey, prevData);
+          if (prevTs === null) ls.removeItem(tsKey);
+          else ls.setItem(tsKey, prevTs);
+        } catch {
+          // Ignore rollback failure under full quota
+        }
+        throw new Error(
+          "Local storage quota exceeded — delete unused save slots or export a backup file."
+        );
+      }
+    }
     storage.setItem(`${SAVE_PREFIX}${slotId}`, payload);
     storage.setItem(`${SAVE_TS_PREFIX}${slotId}`, updatedAt);
   },
@@ -666,7 +843,7 @@ export const platformBridge = {
       }
     }
 
-    for (const storedMod of readBrowserMods()) {
+    for (const storedMod of await readBrowserModsAsync()) {
       if (!byId.has(storedMod.info.id)) {
         byId.set(storedMod.info.id, { ...storedMod.info, source: "mod" });
         browserPackSourceCache.set(storedMod.info.id, "browser-mod");
@@ -691,7 +868,7 @@ export const platformBridge = {
     }
     const source = browserPackSourceCache.get(packId);
     if (source === "browser-mod") {
-      const mod = readBrowserMods().find((m) => m.info.id === packId);
+      const mod = (await readBrowserModsAsync()).find((m) => m.info.id === packId);
       if (!mod) {
         throw new Error(`Pack "${packId}" not found`);
       }
@@ -731,7 +908,7 @@ export const platformBridge = {
     }
     const source = browserPackSourceCache.get(packId);
     if (source === "browser-mod") {
-      const mod = readBrowserMods().find((m) => m.info.id === packId);
+      const mod = (await readBrowserModsAsync()).find((m) => m.info.id === packId);
       const content = mod?.files[cleanRel];
       if (content === undefined) {
         throw new Error(`File "${cleanRel}" not found in mod "${packId}"`);
@@ -766,15 +943,15 @@ export const platformBridge = {
 
   importBrowserMod(packId: string, files: Record<string, string>): void {
     assertValidId("packId", packId);
-    const manifestJson = files["manifest.json"];
-    if (!manifestJson) {
-      throw new Error("Mod bundle must include manifest.json");
-    }
-    const parsed = JSON.parse(manifestJson) as { id?: string; name?: string; version?: string };
     const sanitizedFiles: Record<string, string> = {};
     for (const [k, v] of Object.entries(files)) {
       sanitizedFiles[sanitizeRelPath(k)] = v;
     }
+    const manifestJson = sanitizedFiles["manifest.json"];
+    if (!manifestJson) {
+      throw new Error("Mod bundle must include manifest.json");
+    }
+    const parsed = JSON.parse(manifestJson) as { id?: string; name?: string; version?: string };
     const entry: StoredBrowserMod = {
       info: {
         id: packId,
@@ -785,13 +962,70 @@ export const platformBridge = {
       },
       files: sanitizedFiles,
     };
-    getStorage().setItem(`${BROWSER_MOD_PREFIX}${packId}`, JSON.stringify(entry));
+    browserModMemoryCache.set(packId, entry);
     browserPackSourceCache.set(packId, "browser-mod");
+    void idbModPut({ packId, info: entry.info, files: sanitizedFiles }).then((ok) => {
+      if (ok) {
+        getStorage().removeItem(`${BROWSER_MOD_PREFIX}${packId}`);
+      } else {
+        getStorage().setItem(`${BROWSER_MOD_PREFIX}${packId}`, JSON.stringify(entry));
+      }
+    });
   },
 
   removeBrowserMod(packId: string): void {
     assertValidId("packId", packId);
+    browserModMemoryCache.delete(packId);
     getStorage().removeItem(`${BROWSER_MOD_PREFIX}${packId}`);
     browserPackSourceCache.delete(packId);
+    void idbModDelete(packId);
+  },
+
+  async importMod(packId: string, files: Record<string, string>): Promise<void> {
+    assertValidId("packId", packId);
+    const sanitizedFiles: Record<string, string> = {};
+    for (const [k, v] of Object.entries(files)) {
+      sanitizedFiles[sanitizeRelPath(k)] = v;
+    }
+    const manifestJson = sanitizedFiles["manifest.json"];
+    if (!manifestJson) {
+      throw new Error("Mod bundle must include manifest.json");
+    }
+    // Validate full IronScript pack schema & referential integrity BEFORE persisting!
+    const validatedBundle = buildPackBundleFromRawFiles(sanitizedFiles);
+    if (isMyGo()) {
+      await PackService.importModFiles(packId, sanitizedFiles);
+      return;
+    }
+    const entry: StoredBrowserMod = {
+      info: {
+        id: packId,
+        name: validatedBundle.manifest.name || packId,
+        version: validatedBundle.manifest.version || "0.1.0",
+        source: "mod",
+        manifestJson,
+      },
+      files: sanitizedFiles,
+    };
+    browserModMemoryCache.set(packId, entry);
+    browserPackSourceCache.set(packId, "browser-mod");
+    const savedIdb = await idbModPut({ packId, info: entry.info, files: sanitizedFiles });
+    if (savedIdb) {
+      getStorage().removeItem(`${BROWSER_MOD_PREFIX}${packId}`);
+    } else {
+      getStorage().setItem(`${BROWSER_MOD_PREFIX}${packId}`, JSON.stringify(entry));
+    }
+  },
+
+  async removeMod(packId: string): Promise<void> {
+    assertValidId("packId", packId);
+    if (isMyGo()) {
+      await PackService.removeMod(packId);
+      return;
+    }
+    browserModMemoryCache.delete(packId);
+    browserPackSourceCache.delete(packId);
+    getStorage().removeItem(`${BROWSER_MOD_PREFIX}${packId}`);
+    await idbModDelete(packId);
   },
 };

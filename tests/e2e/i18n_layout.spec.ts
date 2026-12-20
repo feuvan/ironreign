@@ -145,7 +145,10 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
       // Exit city, expand Goal Compass, trigger quick spar to inspect Duel layout in this locale
       await page.locator('[data-testid="exit-city-btn"]').click();
       await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
-      await page.locator('[data-testid="expand-compass-btn"]').click();
+      const expandCompassBtn = page.locator('[data-testid="expand-compass-btn"]');
+      if (await expandCompassBtn.isVisible()) {
+        await expandCompassBtn.click();
+      }
       await page.locator('[data-testid="compass-quick-spar-btn"]').click();
       await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
       await assertNoViewportOverflow(page, `${locale} duel`);

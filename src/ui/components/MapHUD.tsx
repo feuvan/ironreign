@@ -67,6 +67,8 @@ export interface MapHUDProps {
   onQuickSave?: () => void;
   showRosterModal: boolean;
   onSetShowRosterModal: (open: boolean) => void;
+  showWorldLedger?: boolean;
+  onSetShowWorldLedger?: (open: boolean) => void;
   onCloseLocationInspector: () => void;
   onCloseSquadInspector?: () => void;
   onFocusLocation?: (locationId: string, zoomLevel?: number) => void;
@@ -104,6 +106,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onQuickSave,
   showRosterModal,
   onSetShowRosterModal,
+  showWorldLedger: externalShowWorldLedger,
+  onSetShowWorldLedger,
   onCloseLocationInspector,
   onCloseSquadInspector,
   onFocusLocation,
@@ -118,10 +122,20 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [rosterSearch, setRosterSearch] = useState("");
   const [rosterTab, setRosterTab] = useState<"roster" | "chronicle">("roster");
   const [rosterShowAll, setRosterShowAll] = useState(false);
-  const [compassCollapsed, setCompassCollapsed] = useState(true);
+  const [compassCollapsed, setCompassCollapsed] = useState(() =>
+    typeof window !== "undefined" && window.innerWidth > 900 && state.totalDays <= 1 ? false : true
+  );
   const [showHelpPopover, setShowHelpPopover] = useState(false);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
-  const [showWorldLedger, setShowWorldLedger] = useState(false);
+  const [internalShowWorldLedger, setInternalShowWorldLedger] = useState(false);
+  const showWorldLedger = externalShowWorldLedger ?? internalShowWorldLedger;
+  const setShowWorldLedger = (next: boolean) => {
+    if (onSetShowWorldLedger) {
+      onSetShowWorldLedger(next);
+    } else {
+      setInternalShowWorldLedger(next);
+    }
+  };
   const [ledgerTab, setLedgerTab] = useState<"victory" | "factions">("victory");
   const [confirmReturnTitle, setConfirmReturnTitle] = useState(false);
   const [confirmOutnumberedAttack, setConfirmOutnumberedAttack] = useState(false);
@@ -1639,6 +1653,19 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                   <span style={{ color: "#9ed0ff", fontWeight: 700 }}>{t("map:compass.playAction")}</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                className="ir-compass-step"
+                onClick={() => {
+                  playCue("wood_clack");
+                  setShowHelpPopover(true);
+                }}
+                data-testid="compass-open-guide-btn"
+              >
+                <span>{t("map:compass.openGuideBtn")}</span>
+                <span style={{ color: "#f2cf84", fontWeight: 700 }}>? →</span>
+              </button>
             </div>
 
             {state.gazette.length > 0 && (
@@ -1791,6 +1818,27 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             <span className="ir-kbd">Tab / 4–5</span><span>{t("map:help.battleTabDesc")}</span>
             <span className="ir-kbd">1–4 / Q–R / Space</span><span>{t("map:help.duelDescV2")}</span>
             <span className="ir-kbd">?</span><span>{t("map:help.helpKeyDesc")}</span>
+          </div>
+          <div
+            style={{
+              padding: "7px 9px",
+              borderRadius: 4,
+              background: "rgba(196, 68, 48, 0.14)",
+              border: "1px solid rgba(216, 186, 124, 0.28)",
+              fontSize: 11.5,
+              color: "rgba(245, 235, 214, 0.92)",
+              lineHeight: 1.5,
+              display: "flex",
+              flexDirection: "column",
+              gap: 3,
+            }}
+            data-testid="core-loop-guide-card"
+          >
+            <strong style={{ color: "#f2cf84", fontSize: 12 }}>{t("map:help.coreLoopHeading")}</strong>
+            <div>• {t("map:help.coreLoop1")}</div>
+            <div>• {t("map:help.coreLoop2")}</div>
+            <div>• {t("map:help.coreLoop3")}</div>
+            <div>• {t("map:help.coreLoop4")}</div>
           </div>
           <div
             style={{

@@ -302,6 +302,10 @@
                 }
               },
               {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
                 "op": "rank_gte",
                 "rank": 2
               }
@@ -433,6 +437,7 @@
         },
         "sectMountain": {
           "target": "location",
+          "maxDistance": 780,
           "filter": {
             "op": "location_tag",
             "tag": "sect"
@@ -498,8 +503,8 @@
                     },
                     {
                       "op": "add_memory",
-                      "from": "$sectMaster",
-                      "to": "player",
+                      "from": "player",
+                      "to": "$sectMaster",
                       "type": "mentored",
                       "weight": 45,
                       "noteKey": "mem.sect_apprentice"
@@ -532,8 +537,8 @@
                     },
                     {
                       "op": "add_memory",
-                      "from": "$sectMaster",
-                      "to": "player",
+                      "from": "player",
+                      "to": "$sectMaster",
                       "type": "mentored",
                       "weight": 25,
                       "noteKey": "mem.sect_apprentice"
@@ -640,6 +645,7 @@
         },
         "arenaMount": {
           "target": "location",
+          "maxDistance": 820,
           "filter": {
             "op": "location_tag",
             "tag": "martial_hub"
@@ -1192,6 +1198,10 @@
               {
                 "op": "not_same_entity",
                 "rightRef": "$shadowHandler"
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
               },
               {
                 "op": "track_is",

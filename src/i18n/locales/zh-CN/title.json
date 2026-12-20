@@ -142,7 +142,9 @@
     "artsBudget": "六艺点 {{total}} / {{budget}}",
     "sandboxOn": "无拘沙盒：开",
     "sandboxOff": "天命点数制",
-    "budgetExceeded": "天命预算或六艺点数超支（{{detail}}），请调低属性或开启无拘沙盒。"
+    "budgetExceeded": "天命预算或六艺点数超支（{{detail}}），请调低属性或开启无拘沙盒。",
+    "startingOrgLabel": "起始归属",
+    "startingOrgWanderer": "在野散人（自由择主）"
   },
   "mods": {
     "ariaLabel": "剧本卷宗与模组",
@@ -156,7 +158,10 @@
     "packDescLoaded": "{{description}}（含 {{regions}} 州 · {{locations}} 据点 · {{characters}} 人物）",
     "packDescLoading": "正在加载剧本卷宗…",
     "importHeading": "导入自定义剧本模组 & 随机天命种",
-    "importBtn": "导入外部模组 (.json)",
+    "importBtn": "导入模组包 (.zip / .json)",
+    "importDirBtn": "导入模组目录",
+    "removeBtn": "卸载当前外部模组",
+    "removed": "已卸载外部模组「{{packId}}」。",
     "seedLabel": "天命种：",
     "missingManifest": "导入失败：所选 JSON 文件中缺少 manifest.json。",
     "imported": "已导入外部模组「{{packId}}」。",
