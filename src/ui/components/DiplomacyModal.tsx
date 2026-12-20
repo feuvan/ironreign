@@ -13,6 +13,7 @@ import {
   proposePeace,
 } from "../../sim/diplomacy";
 import type { WorldState } from "../../sim/types";
+import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 import { PortraitCanvas } from "./PortraitCanvas";
 
 export interface DiplomacyModalProps {
@@ -24,6 +25,8 @@ export interface DiplomacyModalProps {
 
 type DiplomacyFilter = "all" | "ally" | "war" | "neutral";
 
+type DiplomacyConfirmAction = { orgId: string; kind: "war" | "break" } | null;
+
 export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
   state,
   onMutateState,
@@ -34,6 +37,9 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
   const [filter, setFilter] = useState<DiplomacyFilter>("all");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState(false);
+  // QA-028: irreversible diplomatic acts (declare war / break alliance) need a second click.
+  const [confirmAction, setConfirmAction] = useState<DiplomacyConfirmAction>(null);
+  const focusTrapRef = useModalFocusTrap<HTMLDivElement>();
 
   const player = state.characters[state.playerCharId];
   const myOrg = player?.orgId ? state.organizations[player.orgId] : undefined;
@@ -68,6 +74,7 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
       className="ir-modal-backdrop"
       role="dialog"
       aria-modal="true"
+      aria-label={t("common:safeguard.diplomacyAria")}
       data-testid="diplomacy-modal"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -77,6 +84,7 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
       }}
     >
       <div
+        ref={focusTrapRef}
         className="ir-woodblock-panel ir-modal-card"
         style={{ width: "min(960px, 96vw)", maxHeight: "90vh" }}
       >
@@ -387,13 +395,8 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                                     setFeedback(breakCheck.reason ?? "");
                                     return;
                                   }
-                                  onMutateState((draft) => {
-                                    const res = breakAlliance(draft, org.id);
-                                    playCue(res.ok ? "wood_clack" : "alert");
-                                    setFeedbackError(!res.ok);
-                                    setFeedback(res.message);
-                                    return res.ok ? res.message : null;
-                                  });
+                                  playCue("alert");
+                                  setConfirmAction({ orgId: org.id, kind: "break" });
                                 }}
                                 data-testid={`diplomacy-break-${org.id}`}
                               >
@@ -445,13 +448,8 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                                   setFeedback(warCheck.reason ?? "");
                                   return;
                                 }
-                                onMutateState((draft) => {
-                                  const res = declareWar(draft, org.id);
-                                  playCue(res.ok ? "war_drum" : "alert");
-                                  setFeedbackError(!res.ok);
-                                  setFeedback(res.message);
-                                  return res.ok ? res.message : null;
-                                });
+                                playCue("alert");
+                                setConfirmAction({ orgId: org.id, kind: "war" });
                               }}
                               data-testid={`diplomacy-war-${org.id}`}
                             >
@@ -514,6 +512,51 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                             : t("diplomacy.btnEmbargo")}
                         </button>
                       </div>
+                      {confirmAction?.orgId === org.id && (
+                        <div
+                          className="ir-inline-confirm-row"
+                          role="alert"
+                          data-testid={`diplomacy-confirm-${confirmAction.kind}-row-${org.id}`}
+                        >
+                          <span className="ir-inline-confirm-warn" style={{ flex: "1 1 160px" }}>
+                            {confirmAction.kind === "war"
+                              ? t("common:safeguard.confirmWarPrompt", { name: org.name })
+                              : t("common:safeguard.confirmBreakPrompt", { name: org.name })}
+                          </span>
+                          <button
+                            type="button"
+                            className="ir-plaque-btn"
+                            style={{ background: "#8F221D", borderColor: "#f2cf84", color: "#fbf3e3" }}
+                            onClick={() => {
+                              const kind = confirmAction.kind;
+                              setConfirmAction(null);
+                              onMutateState((draft) => {
+                                const res =
+                                  kind === "war" ? declareWar(draft, org.id) : breakAlliance(draft, org.id);
+                                playCue(res.ok ? (kind === "war" ? "war_drum" : "wood_clack") : "alert");
+                                setFeedbackError(!res.ok);
+                                setFeedback(res.message);
+                                return res.ok ? res.message : null;
+                              });
+                            }}
+                            data-testid={`diplomacy-confirm-${confirmAction.kind}-${org.id}`}
+                          >
+                            {confirmAction.kind === "war"
+                              ? t("common:safeguard.confirmWarBtn")
+                              : t("common:safeguard.confirmBreakBtn")}
+                          </button>
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            onClick={() => {
+                              playCue("wood_clack");
+                              setConfirmAction(null);
+                            }}
+                          >
+                            {t("common:actions.cancel")}
+                          </button>
+                        </div>
+                      )}
                       {(() => {
                         const primaryLock = isWar
                           ? peaceCheck.reason

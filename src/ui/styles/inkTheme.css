@@ -25,23 +25,27 @@
   --wood-plaque: #3b2a1d;
   --wood-plaque-hover: #523926;
   --wood-text: #f5ead4;
-  --font-serif: "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", "Songti SC", "STSong", Georgia, serif;
-  --font-display: "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", "Songti SC", "STSong", Georgia, serif;
+  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "SimSun", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-display: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "SimSun", "Palatino Linotype", "Book Antiqua", Georgia, serif;
 }
 
+/* Offline-first typography: zero remote @font-face / Google Fonts requests. Every stack resolves
+   to fonts preinstalled on macOS / Windows / Linux (Noto CJK) so desktop and mainland-China builds
+   render instantly with no network blocking or IP leakage. */
+
 html[lang="zh-TW"] {
-  --font-serif: "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", "Songti TC", "Songti SC", "PMingLiU", Georgia, serif;
-  --font-display: "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", "Songti TC", "Songti SC", Georgia, serif;
+  --font-serif: "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Serif TC", "Source Han Serif TC", "MingLiU", "Songti SC", "Palatino Linotype", Georgia, serif;
+  --font-display: "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Serif TC", "Source Han Serif TC", "MingLiU", "Songti SC", "Palatino Linotype", Georgia, serif;
 }
 
 html[lang="ja"] {
-  --font-serif: "Noto Serif JP", "Noto Serif TC", "Noto Serif SC", "Hiragino Mincho ProN", "Yu Mincho", "Songti SC", Georgia, serif;
-  --font-display: "Noto Serif JP", "Noto Serif TC", "Noto Serif SC", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  --font-serif: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif JP", "MS PMincho", "Songti SC", "Palatino Linotype", Georgia, serif;
+  --font-display: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif JP", "MS PMincho", "Palatino Linotype", Georgia, serif;
 }
 
 html[lang="en"] {
-  --font-serif: "Noto Serif", "Noto Serif SC", "Noto Serif TC", Georgia, "Times New Roman", serif;
-  --font-display: "Cinzel", "Noto Serif", "Noto Serif SC", "Noto Serif TC", Georgia, serif;
+  --font-serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Noto Serif", "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif;
+  --font-display: "Trajan Pro", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Noto Serif", "Songti SC", "Noto Serif CJK SC", serif;
 }
 
 * {
@@ -380,7 +384,7 @@ body,
     inset 0 0 0 2px rgba(248, 224, 178, 0.28),
     0 4px 14px rgba(138, 24, 18, 0.56);
   color: #fff6e8;
-  font-family: "Noto Serif TC", "Songti TC", "STSong", serif;
+  font-family: "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Serif TC", "STSong", serif;
   font-size: 12px;
   font-weight: 800;
   line-height: 1;
@@ -405,7 +409,7 @@ body,
     inset 0 0 0 2px rgba(250, 228, 184, 0.34),
     0 6px 20px rgba(132, 22, 16, 0.62);
   color: #fff7ea;
-  font-family: "Noto Serif TC", "Songti TC", "STSong", serif;
+  font-family: "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Serif TC", "STSong", serif;
   font-size: 18px;
   font-weight: 800;
   line-height: 1;
@@ -1034,7 +1038,7 @@ input[type="checkbox"] {
 .ir-badge {
   display: inline-block;
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: 11.5px;
   border-radius: 3px;
   border: 1px solid rgba(110, 88, 58, 0.42);
   background-color: rgba(236, 226, 206, 0.86);
@@ -1217,7 +1221,7 @@ input[type="checkbox"] {
   padding: 1px 6px;
   border-radius: 3px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #f6dc9b;
   background: rgba(255, 240, 210, 0.12);
@@ -1230,7 +1234,7 @@ input[type="checkbox"] {
   padding: 0 4px;
   border-radius: 2px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   line-height: 1.4;
   color: rgba(246, 220, 155, 0.72);
@@ -1485,7 +1489,7 @@ input[type="checkbox"] {
 }
 
 .ir-menu-sub {
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.08em;
   font-weight: 500;
   color: rgba(242, 207, 132, 0.82);
@@ -2889,9 +2893,9 @@ html[lang="zh-TW"] .ir-title-brush {
 }
 
 .ir-outcome-side-role {
-  font-size: 10.5px;
+  font-size: 11.5px;
   letter-spacing: 0.1em;
-  color: rgba(235, 214, 168, 0.78);
+  color: rgba(235, 214, 168, 0.92);
   text-transform: uppercase;
 }
 
@@ -3450,7 +3454,7 @@ html[lang="en"] .ir-outcome-chop {
 .ir-save-continue-slot-tag {
   padding: 1px 7px;
   border-radius: 3px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   background: rgba(154, 42, 34, 0.42);
   border: 1px solid rgba(228, 128, 108, 0.5);
   color: #f8e2d2;
@@ -3685,7 +3689,7 @@ html[lang="en"] .ir-outcome-chop {
 .ir-save-latest-tag {
   padding: 1px 6px;
   border-radius: 3px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   background: #8f221d;
   color: #fbf3e3;
@@ -3700,7 +3704,7 @@ html[lang="en"] .ir-outcome-chop {
   padding: 0 5px;
   border-radius: 3px;
   border: 1px solid transparent;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
@@ -4053,7 +4057,7 @@ html[lang="en"] .ir-outcome-chop {
 
 .ir-battle-counter-inline {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: rgba(242, 207, 132, 0.9);
   font-weight: 600;
   white-space: nowrap;
@@ -4093,6 +4097,16 @@ html[lang="en"] .ir-outcome-chop {
   }
 }
 
+/* QA-029: desktop duel helper text readability (>= 11.5px). Mobile (<= 768px) and short-height
+   desktop budgets keep their compact sizes so the duel arena canvas never shrinks. */
+@media (min-width: 769px) and (min-height: 761px) {
+  .ir-san9-policy-desc,
+  .ir-san9-finisher-cost,
+  .ir-san9-finisher-sub {
+    font-size: 11.5px;
+  }
+}
+
 @media (min-width: 769px) and (max-height: 760px) {
   .ir-duel-arena-box {
     flex: 0 1 142px !important;
@@ -4125,7 +4139,7 @@ html[lang="en"] .ir-outcome-chop {
   align-items: center;
   padding: 0 5px;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.5;
   margin-left: 2px;
@@ -4292,7 +4306,7 @@ html[lang="en"] .ir-outcome-chop {
   color: #f5ebd6;
   border: 1px solid rgba(216, 186, 124, 0.65);
   font-family: var(--font-serif);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36);
@@ -4771,4 +4785,44 @@ html[data-reduced-motion="true"] *::after {
   .ir-modal-header {
     padding: 7px 12px !important;
   }
+}
+
+/* ================= QA-028 / QA-029: DESTRUCTIVE-ACTION SAFEGUARDS & FOCUS VISIBILITY ================= */
+.ir-save-confirm-warn,
+.ir-inline-confirm-warn {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #7a1c16;
+}
+
+.ir-inline-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(184, 49, 42, 0.45);
+  background: rgba(184, 49, 42, 0.08);
+}
+
+.ir-glass-panel .ir-inline-confirm-warn,
+.ir-glass-panel .ir-save-confirm-warn {
+  color: #ffb4a6;
+}
+
+.ir-modal-card:focus {
+  outline: none;
+}
+
+.ir-plaque-btn:focus-visible,
+.ir-ink-btn:focus-visible,
+.ir-seal-btn:focus-visible,
+.ir-game-menu-btn:focus-visible,
+.ir-whisper-btn:focus-visible,
+.ir-locale-pill:focus-visible {
+  outline: 2px solid #f2cf84;
+  outline-offset: 2px;
 }

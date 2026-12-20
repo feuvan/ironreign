@@ -115,6 +115,15 @@ const EVENT_CATEGORIES = ["epic", "jianghu", "governance", "endgame", "ambient"]
 
 type Dict = Record<string, unknown>;
 
+/** Maximum nesting depth of recursive IronScript TriggerExpr / EffectStmt nodes (all/any/not/if/choice/...). */
+export const MAX_AST_DEPTH = 24;
+
+const DANGEROUS_KEYS: readonly string[] = ["__proto__", "constructor", "prototype"];
+
+function isDangerousKey(v: unknown): boolean {
+  return typeof v === "string" && DANGEROUS_KEYS.includes(v);
+}
+
 function isRecord(v: unknown): v is Dict {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -225,11 +234,54 @@ function validatePortraitGene(v: unknown, path: string, errors: SchemaValidation
   }
 }
 
+/**
+ * Validates `spawn_squad.troops`: either a `TroopStack[]` (`{ type, count, morale? }`) or a compact
+ * `Record<TroopType, number>`; every count / morale must be a finite non-negative number.
+ */
+function validateSpawnTroops(v: unknown, path: string, errors: SchemaValidationError[]): void {
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) {
+      const stack = v[i];
+      const p = `${path}[${i}]`;
+      if (!isRecord(stack)) {
+        pushErr(errors, p, "expected TroopStack object");
+        continue;
+      }
+      if (!isOneOf(stack.type, TROOP_TYPES)) pushErr(errors, `${p}.type`, "invalid troop type");
+      if (!isFiniteNumber(stack.count) || stack.count < 0) {
+        pushErr(errors, `${p}.count`, "expected finite non-negative number");
+      }
+      if (stack.morale !== undefined && (!isFiniteNumber(stack.morale) || stack.morale < 0)) {
+        pushErr(errors, `${p}.morale`, "expected finite non-negative number");
+      }
+    }
+    return;
+  }
+  if (!isRecord(v)) {
+    pushErr(errors, path, "expected TroopStack[] or Record<TroopType, number>");
+    return;
+  }
+  for (const [key, count] of Object.entries(v)) {
+    if (isDangerousKey(key) || !isOneOf(key, TROOP_TYPES)) {
+      pushErr(errors, `${path}.${key}`, "invalid troop type key");
+      continue;
+    }
+    if (!isFiniteNumber(count) || count < 0) {
+      pushErr(errors, `${path}.${key}`, "expected finite non-negative number");
+    }
+  }
+}
+
 export function validateTriggerExpr(
   input: unknown,
-  path = "trigger"
+  path = "trigger",
+  depth = 0
 ): SchemaValidationError[] {
   const errors: SchemaValidationError[] = [];
+  if (depth > MAX_AST_DEPTH) {
+    pushErr(errors, path, `AST nesting exceeds MAX_AST_DEPTH (${MAX_AST_DEPTH})`);
+    return errors;
+  }
   if (!isRecord(input)) {
     pushErr(errors, path, "expected trigger object");
     return errors;
@@ -247,13 +299,13 @@ export function validateTriggerExpr(
         pushErr(errors, `${path}.clauses`, "expected array of TriggerExpr");
       } else {
         for (let i = 0; i < input.clauses.length; i++) {
-          errors.push(...validateTriggerExpr(input.clauses[i], `${path}.clauses[${i}]`));
+          errors.push(...validateTriggerExpr(input.clauses[i], `${path}.clauses[${i}]`, depth + 1));
         }
       }
       break;
     }
     case "not": {
-      errors.push(...validateTriggerExpr(input.clause, `${path}.clause`));
+      errors.push(...validateTriggerExpr(input.clause, `${path}.clause`, depth + 1));
       break;
     }
     case "season_in": {
@@ -488,9 +540,14 @@ export function validateTriggerExpr(
 
 export function validateScopeSelector(
   input: unknown,
-  path = "scope"
+  path = "scope",
+  depth = 0
 ): SchemaValidationError[] {
   const errors: SchemaValidationError[] = [];
+  if (depth > MAX_AST_DEPTH) {
+    pushErr(errors, path, `AST nesting exceeds MAX_AST_DEPTH (${MAX_AST_DEPTH})`);
+    return errors;
+  }
   if (!isRecord(input)) {
     pushErr(errors, path, "expected ScopeSelector object");
     return errors;
@@ -499,7 +556,7 @@ export function validateScopeSelector(
     pushErr(errors, `${path}.target`, 'expected "character" | "location" | "org"');
   }
   if (input.filter !== undefined) {
-    errors.push(...validateTriggerExpr(input.filter, `${path}.filter`));
+    errors.push(...validateTriggerExpr(input.filter, `${path}.filter`, depth + 1));
   }
   if (input.sameLocationAs !== undefined && !isNonEmptyString(input.sameLocationAs)) {
     pushErr(errors, `${path}.sameLocationAs`, "expected non-empty ref string");
@@ -518,9 +575,14 @@ export function validateScopeSelector(
 
 export function validateEffectStmt(
   input: unknown,
-  path = "step"
+  path = "step",
+  depth = 0
 ): SchemaValidationError[] {
   const errors: SchemaValidationError[] = [];
+  if (depth > MAX_AST_DEPTH) {
+    pushErr(errors, path, `AST nesting exceeds MAX_AST_DEPTH (${MAX_AST_DEPTH})`);
+    return errors;
+  }
   if (!isRecord(input)) {
     pushErr(errors, path, "expected EffectStmt object");
     return errors;
@@ -534,16 +596,29 @@ export function validateEffectStmt(
   switch (op) {
     case "set_flag": {
       if (!isNonEmptyString(input.flag)) pushErr(errors, `${path}.flag`, "expected flag");
+      else if (isDangerousKey(input.flag)) pushErr(errors, `${path}.flag`, "forbidden flag name");
       if (typeof input.value !== "boolean") pushErr(errors, `${path}.value`, "expected boolean");
       break;
     }
     case "set_var": {
       if (!isNonEmptyString(input.name)) pushErr(errors, `${path}.name`, "expected var name");
+      else if (isDangerousKey(input.name)) pushErr(errors, `${path}.name`, "forbidden var name");
       if (
         input.value === undefined &&
         !isFiniteNumber(input.delta)
       ) {
         pushErr(errors, path, "expected value or numeric delta");
+      }
+      if (
+        input.value !== undefined &&
+        typeof input.value !== "string" &&
+        typeof input.value !== "boolean" &&
+        !isFiniteNumber(input.value)
+      ) {
+        pushErr(errors, `${path}.value`, "expected string | finite number | boolean");
+      }
+      if (input.delta !== undefined && !isFiniteNumber(input.delta)) {
+        pushErr(errors, `${path}.delta`, "expected finite number");
       }
       break;
     }
@@ -670,6 +745,9 @@ export function validateEffectStmt(
         pushErr(errors, `${path}.kind`, "invalid squad kind");
       }
       if (!isNonEmptyString(input.toRef)) pushErr(errors, `${path}.toRef`, "expected toRef");
+      if (input.troops !== undefined) {
+        validateSpawnTroops(input.troops, `${path}.troops`, errors);
+      }
       break;
     }
     case "dialogue": {
@@ -695,14 +773,14 @@ export function validateEffectStmt(
             pushErr(errors, `${path}.options[${i}]`, "expected textKey or text");
           }
           if (opt.condition !== undefined) {
-            errors.push(...validateTriggerExpr(opt.condition, `${path}.options[${i}].condition`));
+            errors.push(...validateTriggerExpr(opt.condition, `${path}.options[${i}].condition`, depth + 1));
           }
           if (!Array.isArray(opt.effects)) {
             pushErr(errors, `${path}.options[${i}].effects`, "expected effects array");
           } else {
             for (let j = 0; j < opt.effects.length; j++) {
               errors.push(
-                ...validateEffectStmt(opt.effects[j], `${path}.options[${i}].effects[${j}]`)
+                ...validateEffectStmt(opt.effects[j], `${path}.options[${i}].effects[${j}]`, depth + 1)
               );
             }
           }
@@ -721,12 +799,12 @@ export function validateEffectStmt(
       }
       if (Array.isArray(input.onWin)) {
         for (let i = 0; i < input.onWin.length; i++) {
-          errors.push(...validateEffectStmt(input.onWin[i], `${path}.onWin[${i}]`));
+          errors.push(...validateEffectStmt(input.onWin[i], `${path}.onWin[${i}]`, depth + 1));
         }
       }
       if (Array.isArray(input.onLose)) {
         for (let i = 0; i < input.onLose.length; i++) {
-          errors.push(...validateEffectStmt(input.onLose[i], `${path}.onLose[${i}]`));
+          errors.push(...validateEffectStmt(input.onLose[i], `${path}.onLose[${i}]`, depth + 1));
         }
       }
       break;
@@ -738,17 +816,17 @@ export function validateEffectStmt(
       }
       if (Array.isArray(input.onWin)) {
         for (let i = 0; i < input.onWin.length; i++) {
-          errors.push(...validateEffectStmt(input.onWin[i], `${path}.onWin[${i}]`));
+          errors.push(...validateEffectStmt(input.onWin[i], `${path}.onWin[${i}]`, depth + 1));
         }
       }
       if (Array.isArray(input.onLose)) {
         for (let i = 0; i < input.onLose.length; i++) {
-          errors.push(...validateEffectStmt(input.onLose[i], `${path}.onLose[${i}]`));
+          errors.push(...validateEffectStmt(input.onLose[i], `${path}.onLose[${i}]`, depth + 1));
         }
       }
       if (Array.isArray(input.onDraw)) {
         for (let i = 0; i < input.onDraw.length; i++) {
-          errors.push(...validateEffectStmt(input.onDraw[i], `${path}.onDraw[${i}]`));
+          errors.push(...validateEffectStmt(input.onDraw[i], `${path}.onDraw[${i}]`, depth + 1));
         }
       }
       break;
@@ -768,12 +846,12 @@ export function validateEffectStmt(
     case "start_battle": {
       if (Array.isArray(input.onWin)) {
         for (let i = 0; i < input.onWin.length; i++) {
-          errors.push(...validateEffectStmt(input.onWin[i], `${path}.onWin[${i}]`));
+          errors.push(...validateEffectStmt(input.onWin[i], `${path}.onWin[${i}]`, depth + 1));
         }
       }
       if (Array.isArray(input.onLose)) {
         for (let i = 0; i < input.onLose.length; i++) {
-          errors.push(...validateEffectStmt(input.onLose[i], `${path}.onLose[${i}]`));
+          errors.push(...validateEffectStmt(input.onLose[i], `${path}.onLose[${i}]`, depth + 1));
         }
       }
       break;
@@ -785,16 +863,16 @@ export function validateEffectStmt(
     }
     case "bind_scope": {
       if (!isNonEmptyString(input.as)) pushErr(errors, `${path}.as`, "expected binding alias");
-      errors.push(...validateScopeSelector(input.selector, `${path}.selector`));
+      errors.push(...validateScopeSelector(input.selector, `${path}.selector`, depth + 1));
       break;
     }
     case "if": {
-      errors.push(...validateTriggerExpr(input.condition, `${path}.condition`));
+      errors.push(...validateTriggerExpr(input.condition, `${path}.condition`, depth + 1));
       if (!Array.isArray(input.then)) {
         pushErr(errors, `${path}.then`, "expected then EffectStmt[]");
       } else {
         for (let i = 0; i < input.then.length; i++) {
-          errors.push(...validateEffectStmt(input.then[i], `${path}.then[${i}]`));
+          errors.push(...validateEffectStmt(input.then[i], `${path}.then[${i}]`, depth + 1));
         }
       }
       if (input.else !== undefined) {
@@ -802,7 +880,7 @@ export function validateEffectStmt(
           pushErr(errors, `${path}.else`, "expected else EffectStmt[]");
         } else {
           for (let i = 0; i < input.else.length; i++) {
-            errors.push(...validateEffectStmt(input.else[i], `${path}.else[${i}]`));
+            errors.push(...validateEffectStmt(input.else[i], `${path}.else[${i}]`, depth + 1));
           }
         }
       }

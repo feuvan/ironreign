@@ -133,5 +133,21 @@
     "exportDone": "緊急バックアップを書き出しました。",
     "exportEmpty": "書き出し可能なセーブデータがありません。",
     "reloadBtn": "再読み込み"
+  },
+  "safeguard": {
+    "quickLoadConfirm": "未保存の進行があります——4 秒以内にもう一度 F9 を押すとクイックロードします。",
+    "unsavedLoadWarn": "前回のセーブ以降の進行は失われます。",
+    "confirmLoadBtn": "ロードを確定",
+    "confirmDeleteCustomPrompt": "「{{name}}」を削除しますか？元に戻せません。",
+    "confirmDeleteCustomBtn": "削除を確定",
+    "confirmWarPrompt": "「{{name}}」に宣戦しますか？和睦以外に戦を止める術はありません。",
+    "confirmWarBtn": "宣戦を確定",
+    "confirmBreakPrompt": "「{{name}}」との同盟を破棄しますか？関係は大きく損なわれます。",
+    "confirmBreakBtn": "破棄を確定",
+    "confirmReturnTitleBtn": "戻るを確定",
+    "returnTitleUnsavedWarn": "前回のセーブ以降の未保存の進行は失われます。",
+    "saveLoadAria": "セーブ・ロード帳",
+    "diplomacyAria": "外交",
+    "endgameAria": "終章列伝の巻物"
   }
 }

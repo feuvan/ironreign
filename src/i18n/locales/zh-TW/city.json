@@ -489,6 +489,25 @@
     "bidMonopolyBtn": "競標本州專賣引票 (900兩)",
     "transferGarrisonBtn": "後方調兵馳援邊境 (+400)",
     "usurpBtn": "迫令禪讓 · 執掌本派",
+    "guards": {
+      "usurpHint": "需官階≥3 · 篡位後將與被廢首領結下血仇",
+      "usurpLockedRank": "官階不足：篡位需達官階 3（當前 {{rank}}）",
+      "usurpConfirmWarn": "確認篡位？將廢黜{{leader}}並與其結下不共戴天的血仇，此舉不可撤回。",
+      "usurpConfirmBtn": "確認篡位",
+      "cancelBtn": "取消",
+      "trackConfirmWarn": "確認轉軌？將離開{{org}}，當前組織功績 {{merit}} 將全部清零。",
+      "trackConfirmBtn": "確認轉軌",
+      "monopolyCostHint": "競標費用 {{cost}} 兩（個人或公庫支付）",
+      "monopolyNeedRank": "需官階≥2 或擁有專賣/商路職權",
+      "monopolyAlreadyHeld": "本派已持有該區專賣",
+      "monopolyNoFunds": "銀兩不足：需 {{cost}} 兩（個人 {{wealth}} / 公庫 {{treasury}}）",
+      "concurrentNoTarget": "請先選擇兼任對象",
+      "concurrentHeld": "已在{{org}}兼任職銜",
+      "concurrentCap": "兼任職銜已達上限（{{max}}）",
+      "concurrentHostile": "{{org}}與本派敵對，無法兼任",
+      "concurrentNeedPrestige": "需官階≥1 或聲望≥{{fame}}",
+      "concurrentNoFunds": "銀兩不足：需 {{cost}} 兩（現有 {{wealth}}）"
+    },
     "foundFactionBtn": "揭竿自立 · 另樹旗號 (1000兩)",
     "monopolyRegionOption": "{{region}}（{{status}}）",
     "monopolyStatusOpen": "未壟斷 · 900兩",
@@ -562,7 +581,11 @@
     "caravanCardMeta": "赴 {{dest}} · 載貨 {{units}} 件 · 進度 {{pct}}%",
     "domesticShortFunds": "府庫與私財均不足 {{cost}} 兩",
     "domesticLowStamina": "體力不足 16，暫不可施政",
-    "domesticNoAuthority": "非己方轄城，不可施政"
+    "domesticNoAuthority": "非己方轄城，不可施政",
+    "fogIntelBanner": "商情網路：已探明 {{visible}}/{{total}} 處遠方市鎮行情（遠埠收購價需商算 4 階、設立分號、己方轄境或酒樓風聞解鎖）。",
+    "destOptionFogged": "[{{region}}] {{name}}（商情未明）",
+    "foggedProfitBadge": "行情未明",
+    "unknownPrice": "?"
   },
   "rhetoric": {
     "leverageBadge": "破綻 · {{label}}",
@@ -636,7 +659,7 @@
         "proud": "傲骨",
         "benevolent": "仁厚"
       },
-      "counterCycleHint": "四策相克：大義 ▶ 利誘 ▶ 威壓 ▶ 人情 ▶ 大義"
+      "counterCycleHint": "四策相克：大義 ▶ 利誘 ▶ 威懾 ▶ 人情 ▶ 大義"
     },
     "winRuleHint": "勝負規則：敵方心防歸零，或三合後辯勢 > 0 即勝",
     "cardDepletedTag": "已用盡",
@@ -667,7 +690,7 @@
       "exiled_defeat": "敗走流亡之恨（{{detail}}）",
       "slain_in_battle": "陣前力戰隕落（{{victim}}）",
       "inherited_feud": "承繼先主 {{predecessor}} 未了血仇",
-      "legacy_torch": "承繼 {{predecessor}} 薪火衣鉢",
+      "legacy_torch": "承繼 {{predecessor}} 薪火衣缽",
       "reinforce_ally": "途遇險境蒙袍澤馳援解圍",
       "intercept_raid": "半途遭截道劫鏢結怨",
       "generous_gift": "受贈 {{gift}}，銘感厚誼"
@@ -787,9 +810,9 @@
     "relations": {
       "sworn_sibling": "結義手足",
       "heir": "嫡脈嗣子",
-      "disciple": "衣鉢弟子"
+      "disciple": "衣缽弟子"
     },
-    "title": "薪火衣鉢傳承 · 遺志永續",
+    "title": "薪火衣缽傳承 · 遺志永續",
     "deceasedBadge": "故去先主",
     "deceasedMeta": "享年 {{age}} 歲 · {{track}} · {{org}}",
     "deceasedBioFallback": "斯人已逝，生平所學秘籍、奇珍重寶與江湖血仇盡待後人承接。",
@@ -812,7 +835,7 @@
     "previewGrudges": "• 銘記舊仇：{{grudges}}",
     "previewGrudgeEntry": "{{name}}（仇重{{weight}}）",
     "previewGrudgesNone": "先主生前並無未了血仇",
-    "confirmBtn": "執印承續衣鉢 · 再入九州"
+    "confirmBtn": "執印承續衣缽 · 再入九州"
   },
   "endgame": {
     "sealText": {

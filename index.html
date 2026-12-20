@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#13110e" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,13 +15,7 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='8' fill='%23a6241d' stroke='%23f0c988' stroke-width='3'/%3E%3Crect x='7' y='7' width='50' height='50' rx='4' fill='none' stroke='%23f6deb0' stroke-opacity='0.45' stroke-width='1.5'/%3E%3Cg fill='%23fff6e6' font-family='serif' font-weight='800' font-size='21' text-anchor='middle'%3E%3Ctext x='44' y='29'%3E%E9%90%B5%3C/text%3E%3Ctext x='44' y='52'%3E%E8%A1%80%3C/text%3E%3Ctext x='20' y='29'%3E%E4%B9%8B%3C/text%3E%3Ctext x='20' y='52'%3E%E6%B2%BB%3C/text%3E%3C/g%3E%3C/svg%3E"
     />
-    <!-- SIL Open Font License (OFL 1.1) literary serif & classical display fonts with graceful offline fallback -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Noto+Serif+JP:wght@400;600;700;800&family=Noto+Serif+SC:wght@400;600;700;800&family=Noto+Serif+TC:wght@400;600;700;800&family=Noto+Serif:wght@400;600;700&display=swap"
-    />
+    <!-- Offline-first: system CJK serif stacks only (zero external font requests, no IP leakage, instant render) -->
     <style>
       html,
       body,
@@ -34,24 +28,24 @@
         overflow: hidden;
         background-color: #141210;
         color: #1f1c18;
-        font-family: "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", "Songti SC", "STSong", Georgia, serif;
+        font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "SimSun", "Palatino Linotype", "Book Antiqua", Georgia, serif;
         -webkit-font-smoothing: antialiased;
         -webkit-tap-highlight-color: transparent;
       }
       html[lang="zh-TW"],
       html[lang="zh-TW"] body,
       html[lang="zh-TW"] #root {
-        font-family: "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", "Songti TC", "Songti SC", "PMingLiU", Georgia, serif;
+        font-family: "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Serif TC", "Source Han Serif TC", "MingLiU", "Songti SC", "Palatino Linotype", Georgia, serif;
       }
       html[lang="ja"],
       html[lang="ja"] body,
       html[lang="ja"] #root {
-        font-family: "Noto Serif JP", "Noto Serif TC", "Noto Serif SC", "Hiragino Mincho ProN", "Yu Mincho", "Songti SC", Georgia, serif;
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif JP", "MS PMincho", "Songti SC", "Palatino Linotype", Georgia, serif;
       }
       html[lang="en"],
       html[lang="en"] body,
       html[lang="en"] #root {
-        font-family: "Noto Serif", "Noto Serif SC", "Noto Serif TC", Georgia, "Times New Roman", serif;
+        font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Noto Serif", "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif;
       }
     </style>
   </head>

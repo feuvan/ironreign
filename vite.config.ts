@@ -278,6 +278,36 @@ function resolveBuildMetadata(): { version: string; gitSha: string; buildTime: s
 
 const buildMeta = resolveBuildMetadata();
 
+function resolveManualChunk(id: string): string | undefined {
+  const normalized = id.split(path.sep).join("/");
+  if (normalized.includes("/node_modules/")) {
+    if (/\/node_modules\/(react|react-dom|scheduler)\//.test(normalized)) {
+      return "vendor-react";
+    }
+    return "vendor";
+  }
+  const localeMatch = /\/src\/i18n\/locales\/(zh-CN|zh-TW|ja|en)\//.exec(normalized);
+  if (localeMatch) {
+    return `i18n-${localeMatch[1]!.toLowerCase()}`;
+  }
+  if (normalized.includes("/src/i18n/")) {
+    return "i18n-core";
+  }
+  if (normalized.includes("/src/sim/")) {
+    return "sim";
+  }
+  if (normalized.includes("/src/ink/") || normalized.includes("/src/audio/")) {
+    return "ink-audio";
+  }
+  if (/\/src\/ui\/components\/(BattleView|DuelView|RhetoricModal)\.tsx$/.test(normalized)) {
+    return "ui-combat";
+  }
+  if (/\/src\/ui\/components\/(CityScrollView|CouncilModal|MarketModal)\.tsx$/.test(normalized)) {
+    return "ui-city";
+  }
+  return undefined;
+}
+
 export default defineConfig({
   base: process.env.VITE_BASE || "/",
   define: {
@@ -289,6 +319,13 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // QA-035: deterministic code-splitting so every emitted chunk stays < 500 kB
+        // (vendor / per-locale i18n catalogs / sim engine / ink renderers / heavy UI views).
+        manualChunks: resolveManualChunk,
+      },
+    },
   },
   server: {
     port: 5173,

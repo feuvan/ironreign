@@ -17,7 +17,7 @@ import {
   getEffectiveStats,
   hasRankAuthority,
 } from "./characterStats";
-import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
+import { evaluateEligibleEvents, pickWeightedEventCandidate, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import {
@@ -256,9 +256,14 @@ export function recalculateMarketPrices(
         seasonMod *
         stockPressure *
         jitter;
+      const prevPrice = loc.marketPrices[itemId];
+      const stickyPrice =
+        typeof prevPrice === "number" && prevPrice > 0
+          ? rawPrice + (prevPrice - rawPrice) * 0.45
+          : rawPrice;
 
       loc.marketPrices[itemId] = safeInt(
-        rawPrice,
+        stickyPrice,
         Math.max(5, Math.round(item.basePrice * 0.45)),
         Math.round(item.basePrice * 3.2)
       );
@@ -686,27 +691,33 @@ export function settleCaravan(
   const fundedByOrg = Boolean(squad.cargo?.fundedByOrg);
   const org = squad.orgId ? state.organizations[squad.orgId] : undefined;
 
+  const ownerAlive = Boolean(owner && owner.alive);
+
   if (fundedByOrg && org) {
-    const traderCommission = Math.round(Math.max(0, netProfit) * 0.2);
+    const traderCommission = ownerAlive ? Math.round(Math.max(0, netProfit) * 0.2) : 0;
     const orgReturn = Math.max(0, grossRevenue - traderCommission);
     org.treasury = clamp(org.treasury + orgReturn, 0, MAX_TREASURY_CAP);
-    if (owner && traderCommission > 0) {
+    if (owner && ownerAlive && traderCommission > 0) {
       owner.wealth = clamp(owner.wealth + traderCommission, 0, MAX_TREASURY_CAP);
     }
   } else {
-    if (owner) {
+    if (owner && ownerAlive) {
       owner.wealth = clamp(owner.wealth + grossRevenue, 0, MAX_TREASURY_CAP);
-    }
-    if (org && netProfit > 0) {
-      org.treasury = clamp(
-        org.treasury + Math.round(netProfit * 0.1),
-        0,
-        MAX_TREASURY_CAP
-      );
+      if (org && netProfit > 0) {
+        org.treasury = clamp(
+          org.treasury + Math.round(netProfit * 0.1),
+          0,
+          MAX_TREASURY_CAP
+        );
+      }
+    } else if (org) {
+      org.treasury = clamp(org.treasury + grossRevenue, 0, MAX_TREASURY_CAP);
+    } else {
+      destLoc.treasury = clamp(destLoc.treasury + grossRevenue, 0, MAX_TREASURY_CAP);
     }
   }
 
-  if (owner) {
+  if (owner && ownerAlive) {
     awardCharacterArtXp(state, owner, "commerce", 25);
     addCharacterMerit(state, owner.id, Math.max(18, Math.round(Math.max(0, netProfit) / 24)));
     if (owner.id === state.playerCharId) {
@@ -1031,8 +1042,7 @@ export function executeDomesticAction(
         (m) => m.event.category === "governance"
       );
       if (eligible.length > 0) {
-        const poolSize = Math.min(3, eligible.length);
-        const chosen = eligible[Math.floor(activeRng.next() * poolSize)] ?? eligible[0]!;
+        const chosen = pickWeightedEventCandidate(eligible, activeRng) ?? eligible[0]!;
         triggeredEventId = chosen.event.id;
         startEvent(
           state,

@@ -537,6 +537,8 @@
     "addrOlderBrotherPeer": "Brother {{name}}",
     "addrYoungerBrotherPeer": "my friend {{name}}",
     "addrNeutralPeer": "{{name}}",
+    "addrDaoist": "Daoist Master {{name}}",
+    "addrMonastic": "Venerable {{name}}",
     "greeting": {
       "masterToDisciple": "{{speaker}} nodded with a warm smile: \"Has your training progressed well lately, {{address}}? Sit and share tea with {{self}} while we speak of the Nine Provinces.\"",
       "discipleToMaster": "{{speaker}} bowed deeply with a disciple's salute: \"Greetings to {{address}} from {{self}}! Having traveled the realm of late, I came to pay respects and seek {{address}}'s counsel.\"",

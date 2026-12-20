@@ -18,7 +18,7 @@ import {
   isSwornSiblingPair,
   renderInterpersonalGreeting,
 } from "./honorifics";
-import { evaluateEligibleEvents, startEvent } from "./interpreter/vm";
+import { evaluateEligibleEvents, pickWeightedEventCandidate, startEvent } from "./interpreter/vm";
 import { applyMarketTradePriceImpact } from "./economy";
 import { defaultNarrativeProvider } from "./narrative";
 import { resolveSeasonForMonth } from "./packLoader";
@@ -1105,8 +1105,7 @@ export function tickDay(
           startEvent(state, urgent.event, urgent.scopeBindings, hooks, narrative, rng);
           rng.setState(state.rngState);
         } else if (allowRegularToday) {
-          const poolSize = Math.min(3, eligible.length);
-          const chosen = eligible[Math.floor(rng.next() * poolSize)] ?? eligible[0]!;
+          const chosen = pickWeightedEventCandidate(eligible, rng) ?? eligible[0]!;
           state.rngState = rng.getState();
           startEvent(state, chosen.event, chosen.scopeBindings, hooks, narrative, rng);
           rng.setState(state.rngState);
@@ -2491,6 +2490,20 @@ export function visitBlacksmith(
   return { ok: true, message: t("sim:time.blacksmithEquipped", { item: item.name }) };
 }
 
+export function getEffectiveMarketSpotBuyPrice(
+  state: WorldState,
+  itemId: string,
+  locationId?: string,
+  charId: string = state.playerCharId
+): number {
+  const actor = state.characters[charId];
+  const loc = state.locations[locationId ?? actor?.locationId ?? ""];
+  const rawPrice = loc?.marketPrices[itemId] ?? state.items[itemId]?.basePrice ?? 50;
+  const effCommerce = actor ? getEffectiveArts(state, actor).commerce : 1;
+  const buyDiscount = 1 - Math.min(0.06, Math.max(0, effCommerce - 1) * 0.015);
+  return Math.max(5, Math.round(rawPrice * buyDiscount));
+}
+
 export function buyMarketItem(
   state: WorldState,
   itemId: string,
@@ -2508,10 +2521,7 @@ export function buyMarketItem(
   if (stock < quantity) {
     return { ok: false, totalCost: 0, message: t("sim:time.marketInsufficientStock") };
   }
-  const effCommerce = getEffectiveArts(state, player).commerce;
-  const buyDiscount = 1 - Math.min(0.06, Math.max(0, effCommerce - 1) * 0.015);
-  const rawPrice = loc.marketPrices[itemId] ?? state.items[itemId]?.basePrice ?? 50;
-  const unitPrice = Math.max(5, Math.round(rawPrice * buyDiscount));
+  const unitPrice = getEffectiveMarketSpotBuyPrice(state, itemId, loc.id, player.id);
   const totalCost = unitPrice * quantity;
   if (player.wealth < totalCost) {
     return { ok: false, totalCost: 0, message: t("sim:time.marketInsufficientFunds") };

@@ -21,10 +21,15 @@ import {
 } from "../../sim/saveLoad";
 import type { AutosaveFrequency, Character, TrackId, WorldState } from "../../sim/types";
 import { invalidateAutosaveSlotCache, type AutosaveSettings } from "../autosave";
+import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 import { SealStampButton } from "./SealStampButton";
 
 export interface SaveLoadModalProps {
   state: WorldState | null;
+  /** True when the live session has progress newer than its last manual/quick/auto save. */
+  hasUnsavedProgress?: boolean;
+  /** Notified with the exact snapshot persisted by a successful manual/quick save. */
+  onSaveCompleted?: (saved: WorldState) => void;
   availablePacks: PackSourceInfo[];
   autosaveSettings: AutosaveSettings;
   onChangeAutosaveSettings: (next: AutosaveSettings) => void;
@@ -72,6 +77,8 @@ function resolveSlotPortraitUrl(slot: SaveSlotMeta): string {
 
 export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
   state,
+  hasUnsavedProgress = false,
+  onSaveCompleted,
   availablePacks,
   autosaveSettings,
   onChangeAutosaveSettings,
@@ -88,6 +95,21 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
   const [busy, setBusy] = useState<boolean>(false);
   const [confirmOverwriteSlot, setConfirmOverwriteSlot] = useState<string | null>(null);
   const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<string | null>(null);
+  const [confirmLoadSlot, setConfirmLoadSlot] = useState<string | null>(null);
+  const focusTrapRef = useModalFocusTrap<HTMLDivElement>();
+  // QA-028: loading over a live session with unsaved progress requires a second confirmation.
+  // Title-screen loads (state === null) and fully-saved sessions stay one-click.
+  const requiresLoadConfirm = state !== null && hasUnsavedProgress;
+  const requestLoad = (slotId: string) => {
+    if (requiresLoadConfirm) {
+      playCue("wood_clack");
+      setConfirmOverwriteSlot(null);
+      setConfirmDeleteSlot(null);
+      setConfirmLoadSlot(slotId);
+      return;
+    }
+    void handleLoad(slotId);
+  };
   const [activeTab, setActiveTab] = useState<"all" | "manual" | "auto">("all");
   const [volatileStorage, setVolatileStorage] = useState<boolean>(() =>
     platformBridge.isStorageVolatile()
@@ -167,6 +189,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
     setStatusMsg(null);
     setConfirmOverwriteSlot(null);
     setConfirmDeleteSlot(null);
+    setConfirmLoadSlot(null);
     try {
       const cleanId = slotId.trim();
       const existingNote = slotMap.get(cleanId)?.meta?.note;
@@ -177,6 +200,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
         note: resolvedNote,
       });
       await platformBridge.saveSlot(cleanId, payload);
+      onSaveCompleted?.(state);
       playCue("seal_stamp");
       setStatusMsg(
         t("city:saveLoad.saveSuccess", { slotId: formatSlotDisplayName(cleanId) })
@@ -200,6 +224,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
     setStatusMsg(null);
     setConfirmOverwriteSlot(null);
     setConfirmDeleteSlot(null);
+    setConfirmLoadSlot(null);
     try {
       const raw = await platformBridge.loadSlot(slotId);
       const saveData = deserializeSave(raw);
@@ -355,6 +380,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
   ) => {
     const isConfirmingOverwrite = confirmOverwriteSlot === slotId;
     const isConfirmingDelete = confirmDeleteSlot === slotId;
+    const isConfirmingLoad = confirmLoadSlot === slotId && requiresLoadConfirm;
     const reasonOrNote = formatReasonTag(meta?.meta);
     const realTime = meta ? formatRealTimestamp(meta.updatedAt) : "";
     const track = meta?.meta?.track;
@@ -487,6 +513,29 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                 {t("common:actions.cancel")}
               </button>
             </>
+          ) : isConfirmingLoad ? (
+            <>
+              <span className="ir-save-confirm-warn" role="alert">
+                {t("common:safeguard.unsavedLoadWarn")}
+              </span>
+              <button
+                type="button"
+                className="ir-plaque-btn"
+                style={{ background: "#8F221D", borderColor: "#f2cf84", color: "#fbf3e3" }}
+                disabled={busy}
+                onClick={() => void handleLoad(slotId)}
+                data-testid={`confirm-load-btn-${slotId}`}
+              >
+                {t("common:safeguard.confirmLoadBtn")}
+              </button>
+              <button
+                type="button"
+                className="ir-ink-btn"
+                onClick={() => setConfirmLoadSlot(null)}
+              >
+                {t("common:actions.cancel")}
+              </button>
+            </>
           ) : (
             <>
               {state && opts.allowOverwrite && (
@@ -496,8 +545,9 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                   disabled={busy}
                   onClick={() => {
                     playCue("wood_clack");
-                    if (meta && opts.badgeKind === "manual") {
+                    if (meta && (opts.badgeKind === "manual" || opts.badgeKind === "quick")) {
                       setConfirmDeleteSlot(null);
+                      setConfirmLoadSlot(null);
                       setConfirmOverwriteSlot(slotId);
                     } else {
                       void handleSave(slotId, opts.badgeKind === "quick" ? "quick" : "manual");
@@ -514,7 +564,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                     type="button"
                     className="ir-plaque-btn"
                     disabled={busy}
-                    onClick={() => void handleLoad(slotId)}
+                    onClick={() => requestLoad(slotId)}
                     data-testid={`load-btn-${slotId}`}
                   >
                     {t("city:saveLoad.loadBtn")}
@@ -536,6 +586,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                     onClick={() => {
                       playCue("wood_clack");
                       setConfirmOverwriteSlot(null);
+                      setConfirmLoadSlot(null);
                       setConfirmDeleteSlot(slotId);
                     }}
                     data-testid={`delete-btn-${slotId}`}
@@ -556,6 +607,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       className="ir-modal-backdrop"
       role="dialog"
       aria-modal="true"
+      aria-label={t("common:safeguard.saveLoadAria")}
       data-testid="save-load-modal"
       style={{ zIndex: 66 }}
       onClick={(e) => {
@@ -566,6 +618,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
       }}
     >
       <div
+        ref={focusTrapRef}
         className="ir-woodblock-panel ir-modal-card"
         style={{ width: "min(880px, 95vw)", maxHeight: "90vh" }}
       >
@@ -708,12 +761,37 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                 </div>
               </div>
 
-              <SealStampButton
-                label={t("city:saveLoad.continueLatestBtn")}
-                onClick={() => void handleLoad(latestSlot.slotId)}
-                disabled={busy}
-                testId="continue-latest-btn"
-              />
+              {confirmLoadSlot === latestSlot.slotId && requiresLoadConfirm ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span className="ir-save-confirm-warn" role="alert">
+                    {t("common:safeguard.unsavedLoadWarn")}
+                  </span>
+                  <button
+                    type="button"
+                    className="ir-plaque-btn"
+                    style={{ background: "#8F221D", borderColor: "#f2cf84", color: "#fbf3e3" }}
+                    disabled={busy}
+                    onClick={() => void handleLoad(latestSlot.slotId)}
+                    data-testid="confirm-continue-latest-btn"
+                  >
+                    {t("common:safeguard.confirmLoadBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    onClick={() => setConfirmLoadSlot(null)}
+                  >
+                    {t("common:actions.cancel")}
+                  </button>
+                </div>
+              ) : (
+                <SealStampButton
+                  label={t("city:saveLoad.continueLatestBtn")}
+                  onClick={() => requestLoad(latestSlot.slotId)}
+                  disabled={busy}
+                  testId="continue-latest-btn"
+                />
+              )}
             </section>
           )}
 

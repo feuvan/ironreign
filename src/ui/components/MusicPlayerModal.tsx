@@ -9,6 +9,7 @@ import {
   type JukeboxState,
 } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
+import { isInteractiveKeyTarget, useModalFocusTrap } from "../hooks/useModalFocusTrap";
 
 export interface MusicPlayerModalProps {
   onClose: () => void;
@@ -34,6 +35,7 @@ export const MusicPlayerModal: React.FC<MusicPlayerModalProps> = ({ onClose }) =
   const [jukebox, setJukebox] = useState<JukeboxState>(() => pentatonicSynth.getJukeboxState());
   const [musicVol, setMusicVol] = useState<number>(() => pentatonicSynth.getMusicVolume());
   const [muted, setMuted] = useState<boolean>(() => pentatonicSynth.isMuted());
+  const focusTrapRef = useModalFocusTrap<HTMLDivElement>();
 
   useEffect(() => {
     const initial = pentatonicSynth.enterJukeboxMode();
@@ -58,6 +60,10 @@ export const MusicPlayerModal: React.FC<MusicPlayerModalProps> = ({ onClose }) =
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+      // QA-029: Space/Enter on a focused control activates that control (native semantics).
+      if ((e.key === " " || e.key === "Enter") && isInteractiveKeyTarget(e.target)) {
         return;
       }
       if (e.key === " ") {
@@ -127,6 +133,7 @@ export const MusicPlayerModal: React.FC<MusicPlayerModalProps> = ({ onClose }) =
       }}
     >
       <div
+        ref={focusTrapRef}
         className="ir-woodblock-panel ir-modal-card"
         style={{ width: "min(760px, 95vw)", maxHeight: "90vh", display: "flex", flexDirection: "column" }}
       >

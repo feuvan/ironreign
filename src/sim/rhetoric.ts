@@ -130,6 +130,7 @@ function computeDebateCardMetrics(
     effPlayerStats.charm * 0.12 +
     effPlayerArts.rhetoric * 4.5;
 
+  let effectiveMatched = matched;
   let silverCost = 0;
   let shortSilverPenalty = false;
   if (card === "righteous") {
@@ -148,7 +149,10 @@ function computeDebateCardMetrics(
     silverCost = Math.max(15, 45 - effPlayerArts.commerce * 6);
     shortSilverPenalty = player.wealth < silverCost;
     if (shortSilverPenalty) {
-      basePower *= 0.62;
+      effectiveMatched = false;
+      multiplier = 0.85;
+      const fundingRatio = clamp(player.wealth / Math.max(1, silverCost), 0, 1);
+      basePower *= 0.48 + 0.35 * fundingRatio;
     }
   }
 
@@ -159,11 +163,14 @@ function computeDebateCardMetrics(
     Math.round(basePower * multiplier * defResist * repetitionScale)
   );
   const minClashDamage = Math.max(4, Math.round(estDamage * 0.72));
-  const maxClashDamage = Math.max(4, Math.round(estDamage * 1.35));
+  const maxClashDamage = Math.max(
+    4,
+    Math.round(estDamage * (shortSilverPenalty && card === "bribe" ? 1.0 : 1.35))
+  );
 
   return {
     card,
-    matched,
+    matched: effectiveMatched,
     multiplier,
     matchedLeverage,
     hasScarFearBoost,
@@ -585,6 +592,11 @@ function getCounterToPlayerDebateCard(card: DebateCardType): DebateCardType {
   }
 }
 
+function getActorBribeSilverCost(state: WorldState, actor: Character): number {
+  const commerceLvl = getEffectiveArts(state, actor).commerce;
+  return Math.max(15, 45 - commerceLvl * 6);
+}
+
 function chooseOpponentCounterCard(
   state: WorldState,
   target: Character,
@@ -592,10 +604,14 @@ function chooseOpponentCounterCard(
   rng: DeterministicRNG,
   debate?: PendingDebateState
 ): DebateCardType {
+  const oppBribeCost = getActorBribeSilverCost(state, target);
+  const canAffordBribe = target.wealth >= oppBribeCost;
   const weights: Record<DebateCardType, number> = {
     righteous: Math.max(12, target.personality.kingly + target.personality.righteous),
     intimidate: Math.max(12, target.personality.hegemon + target.personality.vengeful),
-    bribe: Math.max(12, target.personality.greedy + (target.track === "merchant" ? 40 : 0)),
+    bribe: canAffordBribe
+      ? Math.max(12, target.personality.greedy + (target.track === "merchant" ? 40 : 0))
+      : 0,
     favor: Math.max(12, target.personality.cautious + 40),
   };
 
@@ -608,9 +624,11 @@ function chooseOpponentCounterCard(
       lastCard === "favor"
     ) {
       const counterCard = getCounterToPlayerDebateCard(lastCard);
-      const effIntel = getEffectiveStats(state, target).intellect;
-      const urgency = debate.composure <= 45 ? 18 : 0;
-      weights[counterCard] += 32 + Math.round(effIntel * 0.24) + urgency;
+      if (counterCard !== "bribe" || canAffordBribe) {
+        const effIntel = getEffectiveStats(state, target).intellect;
+        const urgency = debate.composure <= 45 ? 18 : 0;
+        weights[counterCard] += 32 + Math.round(effIntel * 0.24) + urgency;
+      }
     }
   }
 
@@ -1090,13 +1108,11 @@ export function playDebateCard(
   const matched = metrics.matched;
   const multiplier = metrics.multiplier;
 
-  // Playing "bribe" in real persuasion spends modest silver (reduced by Commerce art)
+  // Playing "bribe" in real persuasion spends silver symmetrically (reduced by Commerce art; partial silver is spent if short)
   if (cardType === "bribe" && player.wealth > 0) {
-    const commerceLvl = getEffectiveArts(state, player).commerce;
-    const bribeCost = Math.max(15, 45 - commerceLvl * 6);
-    if (player.wealth >= bribeCost) {
-      player.wealth -= bribeCost;
-    }
+    const bribeCost = getActorBribeSilverCost(state, player);
+    const paid = Math.min(player.wealth, bribeCost);
+    player.wealth -= paid;
   }
 
   const tEffStats = getEffectiveStats(state, target);
@@ -1110,18 +1126,44 @@ export function playDebateCard(
     activeRng,
     debate
   );
+  let opponentBribeUnderfunded = false;
+  if (opponentCard === "bribe") {
+    const oppBribeCost = getActorBribeSilverCost(state, target);
+    if (target.wealth < oppBribeCost) {
+      opponentBribeUnderfunded = true;
+    }
+    const oppPaid = Math.min(Math.max(0, target.wealth), oppBribeCost);
+    target.wealth = Math.max(0, target.wealth - oppPaid);
+  }
   const clash = evaluateDebateCardClash(cardType, opponentCard);
-  const playerClashMult = clash === "player" ? 1.35 : clash === "opponent" ? 0.72 : 1.0;
+  const playerClashMult =
+    clash === "player"
+      ? metrics.shortSilverPenalty && cardType === "bribe"
+        ? 1.0
+        : 1.35
+      : clash === "opponent"
+      ? opponentBribeUnderfunded
+        ? 1.0
+        : 0.72
+      : 1.0;
   const composureDamage = Math.max(
     4,
     Math.round(metrics.estDamage * playerClashMult)
   );
-  const clashMult = clash === "player" ? 0.75 : clash === "opponent" ? 1.25 : 1.0;
+  const clashMult =
+    clash === "player"
+      ? 0.75
+      : clash === "opponent"
+      ? opponentBribeUnderfunded
+        ? 1.0
+        : 1.25
+      : 1.0;
   const playerDefResist = 1 - Math.min(0.32, pEffStats.intellect / 340);
-  const oppBase =
+  const oppBaseRaw =
     11 +
     Math.round(tEffStats.intellect * 0.09 + tEffStats.charm * 0.08) +
     tEffArts.rhetoric * 3.5;
+  const oppBase = opponentBribeUnderfunded ? oppBaseRaw * 0.55 : oppBaseRaw;
   const baseCounterMult = matched ? 0.78 : 1.1;
   const opponentCounterDamage = Math.max(
     4,

@@ -489,6 +489,25 @@
     "bidMonopolyBtn": "竞标本州专卖引票 (900两)",
     "transferGarrisonBtn": "后方调兵驰援边境 (+400)",
     "usurpBtn": "迫令禅让 · 执掌本派",
+    "guards": {
+      "usurpHint": "需官阶≥3 · 篡位后将与被废首领结下血仇",
+      "usurpLockedRank": "官阶不足：篡位需达官阶 3（当前 {{rank}}）",
+      "usurpConfirmWarn": "确认篡位？将废黜{{leader}}并与其结下不共戴天的血仇，此举不可撤回。",
+      "usurpConfirmBtn": "确认篡位",
+      "cancelBtn": "取消",
+      "trackConfirmWarn": "确认转轨？将离开{{org}}，当前组织功绩 {{merit}} 将全部清零。",
+      "trackConfirmBtn": "确认转轨",
+      "monopolyCostHint": "竞标费用 {{cost}} 两（个人或公库支付）",
+      "monopolyNeedRank": "需官阶≥2 或拥有专卖/商路职权",
+      "monopolyAlreadyHeld": "本派已持有该区专卖",
+      "monopolyNoFunds": "银两不足：需 {{cost}} 两（个人 {{wealth}} / 公库 {{treasury}}）",
+      "concurrentNoTarget": "请先选择兼任对象",
+      "concurrentHeld": "已在{{org}}兼任职衔",
+      "concurrentCap": "兼任职衔已达上限（{{max}}）",
+      "concurrentHostile": "{{org}}与本派敌对，无法兼任",
+      "concurrentNeedPrestige": "需官阶≥1 或声望≥{{fame}}",
+      "concurrentNoFunds": "银两不足：需 {{cost}} 两（现有 {{wealth}}）"
+    },
     "foundFactionBtn": "揭竿自立 · 另树旗号 (1000两)",
     "monopolyRegionOption": "{{region}}（{{status}}）",
     "monopolyStatusOpen": "未垄断 · 900两",
@@ -562,7 +581,11 @@
     "caravanCardMeta": "赴 {{dest}} · 载货 {{units}} 件 · 进度 {{pct}}%",
     "domesticShortFunds": "府库与私财均不足 {{cost}} 两",
     "domesticLowStamina": "体力不足 16，暂不可施政",
-    "domesticNoAuthority": "非己方辖城，不可施政"
+    "domesticNoAuthority": "非己方辖城，不可施政",
+    "fogIntelBanner": "商情网络：已探明 {{visible}}/{{total}} 处远方市镇行情（远埠收购价需商算 4 阶、设立分号、己方辖境或酒楼风闻解锁）。",
+    "destOptionFogged": "[{{region}}] {{name}}（商情未明）",
+    "foggedProfitBadge": "行情未明",
+    "unknownPrice": "?"
   },
   "rhetoric": {
     "leverageBadge": "破绽 · {{label}}",
@@ -636,7 +659,7 @@
         "proud": "傲骨",
         "benevolent": "仁厚"
       },
-      "counterCycleHint": "四策相克：大义 ▶ 利诱 ▶ 威压 ▶ 人情 ▶ 大义"
+      "counterCycleHint": "四策相克：大义 ▶ 利诱 ▶ 威慑 ▶ 人情 ▶ 大义"
     },
     "winRuleHint": "胜负规则：敌方心防归零，或三合后辩势 > 0 即胜",
     "cardDepletedTag": "已用尽",

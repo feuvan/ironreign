@@ -465,7 +465,7 @@
     "cannotAllyAtWar": "交戦中の勢力とは同盟できません。先に講和してください。",
     "alreadyAllied": "すでに同盟関係にあります。",
     "notAllied": "同盟関係にありません。",
-    "needEmbargoAuth": "商路禁輸には商帮の身分または階位2以上が必要です。",
+    "needEmbargoAuth": "商路禁輸には商団の身分または階位2以上が必要です。",
     "insufficientSilver": "資金不足です（必要額：銀 {{cost}} 両）。",
     "warDeclared": "{{org}}が{{target}}へ正式に宣戦布告！九州に再び戦火が上がる！",
     "peaceSigned": "{{org}}と{{target}}が和議を結び、戦火を収めた。",
@@ -537,6 +537,8 @@
     "addrOlderBrotherPeer": "{{name}}兄",
     "addrYoungerBrotherPeer": "{{name}}殿",
     "addrNeutralPeer": "{{name}}殿",
+    "addrDaoist": "{{name}}道長",
+    "addrMonastic": "{{name}}大師",
     "greeting": {
       "masterToDisciple": "{{speaker}}は穏やかに頷いて微笑んだ。「{{address}}よ、近頃の修行は捗っておるか。さあ腰を下ろし、この{{self}}と茶を喫しつつ九州の大勢を語らおうぞ。」",
       "discipleToMaster": "{{speaker}}は弟子の礼をもって恭しく一礼した。「{{self}}より{{address}}にご挨拶申し上げます！近頃九州を巡り得るところ多く、{{address}}のご機嫌伺いに参上いたしました。」",

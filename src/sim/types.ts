@@ -878,6 +878,7 @@ export interface DuelSan9State {
   enemyShield?: number;
   cardCooldowns?: Record<string, number>;
   enemyCardCooldowns?: Record<string, number>;
+  consecutiveDefensiveBouts?: number;
 }
 
 export interface DuelUnit {

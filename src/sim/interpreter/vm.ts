@@ -54,6 +54,37 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+function isUnsafeStateKey(key: string): boolean {
+  return key === "__proto__" || key === "constructor" || key === "prototype";
+}
+
+/** Accepts `TroopStack[]` or a compact `Record<TroopType, number>` and returns sanitized stacks. */
+function normalizeSpawnTroops(raw: unknown): Squad["troops"] {
+  if (raw === undefined || raw === null) return undefined;
+  const out: NonNullable<Squad["troops"]> = [];
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      if (!entry || typeof entry !== "object") continue;
+      const stack = entry as { type?: unknown; count?: unknown; morale?: unknown };
+      const count = Number(stack.count);
+      if (typeof stack.type !== "string" || !Number.isFinite(count) || count < 0) continue;
+      const morale = Number(stack.morale);
+      out.push({
+        type: stack.type as NonNullable<Squad["troops"]>[number]["type"],
+        count: Math.floor(count),
+        ...(stack.morale !== undefined && Number.isFinite(morale) && morale >= 0 ? { morale } : {}),
+      });
+    }
+  } else if (typeof raw === "object") {
+    for (const [type, value] of Object.entries(raw as Record<string, unknown>)) {
+      const count = Number(value);
+      if (isUnsafeStateKey(type) || !Number.isFinite(count) || count < 0) continue;
+      out.push({ type: type as NonNullable<Squad["troops"]>[number]["type"], count: Math.floor(count) });
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 function makeCtx(state: WorldState, bindings: Record<string, string>): ScopeContext {
   const player = state.characters[state.playerCharId];
   return {
@@ -116,6 +147,31 @@ export function evaluateEligibleEvents(
 
   state.rngState = activeRng.getState();
   return matches;
+}
+
+/** Size of the priority-ordered candidate pool sampled for regular (non-urgent) daily events. */
+export const EVENT_CANDIDATE_POOL_SIZE = 6;
+
+/**
+ * Picks one event from the top `poolSize` priority-ordered eligible matches with linearly
+ * decreasing rank weights (poolSize, poolSize-1, ..., 1): higher-priority events stay more likely,
+ * yet a handful of always-eligible ambient events can no longer monopolize decades of play.
+ * Consumes exactly one `rng.next()` draw.
+ */
+export function pickWeightedEventCandidate(
+  eligible: readonly EligibleEventMatch[],
+  rng: DeterministicRNG,
+  poolSize: number = EVENT_CANDIDATE_POOL_SIZE
+): EligibleEventMatch | undefined {
+  if (eligible.length === 0) return undefined;
+  const size = Math.max(1, Math.min(Math.floor(poolSize), eligible.length));
+  const totalWeight = (size * (size + 1)) / 2;
+  let roll = rng.next() * totalWeight;
+  for (let i = 0; i < size; i++) {
+    roll -= size - i;
+    if (roll < 0) return eligible[i];
+  }
+  return eligible[size - 1] ?? eligible[0];
 }
 
 function renderParamsWithBindings(
@@ -181,10 +237,12 @@ function runStepQueue(
 
     switch (stmt.op) {
       case "set_flag": {
+        if (isUnsafeStateKey(stmt.flag)) break;
         state.flags[stmt.flag] = stmt.value;
         break;
       }
       case "set_var": {
+        if (isUnsafeStateKey(stmt.name)) break;
         if (stmt.delta !== undefined) {
           const prev = Number(state.vars[stmt.name] ?? 0);
           state.vars[stmt.name] = prev + stmt.delta;
@@ -595,7 +653,7 @@ function runStepQueue(
             pos: { x: fromLoc.x, y: fromLoc.y },
             destinationId: toLoc.id,
             cargo: caravanCargo,
-            troops: stmt.troops ? stmt.troops.map((t) => ({ ...t })) : undefined,
+            troops: normalizeSpawnTroops(stmt.troops),
             intent: stmt.intent ?? "patrol",
           };
           state.squads[squadId] = newSquad;
@@ -848,13 +906,9 @@ function runStepQueue(
             narrative,
             rng
           );
-          if (res.status !== "completed") {
-            return res;
-          }
-          if (!isTopLevel) {
-            // `rest` already executed inside combined
-            break;
-          }
+          // The nested run already executed `rest` (sub-branch) and resumed the remaining
+          // top-level steps (or suspended on a choice/hook), so never re-run them here.
+          return res;
         }
         break;
       }

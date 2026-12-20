@@ -133,5 +133,21 @@
     "exportDone": "Emergency backup exported.",
     "exportEmpty": "No saved slot available to export.",
     "reloadBtn": "Reload Application"
+  },
+  "safeguard": {
+    "quickLoadConfirm": "Unsaved progress — press F9 again within 4s to confirm quick load.",
+    "unsavedLoadWarn": "Progress since your last save will be lost.",
+    "confirmLoadBtn": "Confirm Load",
+    "confirmDeleteCustomPrompt": "Delete {{name}}? This cannot be undone.",
+    "confirmDeleteCustomBtn": "Confirm Delete",
+    "confirmWarPrompt": "Declare war on {{name}}? Only a peace treaty can end it.",
+    "confirmWarBtn": "Confirm War",
+    "confirmBreakPrompt": "Break the alliance with {{name}}? Relations will suffer.",
+    "confirmBreakBtn": "Confirm Break",
+    "confirmReturnTitleBtn": "Confirm Return",
+    "returnTitleUnsavedWarn": "Unsaved progress since your last save will be lost.",
+    "saveLoadAria": "Save and load ledger",
+    "diplomacyAria": "Diplomacy court",
+    "endgameAria": "Endgame biography scroll"
   }
 }

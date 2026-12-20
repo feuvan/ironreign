@@ -411,20 +411,24 @@ export class SfxBank {
     src.connect(g);
 
     let outNode: AudioNode = g;
+    let panner: StereoPannerNode | null = null;
     if (Math.abs(panOffset) > 0.01 && typeof ctx.createStereoPanner === "function") {
       try {
-        const panner = ctx.createStereoPanner();
-        panner.pan.setValueAtTime(panOffset, ctx.currentTime);
-        g.connect(panner);
-        outNode = panner;
+        const p = ctx.createStereoPanner();
+        p.pan.setValueAtTime(panOffset, ctx.currentTime);
+        g.connect(p);
+        panner = p;
+        outNode = p;
       } catch {
+        panner = null;
         outNode = g;
       }
     }
 
     outNode.connect(targets.dry);
+    let send: GainNode | null = null;
     if (targets.reverb && reverbSend > 0.005) {
-      const send = ctx.createGain();
+      send = ctx.createGain();
       send.gain.setValueAtTime(reverbSend, ctx.currentTime);
       outNode.connect(send);
       send.connect(targets.reverb);
@@ -440,6 +444,26 @@ export class SfxBank {
         src.disconnect();
       } catch {
         // ignore
+      }
+      // Tear down the per-voice graph so every node becomes GC-able
+      try {
+        g.disconnect();
+      } catch {
+        // ignore
+      }
+      if (panner) {
+        try {
+          panner.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      if (send) {
+        try {
+          send.disconnect();
+        } catch {
+          // ignore
+        }
       }
     };
     src.start(ctx.currentTime);

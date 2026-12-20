@@ -537,6 +537,8 @@
     "addrOlderBrotherPeer": "{{name}}仁兄",
     "addrYoungerBrotherPeer": "{{name}}贤弟",
     "addrNeutralPeer": "{{name}}",
+    "addrDaoist": "{{name}}道长",
+    "addrMonastic": "{{name}}大师",
     "greeting": {
       "masterToDisciple": "{{speaker}}含笑颔首，温言道：「{{address}}近日修为可曾精进？且坐下与{{self}}品茗，共话九州大势。」",
       "discipleToMaster": "{{speaker}}执弟子礼恭敬深揖：「{{self}}拜见{{address}}！近日行走九州颇有所得，特来向{{address}}请安问策。」",

@@ -351,6 +351,15 @@ function updateDuelOutcome(duel: DuelState): DuelState["outcome"] {
     return "ongoing";
   }
 
+  if (
+    duel.mode === "night_raid" &&
+    duel.units.some((u) => u.team === "enemy" && u.isTarget) &&
+    !aliveEnemies.some((u) => u.isTarget)
+  ) {
+    duel.outcome = "win";
+    return "win";
+  }
+
   if (aliveEnemies.length === 0) {
     duel.outcome = "win";
     return "win";
@@ -1107,10 +1116,15 @@ export function applyDuelFateChoice(
         )?.id ??
         Object.values(state.traits).find((tr) => tr.category === "impairment")?.id ??
         "internal_wound";
-      if (!primaryEnemy.traits.includes(impTrait)) {
+      const addedNewImpairment = !primaryEnemy.traits.includes(impTrait);
+      if (addedNewImpairment) {
         primaryEnemy.traits.push(impTrait);
       }
-      primaryEnemy.stats.martial = clamp(primaryEnemy.stats.martial - 10, 5, 100);
+      primaryEnemy.stats.martial = clamp(
+        primaryEnemy.stats.martial - (addedNewImpairment ? 2 : 8),
+        5,
+        100
+      );
       primaryEnemy.affinityToPlayer = clamp(
         primaryEnemy.affinityToPlayer - 45,
         -100,
@@ -1203,6 +1217,20 @@ export function applyDuelFateChoice(
         enemy: primaryEnemy.name,
       });
     }
+  } else if (player && !isSparring) {
+    const xpGain = 24;
+    awardCombatArtXp(state, player, xpGain);
+    if (duel.mode === "night_raid") {
+      awardCharacterArtXp(state, player, "stealth", 28);
+    }
+    const opSpoils = 35 + Math.max(0, player.rank) * 15;
+    player.wealth = clamp(player.wealth + opSpoils, 0, 10_000_000);
+    silverLooted += opSpoils;
+    summary = t("combat:duelSim.fateFieldOpWin", {
+      player: player.name,
+      silver: opSpoils,
+      xp: xpGain,
+    });
   } else {
     summary = t("combat:duelSim.fateGenericWin");
   }
@@ -1527,7 +1555,15 @@ export function ensureSan9State(duel: DuelState): DuelSan9State {
     (u) => u.id === duel.san9!.activeEnemyUnitId && u.team === "enemy" && u.alive
   );
   if (!activeEnemy) {
-    const nextAlive = duel.units.find((u) => u.team === "enemy" && u.alive);
+    const hasExplicitTargets =
+      duel.mode === "night_raid" &&
+      duel.units.some((u) => u.team === "enemy" && u.isTarget);
+    const allTargetsEliminated =
+      hasExplicitTargets &&
+      !duel.units.some((u) => u.team === "enemy" && u.isTarget && u.alive);
+    const nextAlive = allTargetsEliminated
+      ? undefined
+      : duel.units.find((u) => u.team === "enemy" && u.alive);
     if (nextAlive) {
       duel.san9.activeEnemyUnitId = nextAlive.id;
       activeEnemy = nextAlive;
@@ -2282,6 +2318,8 @@ export function resolveDuelBout(
 
   const playerPolicy = options.policy ?? san9.playerPolicy;
   san9.playerPolicy = playerPolicy;
+  san9.consecutiveDefensiveBouts =
+    playerPolicy === "defensive" ? (san9.consecutiveDefensiveBouts ?? 0) + 1 : 0;
   const enemyPolicy = chooseAiSan9Policy(state, enemy, player, san9, activeRng);
   san9.enemyPolicy = enemyPolicy;
 
@@ -2905,19 +2943,33 @@ export function resolveDuelBout(
     });
   }
 
-  // Escort VIP Mode Mechanic: losing a clash OR letting enemy Focus break through passive Defensive turtling splashes the VIP
+  // Escort VIP Mode Mechanic: losing a clash, letting enemy Focus break passive Guard, or turtling passively against multiple raiders splashes the VIP
   if (duel.mode === "escort_vip" && player.hp > 0 && enemy.hp > 0) {
     const vipUnit = duel.units.find((u) => u.isVip && u.alive);
+    const aliveEnemyCount = duel.units.filter((u) => u.team === "enemy" && u.alive).length;
     const focusBreakGuard = playerPolicy === "defensive" && enemyPolicy === "focus";
-    if (
+    const multiRaiderFlank =
+      aliveEnemyCount >= 2 &&
+      playerPolicy === "defensive" &&
+      (san9.consecutiveDefensiveBouts ?? 0) >= 2;
+    if (vipUnit && multiRaiderFlank) {
+      const flankSplash = Math.max(
+        18,
+        Math.round(enemy.martial * 0.28 + (san9.consecutiveDefensiveBouts ?? 2) * 3)
+      );
+      vipUnit.hp = Math.max(0, vipUnit.hp - flankSplash);
+      if (vipUnit.hp <= 0) {
+        vipUnit.alive = false;
+        vipUnit.koReason = "hp";
+      }
+    } else if (
       vipUnit &&
       matchup.advantage === "enemy" &&
       (playerPolicy !== "defensive" || focusBreakGuard)
     ) {
-      const vipSplash = Math.max(
-        focusBreakGuard ? 8 : 10,
-        Math.round(totalEnemyDmg * (focusBreakGuard ? 0.35 : 0.45))
-      );
+      const vipSplash = focusBreakGuard
+        ? Math.max(12, Math.round(Math.max(totalEnemyDmg, enemy.martial * 0.22) * 0.45))
+        : Math.max(10, Math.round(totalEnemyDmg * 0.45));
       vipUnit.hp = Math.max(0, vipUnit.hp - vipSplash);
       if (vipUnit.hp <= 0) {
         vipUnit.alive = false;
@@ -3063,7 +3115,15 @@ export function resolveDuelBout(
         target: enemy.name,
       }),
     });
-    const nextAlive = duel.units.find((u) => u.team === "enemy" && u.alive);
+    const hasExplicitTargets =
+      duel.mode === "night_raid" &&
+      duel.units.some((u) => u.team === "enemy" && u.isTarget);
+    const allTargetsEliminated =
+      hasExplicitTargets &&
+      !duel.units.some((u) => u.team === "enemy" && u.isTarget && u.alive);
+    const nextAlive = allTargetsEliminated
+      ? undefined
+      : duel.units.find((u) => u.team === "enemy" && u.alive);
     if (nextAlive) {
       san9.activeEnemyUnitId = nextAlive.id;
       san9.maxEnemySpirit = computeUnitMaxSpirit(nextAlive);

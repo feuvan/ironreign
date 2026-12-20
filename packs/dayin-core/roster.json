@@ -1471,7 +1471,7 @@
           "rankEquivalent": 2,
           "stipend": 150,
           "permits": [
-            "court_pass",
+            "pass_access",
             "imperial_audience"
           ]
         }
@@ -1884,7 +1884,7 @@
           "rankEquivalent": 2,
           "stipend": 150,
           "permits": [
-            "court_pass"
+            "pass_access"
           ]
         }
       ],

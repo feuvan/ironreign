@@ -19,6 +19,33 @@ var appVersion = "0.33.0"
 func main() {
 	mygo.App.SetName("IronReign")
 
+	// Single-instance guard: two concurrent instances would race on the same
+	// save directory (autosave rotation, quicksave) and corrupt progress.
+	// Smoke tests are exempt so CI can launch headless instances in parallel.
+	smokeTestEnv := os.Getenv("IRONREIGN_SMOKE_TEST") == "1"
+	if !smokeTestEnv {
+		if !mygo.App.RequestSingleInstanceLock() {
+			// Arguments were forwarded to the primary instance, which focuses itself.
+			return
+		}
+	}
+
+	var mainWindow *mygo.Window
+	if !smokeTestEnv {
+		mygo.App.OnSecondInstance(func(_ []string, _ string) {
+			if mainWindow == nil {
+				mygo.App.Focus()
+				return
+			}
+			if mainWindow.IsMinimized() {
+				mainWindow.Restore()
+			}
+			mainWindow.Show()
+			mainWindow.Focus()
+			mygo.App.Focus()
+		})
+	}
+
 	mygo.Bind(
 		&SaveService{},
 		&PackService{},
@@ -44,6 +71,7 @@ func main() {
 			MinHeight: 720,
 			Page:      pageOpts,
 		})
+		mainWindow = win
 
 		if smokeTest {
 			if pg := win.Page(); pg != nil {

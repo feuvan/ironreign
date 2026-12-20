@@ -23,6 +23,7 @@ import {
   getTotalStipend,
   grantConcurrentTitle,
   issueDelegationPolicy,
+  MAX_CONCURRENT_TITLES,
   openCouncil,
   openOrgBranch,
   previewConcurrentTitle,
@@ -77,6 +78,8 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState<boolean>(false);
   const [confirmAbandon, setConfirmAbandon] = useState<boolean>(false);
+  const [confirmUsurp, setConfirmUsurp] = useState<boolean>(false);
+  const [confirmTrackChange, setConfirmTrackChange] = useState<boolean>(false);
 
   const player = state.characters[state.playerCharId];
   const playerOrg = player?.orgId ? state.organizations[player.orgId] : undefined;
@@ -267,6 +270,71 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
     return "switch";
   })();
 
+  // QA-030: client-side mirror of the sim guards so disabled buttons explain themselves.
+  const monopolyGuard = (() => {
+    if (!playerOrg) return { reason: null as string | null, cost: 900 };
+    const rankAuth =
+      state.tracks[player.track]?.ranks.find((r) => r.rank === player.rank)?.authority ?? [];
+    const hasAuthority =
+      isLeader ||
+      player.rank >= 2 ||
+      rankAuth.includes("monopoly_bid") ||
+      rankAuth.includes("control_routes");
+    const ownExpiry = playerOrg.monopolies?.[effectiveMonopolyRegionId];
+    const rivalHolds = Object.values(state.organizations).some(
+      (o) =>
+        o.id !== playerOrg.id &&
+        typeof o.monopolies?.[effectiveMonopolyRegionId] === "number" &&
+        o.monopolies[effectiveMonopolyRegionId]! >= state.totalDays
+    );
+    const cost = rivalHolds ? 1350 : 900;
+    let reason: string | null = null;
+    if (!hasAuthority) reason = t("council.guards.monopolyNeedRank");
+    else if (typeof ownExpiry === "number" && ownExpiry >= state.totalDays) {
+      reason = t("council.guards.monopolyAlreadyHeld");
+    } else if (player.wealth < cost && playerOrg.treasury < cost) {
+      reason = t("council.guards.monopolyNoFunds", {
+        cost,
+        wealth: player.wealth,
+        treasury: playerOrg.treasury,
+      });
+    }
+    return { reason, cost };
+  })();
+
+  const concurrentPreview = concurrentTargetOrgId
+    ? previewConcurrentTitle(state, player.id, concurrentTargetOrgId)
+    : null;
+  const concurrentGuardReason: string | null = (() => {
+    const target = concurrentTargetOrgId ? state.organizations[concurrentTargetOrgId] : undefined;
+    if (!target) return t("council.guards.concurrentNoTarget");
+    if (player.concurrentTitles.some((ct) => ct.orgId === target.id)) {
+      return t("council.guards.concurrentHeld", { org: target.name });
+    }
+    if (player.concurrentTitles.length >= MAX_CONCURRENT_TITLES) {
+      return t("council.guards.concurrentCap", { max: MAX_CONCURRENT_TITLES });
+    }
+    if (
+      playerOrg &&
+      (playerOrg.atWarWith.includes(target.id) || (playerOrg.relations[target.id] ?? 0) < -25)
+    ) {
+      return t("council.guards.concurrentHostile", { org: target.name });
+    }
+    const cost = concurrentPreview?.cost ?? 0;
+    if (cost === 0 && player.rank < 1 && player.fame < 150) {
+      return t("council.guards.concurrentNeedPrestige", { fame: 150 });
+    }
+    if (cost > 0 && player.wealth < cost) {
+      return t("council.guards.concurrentNoFunds", { cost, wealth: player.wealth });
+    }
+    return null;
+  })();
+
+  const deposedLeaderName =
+    playerOrg?.leaderId && playerOrg.leaderId !== player.id
+      ? state.characters[playerOrg.leaderId]?.name ?? playerOrg.name
+      : playerOrg?.name ?? "";
+
   const transitionPreviewMode = {
     mode: transitionMode,
     label: t(`council.transitions.${transitionMode}.label`),
@@ -287,6 +355,9 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
       className="ir-modal-backdrop"
       role="dialog"
       aria-modal="true"
+      aria-label={t("council.title", {
+        org: playerOrg ? playerOrg.name : t("council.wandererFallback"),
+      })}
       data-testid="council-modal"
       onClick={(e) => {
         if (e.target === e.currentTarget && !state.pendingCouncil) {
@@ -995,6 +1066,12 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                       <button
                         type="button"
                         className="ir-plaque-btn"
+                        disabled={Boolean(monopolyGuard.reason)}
+                        title={
+                          monopolyGuard.reason ??
+                          t("council.guards.monopolyCostHint", { cost: monopolyGuard.cost })
+                        }
+                        aria-describedby="council-monopoly-guard"
                         onClick={() => {
                           onMutateState((draft) => {
                             const p = draft.characters[draft.playerCharId]!;
@@ -1013,6 +1090,17 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                       >
                         {t("council.bidMonopolyDynamicBtn")}
                       </button>
+                      <span
+                        id="council-monopoly-guard"
+                        style={{
+                          fontSize: 11,
+                          color: monopolyGuard.reason ? "#8F221D" : "#5B5146",
+                        }}
+                        data-testid="council-monopoly-guard"
+                      >
+                        {monopolyGuard.reason ??
+                          t("council.guards.monopolyCostHint", { cost: monopolyGuard.cost })}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1286,29 +1374,92 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   )}
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                  {playerOrg && !isLeader && player.rank >= 3 && (
-                    <button
-                      type="button"
-                      className="ir-plaque-btn"
-                      style={{ borderColor: "#B8312A" }}
-                      onClick={() => {
-                        onMutateState((draft) => {
-                          const res = declareIndependenceOrUsurp(
-                            draft,
-                            "usurp",
-                            undefined,
-                            draft.playerCharId
-                          );
-                          playCue(res.ok ? "seal_stamp" : "alert");
-                          setFeedbackError(!res.ok);
-                          setFeedback(res.message);
-                          return res.ok ? res.message : null;
-                        });
+                  {playerOrg && !isLeader && !confirmUsurp && (
+                    <div style={{ display: "inline-flex", flexDirection: "column", gap: 3 }}>
+                      <button
+                        type="button"
+                        className="ir-plaque-btn"
+                        style={{ borderColor: "#B8312A" }}
+                        disabled={player.rank < 3}
+                        title={
+                          player.rank < 3
+                            ? t("council.guards.usurpLockedRank", { rank: player.rank })
+                            : t("council.guards.usurpHint")
+                        }
+                        aria-describedby="council-usurp-hint"
+                        onClick={() => {
+                          playCue("wood_clack");
+                          setConfirmUsurp(true);
+                        }}
+                        data-testid="council-usurp-btn"
+                      >
+                        {t("council.usurpBtn")}
+                      </button>
+                      <span
+                        id="council-usurp-hint"
+                        style={{ fontSize: 11, color: player.rank < 3 ? "#8F221D" : "#5B5146" }}
+                        data-testid="council-usurp-hint"
+                      >
+                        {player.rank < 3
+                          ? t("council.guards.usurpLockedRank", { rank: player.rank })
+                          : t("council.guards.usurpHint")}
+                      </span>
+                    </div>
+                  )}
+                  {playerOrg && !isLeader && confirmUsurp && (
+                    <div
+                      role="alertdialog"
+                      aria-label={t("council.usurpBtn")}
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 6,
+                        alignItems: "center",
+                        padding: "6px 8px",
+                        border: "1px solid rgba(184,49,42,0.55)",
+                        borderRadius: 4,
+                        background: "rgba(184,49,42,0.07)",
                       }}
-                      data-testid="council-usurp-btn"
+                      data-testid="council-usurp-confirm-box"
                     >
-                      {t("council.usurpBtn")}
-                    </button>
+                      <span style={{ fontSize: 12, color: "#8F221D", fontWeight: 600, flex: "1 1 220px" }}>
+                        {t("council.guards.usurpConfirmWarn", { leader: deposedLeaderName })}
+                      </span>
+                      <button
+                        type="button"
+                        className="ir-ink-btn"
+                        style={{ background: "#B8312A", color: "#fff8eb", borderColor: "#8F221D" }}
+                        onClick={() => {
+                          setConfirmUsurp(false);
+                          onMutateState((draft) => {
+                            const res = declareIndependenceOrUsurp(
+                              draft,
+                              "usurp",
+                              undefined,
+                              draft.playerCharId
+                            );
+                            playCue(res.ok ? "seal_stamp" : "alert");
+                            setFeedbackError(!res.ok);
+                            setFeedback(res.message);
+                            return res.ok ? res.message : null;
+                          });
+                        }}
+                        data-testid="council-confirm-usurp-btn"
+                      >
+                        {t("council.guards.usurpConfirmBtn")}
+                      </button>
+                      <button
+                        type="button"
+                        className="ir-ink-btn"
+                        onClick={() => {
+                          playCue("wood_clack");
+                          setConfirmUsurp(false);
+                        }}
+                        data-testid="council-cancel-usurp-btn"
+                      >
+                        {t("council.guards.cancelBtn")}
+                      </button>
+                    </div>
                   )}
                   {!isLeader && !showFoundInput && (
                     <button
@@ -1430,9 +1581,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                     testId="council-concurrent-org-select"
                   />
                   {(() => {
-                    const concPreview = concurrentTargetOrgId
-                      ? previewConcurrentTitle(state, player.id, concurrentTargetOrgId)
-                      : null;
+                    const concPreview = concurrentPreview;
                     const btnLabel =
                       concPreview && concPreview.cost > 0
                         ? t("council.concurrentGrantWithCost", {
@@ -1443,9 +1592,10 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                         ? t("council.concurrentGrantMerchant")
                         : t("council.concurrentGrantOther");
                     return (
+                      <>
                       <SealStampButton
                         label={btnLabel}
-                        disabled={!concurrentTargetOrgId}
+                        disabled={!concurrentTargetOrgId || Boolean(concurrentGuardReason)}
                         onClick={() => {
                           onMutateState((draft) => {
                             const res = grantConcurrentTitle(
@@ -1461,6 +1611,16 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                         }}
                         testId="council-grant-concurrent-btn"
                       />
+                      {concurrentGuardReason && (
+                        <span
+                          role="note"
+                          style={{ fontSize: 11.5, color: "#8F221D", fontWeight: 600 }}
+                          data-testid="council-concurrent-guard"
+                        >
+                          {concurrentGuardReason}
+                        </span>
+                      )}
+                      </>
                     );
                   })()}
                 </div>
@@ -1479,6 +1639,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                       className={`ir-ink-btn ${targetTrack === tr ? "active" : ""}`}
                       onClick={() => {
                         playCue("wood_clack");
+                        setConfirmTrackChange(false);
                         setTargetTrack(tr);
                       }}
                       data-testid={`council-track-opt-${tr}`}
@@ -1573,29 +1734,81 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                         hq: state.locations[org.hqLocationId]?.name ?? org.hqLocationId,
                       }),
                     }))}
-                    onChange={(v) => setTargetOrgId(v)}
+                    onChange={(v) => {
+                      setConfirmTrackChange(false);
+                      setTargetOrgId(v);
+                    }}
                     testId="council-transition-org-select"
                   />
                   <SealStampButton
                     label={t("council.transitionBtn", { label: transitionPreviewMode.label })}
-                    disabled={!targetOrgId || targetOrgId === player.orgId}
+                    disabled={!targetOrgId || targetOrgId === player.orgId || confirmTrackChange}
                     onClick={() => {
-                      onMutateState((draft) => {
-                        const res = changeTrack(
-                          draft,
-                          draft.playerCharId,
-                          targetTrack,
-                          targetOrgId
-                        );
-                        setFeedbackError(!res.ok);
-                        setFeedback(res.message);
-                        if (!res.ok) playCue("alert");
-                        return res.ok ? res.message : null;
-                      });
+                      playCue("wood_clack");
+                      setConfirmTrackChange(true);
                     }}
                     testId="council-change-track-btn"
                   />
                 </div>
+                {confirmTrackChange && targetOrgId && targetOrgId !== player.orgId && (
+                  <div
+                    role="alertdialog"
+                    aria-label={t("council.transitionBtn", { label: transitionPreviewMode.label })}
+                    style={{
+                      marginTop: 10,
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 6,
+                      alignItems: "center",
+                      padding: "6px 8px",
+                      border: "1px solid rgba(184,49,42,0.55)",
+                      borderRadius: 4,
+                      background: "rgba(184,49,42,0.07)",
+                    }}
+                    data-testid="council-track-confirm-box"
+                  >
+                    <span style={{ fontSize: 12, color: "#8F221D", fontWeight: 600, flex: "1 1 220px" }}>
+                      {t("council.guards.trackConfirmWarn", {
+                        org: playerOrg?.name ?? t("council.wandererFallback"),
+                        merit,
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      className="ir-ink-btn"
+                      style={{ background: "#B8312A", color: "#fff8eb", borderColor: "#8F221D" }}
+                      onClick={() => {
+                        setConfirmTrackChange(false);
+                        onMutateState((draft) => {
+                          const res = changeTrack(
+                            draft,
+                            draft.playerCharId,
+                            targetTrack,
+                            targetOrgId
+                          );
+                          setFeedbackError(!res.ok);
+                          setFeedback(res.message);
+                          if (!res.ok) playCue("alert");
+                          return res.ok ? res.message : null;
+                        });
+                      }}
+                      data-testid="council-confirm-change-track-btn"
+                    >
+                      {t("council.guards.trackConfirmBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      className="ir-ink-btn"
+                      onClick={() => {
+                        playCue("wood_clack");
+                        setConfirmTrackChange(false);
+                      }}
+                      data-testid="council-cancel-change-track-btn"
+                    >
+                      {t("council.guards.cancelBtn")}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

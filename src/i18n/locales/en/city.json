@@ -489,6 +489,25 @@
     "bidMonopolyBtn": "Bid Regional Monopoly (900 taels)",
     "transferGarrisonBtn": "Transfer Troops to Front (+400)",
     "usurpBtn": "Claim Faction Leadership",
+    "guards": {
+      "usurpHint": "Requires Rank ≥ 3 · Usurping starts a blood feud with the deposed leader",
+      "usurpLockedRank": "Rank too low: usurping requires Rank 3 (current {{rank}})",
+      "usurpConfirmWarn": "Usurp leadership? {{leader}} will be deposed and become your sworn blood enemy. This cannot be undone.",
+      "usurpConfirmBtn": "Confirm Usurpation",
+      "cancelBtn": "Cancel",
+      "trackConfirmWarn": "Change career track? You will leave {{org}} and your current faction merit ({{merit}}) will be reset to 0.",
+      "trackConfirmBtn": "Confirm Track Change",
+      "monopolyCostHint": "Bid cost: {{cost}} taels (paid personally or from treasury)",
+      "monopolyNeedRank": "Requires Rank ≥ 2 or monopoly/trade-route authority",
+      "monopolyAlreadyHeld": "Your faction already holds this region's monopoly",
+      "monopolyNoFunds": "Not enough silver: need {{cost}} taels (personal {{wealth}} / treasury {{treasury}})",
+      "concurrentNoTarget": "Select a faction to hold a concurrent title in",
+      "concurrentHeld": "You already hold a concurrent title in {{org}}",
+      "concurrentCap": "Concurrent title limit reached ({{max}})",
+      "concurrentHostile": "{{org}} is hostile to your faction; no concurrent title possible",
+      "concurrentNeedPrestige": "Requires Rank ≥ 1 or Fame ≥ {{fame}}",
+      "concurrentNoFunds": "Not enough silver: need {{cost}} taels (you have {{wealth}})"
+    },
     "foundFactionBtn": "Raise Independent Banner (1000 taels)",
     "monopolyRegionOption": "{{region}} ({{status}})",
     "monopolyStatusOpen": "Open · 900 taels",
@@ -562,7 +581,11 @@
     "caravanCardMeta": "To {{dest}} · {{units}} cargo · {{pct}}%",
     "domesticShortFunds": "Need {{cost}} taels (treasury or personal)",
     "domesticLowStamina": "Need at least 16 stamina",
-    "domesticNoAuthority": "Foreign territory — cannot govern"
+    "domesticNoAuthority": "Foreign territory — cannot govern",
+    "fogIntelBanner": "Market Intel: {{visible}}/{{total}} distant markets scouted (unlock remote prices via Commerce Lv.4, Guild Branches, allied cities, or Tavern rumors).",
+    "destOptionFogged": "[{{region}}] {{name}} (Intel Fogged)",
+    "foggedProfitBadge": "Intel Fogged",
+    "unknownPrice": "?"
   },
   "rhetoric": {
     "leverageBadge": "Leverage · {{label}}",
@@ -573,7 +596,7 @@
         "hint": "Counters 'Loyal to Old Favors' & old acquaintances"
       },
       "bribe": {
-        "label": "Induce",
+        "label": "Bribe",
         "subtitle": "Gold & Curios",
         "hint": "Counters 'Covetous of Wealth' & 'Obsessed with Manuals'"
       },
@@ -636,7 +659,7 @@
         "proud": "Proud",
         "benevolent": "Benevolent"
       },
-      "counterCycleHint": "Counter Cycle: Principle ▶ Bribe ▶ Intimidate ▶ Favor ▶ Principle"
+      "counterCycleHint": "Counter Cycle: Righteousness ▶ Bribe ▶ Intimidate ▶ Favor ▶ Righteousness"
     },
     "winRuleHint": "Win: Break enemy composure to 0, or hold Momentum > 0 after 3 rounds",
     "cardDepletedTag": "Empty",

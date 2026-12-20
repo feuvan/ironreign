@@ -133,5 +133,21 @@
     "exportDone": "应急备份已导出。",
     "exportEmpty": "当前无可导出的存档槽。",
     "reloadBtn": "重新展开长卷"
+  },
+  "safeguard": {
+    "quickLoadConfirm": "尚有未存档的进度——请在 4 秒内再次按 F9 以确认快速读档。",
+    "unsavedLoadWarn": "上次存档之后的进度将会丢失。",
+    "confirmLoadBtn": "确认读档",
+    "confirmDeleteCustomPrompt": "确定删除「{{name}}」？此操作无法撤销。",
+    "confirmDeleteCustomBtn": "确认删除",
+    "confirmWarPrompt": "确定向「{{name}}」宣战？唯有议和方能止战。",
+    "confirmWarBtn": "确认宣战",
+    "confirmBreakPrompt": "确定与「{{name}}」解除同盟？两家关系将大受折损。",
+    "confirmBreakBtn": "确认解盟",
+    "confirmReturnTitleBtn": "确认返回",
+    "returnTitleUnsavedWarn": "上次存档之后的进度将会丢失。",
+    "saveLoadAria": "存档与读档卷宗",
+    "diplomacyAria": "外交邦交",
+    "endgameAria": "终章列传长卷"
   }
 }

@@ -14,6 +14,11 @@ export interface PortraitCanvasProps {
   width?: number;
   height?: number;
   className?: string;
+  /**
+   * QA-031: optional deterministic accent tint (CSS color) overlaid on the portrait,
+   * used when two on-screen combatants share the same portrait preset.
+   */
+  accentTint?: string | null;
 }
 
 function portraitVisualSignature(character: Character): string {
@@ -44,6 +49,7 @@ const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({
   width = 100,
   height = 120,
   className = "",
+  accentTint = null,
 }) => {
   const { t, i18n } = useTranslation("common");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -69,7 +75,14 @@ const PortraitCanvasInner: React.FC<PortraitCanvasProps> = ({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawnWithImageRef.current = Boolean(getCachedArtImage(portraitPath));
     drawPortrait(ctx, character, width, height);
-  }, [character, portraitPath, width, height, artTick, i18n.language]);
+    if (accentTint) {
+      ctx.save();
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = accentTint;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+  }, [character, portraitPath, width, height, artTick, i18n.language, accentTint]);
 
   // Subscribe to asset load; if the portrait finished decoding in the narrow window
   // between useLayoutEffect (fallback monogram) and useEffect, trigger an immediate repaint.
@@ -110,6 +123,7 @@ export const PortraitCanvas = React.memo(PortraitCanvasInner, (prev, next) => {
     prev.width === next.width &&
     prev.height === next.height &&
     prev.className === next.className &&
+    (prev.accentTint ?? null) === (next.accentTint ?? null) &&
     prev.character.name === next.character.name &&
     portraitVisualSignature(prev.character) === portraitVisualSignature(next.character)
   );

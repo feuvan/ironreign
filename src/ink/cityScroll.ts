@@ -6,6 +6,7 @@
 import { t } from "../i18n/core";
 import type { Location, LocationType, Season } from "../sim/types";
 import { getSceneArt, resolveCityArtKey } from "./artAssets";
+import { canvasFont } from "./canvasFonts";
 import { hexWithAlpha, MINERAL_PIGMENTS } from "./palette";
 import {
   drawInkCloudLayer,
@@ -134,26 +135,137 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+// ---------------------------------------------------------------------------
+// Deterministic plaque layout (QA-031): shared by renderCityScroll AND
+// hitTestCityHotspot so the clickable plaque box is EXACTLY the painted box.
+// Text width is estimated from glyph classes (no canvas context required), the
+// plaque is capped at PLAQUE_MAX_W, and long (e.g. English) labels are scaled
+// down to PLAQUE_MIN_LABEL_PX and abbreviated so neighbouring plaques never collide.
+// ---------------------------------------------------------------------------
+
+export const PLAQUE_MAX_W = 206;
+export const PLAQUE_MIN_W = 114;
+export const PLAQUE_TEXT_MAX_W = 186;
+export const PLAQUE_H = 44;
+export const PLAQUE_FLOAT_AMPLITUDE = 3;
+const PLAQUE_LABEL_PX = 15;
+export const PLAQUE_MIN_LABEL_PX = 12.5;
+const PLAQUE_SUB_PX = 10.5;
+const PLAQUE_MIN_SUB_PX = 9.5;
+const PLAQUE_PADDING_X = 28;
+const PLAQUE_TOP_OFFSET = 8;
+const ELLIPSIS = "\u2026";
+
+function glyphEm(ch: string): number {
+  const code = ch.codePointAt(0) ?? 0;
+  // CJK ideographs, kana, full-width forms and CJK punctuation are ~1em wide.
+  if (
+    (code >= 0x2e80 && code <= 0x9fff) ||
+    (code >= 0xac00 && code <= 0xd7af) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xff00 && code <= 0xffef) ||
+    (code >= 0x20000 && code <= 0x2fa1f)
+  ) {
+    return 1;
+  }
+  if (ch === " ") return 0.28;
+  if (ch === "\u2026") return 0.9;
+  if (/[ilj.,:;'!|]/.test(ch)) return 0.3;
+  if (/[\-()\[\]/]/.test(ch)) return 0.36;
+  if (/[mwMW]/.test(ch)) return 0.86;
+  if (/[A-Z]/.test(ch)) return 0.7;
+  if (/[0-9]/.test(ch)) return 0.56;
+  if (/[a-z]/.test(ch)) return 0.55;
+  return 0.62;
+}
+
+/** Deterministic, context-free text width estimate for a bold serif plaque font. */
+export function estimatePlaqueTextWidth(text: string, sizePx: number): number {
+  let em = 0;
+  for (const ch of text) em += glyphEm(ch);
+  return Math.ceil(em * sizePx * 1.04);
+}
+
+function fitPlaqueText(
+  text: string,
+  basePx: number,
+  minPx: number,
+  maxW: number
+): { text: string; sizePx: number; width: number } {
+  let sizePx = basePx;
+  let width = estimatePlaqueTextWidth(text, sizePx);
+  if (width > maxW) {
+    sizePx = Math.max(minPx, Math.floor(((basePx * maxW) / width) * 10) / 10);
+    width = estimatePlaqueTextWidth(text, sizePx);
+  }
+  if (width <= maxW) return { text, sizePx, width };
+  const chars = Array.from(text);
+  while (chars.length > 1) {
+    chars.pop();
+    const candidate = `${chars.join("").trimEnd()}${ELLIPSIS}`;
+    const w = estimatePlaqueTextWidth(candidate, sizePx);
+    if (w <= maxW) return { text: candidate, sizePx, width: w };
+  }
+  return { text: ELLIPSIS, sizePx, width: estimatePlaqueTextWidth(ELLIPSIS, sizePx) };
+}
+
+export interface CityPlaqueLayout {
+  /** Plaque horizontal center in virtual scroll coordinates. */
+  cx: number;
+  /** Plaque left edge in virtual scroll coordinates. */
+  px: number;
+  /** Plaque top edge (before the ±PLAQUE_FLOAT_AMPLITUDE idle float). */
+  py: number;
+  plaqueW: number;
+  plaqueH: number;
+  labelText: string;
+  labelPx: number;
+  subtitleText: string;
+  subtitlePx: number;
+}
+
+export function computeCityPlaqueLayout(spot: CityHotspot): CityPlaqueLayout {
+  const label = fitPlaqueText(spot.label, PLAQUE_LABEL_PX, PLAQUE_MIN_LABEL_PX, PLAQUE_TEXT_MAX_W);
+  const sub = fitPlaqueText(spot.subtitle, PLAQUE_SUB_PX, PLAQUE_MIN_SUB_PX, PLAQUE_TEXT_MAX_W);
+  const plaqueW = Math.min(
+    PLAQUE_MAX_W,
+    Math.max(PLAQUE_MIN_W, Math.ceil(Math.max(label.width, sub.width)) + PLAQUE_PADDING_X)
+  );
+  const cx = spot.x + spot.width * 0.5;
+  return {
+    cx,
+    px: cx - plaqueW * 0.5,
+    py: spot.y + PLAQUE_TOP_OFFSET,
+    plaqueW,
+    plaqueH: PLAQUE_H,
+    labelText: label.text,
+    labelPx: label.sizePx,
+    subtitleText: sub.text,
+    subtitlePx: sub.sizePx,
+  };
+}
+
 function drawFloatingArchitecturalPlaque(
   ctx: CanvasRenderingContext2D,
   spot: CityHotspot,
   isDusk: boolean,
   isHovered: boolean,
   isSelected: boolean,
-  timeSec: number
+  timeSec: number,
+  reducedMotion = false
 ): void {
-  const cx = spot.x + spot.width * 0.5;
+  const layout = computeCityPlaqueLayout(spot);
+  const cx = layout.cx;
   const anchorY = spot.y + spot.height * 0.62;
-  const floatOffset = Math.sin(timeSec * 2.1 + spot.x * 0.015) * 3;
+  const floatOffset = reducedMotion
+    ? 0
+    : Math.sin(timeSec * 2.1 + spot.x * 0.015) * PLAQUE_FLOAT_AMPLITUDE;
   ctx.save();
-  ctx.font = '700 15px "Songti SC", "Noto Serif SC", serif';
-  const labelW = ctx.measureText(spot.label).width;
-  ctx.font = '500 10.5px "Songti SC", "Noto Serif SC", serif';
-  const subW = ctx.measureText(spot.subtitle).width;
-  const plaqueW = Math.max(114, Math.ceil(Math.max(labelW, subW)) + 28);
-  const plaqueH = 44;
-  const px = cx - plaqueW * 0.5;
-  const py = spot.y + 8 + floatOffset;
+  const plaqueW = layout.plaqueW;
+  const plaqueH = layout.plaqueH;
+  const px = layout.px;
+  const py = layout.py + floatOffset;
+  const textMaxW = plaqueW - 16;
 
   // Warm ambient lantern glow pool on the painted building below
   if (isHovered || isSelected || isDusk) {
@@ -211,15 +323,15 @@ function drawFloatingArchitecturalPlaque(
 
   // Primary plaque title
   ctx.fillStyle = "#fbf3e3";
-  ctx.font = '700 15px "Songti SC", "Noto Serif SC", serif';
+  ctx.font = canvasFont("700", layout.labelPx);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(spot.label, cx, py + 17);
+  ctx.fillText(layout.labelText, cx, py + 17, textMaxW);
 
   // Subtle subtitle inside plaque
   ctx.fillStyle = isSelected ? "rgba(255, 232, 198, 0.92)" : "rgba(220, 198, 158, 0.78)";
-  ctx.font = '500 10.5px "Songti SC", "Noto Serif SC", serif';
-  ctx.fillText(spot.subtitle, cx, py + 34);
+  ctx.font = canvasFont("500", layout.subtitlePx);
+  ctx.fillText(layout.subtitleText, cx, py + 34, textMaxW);
 
   ctx.restore();
 }
@@ -374,7 +486,8 @@ export function renderCityScroll(
       options.isDusk,
       options.hoveredHotspot === spot.id,
       options.selectedHotspot === spot.id,
-      options.timeSec
+      options.timeSec,
+      Boolean(options.reducedMotion)
     );
   }
 
@@ -441,6 +554,20 @@ export function hitTestCityHotspot(
   const vy = clickY / Math.max(0.01, scale);
 
   const hotspots = getCityHotspots(locationType);
+  // 1. Painted plaques take priority and use the exact rendered plaqueW (0px dead zone),
+  //    including the full vertical idle-float band.
+  for (const spot of hotspots) {
+    const layout = computeCityPlaqueLayout(spot);
+    if (
+      vx >= layout.px &&
+      vx <= layout.px + layout.plaqueW &&
+      vy >= layout.py - PLAQUE_FLOAT_AMPLITUDE &&
+      vy <= layout.py + layout.plaqueH + PLAQUE_FLOAT_AMPLITUDE
+    ) {
+      return spot;
+    }
+  }
+  // 2. Fallback: the painted building footprint below each plaque.
   for (const spot of hotspots) {
     if (
       vx >= spot.x &&

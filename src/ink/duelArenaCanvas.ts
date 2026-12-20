@@ -2,7 +2,9 @@
 // Pure presentation-layer Canvas2D renderer — reads state from src/sim/duel.ts without mutating sim.
 
 import type { DuelBoutExchange, DuelMode, DuelPolicy } from "../sim/duel";
-import { getSceneArt } from "./artAssets";
+import type { Character } from "../sim/types";
+import { getSceneArt, resolvePortraitArtKey } from "./artAssets";
+import { canvasFont } from "./canvasFonts";
 import { drawFeiBaiStroke } from "./paperShader";
 
 export interface San9ShockwaveRing {
@@ -346,6 +348,29 @@ export function stepSan9ArenaAnim(anim: San9ArenaAnimState, dtSec: number): void
   }
 }
 
+/** QA-031: true when both combatants would render the exact same painted portrait. */
+export function sharesDuelPortrait(
+  a: Character | null | undefined,
+  b: Character | null | undefined
+): boolean {
+  if (!a || !b || a.id === b.id) return false;
+  return resolvePortraitArtKey(a) === resolvePortraitArtKey(b);
+}
+
+/**
+ * QA-031: deterministic, character-specific accent tint (CSS rgba string) used to
+ * visually differentiate two combatants that share the same portrait preset.
+ */
+export function getDuelPortraitAccent(charId: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < charId.length; i += 1) {
+    h ^= charId.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const hue = (h >>> 0) % 360;
+  return `hsla(${hue}, 62%, 46%, 0.26)`;
+}
+
 const POLICY_AURA: Record<DuelPolicy, string> = {
   aggressive: "#d94b3d",
   defensive: "#3b9b7d",
@@ -369,6 +394,9 @@ export interface RenderSan9ArenaOptions {
   momentumEnemyLabel?: string;
   playerImg: HTMLImageElement | null;
   enemyImg: HTMLImageElement | null;
+  /** Optional deterministic tint overlays (set when both fighters share a portrait preset). */
+  playerTint?: string | null;
+  enemyTint?: string | null;
   momentum: number; // -100..+100
   bout: number;
   playerHpRatio?: number;
@@ -390,7 +418,8 @@ function drawPortraitMedallion(
   lunge: number,
   recoil: number,
   policyLabel: string,
-  timeSec: number
+  timeSec: number,
+  tint: string | null = null
 ): void {
   ctx.save();
   ctx.translate(x, y);
@@ -438,13 +467,29 @@ function drawPortraitMedallion(
     const scale = Math.max((r * 2) / img.naturalWidth, (r * 2) / img.naturalHeight);
     const dw = img.naturalWidth * scale;
     const dh = img.naturalHeight * scale;
-    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    if (!facingRight) {
+      // QA-031: mirror the right-side opponent so both fighters face the centre line.
+      ctx.save();
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    }
   } else {
     ctx.fillStyle = "#f2e5cf";
-    ctx.font = `700 ${Math.round(r * 0.65)}px "Noto Serif SC", "Noto Serif TC", serif`;
+    ctx.font = canvasFont("700", Math.round(r * 0.65));
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(name.slice(0, 1), 0, 0);
+  }
+
+  if (tint) {
+    ctx.save();
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.fillStyle = tint;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
   }
 
   if (flash > 0.02) {
@@ -481,7 +526,7 @@ function drawPortraitMedallion(
   ctx.stroke();
 
   ctx.fillStyle = "#f5ead6";
-  ctx.font = '700 11.5px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+  ctx.font = canvasFont("700", 11.5);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(policyLabel, 0, by + badgeH / 2 + 0.5);
@@ -586,7 +631,7 @@ export function renderSan9DuelArena(
 
   if (opts.momentumPlayerLabel || opts.momentumEnemyLabel) {
     ctx.save();
-    ctx.font = '700 10.5px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+    ctx.font = canvasFont("700", 10.5);
     ctx.textBaseline = "middle";
     if (opts.momentumPlayerLabel) {
       ctx.fillStyle = "#f2cf7a";
@@ -658,7 +703,8 @@ export function renderSan9DuelArena(
     anim.playerLunge,
     anim.playerRecoil,
     opts.playerPolicyLabel,
-    timeSec
+    timeSec,
+    opts.playerTint ?? null
   );
 
   drawPortraitMedallion(
@@ -674,7 +720,8 @@ export function renderSan9DuelArena(
     anim.enemyLunge,
     anim.enemyRecoil,
     opts.enemyPolicyLabel,
-    timeSec + 1.2
+    timeSec + 1.2,
+    opts.enemyTint ?? null
   );
 
   // 5.5 Clash Shockwave Rings
@@ -770,7 +817,7 @@ export function renderSan9DuelArena(
     ctx.stroke();
 
     ctx.fillStyle = "#fff4d2";
-    ctx.font = '900 21px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+    ctx.font = canvasFont("900", 21);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.shadowColor = "rgba(0,0,0,0.85)";
@@ -789,7 +836,7 @@ export function renderSan9DuelArena(
     ctx.translate(width * 0.5, height * 0.2);
     ctx.scale(popScale, popScale);
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.font = '800 13.5px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+    ctx.font = canvasFont("800", 13.5);
     const tw = Math.max(76, Math.ceil(ctx.measureText(cs.text).width) + 22);
     const th = 26;
     ctx.fillStyle = cs.tone === "gold" ? "rgba(154, 34, 26, 0.94)" : "rgba(38, 22, 18, 0.94)";
@@ -817,14 +864,14 @@ export function renderSan9DuelArena(
     ctx.shadowColor = "rgba(0,0,0,0.92)";
     ctx.shadowBlur = 5;
     ctx.lineJoin = "round";
-    ctx.font = `900 ${Math.round(22 * pop.scale)}px "Noto Serif SC", "Noto Serif TC", serif`;
+    ctx.font = canvasFont("900", Math.round(22 * pop.scale));
     ctx.strokeStyle = "rgba(14, 10, 8, 0.96)";
     ctx.lineWidth = 4.5;
     ctx.strokeText(pop.text, pop.x, pop.y);
     ctx.fillStyle = pop.color;
     ctx.fillText(pop.text, pop.x, pop.y);
     if (pop.subtext) {
-      ctx.font = '700 12px "Noto Serif SC", "Noto Serif TC", "Noto Serif JP", serif';
+      ctx.font = canvasFont("700", 12);
       ctx.lineWidth = 3.2;
       ctx.strokeText(pop.subtext, pop.x, pop.y - 21);
       ctx.fillStyle = "#fff2d4";

@@ -3,6 +3,8 @@
 // Zero hardcoded character, city, sect, or scenario IDs.
 
 import { getLocale, normalizeLocale, t, type AppLocale } from "../i18n/core";
+import { formatSurnameSeal } from "../i18n/surnames";
+import { splitChineseName } from "./honorifics";
 import {
   SchemaValidationException,
   validateCustomCharacterInput,
@@ -46,6 +48,116 @@ export interface NewWorldOptions {
 
 function deepClone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
+}
+
+/** Keys that must never be merged from untrusted mod JSON (prototype-pollution guard). */
+const DANGEROUS_OBJECT_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+
+export function isDangerousObjectKey(key: string): boolean {
+  return DANGEROUS_OBJECT_KEYS.has(key);
+}
+
+function isPlainRecord(v: unknown): v is Record<string, unknown> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const proto = Object.getPrototypeOf(v) as unknown;
+  return proto === Object.prototype || proto === null;
+}
+
+function makeSafeRecord<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>;
+}
+
+/** Sanitizes a flat `Record<string, string>` overlay map (drops dangerous keys and non-string values). */
+function sanitizeStringMap(input: unknown): Record<string, string> | undefined {
+  if (!isPlainRecord(input)) return undefined;
+  const out = makeSafeRecord<string>();
+  for (const [k, v] of Object.entries(input)) {
+    if (isDangerousObjectKey(k) || typeof v !== "string") continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+/** Sanitizes an `id -> { field: string | string[] }` overlay map. */
+function sanitizeEntityMap(
+  input: unknown,
+  stringFields: readonly string[],
+  stringArrayFields: readonly string[] = []
+): Record<string, Record<string, string | string[]>> | undefined {
+  if (!isPlainRecord(input)) return undefined;
+  const out = makeSafeRecord<Record<string, string | string[]>>();
+  for (const [id, entry] of Object.entries(input)) {
+    if (isDangerousObjectKey(id) || !isPlainRecord(entry)) continue;
+    const clean = makeSafeRecord<string | string[]>();
+    for (const field of stringFields) {
+      const v = entry[field];
+      if (typeof v === "string") clean[field] = v;
+    }
+    for (const field of stringArrayFields) {
+      const v = entry[field];
+      if (Array.isArray(v) && v.every((x) => typeof x === "string")) {
+        clean[field] = (v as string[]).slice();
+      }
+    }
+    out[id] = clean;
+  }
+  return out;
+}
+
+/**
+ * Validates and sanitizes an untrusted pack/mod `i18n/<locale>.json` overlay:
+ * strips `__proto__` / `constructor` / `prototype` keys at every level, keeps only known sections,
+ * and coerces every sub-map into a null-prototype plain object of strings.
+ */
+export function sanitizePackLocaleOverlay(input: unknown): PackLocaleOverlay | null {
+  if (!isPlainRecord(input)) return null;
+  const out: PackLocaleOverlay = {};
+
+  if (isPlainRecord(input.manifest)) {
+    const m = input.manifest;
+    const manifest: NonNullable<PackLocaleOverlay["manifest"]> = {};
+    if (typeof m.name === "string") manifest.name = m.name;
+    if (typeof m.description === "string") manifest.description = m.description;
+    const scenarios = sanitizeEntityMap(m.scenarios, ["name", "subtitle", "description"]);
+    if (scenarios) {
+      manifest.scenarios = scenarios as NonNullable<typeof manifest.scenarios>;
+    }
+    out.manifest = manifest;
+  }
+
+  const nameDesc = ["name", "description"] as const;
+  const assignEntity = <K extends keyof PackLocaleOverlay>(
+    key: K,
+    fields: readonly string[],
+    arrayFields: readonly string[] = []
+  ) => {
+    const sanitized = sanitizeEntityMap(input[key as string], fields, arrayFields);
+    if (sanitized) out[key] = sanitized as unknown as PackLocaleOverlay[K];
+  };
+  assignEntity("regions", nameDesc);
+  assignEntity("locations", nameDesc);
+  assignEntity("tracks", nameDesc, ["rankTitles"]);
+  assignEntity("crossTrackRules", nameDesc);
+  assignEntity("organizations", [...nameDesc, "bannerSymbol"]);
+  assignEntity("characters", ["name", "courtesyName", "title", "bio"]);
+  assignEntity("items", nameDesc);
+  assignEntity("innerArts", nameDesc);
+  assignEntity("martialCards", nameDesc);
+  assignEntity("troopTypes", nameDesc);
+  assignEntity("stratagems", nameDesc);
+  assignEntity("traits", nameDesc);
+  assignEntity("events", ["title"]);
+
+  const eventPrompts = sanitizeStringMap(input.eventPrompts);
+  if (eventPrompts) out.eventPrompts = eventPrompts;
+  const eventStakes = sanitizeStringMap(input.eventStakes);
+  if (eventStakes) out.eventStakes = eventStakes;
+  const memoryDetails = sanitizeStringMap(input.memoryDetails);
+  if (memoryDetails) out.memoryDetails = memoryDetails;
+  const narrative = sanitizeStringMap(input.narrative);
+  if (narrative) out.narrative = narrative;
+
+  return out;
 }
 
 export function resolveSeasonForMonth(
@@ -113,9 +225,13 @@ export function buildPackBundleFromRawFiles(
     const match = /^i18n\/([A-Za-z0-9_-]+)\.json$/.exec(relPath);
     if (!match || !match[1]) continue;
     try {
-      const parsed = JSON.parse(rawText) as PackLocaleOverlay;
-      if (parsed && typeof parsed === "object") {
-        locales[match[1]] = parsed;
+      const parsed = JSON.parse(rawText, (key: string, value: unknown) =>
+        isDangerousObjectKey(key) ? undefined : value
+      ) as unknown;
+      const sanitized = sanitizePackLocaleOverlay(parsed);
+      const localeKey = match[1];
+      if (sanitized && !isDangerousObjectKey(localeKey)) {
+        locales[localeKey] = sanitized;
       }
     } catch (err) {
       throw new SchemaValidationException(`Invalid locale JSON in "${relPath}"`, [
@@ -475,12 +591,18 @@ export function applyPackLocaleToWorldState(
     }
   }
 
+  const isShuffledScenario =
+    baseBundle.manifest.scenarios.find((s) => s.id === state.scenarioId)?.mode === "shuffled";
+
   for (const o of localized.organizations.organizations) {
     const target = state.organizations[o.id];
     if (target) {
       target.name = o.name;
       target.description = o.description;
-      if (o.bannerSymbol) target.bannerSymbol = o.bannerSymbol;
+      // Shuffled banners are re-derived from the (re-localized) leader name below
+      if (!isShuffledScenario && o.bannerSymbol) {
+        target.bannerSymbol = o.bannerSymbol;
+      }
     }
   }
 
@@ -489,8 +611,22 @@ export function applyPackLocaleToWorldState(
     if (target) {
       target.name = c.name;
       if (c.courtesyName !== undefined) target.courtesyName = c.courtesyName;
-      if (c.title !== undefined) target.title = c.title;
+      if (isShuffledScenario) {
+        const org = target.orgId ? state.organizations[target.orgId] : undefined;
+        const rankTitle = resolveTrackRankTitle(state, org?.track ?? target.track, target.rank);
+        if (rankTitle) target.title = rankTitle;
+      } else if (c.title !== undefined) {
+        target.title = c.title;
+      }
       target.bio = c.bio;
+    }
+  }
+
+  if (isShuffledScenario) {
+    for (const org of Object.values(state.organizations)) {
+      const leader = org.leaderId ? state.characters[org.leaderId] : undefined;
+      const symbol = deriveLeaderBannerSymbol(state, leader);
+      if (symbol) org.bannerSymbol = symbol;
     }
   }
 
@@ -1043,6 +1179,9 @@ function applyShuffledChaos(state: WorldState, rng: DeterministicRNG): void {
     }
   }
 
+  // 2b. Refresh stale canonical titles & banner glyphs so no pre-shuffle office or clan symbol survives
+  refreshShuffledTitlesAndBanners(state);
+
   // 3. Re-derive initial relations, border wars, and alliances from shuffled geography
   for (const org of allOrgs) {
     org.relations = {};
@@ -1128,7 +1267,68 @@ function applyShuffledChaos(state: WorldState, rng: DeterministicRNG): void {
         toCharId: toId,
       };
     });
+
+    // Prune mentorship edges whose master & disciple now serve warring / irreconcilable camps
+    state.memoryGraph = state.memoryGraph.filter(
+      (edge) => edge.type !== "mentored" || !areShuffledCampsIrreconcilable(state, edge.fromCharId, edge.toCharId)
+    );
   }
+}
+
+function resolveTrackRankTitle(state: WorldState, track: TrackId, rank: number): string | undefined {
+  const r = Math.max(0, Math.min(4, Math.floor(rank)));
+  return state.tracks[track]?.ranks.find((entry) => entry.rank === r)?.title;
+}
+
+/** Derives an organization banner glyph from its leader's (possibly compound) surname. */
+export function deriveLeaderBannerSymbol(
+  state: WorldState,
+  leader: Character | undefined
+): string | undefined {
+  if (!leader) return undefined;
+  const name = leader.name.trim();
+  if (!name) return undefined;
+  const split = splitChineseName(name, {
+    explicitSurname: leader.surname,
+    extraCompoundSurnames: state.compoundSurnames,
+    charId: leader.id,
+  });
+  if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(name)) {
+    // Romanized names: compact Latin monogram (e.g. "MR" for Murong, "S" for Shen)
+    const seal = formatSurnameSeal(split.surname || name, {
+      extraCompoundSurnames: state.compoundSurnames,
+    });
+    return seal.text || name.slice(0, 1).toUpperCase();
+  }
+  return split.surname || Array.from(name)[0];
+}
+
+function refreshShuffledTitlesAndBanners(state: WorldState): void {
+  for (const ch of Object.values(state.characters)) {
+    const org = ch.orgId ? state.organizations[ch.orgId] : undefined;
+    const track = org?.track ?? ch.track;
+    const title = resolveTrackRankTitle(state, track, ch.rank);
+    if (title) ch.title = title;
+  }
+  for (const org of Object.values(state.organizations)) {
+    const leader = org.leaderId ? state.characters[org.leaderId] : undefined;
+    const symbol = deriveLeaderBannerSymbol(state, leader);
+    if (symbol) org.bannerSymbol = symbol;
+  }
+}
+
+function areShuffledCampsIrreconcilable(state: WorldState, aId: string, bId: string): boolean {
+  const a = state.characters[aId];
+  const b = state.characters[bId];
+  if (!a || !b) return true;
+  const orgA = a.orgId ? state.organizations[a.orgId] : undefined;
+  const orgB = b.orgId ? state.organizations[b.orgId] : undefined;
+  if (!orgA || !orgB || orgA.id === orgB.id) return false;
+  if (orgA.atWarWith.includes(orgB.id) || orgB.atWarWith.includes(orgA.id)) return true;
+  const courtVsOutlaw =
+    (orgA.track === "court" && orgB.track === "outlaw") ||
+    (orgA.track === "outlaw" && orgB.track === "court");
+  return courtVsOutlaw && (orgA.relations[orgB.id] ?? 0) <= -50;
 }
 
 function ensureShuffledPlayerMemoryBond(
@@ -1176,6 +1376,46 @@ function ensureShuffledPlayerMemoryBond(
   }
 }
 
+const GIFT_HUB_TAGS: readonly string[] = [
+  "imperial_capital",
+  "ancient_capital",
+  "capital_tier",
+  "scholar_hub",
+  "trade_hub",
+];
+
+/** True for prosperous capitals / scholar / trade hubs that stock refined gifts from Month 1. */
+export function isGiftMarketHub(loc: Location): boolean {
+  return loc.prosperity >= 70 || loc.tags.some((tag) => GIFT_HUB_TAGS.includes(tag));
+}
+
+/**
+ * Guarantees every refined `gift` item has a valid price and a small non-zero stock (2~4,
+ * scarcer for higher tiers) in high-prosperity capital / scholar / trade cities on Day 1.
+ */
+function seedInitialGiftMarkets(state: WorldState): void {
+  const giftItems = Object.values(state.items)
+    .filter((it) => it.kind === "gift")
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (giftItems.length === 0) return;
+  for (const loc of Object.values(state.locations)) {
+    if (!isGiftMarketHub(loc)) continue;
+    loc.marketPrices = loc.marketPrices ?? {};
+    loc.marketStock = loc.marketStock ?? {};
+    for (const gift of giftItems) {
+      const price = loc.marketPrices[gift.id];
+      if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
+        loc.marketPrices[gift.id] = Math.max(10, Math.round(gift.basePrice * 1.12));
+      }
+      const stock = loc.marketStock[gift.id];
+      if (typeof stock !== "number" || !Number.isFinite(stock) || stock <= 0) {
+        const tier = Math.max(1, Math.min(3, Math.floor(gift.tier ?? 1)));
+        loc.marketStock[gift.id] = 5 - tier;
+      }
+    }
+  }
+}
+
 function initializeLocationsAndMarkets(state: WorldState, bundle: PackBundle): void {
   const itemList = Object.values(state.items);
   const commodityItems = itemList
@@ -1213,6 +1453,8 @@ function initializeLocationsAndMarkets(state: WorldState, bundle: PackBundle): v
       loc.totalGarrison = troopSum;
     }
   }
+
+  seedInitialGiftMarkets(state);
 
   if (bundle.roster.initialMemoryEdges) {
     state.memoryGraph = bundle.roster.initialMemoryEdges.map((e, idx) => ({

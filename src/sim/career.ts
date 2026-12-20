@@ -5,7 +5,7 @@
 
 import { t } from "../i18n/core";
 import { awardCharacterArtXp, getEffectiveStats, hasRankAuthority } from "./characterStats";
-import { hasVerticalKinOrMentorBond, isSwornSiblingPair } from "./honorifics";
+import { hasVerticalKinOrMentorBond, isSwornSiblingPair, splitChineseName } from "./honorifics";
 import { generateBiographyScroll, recordMemoryEdge } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -2255,8 +2255,8 @@ export function evaluateCareerEndgame(
   const courtEligible = Boolean(
     actor &&
       hasTopRank &&
-      (actor.track === "court" ||
-        actor.concurrentTitles.some((t) => t.track === "court")) &&
+      actor.track === "court" &&
+      (!actorOrg || actorOrg.track === "court") &&
       courtCondition
   );
 
@@ -2377,8 +2377,8 @@ export function evaluateCareerEndgame(
   const merchantEligible = Boolean(
     actor &&
       hasTopRank &&
-      (actor.track === "merchant" ||
-        actor.concurrentTitles.some((t) => t.track === "merchant")) &&
+      actor.track === "merchant" &&
+      (!actorOrg || actorOrg.track === "merchant") &&
       (effectiveRouteShare >= 60 || hasWealthAndDominance)
   );
 
@@ -2411,7 +2411,8 @@ export function evaluateCareerEndgame(
     ? state.organizations[imperialSeat.ownerOrgId]
     : undefined;
   const seatLeaderDead = Boolean(
-    seatOwnerOrg?.leaderId && state.characters[seatOwnerOrg.leaderId]?.alive === false
+    state.flags.imperial_tyrant_slain === true ||
+      (seatOwnerOrg?.leaderId && state.characters[seatOwnerOrg.leaderId]?.alive === false)
   );
   const imperialToppled = Boolean(
     hasImperialSeat ||
@@ -3106,7 +3107,11 @@ export function declareIndependenceOrUsurp(
     leaderId: actor.id,
     hqLocationId: loc.id,
     color: "#B8312A",
-    bannerSymbol: actor.name.slice(0, 1),
+    bannerSymbol:
+      splitChineseName(actor.name, {
+        explicitSurname: actor.surname,
+        extraCompoundSurnames: state.compoundSurnames,
+      }).surname || actor.name.slice(0, 1),
     description: bannerName,
     treasury: 1500,
     granary: 2000,

@@ -953,6 +953,7 @@ export function maintainWorldPopulationAndRoster(
   const leaderSet = new Set<string>(
     orgList.map((o) => o.leaderId).filter((x): x is string => Boolean(x))
   );
+  const naturalDeathIds = new Set<string>();
 
   for (const ch of Object.values(state.characters).sort((a, b) =>
     a.id.localeCompare(b.id)
@@ -986,7 +987,8 @@ export function maintainWorldPopulationAndRoster(
       if (rng.next() < deathChance) {
         ch.alive = false;
         ch.health = 0;
-        cleanupCharacterWorldPresence(state, ch.id);
+        naturalDeathIds.add(ch.id);
+        cleanupCharacterWorldPresence(state, ch.id, { naturalDeath: true });
         if (leaderSet.has(ch.id)) {
           state.chronicleLog.push({
             year: state.year,
@@ -1062,8 +1064,26 @@ export function maintainWorldPopulationAndRoster(
       .sort((a, b) => b.age - a.age || a.id.localeCompare(b.id));
     for (let i = 0; i < Math.min(excess, retirePool.length); i++) {
       retirePool[i]!.alive = false;
-      cleanupCharacterWorldPresence(state, retirePool[i]!.id);
+      naturalDeathIds.add(retirePool[i]!.id);
+      cleanupCharacterWorldPresence(state, retirePool[i]!.id, { naturalDeath: true });
     }
+  }
+
+  // Persist imperial tyrant assassination/battle-kill milestone before monthly succession rotates leaderId
+  const imperialSeatLoc = Object.values(state.locations).find((l) =>
+    l.tags.includes("imperial_capital")
+  );
+  const imperialSeatOrg = imperialSeatLoc?.ownerOrgId
+    ? state.organizations[imperialSeatLoc.ownerOrgId]
+    : undefined;
+  if (
+    imperialSeatOrg &&
+    imperialSeatOrg.track === "court" &&
+    imperialSeatOrg.leaderId &&
+    state.characters[imperialSeatOrg.leaderId]?.alive === false &&
+    !naturalDeathIds.has(imperialSeatOrg.leaderId)
+  ) {
+    state.flags.imperial_tyrant_slain = true;
   }
 
   // 4. Promote successors for any headless org or location

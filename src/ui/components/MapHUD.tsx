@@ -2160,7 +2160,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                     </div>
                   )}
                   {state.chronicleLog.length === 0 ? (
-                    <div style={{ fontSize: 13, color: "#c9bda8", padding: 12 }}>
+                    <div style={{ fontSize: 13, color: "#4A3F33", padding: 12 }}>
                       {t("map:rosterModal.chronicleEmpty")}
                     </div>
                   ) : (
@@ -2173,12 +2173,13 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                           style={{
                             padding: "8px 10px",
                             borderLeft: "2.5px solid #c49a3e",
-                            background: "rgba(255,255,255,0.04)",
+                            background: "rgba(255, 250, 240, 0.55)",
+                            color: "#2C251E",
                             fontSize: 12.5,
                             lineHeight: 1.55,
                           }}
                         >
-                          <span style={{ color: "#d6b268", marginRight: 8, fontWeight: 700 }}>
+                          <span style={{ color: "#6B4C1B", marginRight: 8, fontWeight: 700 }}>
                             {entry.year}.{entry.month}.{entry.day}
                           </span>
                           <span>{entry.text}</span>

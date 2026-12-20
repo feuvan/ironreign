@@ -6,6 +6,7 @@
 import { formatSurnameSeal, t } from "../i18n/core";
 import type { Location, Organization, Region, Season, Squad, WorldState } from "../sim/types";
 import { getPortraitArtImage, getSceneArt } from "./artAssets";
+import { canvasFont } from "./canvasFonts";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, SEASON_PALETTES } from "./palette";
 import {
   drawFeiBaiStroke,
@@ -376,7 +377,7 @@ function drawLocationMarker(
     ctx.font =
       org.bannerSymbol.length > 1
         ? 'bold 7.2px "Noto Serif", Georgia, serif'
-        : 'bold 8.5px "Noto Serif TC", "Noto Serif JP", "Songti SC", "Noto Serif SC", serif';
+        : canvasFont("bold", 8.5);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(org.bannerSymbol, 18.5, -11.5 + wave * 0.45);
@@ -399,7 +400,7 @@ function drawLocationMarker(
   }
 
   // Crisp dark-lacquer nameplate with antique gold hairline
-  ctx.font = `${isSelected || isHovered ? "700" : "600"} 11.5px "Songti SC", "Noto Serif SC", serif`;
+  ctx.font = canvasFont(isSelected || isHovered ? "700" : "600", 11.5);
   const textW = ctx.measureText(loc.name).width;
   const pillW = textW + 14;
   const pillH = 19;
@@ -523,7 +524,7 @@ function drawSquadMarker(
       ctx.fillStyle = "#fff5e4";
       ctx.font = seal?.isAscii
         ? `700 ${charCount >= 2 ? 10 : 12}px "Cinzel", "Noto Serif", serif`
-        : `bold ${charCount >= 3 ? 8 : charCount === 2 ? 10 : 13}px "Songti SC", serif`;
+        : canvasFont("bold", charCount >= 3 ? 8 : charCount === 2 ? 10 : 13);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(fallbackText, 0, -18 + bob);
@@ -561,7 +562,7 @@ function drawSquadMarker(
         ? t("map:canvas.squadGlyph.assassin")
         : t("map:canvas.squadGlyph.martial");
     ctx.fillStyle = "#f7ead0";
-    ctx.font = 'bold 10px "Songti SC", "Noto Serif SC", serif';
+    ctx.font = canvasFont("bold", 10);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(glyph, 0, 0.5);
@@ -617,7 +618,27 @@ export function renderWorldMap(
     regionGroups.set(l.regionId, arr);
   }
 
-  // 2. Subtle classical calligraphic region titles etched over terrain
+  // 2. Subtle classical calligraphic region titles etched over terrain.
+  //    QA-031: the watermark is nudged (+26~34px) away from any city node / nameplate box
+  //    (e.g. loc_hanguguan / loc_luodu) so region titles never collide with city labels.
+  ctx.save();
+  ctx.font = canvasFont("600", 11.5);
+  const nodeBoxes = locs.map((l) => {
+    const halfW = Math.max(18, ctx.measureText(l.name).width * 0.5 + 9);
+    return { x0: l.x - halfW, x1: l.x + halfW, y0: l.y - 24, y1: l.y + 34 };
+  });
+  ctx.restore();
+  const WATERMARK_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+    [0, -18],
+    [0, -50],
+    [0, 16],
+    [30, -48],
+    [-30, -48],
+    [34, 14],
+    [-34, 14],
+    [0, -78],
+    [0, 46],
+  ];
   for (const [regionId, group] of regionGroups.entries()) {
     const reg = state.regions[regionId];
     if (!reg || group.length === 0) continue;
@@ -630,14 +651,35 @@ export function renderWorldMap(
     const cx = sx / group.length;
     const cy = sy / group.length;
     ctx.save();
-    ctx.font = '700 32px "Songti SC", "Noto Serif SC", serif';
+    ctx.font = canvasFont("700", 32);
+    const wmHalfW = ctx.measureText(reg.name).width * 0.5 + 4;
+    const wmHalfH = 19;
+    let wx = cx;
+    let wy = cy - 18;
+    let bestOverlap = Number.POSITIVE_INFINITY;
+    for (const [ox, oy] of WATERMARK_OFFSETS) {
+      const tx = cx + ox;
+      const ty = cy + oy;
+      let overlap = 0;
+      for (const b of nodeBoxes) {
+        const ix = Math.min(tx + wmHalfW, b.x1) - Math.max(tx - wmHalfW, b.x0);
+        const iy = Math.min(ty + wmHalfH, b.y1) - Math.max(ty - wmHalfH, b.y0);
+        if (ix > 0 && iy > 0) overlap += ix * iy;
+      }
+      if (overlap < bestOverlap) {
+        bestOverlap = overlap;
+        wx = tx;
+        wy = ty;
+      }
+      if (overlap === 0) break;
+    }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.strokeStyle = "rgba(245, 236, 218, 0.55)";
     ctx.lineWidth = 4;
-    ctx.strokeText(reg.name, cx, cy - 18);
+    ctx.strokeText(reg.name, wx, wy);
     ctx.fillStyle = hexWithAlpha(INK_TONES.jiao, 0.48);
-    ctx.fillText(reg.name, cx, cy - 18);
+    ctx.fillText(reg.name, wx, wy);
     ctx.restore();
   }
 
@@ -692,7 +734,7 @@ export function renderWorldMap(
       ctx.stroke();
 
       ctx.fillStyle = iceActive ? "#eefaff" : "#f2a090";
-      ctx.font = 'bold 10px "Songti SC", "Noto Serif SC", serif';
+      ctx.font = canvasFont("bold", 10);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(

@@ -8,7 +8,9 @@ import { useTranslation } from "../../i18n";
 import { getPortraitArtImage, getSceneArtUrl, onArtAssetLoaded } from "../../ink/artAssets";
 import {
   createSan9ArenaAnimState,
+  getDuelPortraitAccent,
   renderSan9DuelArena,
+  sharesDuelPortrait,
   stepSan9ArenaAnim,
   triggerSan9ExchangeVfx,
 } from "../../ink/duelArenaCanvas";
@@ -59,6 +61,30 @@ const POLICIES: ReadonlyArray<{
   { id: "focus", hotkey: "3", accent: "#cfa142" },
   { id: "feint", hotkey: "4", accent: "#8d65d6" },
 ];
+
+/**
+ * QA-029: Space/Enter must activate the focused control (native click) instead of being
+ * hijacked as a global "run bout" hotkey when keyboard focus sits on an interactive element.
+ */
+function isInteractiveKeyTarget(target: EventTarget | null): boolean {
+  const el =
+    (target instanceof HTMLElement ? target : null) ??
+    (typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
+  if (!el || el === document.body || el.tagName === "CANVAS") return false;
+  const tag = el.tagName;
+  if (
+    tag === "BUTTON" ||
+    tag === "A" ||
+    tag === "SUMMARY" ||
+    tag === "SELECT" ||
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    el.isContentEditable
+  ) {
+    return true;
+  }
+  return Boolean(el.closest('[role="button"], button, a[href], summary'));
+}
 
 const DUEL_MODES: ReadonlySet<DuelMode> = new Set([
   "duel",
@@ -164,6 +190,8 @@ export const DuelView: React.FC<DuelViewProps> = ({
     momentumEnemyLabel: string;
     playerImg: HTMLImageElement | null;
     enemyImg: HTMLImageElement | null;
+    playerTint: string | null;
+    enemyTint: string | null;
     momentum: number;
     bout: number;
     playerHpRatio: number;
@@ -187,6 +215,11 @@ export const DuelView: React.FC<DuelViewProps> = ({
       momentumEnemyLabel: t("duelView.san9.momentumEnemy"),
       playerImg: playerChar ? getPortraitArtImage(playerChar) : null,
       enemyImg: enemyChar ? getPortraitArtImage(enemyChar) : null,
+      playerTint: null,
+      enemyTint:
+        enemyChar && sharesDuelPortrait(playerChar, enemyChar)
+          ? getDuelPortraitAccent(enemyChar.id)
+          : null,
       momentum: san9.momentum,
       bout: san9.bout,
       playerHpRatio: playerUnit ? curPlayerHp / Math.max(1, playerUnit.maxHp) : 1,
@@ -445,7 +478,14 @@ export const DuelView: React.FC<DuelViewProps> = ({
     if (!duel && !outcomeSummary) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")
+      ) {
+        return;
+      }
+      // QA-029: let the browser natively click a focused button/link on Space/Enter.
+      if ((e.key === " " || e.key === "Enter") && isInteractiveKeyTarget(e.target)) return;
 
       if (!duel && outcomeSummary) {
         if (e.key === " " || e.key === "Enter") {
@@ -544,6 +584,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
       data-testid="duel-view-modal"
       role="dialog"
       aria-modal="true"
+      aria-label={modeInfo.title}
     >
       <div
         className="ir-modal-scroll"
@@ -694,7 +735,16 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 }`}
               >
                 {summaryEnemyChar && (
-                  <PortraitCanvas character={summaryEnemyChar} width={78} height={94} />
+                  <PortraitCanvas
+                    character={summaryEnemyChar}
+                    width={78}
+                    height={94}
+                    accentTint={
+                      sharesDuelPortrait(summaryPlayerChar, summaryEnemyChar)
+                        ? getDuelPortraitAccent(summaryEnemyChar.id)
+                        : null
+                    }
+                  />
                 )}
                 <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                   <span className="ir-outcome-side-role">{t("duelView.summary.vsLabel")}</span>
@@ -1382,25 +1432,41 @@ export const DuelView: React.FC<DuelViewProps> = ({
                     textAlign: "center",
                   }}
                 >
-                  <h3 style={{ margin: "0 0 6px", color: "#8F221D", fontSize: 19 }}>
-                    {isSpar
-                      ? t("duelView.fateOverlay.sparTitle")
-                      : t("duelView.fateOverlay.title")}
-                  </h3>
-                  <p style={{ margin: "0 0 14px", fontSize: 13, color: "#4E463D" }}>
-                    {isSpar
-                      ? t("duelView.fateOverlay.sparSubtitle")
-                      : t("duelView.fateOverlay.subtitle")}
-                  </p>
-                  {isSpar ? (
-                    <div style={{ display: "flex", justifyContent: "center" }}>
-                      <SealStampButton
-                        label={t("duelView.fateOverlay.sparConclude")}
-                        onClick={() => handleFateChoice("spare")}
-                        testId="duel-fate-spare"
-                      />
-                    </div>
-                  ) : (
+                  {(() => {
+                    const isNamelessFieldOp =
+                      !isSpar &&
+                      !duel.units.some(
+                        (u) => u.team === "enemy" && Boolean(u.charId && state.characters[u.charId])
+                      );
+                    return (
+                      <>
+                        <h3 style={{ margin: "0 0 6px", color: "#8F221D", fontSize: 19 }}>
+                          {isSpar
+                            ? t("duelView.fateOverlay.sparTitle")
+                            : isNamelessFieldOp
+                            ? t("duelView.fateOverlay.fieldOpTitle")
+                            : t("duelView.fateOverlay.title")}
+                        </h3>
+                        <p style={{ margin: "0 0 14px", fontSize: 13, color: "#4E463D" }}>
+                          {isSpar
+                            ? t("duelView.fateOverlay.sparSubtitle")
+                            : isNamelessFieldOp
+                            ? t("duelView.fateOverlay.fieldOpSubtitle")
+                            : t("duelView.fateOverlay.subtitle")}
+                        </p>
+                        {isSpar || isNamelessFieldOp ? (
+                          <div style={{ display: "flex", justifyContent: "center" }}>
+                            <SealStampButton
+                              label={
+                                isSpar
+                                  ? t("duelView.fateOverlay.sparConclude")
+                                  : t("duelView.fateOverlay.fieldOpConclude")
+                              }
+                              onClick={() => handleFateChoice("spare")}
+                              testId="duel-fate-spare"
+                            />
+                          </div>
+                        ) : (
                     <div
                       style={{
                         display: "grid",
@@ -1461,6 +1527,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       </button>
                     </div>
                   )}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             )}

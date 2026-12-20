@@ -153,6 +153,8 @@ export class AudioDirector {
 
   // Mastered BGM tracking
   private activeMasteredTrackId: BgmTrackId | null = null;
+  // Asset path of the ambience bed currently pinned in the loader (protected from LRU eviction)
+  private pinnedAmbiencePath: string | null = null;
   private pendingTrackRequestSeq = 0;
   private pendingAmbienceRequestSeq = 0;
 
@@ -167,7 +169,7 @@ export class AudioDirector {
   private jukeboxListeners = new Set<JukeboxChangeListener>();
 
   constructor() {
-    this.loader = new AudioAssetLoader({ maxBgmEntries: 5 });
+    this.loader = new AudioAssetLoader({ maxBgmEntries: 5, maxAmbienceEntries: 3 });
     this.sfxBank = new SfxBank(this.loader);
 
     try {
@@ -616,7 +618,7 @@ export class AudioDirector {
 
     if (this.loader.hasFailed(meta.assetPath)) {
       // Asset unavailable -> clean procedural fallback without interrupting gameplay
-      this.activeMasteredTrackId = null;
+      this.clearActiveMasteredTrack();
       deck.stop(0.4);
       if (!options.isJukebox) {
         this.setProceduralBusActive(true, 0.45);
@@ -665,7 +667,7 @@ export class AudioDirector {
           );
         }
       } else {
-        this.activeMasteredTrackId = null;
+        this.clearActiveMasteredTrack();
         this.bgmDeck.stop(0.45);
         if (!options.isJukebox) {
           this.setProceduralBusActive(true, 0.45);
@@ -689,17 +691,20 @@ export class AudioDirector {
     const reqSeq = ++this.pendingAmbienceRequestSeq;
     if (!ambienceId || this.jukeboxActive) {
       deck.stop(1.0);
+      this.setPinnedAmbience(null);
       return;
     }
 
     const meta = AMBIENCE_BY_ID[ambienceId];
     const cached = this.loader.getCached("ambience", meta.assetPath);
     if (cached) {
+      this.setPinnedAmbience(meta.assetPath);
       deck.playBuffer(ambienceId, cached, 2.2);
       return;
     }
     if (this.loader.hasFailed(meta.assetPath)) {
       deck.stop(1.0);
+      this.setPinnedAmbience(null);
       return;
     }
 
@@ -707,11 +712,30 @@ export class AudioDirector {
       if (reqSeq !== this.pendingAmbienceRequestSeq) return;
       if (!this.ambientRunning || this.jukeboxActive || !this.ambienceDeck) return;
       if (buffer) {
+        this.setPinnedAmbience(meta.assetPath);
         this.ambienceDeck.playBuffer(ambienceId, buffer, 2.2);
       } else {
         this.ambienceDeck.stop(1.0);
+        this.setPinnedAmbience(null);
       }
     });
+  }
+
+  // Unpin the active mastered BGM asset (if any) and clear the active track id.
+  private clearActiveMasteredTrack(): void {
+    if (this.activeMasteredTrackId) {
+      const meta = BGM_BY_ID[this.activeMasteredTrackId];
+      if (meta) this.loader.unpin(meta.assetPath);
+    }
+    this.activeMasteredTrackId = null;
+  }
+
+  // Pin the playing ambience bed so the LRU never evicts it; unpin the previous one.
+  private setPinnedAmbience(assetPath: string | null): void {
+    if (this.pinnedAmbiencePath === assetPath) return;
+    if (this.pinnedAmbiencePath) this.loader.unpin(this.pinnedAmbiencePath);
+    this.pinnedAmbiencePath = assetPath;
+    if (assetPath) this.loader.pin(assetPath);
   }
 
   private syncGameplayDecks(): void {
@@ -816,6 +840,7 @@ export class AudioDirector {
     const ctx = this.ensureContext();
     this.applyDynamicFilters();
     this.ambienceDeck?.stop(0.6);
+    this.setPinnedAmbience(null);
 
     if (ctx) {
       const wantLoop = this.jukeboxLoopMode === "single";
@@ -857,6 +882,7 @@ export class AudioDirector {
       this.syncAmbienceDeck(targetAmb);
     } else {
       this.bgmDeck?.stop(0.4);
+      this.clearActiveMasteredTrack();
     }
     this.notifyScoreListeners();
     this.notifyJukeboxListeners();
@@ -869,6 +895,7 @@ export class AudioDirector {
     const ctx = this.ensureContext();
     this.applyDynamicFilters();
     this.ambienceDeck?.stop(0.4);
+    this.setPinnedAmbience(null);
     if (ctx) {
       this.requestBgmTrack(trackId, {
         loop: this.jukeboxLoopMode === "single",
@@ -1106,14 +1133,26 @@ export class AudioDirector {
   public stopAmbient(): void {
     this.ambientWanted = false;
     this.ambientRunning = false;
-    this.activeMasteredTrackId = null;
+    this.clearActiveMasteredTrack();
     this.bgmDeck?.stop(0.25);
     this.ambienceDeck?.stop(0.25);
+    this.setPinnedAmbience(null);
     this.setProceduralBusActive(false, 0.2);
     if (this.schedulerTimer) {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
     }
+  }
+
+  /** Stop every music/ambience bed and release all loader pins so caches can be evicted. */
+  public stopAll(): void {
+    this.stopAmbient();
+    this.loader.unpinAll();
+  }
+
+  /** Test/diagnostic hook: asset paths currently pinned in the loader. */
+  public getPinnedAssetKeys(): string[] {
+    return this.loader.getPinnedKeys();
   }
 
   public isAmbientRunning(): boolean {

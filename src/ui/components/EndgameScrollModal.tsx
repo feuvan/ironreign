@@ -5,6 +5,7 @@ import { platformBridge } from "../../platform/bridge";
 import { generateBiographyScroll } from "../../sim/memoryGraph";
 import { exportChronicleMarkdown } from "../../sim/saveLoad";
 import type { WorldState } from "../../sim/types";
+import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -12,16 +13,21 @@ export interface EndgameScrollModalProps {
   state: WorldState;
   onClose: () => void;
   onReturnTitle?: () => void;
+  /** When true, Return to Title requires an inline second confirmation (QA-028). */
+  hasUnsavedProgress?: boolean;
 }
 
 export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
   state,
   onClose,
   onReturnTitle,
+  hasUnsavedProgress = false,
 }) => {
   const { t } = useTranslation("city");
   const endgame = state.endgameResult;
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [confirmReturnTitle, setConfirmReturnTitle] = useState(false);
+  const focusTrapRef = useModalFocusTrap<HTMLDivElement>();
 
   useEffect(() => {
     if (endgame) {
@@ -89,10 +95,12 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
       className="ir-modal-backdrop"
       role="dialog"
       aria-modal="true"
+      aria-label={t("common:safeguard.endgameAria")}
       data-testid="endgame-scroll-modal"
       style={{ zIndex: 80 }}
     >
       <div
+        ref={focusTrapRef}
         className="ir-woodblock-panel ir-modal-card"
         style={{
           width: "min(980px, 96vw)",
@@ -295,7 +303,7 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
               }}
               testId="endgame-export-btn"
             />
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <button
                 type="button"
                 className="ir-plaque-btn"
@@ -307,18 +315,54 @@ export const EndgameScrollModal: React.FC<EndgameScrollModalProps> = ({
               >
                 {t("endgame.continueBtn")}
               </button>
-              {onReturnTitle && (
-                <button
-                  type="button"
-                  className="ir-ink-btn"
-                  onClick={() => {
-                    playCue("wood_clack");
-                    onReturnTitle();
-                  }}
-                  data-testid="endgame-return-title-btn"
-                >
-                  {t("endgame.returnTitleBtn")}
-                </button>
+              {onReturnTitle && confirmReturnTitle && hasUnsavedProgress ? (
+                <div className="ir-inline-confirm-row" role="alert" style={{ width: "auto" }}>
+                  <span className="ir-inline-confirm-warn">
+                    {t("common:safeguard.returnTitleUnsavedWarn")}
+                  </span>
+                  <button
+                    type="button"
+                    className="ir-plaque-btn"
+                    style={{ background: "#8F221D", borderColor: "#f2cf84", color: "#fbf3e3" }}
+                    onClick={() => {
+                      playCue("wood_clack");
+                      setConfirmReturnTitle(false);
+                      onReturnTitle();
+                    }}
+                    data-testid="endgame-confirm-return-title-btn"
+                  >
+                    {t("common:safeguard.confirmReturnTitleBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    onClick={() => {
+                      playCue("wood_clack");
+                      setConfirmReturnTitle(false);
+                    }}
+                  >
+                    {t("common:actions.cancel")}
+                  </button>
+                </div>
+              ) : (
+                onReturnTitle && (
+                  <button
+                    type="button"
+                    className="ir-ink-btn"
+                    onClick={() => {
+                      if (hasUnsavedProgress) {
+                        playCue("alert");
+                        setConfirmReturnTitle(true);
+                        return;
+                      }
+                      playCue("wood_clack");
+                      onReturnTitle();
+                    }}
+                    data-testid="endgame-return-title-btn"
+                  >
+                    {t("endgame.returnTitleBtn")}
+                  </button>
+                )
               )}
             </div>
           </div>

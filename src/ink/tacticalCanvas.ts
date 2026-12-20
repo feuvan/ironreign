@@ -13,6 +13,7 @@ import {
 } from "../sim/battle";
 import type { Season, TroopType, WorldState } from "../sim/types";
 import { getSceneArt } from "./artAssets";
+import { canvasFont } from "./canvasFonts";
 import { hexWithAlpha, INK_TONES, MINERAL_PIGMENTS, SEASON_PALETTES } from "./palette";
 import {
   drawFeiBaiStroke,
@@ -23,6 +24,18 @@ import {
   type InkTouchRipple,
   type WeatherParticle,
 } from "./paperShader";
+
+/**
+ * QA-031: troop badge text. On tiny (<28px) mobile tiles, 4+ digit troop counts are
+ * abbreviated (`1250` -> `1.3k`, `12400` -> `12k`) so the pill fits inside its own cell.
+ */
+export function formatTroopBadgeText(troops: number, cellSize: number): string {
+  const n = Math.max(0, Math.round(troops));
+  if (cellSize >= 28 || n < 1000) return String(n);
+  if (n >= 10000) return `${Math.round(n / 1000)}k`;
+  const k = (n / 1000).toFixed(1).replace(/\.0$/, "");
+  return `${k}k`;
+}
 
 export interface TacticalCamera {
   zoom: number;
@@ -400,7 +413,7 @@ function drawCombatJuiceOverlays(
     ctx.translate(cx, riseY);
     ctx.scale(popScale * f.scale, popScale * f.scale);
     ctx.globalAlpha = alpha;
-    ctx.font = "800 17px 'Noto Serif SC', 'Songti SC', serif";
+    ctx.font = canvasFont("800", 17);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.strokeStyle = "rgba(12, 10, 8, 0.94)";
@@ -604,7 +617,7 @@ export function drawTacticalGridBackdrop(
   // Column & Row classical coordinate markers in luminous gold-ivory
   const compactAxis = cellWidth < 24;
   ctx.fillStyle = "rgba(244, 229, 196, 0.88)";
-  ctx.font = `600 ${compactAxis ? 9.5 : 11}px 'Noto Serif SC', 'Songti SC', serif`;
+  ctx.font = canvasFont("600", compactAxis ? 9.5 : 11);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const colNums = t("map:tactical.colLabels").split(",");
@@ -991,7 +1004,7 @@ function drawBattleTerrainTile(
         ctx.stroke();
       }
       ctx.fillStyle = "#2b1d12";
-      ctx.font = `700 ${Math.max(9, Math.round(s * 0.24))}px 'Noto Serif SC', serif`;
+      ctx.font = canvasFont("700", Math.max(9, Math.round(s * 0.24)));
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(t("map:tactical.battle.tileGlyph.ford"), cx, cy);
@@ -1021,7 +1034,7 @@ function drawBattleTerrainTile(
         ctx.stroke();
       }
       ctx.fillStyle = "#52351b";
-      ctx.font = `700 ${Math.max(8.5, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
+      ctx.font = canvasFont("700", Math.max(8.5, Math.round(s * 0.22)));
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(t("map:tactical.battle.tileGlyph.high"), cx, cy - 1);
@@ -1121,7 +1134,7 @@ function drawBattleTerrainTile(
         ctx.fillRect(tx + 2, ty + 2, cw - 4, 4);
         ctx.fillRect(tx + 2, ty + ch - 6, cw - 4, 4);
         ctx.fillStyle = "#2b6b50";
-        ctx.font = `700 ${Math.max(9, Math.round(s * 0.25))}px 'Noto Serif SC', serif`;
+        ctx.font = canvasFont("700", Math.max(9, Math.round(s * 0.25)));
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(t("map:tactical.battle.tileGlyph.gateOpen"), cx, cy);
@@ -1167,7 +1180,7 @@ function drawBattleTerrainTile(
         ctx.fillRect(tx + 4, ty + ch - 8, (cw - 8) * ratio, 4);
 
         ctx.fillStyle = "#fff4df";
-        ctx.font = `700 ${Math.max(8.5, Math.round(s * 0.24))}px 'Noto Serif SC', serif`;
+        ctx.font = canvasFont("700", Math.max(8.5, Math.round(s * 0.24)));
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(t("map:tactical.battle.tileGlyph.gateClosed"), cx, cy - 2);
@@ -1236,7 +1249,7 @@ function drawBattleTerrainTile(
       }
 
       // Crisp small camp label pill
-      ctx.font = `700 ${Math.max(7.5, Math.round(s * 0.19))}px 'Noto Serif SC', serif`;
+      ctx.font = canvasFont("700", Math.max(7.5, Math.round(s * 0.19)));
       const campLbl = tile.campCut
         ? t("map:tactical.battle.tileGlyph.campCut")
         : t("map:tactical.battle.tileGlyph.campIntact");
@@ -1257,7 +1270,7 @@ function drawBattleTerrainTile(
     case "scorched": {
       drawInkWashBlob(ctx, cx, cy, s * 0.36, INK_TONES.jiao, 0.44, tile.x * 7 + tile.y);
       ctx.fillStyle = "#3a322a";
-      ctx.font = `700 ${Math.max(8, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
+      ctx.font = canvasFont("700", Math.max(8, Math.round(s * 0.22)));
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(t("map:tactical.battle.tileGlyph.scorched"), cx, cy);
@@ -1274,7 +1287,7 @@ function drawBattleTerrainTile(
     ctx.fillRect(tx + 1, ty + 1, cw - 2, ch - 2);
     drawInkWashBlob(ctx, cx, cy, s * 0.3 * pulse, "#EA6A28", 0.45, tile.x * 13 + tile.y);
     ctx.fillStyle = "#8F221D";
-    ctx.font = `700 ${Math.max(8, Math.round(s * 0.22))}px 'Noto Serif SC', serif`;
+    ctx.font = canvasFont("700", Math.max(8, Math.round(s * 0.22)));
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillText(t("map:tactical.fireBadge", { turns: tile.fireTurnsRemaining }), cx, ty + 2);
@@ -1375,10 +1388,10 @@ function drawBattleUnitToken(
   // Troop type calligraphic glyph
   const troopGlyph = getTroopShortGlyph(unit.troopType);
   ctx.fillStyle = "#FFF8EC";
-  ctx.font = `700 ${Math.max(
-    9.5,
-    Math.round(r * (troopGlyph.length > 1 ? 0.72 : 0.96))
-  )}px 'Noto Serif SC', 'Songti SC', serif`;
+  ctx.font = canvasFont(
+    "700",
+    Math.max(9.5, Math.round(r * (troopGlyph.length > 1 ? 0.72 : 0.96)))
+  );
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(troopGlyph, 0, -0.5);
@@ -1395,13 +1408,17 @@ function drawBattleUnitToken(
   ctx.fillStyle = unit.isPlayerTeam ? "#5db87e" : "#df4d3f";
   ctx.fillRect(-barW * 0.5, barY, barW * ratio, barH);
 
-  // Gilded lacquer troop count pill
-  const troopText = String(unit.troops);
+  // Gilded lacquer troop count pill (QA-031: compact `1.2k` badge on tiny mobile tiles
+  // so 4-digit troop counts never bleed into neighbouring cells)
+  const compactPill = cellSize < 28;
+  const troopText = formatTroopBadgeText(unit.troops, cellSize);
   const pillFontSize = Math.max(7.5, Math.min(9.5, Math.round(cellSize * 0.175)));
   const pillH = Math.max(9, Math.min(11.5, cellSize * 0.21));
   const pillY = r + Math.max(1.5, cellSize * 0.03);
-  ctx.font = `700 ${pillFontSize}px 'Noto Serif SC', serif`;
-  const pillW = Math.max(24, troopText.length * (pillFontSize * 0.68) + 7);
+  ctx.font = canvasFont("700", pillFontSize);
+  const pillW = compactPill
+    ? Math.min(cellSize - 1, Math.max(12, Math.ceil(ctx.measureText(troopText).width) + 4))
+    : Math.max(24, troopText.length * (pillFontSize * 0.68) + 7);
   ctx.fillStyle = "rgba(18, 14, 11, 0.92)";
   ctx.beginPath();
   ctx.roundRect(-pillW * 0.5, pillY, pillW, pillH, 2.5);
@@ -1412,7 +1429,11 @@ function drawBattleUnitToken(
   ctx.fillStyle = "#f9f0dc";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(troopText, 0, pillY + pillH * 0.52);
+  if (compactPill) {
+    ctx.fillText(troopText, 0, pillY + pillH * 0.52, Math.max(4, pillW - 2));
+  } else {
+    ctx.fillText(troopText, 0, pillY + pillH * 0.52);
+  }
 
   // Compact status pip tucked onto top-right corner of the unit token
   const badges: string[] = [];
@@ -1422,7 +1443,7 @@ function drawBattleUnitToken(
   if (unit.onWall && !unit.scalingWall) badges.push(t("map:tactical.battle.badgeWall"));
   if (badges.length > 0) {
     const tag = badges.join("");
-    ctx.font = "700 8px 'Noto Serif SC', 'Songti SC', serif";
+    ctx.font = canvasFont("700", 8);
     const tw = Math.max(12, Math.ceil(ctx.measureText(tag).width) + 5);
     ctx.fillStyle = "rgba(20, 17, 14, 0.92)";
     ctx.beginPath();
@@ -1716,7 +1737,7 @@ export function renderBattleBoard(
     wind: getWindLabel(battle.windDir),
   });
   const compactBadge = width < 460;
-  ctx.font = `700 ${compactBadge ? 10 : 11}px 'Noto Serif SC', serif`;
+  ctx.font = canvasFont("700", compactBadge ? 10 : 11);
   const badgeW = Math.max(compactBadge ? 82 : 94, Math.ceil(ctx.measureText(windText).width) + 16);
   const badgeH = compactBadge ? 18 : 20;
   const bx = Math.max(6, Math.min(width - badgeW - 6, originX + metrics.boardWidth - badgeW));

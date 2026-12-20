@@ -81,6 +81,7 @@ import {
   dismissCompanion,
   getBlacksmithItemPrice,
   getConscriptQuote,
+  getEffectiveMarketSpotBuyPrice,
   getLocationGazette,
   getPrimaryStatForArt,
   getRecruitableTroopTypes,
@@ -2619,17 +2620,23 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                       const ownedCount = (player?.treasures ?? []).filter(
                         (tid) => tid === row.itemId
                       ).length;
+                      const effectiveBuyPrice = getEffectiveMarketSpotBuyPrice(
+                        state,
+                        row.itemId,
+                        location.id,
+                        player?.id ?? state.playerCharId
+                      );
                       return (
                         <tr key={row.itemId}>
                           <td>{row.def?.name ?? row.itemId}</td>
-                          <td>{row.price}</td>
+                          <td>{effectiveBuyPrice}</td>
                           <td>{row.stock}</td>
                           <td>{ownedCount}</td>
                           <td style={{ display: "flex", gap: 6 }}>
                             <button
                               type="button"
                               className="ir-ink-btn"
-                              disabled={row.stock < 1 || (player?.wealth ?? 0) < row.price}
+                              disabled={row.stock < 1 || (player?.wealth ?? 0) < effectiveBuyPrice}
                               onClick={() => {
                                 onMutateState((draft) => {
                                   const res = buyMarketItem(draft, row.itemId, 1);

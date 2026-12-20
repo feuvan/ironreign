@@ -591,7 +591,7 @@
       "title": "宗门大比 · 泰岳论剑",
       "category": "jianghu",
       "once": false,
-      "cooldownDays": 240,
+      "cooldownDays": 360,
       "priority": 72,
       "allowTraveling": false,
       "trigger": {
@@ -696,9 +696,26 @@
                       "delta": 3
                     },
                     {
-                      "op": "grant_item",
-                      "target": "player",
-                      "itemId": "item_pu_jiuyang"
+                      "op": "if",
+                      "condition": {
+                        "op": "has_item",
+                        "target": "player",
+                        "itemId": "item_pu_jiuyang"
+                      },
+                      "then": [
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": 400
+                        }
+                      ],
+                      "else": [
+                        {
+                          "op": "grant_item",
+                          "target": "player",
+                          "itemId": "item_pu_jiuyang"
+                        }
+                      ]
                     },
                     {
                       "op": "emit_rumor",

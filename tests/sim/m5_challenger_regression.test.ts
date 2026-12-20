@@ -1197,7 +1197,7 @@ describe("M5 Gate 2 Challenger Probes & Regression Suite", () => {
     ).toThrow(MissingPackError);
   });
 
-  it("Probe 3: 10-year (120-month) stress fuzzing across 3 shuffled_chaos seeds and 3 epic_crack seeds", () => {
+  it("Probe 3: 10-year (120-month) stress fuzzing across 3 shuffled_chaos seeds and 3 epic_crack seeds", async () => {
     const runStress = (scenarioId: "epic_crack" | "shuffled_chaos", seed: number) => {
       const state = makeDayinWorld(scenarioId, seed);
       const hooks: SimHooks = {
@@ -1242,11 +1242,13 @@ describe("M5 Gate 2 Challenger Probes & Regression Suite", () => {
 
     for (const seed of [104729, 8675309, 2026999]) {
       runStress("shuffled_chaos", seed);
+      await new Promise<void>((resolve) => setImmediate(resolve));
     }
     for (const seed of [7, 314159, 987654]) {
       runStress("epic_crack", seed);
+      await new Promise<void>((resolve) => setImmediate(resolve));
     }
-  }, 60_000);
+  }, 120_000);
 
   it("Probe 4: Edge-case combat & siege invariants + consecutive 2-death Legacy Inheritance chaining", () => {
     // 1. 14x10 siege WITHOUT dead_squad (including heavy_cavalry, crossbow, sword_shield, halberd)

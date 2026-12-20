@@ -547,6 +547,10 @@
             "value": 1
           },
           {
+            "op": "year_gte",
+            "year": 1127
+          },
+          {
             "op": "rng_lt",
             "threshold": 0.45
           }
@@ -702,6 +706,10 @@
             "name": "seal_chain_stage",
             "cmp": "eq",
             "value": 2
+          },
+          {
+            "op": "year_gte",
+            "year": 1128
           },
           {
             "op": "rng_lt",
@@ -1159,6 +1167,10 @@
             "value": 1
           },
           {
+            "op": "year_gte",
+            "year": 1127
+          },
+          {
             "op": "rng_lt",
             "threshold": 0.45
           }
@@ -1327,6 +1339,10 @@
             "name": "sword_chain_stage",
             "cmp": "eq",
             "value": 2
+          },
+          {
+            "op": "year_gte",
+            "year": 1129
           },
           {
             "op": "rng_lt",
@@ -1655,6 +1671,10 @@
             "value": 1
           },
           {
+            "op": "year_gte",
+            "year": 1128
+          },
+          {
             "op": "rng_lt",
             "threshold": 0.45
           }
@@ -1812,6 +1832,10 @@
             "name": "twin_heroes_stage",
             "cmp": "eq",
             "value": 2
+          },
+          {
+            "op": "year_gte",
+            "year": 1129
           },
           {
             "op": "rng_lt",
@@ -2365,6 +2389,10 @@
             "value": 1
           },
           {
+            "op": "year_gte",
+            "year": 1128
+          },
+          {
             "op": "rng_lt",
             "threshold": 0.45
           }
@@ -2517,6 +2545,10 @@
             "name": "canal_elixir_stage",
             "cmp": "eq",
             "value": 2
+          },
+          {
+            "op": "year_gte",
+            "year": 1130
           },
           {
             "op": "rng_lt",

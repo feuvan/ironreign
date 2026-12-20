@@ -59,16 +59,16 @@
   },
   "cityScroll": {
     "hotspots": {
-      "govSect": "山門本殿",
+      "govSect": "山門正殿",
       "govStronghold": "総舵議事堂",
-      "govCity": "官署",
+      "govCity": "政庁",
       "tavern": "酔仙酒楼",
       "market": "南北商市",
       "dojoSect": "蔵経閣",
       "dojoCity": "道場",
       "blacksmith": "百錬鍛冶屋",
-      "homeSect": "静室 / 旅籠",
-      "homeCity": "自宅 / 旅籠"
+      "homeSect": "静室・旅籠",
+      "homeCity": "自宅・旅籠"
     },
     "badges": {
       "reportMission": "報告可",
@@ -489,6 +489,25 @@
     "bidMonopolyBtn": "本州専売引票を落札 (900両)",
     "transferGarrisonBtn": "後方から前線へ増援 (+400)",
     "usurpBtn": "譲位を迫り実権掌握",
+    "guards": {
+      "usurpHint": "官位3以上が必要 · 簒奪すると廃された首領と血の宿怨を結ぶ",
+      "usurpLockedRank": "官位不足：簒奪には官位3が必要（現在 {{rank}}）",
+      "usurpConfirmWarn": "本当に簒奪しますか？{{leader}}を廃し、不倶戴天の血の宿怨を結びます。取り消しはできません。",
+      "usurpConfirmBtn": "簒奪を決行",
+      "cancelBtn": "取り消し",
+      "trackConfirmWarn": "本当に転身しますか？{{org}}を離れ、現在の組織功績 {{merit}} はすべて失われます。",
+      "trackConfirmBtn": "転身を決行",
+      "monopolyCostHint": "入札費用 {{cost}} 両（私財または公庫から支払い）",
+      "monopolyNeedRank": "官位2以上、または専売・商路の職権が必要",
+      "monopolyAlreadyHeld": "この地域の専売権は既に自派が保有",
+      "monopolyNoFunds": "銀両不足：{{cost}} 両が必要（私財 {{wealth}} / 公庫 {{treasury}}）",
+      "concurrentNoTarget": "兼任先を選択してください",
+      "concurrentHeld": "{{org}}の職は既に兼任中",
+      "concurrentCap": "兼任職の上限（{{max}}）に達しています",
+      "concurrentHostile": "{{org}}は自派と敵対しており兼任できません",
+      "concurrentNeedPrestige": "官位1以上、または名声{{fame}}以上が必要",
+      "concurrentNoFunds": "銀両不足：{{cost}} 両が必要（所持 {{wealth}}）"
+    },
     "foundFactionBtn": "旗揚げ独立 (1000両)",
     "monopolyRegionOption": "{{region}}（{{status}}）",
     "monopolyStatusOpen": "空き・900両",
@@ -562,7 +581,11 @@
     "caravanCardMeta": "{{dest}} 行き · 積荷 {{units}} 点 · 進行 {{pct}}%",
     "domesticShortFunds": "城庫・私財ともに {{cost}} 両不足",
     "domesticLowStamina": "体力16未満のため内政不可",
-    "domesticNoAuthority": "自勢力領外のため内政不可"
+    "domesticNoAuthority": "自勢力領外のため内政不可",
+    "fogIntelBanner": "商情網：遠方市場 {{visible}}/{{total}} 箇所の相場を把握（遠隔地の買取価格は商算4階・分店設置・自領または酒楼の噂で判明）。",
+    "destOptionFogged": "[{{region}}] {{name}}（相場未探知）",
+    "foggedProfitBadge": "相場不明",
+    "unknownPrice": "?"
   },
   "rhetoric": {
     "leverageBadge": "弱点 · {{label}}",

@@ -3,7 +3,14 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 // Zero hardcoded character, city, sect, or scenario IDs.
 
-import { extractSurname, getLocale, normalizeLocale, t, type AppLocale } from "../i18n/core";
+import {
+  getLocale,
+  normalizeLocale,
+  splitFullName,
+  t,
+  type AppLocale,
+  type SurnameExtractOptions,
+} from "../i18n/core";
 import type {
   Character,
   Location,
@@ -47,6 +54,97 @@ export interface ResolvedInterpersonalAddress {
 }
 
 const ELDER_AGE_GAP = 15;
+
+// Religious sobriquet detection data, expressed as Unicode escapes so this headless module
+// stays free of hardcoded CJK glyphs (see tests/sim/i18n_no_hardcode.test.ts).
+// Daoist 3-glyph sobriquet suffix: "zi" (e.g. Qingyunzi / Xuanxuzi).
+const DAOIST_SOBRIQUET_SUFFIX = "\u5b50";
+// Titles that already embed an honorific and must be used verbatim:
+// daoren, zhenren, chanshi (SC/TC), dashi (SC/TC), fashi (SC/TC), shangren.
+const EMBEDDED_RELIGIOUS_SUFFIXES: readonly string[] = [
+  "\u9053\u4eba",
+  "\u771f\u4eba",
+  "\u7985\u5e08",
+  "\u79aa\u5e2b",
+  "\u5927\u5e08",
+  "\u5927\u5e2b",
+  "\u6cd5\u5e08",
+  "\u6cd5\u5e2b",
+  "\u4e0a\u4eba",
+];
+// Buddhist dharma-generation glyphs for 2-glyph monastic names (e.g. Xuanci / Kongjian / Huineng).
+const MONASTIC_GENERATION_PREFIXES: readonly string[] = ["\u7384", "\u7a7a", "\u6167", "\u6f84"];
+
+const CJK_NAME_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+export type ReligiousTitleKind = "daoist" | "monastic" | "embedded";
+
+/**
+ * Detects Daoist / monastic sobriquets (e.g. a 3-glyph Daoist name ending in "zi",
+ * a 2-glyph Buddhist dharma name, or a title already ending in daoren / zhenren / chanshi / dashi)
+ * which must never be split into surname + given name.
+ */
+export function detectReligiousTitle(
+  name: string,
+  options: { explicitSurname?: string; charId?: string } = {}
+): ReligiousTitleKind | null {
+  const trimmed = name.trim();
+  if (!trimmed || options.explicitSurname?.trim()) return null;
+  if (CJK_NAME_RE.test(trimmed)) {
+    const chars = Array.from(trimmed);
+    if (
+      chars.length >= 3 &&
+      EMBEDDED_RELIGIOUS_SUFFIXES.some((suffix) => trimmed.endsWith(suffix))
+    ) {
+      return "embedded";
+    }
+    if (chars.length === 3 && chars[2] === DAOIST_SOBRIQUET_SUFFIX) {
+      return "daoist";
+    }
+    if (chars.length === 2 && MONASTIC_GENERATION_PREFIXES.includes(chars[0]!)) {
+      return "monastic";
+    }
+    return null;
+  }
+  // Romanized single-token sobriquets ("Qingyunzi", "Xuanxuzi")
+  if (!/\s/.test(trimmed) && /^[A-Za-z'-]{4,}zi$/i.test(trimmed)) {
+    return "daoist";
+  }
+  if (options.charId && /_zi$/.test(options.charId) && !/\s/.test(trimmed)) {
+    return "daoist";
+  }
+  return null;
+}
+
+export interface SplitChineseNameResult {
+  surname: string;
+  givenName: string;
+  isCompound: boolean;
+  religiousTitle: ReligiousTitleKind | null;
+}
+
+/**
+ * Locale-agnostic name splitter: honours compound surnames (Murong / Ouyang / Yuwen / Sima),
+ * whitespace-delimited romanized names ("Han Shuang" -> Han + Shuang), and never splits
+ * Daoist / monastic sobriquets (returns empty surname/givenName for those).
+ */
+export function splitChineseName(
+  name: string,
+  options: SurnameExtractOptions & { charId?: string } = {}
+): SplitChineseNameResult {
+  const religiousTitle = detectReligiousTitle(name, {
+    explicitSurname: options.explicitSurname,
+    charId: options.charId,
+  });
+  if (religiousTitle) {
+    return { surname: "", givenName: "", isCompound: false, religiousTitle };
+  }
+  const split = splitFullName(name, {
+    explicitSurname: options.explicitSurname,
+    extraCompoundSurnames: options.extraCompoundSurnames,
+  });
+  return { ...split, religiousTitle: null };
+}
 
 /**
  * Checks whether `b` holds a vertical generation bond relative to `a`:
@@ -159,36 +257,69 @@ export function classifyInterpersonalRelation(
   return "peer";
 }
 
-function splitNameParts(
-  state: WorldState,
-  ch: Character,
-  locale: AppLocale
-): { surname: string; givenOrFull: string; intimateChild: string } {
-  const surname = extractSurname(ch.name, {
+interface NameParts {
+  surname: string;
+  givenOrFull: string;
+  intimateChild: string;
+  religiousTitle: ReligiousTitleKind | null;
+}
+
+function splitNameParts(state: WorldState, ch: Character, locale: AppLocale): NameParts {
+  const fullName = ch.name.trim() || ch.name;
+  const split = splitChineseName(fullName, {
     explicitSurname: ch.surname,
     extraCompoundSurnames: state.compoundSurnames,
+    charId: ch.id,
   });
-  const isChinese = locale === "zh-CN" || locale === "zh-TW";
-  if (!isChinese) {
+
+  // Daoist / monastic sobriquets are always addressed by the full, unsplit title
+  if (split.religiousTitle) {
     return {
-      surname: ch.name,
-      givenOrFull: ch.name,
-      intimateChild: t("sim:honorific.childMultiChar", { given: ch.name }),
+      surname: fullName,
+      givenOrFull: fullName,
+      intimateChild: t("sim:honorific.childMultiChar", { given: fullName }),
+      religiousTitle: split.religiousTitle,
     };
   }
+
+  const surname = split.surname;
   const hasSurnamePrefix =
-    surname.length > 0 && ch.name.startsWith(surname) && ch.name.length > surname.length;
-  const given = hasSurnamePrefix ? ch.name.slice(surname.length) : ch.name;
-  const givenOrFull = given.length >= 2 ? given : ch.name;
+    surname.length > 0 && fullName.startsWith(surname) && fullName.length > surname.length;
+  const given = hasSurnamePrefix ? split.givenName.trim() : "";
+  const isCjkName = CJK_NAME_RE.test(fullName);
+  const givenLen = Array.from(given).length;
+
+  if (!given) {
+    return {
+      surname: surname || fullName,
+      givenOrFull: fullName,
+      intimateChild: t("sim:honorific.childMultiChar", { given: fullName }),
+      religiousTitle: null,
+    };
+  }
+
+  const isChinese = locale === "zh-CN" || locale === "zh-TW";
+  // CJK given names shorter than 2 glyphs read awkwardly alone in Chinese address forms;
+  // ja / en keep the full name for disciple / peer address and use the split given name only
+  // for intimate parent-to-child address (and the surname for elder / lord honorifics).
+  const givenOrFull = isChinese ? (!isCjkName || givenLen >= 2 ? given : fullName) : fullName;
   const intimateChild =
-    given.length === 1
+    isChinese && givenLen === 1
       ? t("sim:honorific.childSingleChar", { given })
       : t("sim:honorific.childMultiChar", { given });
   return {
-    surname: surname || ch.name,
+    surname: surname || fullName,
     givenOrFull,
     intimateChild,
+    religiousTitle: null,
   };
+}
+
+function renderReligiousPeerAddress(fullName: string, kind: ReligiousTitleKind): string {
+  if (kind === "embedded") return fullName;
+  return kind === "monastic"
+    ? t("sim:honorific.addrMonastic", { name: fullName })
+    : t("sim:honorific.addrDaoist", { name: fullName });
 }
 
 function renderLeaderTitle(track: TrackId): string {
@@ -395,6 +526,13 @@ export function resolveInterpersonalAddress(
       const selfPronoun = resolveDefaultSelfPronoun(speaker);
       if (mood === "hostile") {
         return { relation, address: listener.name, selfPronoun };
+      }
+      if (parts.religiousTitle) {
+        return {
+          relation,
+          address: renderReligiousPeerAddress(parts.givenOrFull, parts.religiousTitle),
+          selfPronoun,
+        };
       }
       if (mood === "neutral") {
         return {

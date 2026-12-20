@@ -117,8 +117,24 @@ import { MusicPlayerModal } from "./components/MusicPlayerModal";
 import { RhetoricModal } from "./components/RhetoricModal";
 import { SaveLoadModal } from "./components/SaveLoadModal";
 import { TitleWorkshop } from "./components/TitleWorkshop";
+import { isInteractiveKeyTarget } from "./hooks/useModalFocusTrap";
 
 const cloneWorld = cloneWorldState;
+
+/** Cheap progress fingerprint: changes whenever time advances or a chronicle entry is written. */
+function computeProgressSignature(ws: WorldState | null): string {
+  if (!ws) return "";
+  return `${ws.packId}:${ws.seed}:${ws.totalDays}:${ws.chronicleLog?.length ?? 0}`;
+}
+
+const QUICK_LOAD_CONFIRM_WINDOW_MS = 4000;
+
+function isSameMapHit(a: MapHitResult, b: MapHitResult): boolean {
+  if (!a || !b) return a === b;
+  if (a.kind === "location" && b.kind === "location") return a.locationId === b.locationId;
+  if (a.kind === "squad" && b.kind === "squad") return a.squadId === b.squadId;
+  return false;
+}
 
 export const App: React.FC = () => {
   const { t, i18n } = useTranslation(["map", "common", "city"]);
@@ -213,6 +229,15 @@ export const App: React.FC = () => {
     showToast: boolean;
   } | null>(null);
   const lastAutosaveDedupRef = useRef<string>("");
+  // QA-028: unsaved-progress tracking (updated on manual/quick/auto save, new game and load)
+  const [lastSavedSignature, setLastSavedSignature] = useState<string>("");
+  const lastSavedSignatureRef = useRef<string>("");
+  const markProgressSaved = useCallback((ws: WorldState | null) => {
+    const sig = computeProgressSignature(ws);
+    lastSavedSignatureRef.current = sig;
+    setLastSavedSignature(sig);
+  }, []);
+  const quickLoadArmedUntilRef = useRef<number>(0);
   const prevWorldMetaRef = useRef<
     (AutosaveTransitionSnapshot & { snapshot: WorldState }) | null
   >(null);
@@ -400,6 +425,7 @@ export const App: React.FC = () => {
     try {
       const res = await performRotatingAutosave(job.state, job.reasonKey);
       if (res.ok) {
+        markProgressSaved(job.state);
         setSaveListVersion((v) => v + 1);
         if (job.showToast) {
           flashSaveToast(
@@ -423,7 +449,7 @@ export const App: React.FC = () => {
         void flushAutosaveQueue();
       }
     }
-  }, [flashSaveToast, pushGlobalToast, t]);
+  }, [flashSaveToast, markProgressSaved, pushGlobalToast, t]);
 
   const lastDailyAutosaveTsRef = useRef<number>(0);
 
@@ -717,6 +743,7 @@ export const App: React.FC = () => {
       };
       lastAutosaveDedupRef.current = "";
       commitWorldState(ws);
+      markProgressSaved(ws);
       if (autosaveSettings.onMilestone || autosaveSettings.frequency !== "off") {
         queueAutosave(ws, "campaign_start", false);
       }
@@ -760,7 +787,15 @@ export const App: React.FC = () => {
         openingCurtainTimerRef.current = window.setTimeout(() => setOpeningCurtain(null), 3300);
       }
     },
-    [autosaveSettings.frequency, autosaveSettings.onMilestone, bundle, commitWorldState, queueAutosave, t]
+    [
+      autosaveSettings.frequency,
+      autosaveSettings.onMilestone,
+      bundle,
+      commitWorldState,
+      markProgressSaved,
+      queueAutosave,
+      t,
+    ]
   );
 
   const localizedBundle = useMemo(
@@ -788,6 +823,8 @@ export const App: React.FC = () => {
         snapshot: next,
       };
       commitWorldState(next);
+      markProgressSaved(next);
+      quickLoadArmedUntilRef.current = 0;
       const player = next.characters[next.playerCharId];
       setSelectedLocationId(player?.locationId ?? null);
       setActiveCityId(null);
@@ -805,7 +842,7 @@ export const App: React.FC = () => {
       viewportRef.current = null;
       pentatonicSynth.startAmbient();
     },
-    [activeLocale, bundle, commitWorldState]
+    [activeLocale, bundle, commitWorldState, markProgressSaved]
   );
 
   const handleQuickContinueLatest = useCallback(
@@ -871,6 +908,7 @@ export const App: React.FC = () => {
     if (!cur) return;
     const res = await performQuickSave(cur);
     if (res.ok) {
+      markProgressSaved(cur);
       playCue("seal_stamp");
       setSaveListVersion((v) => v + 1);
       flashSaveToast(
@@ -883,7 +921,7 @@ export const App: React.FC = () => {
       playCue("alert");
       flashSaveToast(t("city:saveLoad.quickSaveFail", { error: res.error ?? "" }), "error");
     }
-  }, [flashSaveToast, t]);
+  }, [flashSaveToast, markProgressSaved, t]);
 
   const handleQuickLoad = useCallback(async () => {
     try {
@@ -914,6 +952,8 @@ export const App: React.FC = () => {
   const resetSessionToTitle = useCallback(() => {
     pentatonicSynth.startAmbient();
     commitWorldState(null);
+    markProgressSaved(null);
+    quickLoadArmedUntilRef.current = 0;
     prevWorldMetaRef.current = null;
     pendingAutosaveRef.current = null;
     setActiveCityId(null);
@@ -933,7 +973,40 @@ export const App: React.FC = () => {
     setOpeningCurtain(null);
     setTravelNotice(null);
     setScreenMode("title");
-  }, [commitWorldState]);
+  }, [commitWorldState, markProgressSaved]);
+
+  const hasUnsavedProgress = Boolean(
+    worldState &&
+      screenMode !== "title" &&
+      computeProgressSignature(worldState) !== lastSavedSignature
+  );
+  const hasUnsavedProgressRef = useRef<boolean>(false);
+  hasUnsavedProgressRef.current = hasUnsavedProgress;
+
+  // QA-028: emergency autosave when the tab/window is closed or backgrounded. Never blocks
+  // unload (no beforeunload preventDefault) so reloads and OS shutdowns stay frictionless.
+  const emergencyAutosaveActive = screenMode !== "title" && worldState !== null;
+  useEffect(() => {
+    if (!emergencyAutosaveActive || typeof window === "undefined") return undefined;
+    const persistNow = () => {
+      const cur = worldStateRef.current;
+      if (!cur) return;
+      if (computeProgressSignature(cur) === lastSavedSignatureRef.current) return;
+      // Mid-combat snapshots are covered by the pre_battle / pre_duel milestone autosaves.
+      if (cur.pendingDuel || cur.pendingBattle || cur.pendingDebate) return;
+      lastDailyAutosaveTsRef.current = 0;
+      queueAutosave(cur, "daily_tick", false);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") persistNow();
+    };
+    window.addEventListener("pagehide", persistNow);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", persistNow);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [emergencyAutosaveActive, queueAutosave]);
 
   const playerLocationId = worldState?.characters[worldState.playerCharId]?.locationId ?? null;
   useEffect(() => {
@@ -1047,6 +1120,13 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      // QA-029: let Space/Enter activate the focused control instead of toggling pause.
+      if (
+        (e.key === " " || e.key === "Enter" || e.code === "Space") &&
+        isInteractiveKeyTarget(e.target)
+      ) {
+        return;
+      }
 
       // Allow Escape to close Credits, Changelog, or Save/Load even on Title screen
       if (e.key === "Escape") {
@@ -1087,7 +1167,15 @@ export const App: React.FC = () => {
           if (e.key === "F5") {
             void handleQuickSave();
           } else {
-            void handleQuickLoad();
+            const now = Date.now();
+            if (hasUnsavedProgressRef.current && now > quickLoadArmedUntilRef.current) {
+              quickLoadArmedUntilRef.current = now + QUICK_LOAD_CONFIRM_WINDOW_MS;
+              playCue("alert");
+              pushGlobalToast(t("common:safeguard.quickLoadConfirm"), "warning");
+            } else {
+              quickLoadArmedUntilRef.current = 0;
+              void handleQuickLoad();
+            }
           }
           return;
         }
@@ -1715,8 +1803,21 @@ export const App: React.FC = () => {
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
     const hit = hitTestWorldMap(worldState, vp, sx, sy);
-    setHoveredLocationId(hit?.kind === "location" ? hit.locationId : null);
-    setHoveredMapInfo(hit ? { hit, x: sx, y: sy } : null);
+    const nextId = hit?.kind === "location" ? hit.locationId : null;
+    // QA-035: bail out of React re-renders while the pointer stays on the same node / empty sea.
+    setHoveredLocationId((prev) => (prev === nextId ? prev : nextId));
+    setHoveredMapInfo((prev) => {
+      if (!hit) return prev === null ? prev : null;
+      if (
+        prev &&
+        isSameMapHit(prev.hit, hit) &&
+        Math.abs(prev.x - sx) < 3 &&
+        Math.abs(prev.y - sy) < 3
+      ) {
+        return prev;
+      }
+      return { hit, x: sx, y: sy };
+    });
   };
 
   const handleMapPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -2140,8 +2241,8 @@ export const App: React.FC = () => {
               if (mapPointersRef.current.size === 0) {
                 mapDragRef.current.dragging = false;
               }
-              setHoveredLocationId(null);
-              setHoveredMapInfo(null);
+              setHoveredLocationId((prev) => (prev === null ? prev : null));
+              setHoveredMapInfo((prev) => (prev === null ? prev : null));
             }}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -2526,6 +2627,7 @@ export const App: React.FC = () => {
             }
             setShowEndgameModal(false);
           }}
+          hasUnsavedProgress={hasUnsavedProgress}
           onReturnTitle={() => {
             resetSessionToTitle();
           }}
@@ -2590,6 +2692,8 @@ export const App: React.FC = () => {
       {showSaveLoad && (
         <SaveLoadModal
           state={screenMode === "title" ? null : worldState}
+          hasUnsavedProgress={hasUnsavedProgress}
+          onSaveCompleted={markProgressSaved}
           availablePacks={packs}
           autosaveSettings={autosaveSettings}
           onChangeAutosaveSettings={handleUpdateAutosaveSettings}

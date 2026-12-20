@@ -219,10 +219,10 @@
     "dojoSect": "蔵経閣",
     "dojoCity": "道場",
     "dojoSubtitle": "演武修業・秘伝習得",
-    "blacksmith": "百錬鍛冶場",
+    "blacksmith": "百錬鍛冶屋",
     "blacksmithSubtitle": "刀剣鍛造・武具装備",
-    "homeSect": "静室・宿屋",
-    "homeCity": "自宅・宿屋",
+    "homeSect": "静室・旅籠",
+    "homeCity": "自宅・旅籠",
     "homeSubtitle": "休養・所持品と記録"
   },
   "tactical": {

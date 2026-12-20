@@ -13,6 +13,7 @@ import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
   buyMarketItem,
   getCharacterDailyTravelSpeed,
+  getEffectiveMarketSpotBuyPrice,
   sellMarketItem,
 } from "../../sim/timeEngine";
 import type { Location, SimHooks, WorldState } from "../../sim/types";
@@ -61,8 +62,23 @@ export const MarketModal: React.FC<MarketModalProps> = ({
       .sort((a, b) => a.regionId.localeCompare(b.regionId) || a.name.localeCompare(b.name));
   }, [state.locations, originLocId]);
 
-  const [destLocId, setDestLocId] = useState<string>(() => otherLocations[0]?.id ?? "");
+  const visibleMarketSet = useMemo(
+    () => new Set(getVisibleMarketLocationIds(state, player?.id)),
+    [state, player?.id]
+  );
+
+  const [destLocId, setDestLocId] = useState<string>(
+    () =>
+      otherLocations.find((l) => visibleMarketSet.has(l.id))?.id ??
+      otherLocations[0]?.id ??
+      ""
+  );
   const [caravanQtys, setCaravanQtys] = useState<Record<string, number>>({});
+  const isDestIntelVisible = visibleMarketSet.has(destLocId);
+  const visibleOtherCount = useMemo(
+    () => otherLocations.filter((l) => visibleMarketSet.has(l.id)).length,
+    [otherLocations, visibleMarketSet]
+  );
 
   const controllableLocations = useMemo(() => {
     const owned = Object.values(state.locations).filter(
@@ -92,12 +108,11 @@ export const MarketModal: React.FC<MarketModalProps> = ({
       distance: number;
     }> = [];
 
-    const visibleSet = new Set(getVisibleMarketLocationIds(state, player.id));
     const itemIds = Object.keys(originLoc.marketPrices).filter(
       (id) => (originLoc.marketStock[id] ?? 0) > 0
     );
     for (const loc of otherLocations) {
-      if (!visibleSet.has(loc.id)) continue;
+      if (!visibleMarketSet.has(loc.id)) continue;
       for (const itemId of itemIds) {
         const est = calculateTradeProfit(state, originLoc.id, loc.id, itemId, 1, player.id);
         if (est.routeExists && est.netProfit > 0) {
@@ -120,7 +135,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
     return routes
       .sort((a, b) => b.unitProfit - a.unitProfit || a.distance - b.distance)
       .slice(0, 3);
-  }, [state, originLoc, otherLocations, player]);
+  }, [state, originLoc, otherLocations, player, visibleMarketSet]);
 
   const caravanSummary = useMemo(() => {
     let totalCost = 0;
@@ -161,6 +176,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
       const def = state.items[itemId];
       const stock = originLoc.marketStock[itemId] ?? 0;
       const buyPrice = originLoc.marketPrices[itemId] ?? def?.basePrice ?? 50;
+      const spotBuyPrice = getEffectiveMarketSpotBuyPrice(state, itemId, originLoc.id, player.id);
       const estimate = destLocId
         ? calculateTradeProfit(state, originLoc.id, destLocId, itemId, 1, player.id)
         : null;
@@ -170,11 +186,20 @@ export const MarketModal: React.FC<MarketModalProps> = ({
         kind: def?.kind ?? "specialty",
         stock,
         buyPrice,
+        spotBuyPrice,
+        caravanBuyPrice: estimate?.buyUnitPrice ?? buyPrice,
         owned: itemCountInBag(itemId),
         estimate,
       };
     })
-    .sort((a, b) => (b.estimate?.netProfit ?? 0) - (a.estimate?.netProfit ?? 0));
+    .sort((a, b) => {
+      if (!isDestIntelVisible) {
+        const aSpec = originLoc.specialtyGoods.includes(a.itemId) ? 1 : 0;
+        const bSpec = originLoc.specialtyGoods.includes(b.itemId) ? 1 : 0;
+        return bSpec - aSpec || b.stock - a.stock || a.itemId.localeCompare(b.itemId);
+      }
+      return (b.estimate?.netProfit ?? 0) - (a.estimate?.netProfit ?? 0);
+    });
 
   const activeCaravans = Object.values(state.squads).filter(
     (s) =>
@@ -365,6 +390,19 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 </div>
               )}
 
+              {visibleOtherCount < otherLocations.length && (
+                <div
+                  className="ir-aged-card"
+                  style={{ padding: "7px 12px", fontSize: 12, color: "#4A3F33" }}
+                  data-testid="market-fog-intel-banner"
+                >
+                  {t("market.fogIntelBanner", {
+                    visible: visibleOtherCount,
+                    total: otherLocations.length,
+                  })}
+                </div>
+              )}
+
               {/* Destination Selector */}
               <div
                 className="ir-aged-card"
@@ -387,14 +425,19 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                     value={destLocId}
                     options={otherLocations.map((loc) => ({
                       value: loc.id,
-                      label: t("market.destOption", {
-                        region: state.regions[loc.regionId]?.name ?? loc.regionId,
-                        name: loc.name,
-                        specialties:
-                          loc.specialtyGoods
-                            .map((id) => state.items[id]?.name ?? id)
-                            .join(t("shared.listSeparator")) || t("market.destSpecialtyRegular"),
-                      }),
+                      label: visibleMarketSet.has(loc.id)
+                        ? t("market.destOption", {
+                            region: state.regions[loc.regionId]?.name ?? loc.regionId,
+                            name: loc.name,
+                            specialties:
+                              loc.specialtyGoods
+                                .map((id) => state.items[id]?.name ?? id)
+                                .join(t("shared.listSeparator")) || t("market.destSpecialtyRegular"),
+                          })
+                        : t("market.destOptionFogged", {
+                            region: state.regions[loc.regionId]?.name ?? loc.regionId,
+                            name: loc.name,
+                          }),
                     }))}
                     onChange={(v) => setDestLocId(v)}
                     testId="market-dest-select"
@@ -418,11 +461,11 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 data-testid="market-price-table"
               >
                 {marketRows.map((row) => {
-                  const unitProfit = row.estimate?.netProfit ?? 0;
-                  const sellPrice = row.estimate?.sellUnitPrice ?? 0;
+                  const unitProfit = isDestIntelVisible ? (row.estimate?.netProfit ?? 0) : 0;
+                  const sellPrice = isDestIntelVisible ? (row.estimate?.sellUnitPrice ?? 0) : null;
                   const loadQty = caravanQtys[row.itemId] ?? 0;
                   const extraAffordable = Math.floor(
-                    Math.max(0, remainingSilver) / Math.max(1, row.buyPrice)
+                    Math.max(0, remainingSilver) / Math.max(1, row.caravanBuyPrice)
                   );
                   const maxAffordable = Math.min(row.stock, loadQty + extraAffordable);
                   const setQty = (nextQty: number) => {
@@ -460,16 +503,27 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             fontWeight: 800,
                             padding: "1px 7px",
                             borderRadius: 3,
-                            background:
-                              unitProfit > 0
-                                ? "rgba(45,106,79,0.12)"
-                                : unitProfit < 0
-                                ? "rgba(184,49,42,0.12)"
-                                : "rgba(78,70,61,0.1)",
-                            color: unitProfit > 0 ? "#2D6A4F" : unitProfit < 0 ? "#B8312A" : "#4E463D",
+                            background: !isDestIntelVisible
+                              ? "rgba(78,70,61,0.12)"
+                              : unitProfit > 0
+                              ? "rgba(45,106,79,0.12)"
+                              : unitProfit < 0
+                              ? "rgba(184,49,42,0.12)"
+                              : "rgba(78,70,61,0.1)",
+                            color: !isDestIntelVisible
+                              ? "#4A3F33"
+                              : unitProfit > 0
+                              ? "#2D6A4F"
+                              : unitProfit < 0
+                              ? "#B8312A"
+                              : "#4E463D",
                           }}
                         >
-                          {unitProfit >= 0 ? `+${unitProfit}` : unitProfit}
+                          {!isDestIntelVisible
+                            ? t("market.foggedProfitBadge")
+                            : unitProfit >= 0
+                            ? `+${unitProfit}`
+                            : unitProfit}
                         </span>
                       </div>
 
@@ -485,7 +539,10 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                       >
                         <span>
                           {t("market.colLocalPrice")}: <strong>{row.buyPrice}</strong> →{" "}
-                          {t("market.colDestPrice")}: <strong>{sellPrice}</strong>
+                          {t("market.colDestPrice")}:{" "}
+                          <strong>
+                            {sellPrice !== null ? sellPrice : t("market.unknownPrice")}
+                          </strong>
                         </span>
                         <span>
                           {t("market.colStock")} <strong>{row.stock}</strong> ·{" "}
@@ -598,7 +655,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             type="button"
                             className="ir-ink-btn"
                             style={{ padding: "2px 8px", fontSize: 11.5 }}
-                            disabled={row.stock < 1 || player.wealth < row.buyPrice}
+                            disabled={row.stock < 1 || player.wealth < row.spotBuyPrice}
                             onClick={() => {
                               onMutateState((draft) => {
                                 const res = buyMarketItem(draft, row.itemId, 1);
@@ -858,13 +915,20 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 {t("market.caravanCostUnit")}
                 <strong
                   style={{
-                    color: caravanSummary.totalProfit >= 0 ? "#4B6D5B" : "#B8312A",
+                    color: !isDestIntelVisible
+                      ? "#4A3F33"
+                      : caravanSummary.totalProfit >= 0
+                      ? "#4B6D5B"
+                      : "#B8312A",
                   }}
                 >
-                  {caravanSummary.totalProfit >= 0
-                    ? `+${caravanSummary.totalProfit}`
-                    : caravanSummary.totalProfit}
-                  {t("market.caravanProfitUnit")}
+                  {!isDestIntelVisible
+                    ? t("market.foggedProfitBadge")
+                    : `${
+                        caravanSummary.totalProfit >= 0
+                          ? `+${caravanSummary.totalProfit}`
+                          : caravanSummary.totalProfit
+                      }${t("market.caravanProfitUnit")}`}
                 </strong>
               </div>
               <div style={{ fontSize: 11.5, color: "#5B5146", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>

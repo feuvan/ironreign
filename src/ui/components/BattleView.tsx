@@ -77,6 +77,42 @@ export interface BattleViewProps {
 
 type BattleActionMode = "move" | "attack" | "ram" | "ladder" | "fire";
 
+/** QA-030: exact Stratagem Point (SP) costs surfaced on the command buttons. */
+const FIRE_ATTACK_SP_COST = 20;
+const OPEN_GATE_SP_COST = 25;
+const DUEL_CUTIN_SP_COST = 10;
+
+/**
+ * QA-029: Space/Enter must natively activate a focused button/link rather than being
+ * hijacked as a global battle hotkey. Body/canvas focus still uses the hotkeys.
+ */
+function isInteractiveKeyTarget(target: EventTarget | null): boolean {
+  const el =
+    (target instanceof HTMLElement ? target : null) ??
+    (typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
+  if (!el || el === document.body || el.tagName === "CANVAS") return false;
+  const tag = el.tagName;
+  if (
+    tag === "BUTTON" ||
+    tag === "A" ||
+    tag === "SUMMARY" ||
+    tag === "SELECT" ||
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    el.isContentEditable
+  ) {
+    return true;
+  }
+  return Boolean(el.closest('[role="button"], button, a[href], summary'));
+}
+
+/** QA-029: Tab only cycles units while focus rests on the page body or the tactical canvas. */
+function isBoardKeyFocus(): boolean {
+  if (typeof document === "undefined") return true;
+  const active = document.activeElement as HTMLElement | null;
+  return !active || active === document.body || active.tagName === "CANVAS";
+}
+
 function manhattan(ax: number, ay: number, bx: number, by: number): number {
   return Math.abs(ax - bx) + Math.abs(ay - by);
 }
@@ -282,6 +318,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
     if (actionMode === "fire") {
       if (activeUnit.acted || (activeUnit.fireCooldownTurns ?? 0) > 0) return [];
+      // QA-030: never highlight fire targets the player cannot afford.
+      if ((battle.stratagemPoints?.[battle.playerTeam] ?? 0) < FIRE_ATTACK_SP_COST) return [];
       const troopDef = state.troopTypes[activeUnit.troopType];
       const canCastFire = (troopDef?.range ?? 1) >= 2 || Boolean(activeUnit.charId);
       if (!canCastFire) return [];
@@ -408,10 +446,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   const canvasBoundsRef = useRef<{ width: number; height: number }>({ width: 880, height: 560 });
 
-  // Canvas animation loop (stable single RAF — never restarts on cell hover)
+  // Canvas animation loop (stable single RAF — never restarts on cell hover).
+  // QA-035: fully paused while a Duel Cut-In covers the board or the tab is hidden.
   const battleActive = Boolean(battle);
+  const duelOverlayActive = Boolean(state.pendingDuel);
   useEffect(() => {
-    if (!battleActive) return;
+    if (!battleActive || duelOverlayActive) return;
     const canvasEl = canvasRef.current;
     const syncBounds = () => {
       if (!canvasEl) return;
@@ -531,14 +571,30 @@ export const BattleView: React.FC<BattleViewProps> = ({
           });
         }
       }
-      rafId = requestAnimationFrame(draw);
+      rafId = typeof document !== "undefined" && document.hidden ? 0 : requestAnimationFrame(draw);
     };
-    rafId = requestAnimationFrame(draw);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(draw);
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibilityChange);
+    }
+    rafId = typeof document !== "undefined" && document.hidden ? 0 : requestAnimationFrame(draw);
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
       ro?.disconnect();
     };
-  }, [battleActive]);
+  }, [battleActive, duelOverlayActive]);
 
   const inspectedInfo = useMemo(() => {
     if (!battle) return null;
@@ -632,11 +688,23 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const cycleReadyUnitRef = useRef<(dir: 1 | -1) => void>(() => {});
   cycleReadyUnitRef.current = cycleReadyUnit;
 
+  // QA-030: exit fire targeting as soon as SP drops below the Fire Attack cost.
+  const fireSpNow = battle?.stratagemPoints?.[battle.playerTeam] ?? 0;
+  useEffect(() => {
+    if (actionMode === "fire" && fireSpNow < FIRE_ATTACK_SP_COST) {
+      setActionMode("move");
+    }
+  }, [actionMode, fireSpNow]);
+
   useEffect(() => {
     if (!battle && !outcomeSummary) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      // QA-029: let the browser natively click the focused control on Space/Enter.
+      if ((e.key === " " || e.code === "Space" || e.key === "Enter") && isInteractiveKeyTarget(e.target)) {
+        return;
+      }
 
       if (!battle && outcomeSummary) {
         if (e.code === "Space" || e.key === "Enter") {
@@ -661,7 +729,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
       } else if (e.key === "2") {
         setActionMode("attack");
       } else if (e.key === "3") {
-        setActionMode("fire");
+        if ((battle.stratagemPoints?.[battle.playerTeam] ?? 0) >= FIRE_ATTACK_SP_COST) {
+          setActionMode("fire");
+        }
       } else if (e.key === "4" && battle.isSiege && !battle.gateOpen) {
         setActionMode("ram");
       } else if (e.key === "5" && battle.isSiege) {
@@ -669,8 +739,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
       } else if (e.key === "6" && battle.isSiege && !battle.gateOpen) {
         battleOpenGateRef.current();
       } else if (e.key === "Tab") {
+        // QA-029: only hijack Tab while focus rests on the board; otherwise allow normal
+        // focus traversal through the command buttons.
+        if (isBoardKeyFocus()) {
+          e.preventDefault();
+          cycleReadyUnitRef.current(e.shiftKey ? -1 : 1);
+        }
+      } else if (e.key === "[" || e.key === "]") {
         e.preventDefault();
-        cycleReadyUnitRef.current(e.shiftKey ? -1 : 1);
+        cycleReadyUnitRef.current(e.key === "[" ? -1 : 1);
       } else if (e.code === "Space") {
         e.preventDefault();
         battleEndTurnRef.current();
@@ -777,7 +854,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
       e.clientY - rect.top,
       cameraRef.current
     );
-    setHoveredCell(cell);
+    // QA-035: skip React re-renders for micro-movements inside the same grid cell.
+    if (cell) {
+      const gx = cell.x;
+      const gy = cell.y;
+      setHoveredCell((prev) => (prev?.x === gx && prev?.y === gy ? prev : { x: gx, y: gy }));
+    } else {
+      setHoveredCell((prev) => (prev === null ? prev : null));
+    }
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1109,7 +1193,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
       activeUnit.acted ||
       battle.gateOpen ||
       battle.awaitingDuelCutIn ||
-      battle.activeTeam !== battle.playerTeam
+      battle.activeTeam !== battle.playerTeam ||
+      (battle.stratagemPoints?.[battle.playerTeam] ?? 0) < OPEN_GATE_SP_COST
     ) {
       return;
     }
@@ -1128,6 +1213,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
   battleOpenGateRef.current = handleOpenGateFromInside;
 
   const playerSp = battle?.stratagemPoints?.[battle.playerTeam] ?? 0;
+  const canAffordFire = playerSp >= FIRE_ATTACK_SP_COST;
+  const canAffordOpenGate = playerSp >= OPEN_GATE_SP_COST;
+  const canAffordDuelCutIn = playerSp >= DUEL_CUTIN_SP_COST;
+  const spShortTitle = (cost: number) =>
+    t("battleView.toolbar.spInsufficient", { cost, sp: playerSp });
   const canCastAmbushNow = Boolean(
     battle &&
       activeUnit &&
@@ -1455,6 +1545,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
       className="ir-modal-backdrop"
       role="dialog"
       aria-modal="true"
+      aria-label={t("battleView.header.title", {
+        location: locName,
+        attacker: atkOrgName,
+        defender: defOrgName,
+      })}
       data-testid="battle-view-modal"
       style={{ zIndex: 55 }}
     >
@@ -1501,7 +1596,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
             {battle && (
               <>
                 <span className="ir-badge" data-testid="battle-turn-badge">
-                  {t("battleView.header.turnBadge", { turn: battle.turn })}
+                  {t("battleView.header.turnBadge", {
+                    turn: battle.turn,
+                    maxTurns: battle.maxTurns ?? 20,
+                  })}
                 </span>
                 <span
                   className="ir-badge"
@@ -2030,7 +2128,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   <button
                     type="button"
                     className={`ir-ink-btn ${actionMode === "fire" ? "active" : ""}`}
-                    disabled={battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || isAiAnimating}
+                    disabled={
+                      battle.outcome !== "ongoing" ||
+                      battle.awaitingDuelCutIn ||
+                      isAiAnimating ||
+                      !canAffordFire
+                    }
+                    title={!canAffordFire ? spShortTitle(FIRE_ATTACK_SP_COST) : undefined}
                     onClick={() => {
                       playCue("bamboo_tick");
                       setActionMode("fire");
@@ -2038,7 +2142,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     data-testid="battle-mode-fire"
                   >
                     <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">3</span>
-                    {t("battleView.toolbar.fire")}
+                    {t("battleView.toolbar.fireWithCost", { cost: FIRE_ATTACK_SP_COST })}
                   </button>
 
                   <button
@@ -2111,13 +2215,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
                             activeUnit?.troopType !== "dead_squad" ||
                             activeUnit?.team !== "attacker" ||
                             Boolean(activeUnit?.acted) ||
-                            playerSp < 25
+                            !canAffordOpenGate
                           }
+                          title={!canAffordOpenGate ? spShortTitle(OPEN_GATE_SP_COST) : undefined}
                           onClick={handleOpenGateFromInside}
                           data-testid="battle-open-gate-btn"
                         >
                           <span className="ir-dock-kbd" style={{ marginLeft: 0, marginRight: 2 }} aria-hidden="true">6</span>
-                          {t("battleView.toolbar.openGate")}
+                          {t("battleView.toolbar.openGateWithCost", { cost: OPEN_GATE_SP_COST })}
                         </button>
                       </>
                     )}
@@ -2164,15 +2269,20 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       battle.awaitingDuelCutIn ||
                       Boolean(battle.duelCutInUsed) ||
                       isAiAnimating ||
-                      enemyCmdStatus !== "active"
+                      enemyCmdStatus !== "active" ||
+                      !canAffordDuelCutIn
                     }
                     title={
-                      battle.duelCutInUsed ? t("battleSim.duelAlreadyIssued") : undefined
+                      battle.duelCutInUsed
+                        ? t("battleSim.duelAlreadyIssued")
+                        : !canAffordDuelCutIn
+                        ? spShortTitle(DUEL_CUTIN_SP_COST)
+                        : undefined
                     }
                     onClick={handleDuelCutIn}
                     data-testid="battle-duel-cutin-btn"
                   >
-                    {t("battleView.toolbar.duelCutIn")}
+                    {t("battleView.toolbar.duelCutInWithCost", { cost: DUEL_CUTIN_SP_COST })}
                   </button>
                   <button
                     type="button"

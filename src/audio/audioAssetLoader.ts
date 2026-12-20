@@ -1,4 +1,4 @@
-// Lazy audio asset loader with in-flight promise deduplication, bounded BGM LRU cache,
+// Lazy audio asset loader with in-flight promise deduplication, bounded BGM/ambience LRU caches,
 // pinned-entry protection, failure isolation, and idle prefetch scheduling.
 
 import { resolveAudioAssetUrl } from "./audioManifest";
@@ -7,6 +7,8 @@ export type AssetPoolKind = "bgm" | "ambience" | "sfx";
 
 export interface AudioAssetLoaderOptions {
   maxBgmEntries?: number;
+  /** Max decoded ambience beds kept in memory (default 3, min 1). Pinned entries are never evicted. */
+  maxAmbienceEntries?: number;
   fetcher?: (url: string) => Promise<ArrayBuffer | null>;
 }
 
@@ -14,6 +16,7 @@ const FAILED_COOLDOWN_MS = 15_000;
 
 export class AudioAssetLoader {
   private readonly maxBgmEntries: number;
+  private readonly maxAmbienceEntries: number;
   private readonly customFetcher?: (url: string) => Promise<ArrayBuffer | null>;
 
   // Insertion-ordered Maps used as LRU caches (most recently used at the end)
@@ -26,6 +29,7 @@ export class AudioAssetLoader {
 
   constructor(options: AudioAssetLoaderOptions = {}) {
     this.maxBgmEntries = Math.max(2, options.maxBgmEntries ?? 5);
+    this.maxAmbienceEntries = Math.max(1, Math.floor(options.maxAmbienceEntries ?? 3));
     this.customFetcher = options.fetcher;
   }
 
@@ -43,11 +47,27 @@ export class AudioAssetLoader {
     this.pinnedKeys.delete(assetPath);
   }
 
+  /** Unpin every pinned key, or only the pinned keys currently held in the given pool. */
+  public unpinAll(kind?: AssetPoolKind): void {
+    if (!kind) {
+      this.pinnedKeys.clear();
+      return;
+    }
+    const pool = this.getPool(kind);
+    for (const key of Array.from(this.pinnedKeys)) {
+      if (pool.has(key)) this.pinnedKeys.delete(key);
+    }
+  }
+
+  public getPinnedKeys(): string[] {
+    return Array.from(this.pinnedKeys);
+  }
+
   public getCached(kind: AssetPoolKind, assetPath: string): AudioBuffer | null {
     const pool = this.getPool(kind);
     const hit = pool.get(assetPath);
     if (!hit) return null;
-    if (kind === "bgm") {
+    if (kind === "bgm" || kind === "ambience") {
       // Touch for LRU recency
       pool.delete(assetPath);
       pool.set(assetPath, hit);
@@ -74,21 +94,34 @@ export class AudioAssetLoader {
     return Array.from(this.bgmCache.keys());
   }
 
-  private evictBgmIfNeeded(): void {
-    while (this.bgmCache.size > this.maxBgmEntries) {
+  public getAmbienceCacheKeys(): string[] {
+    return Array.from(this.ambienceCache.keys());
+  }
+
+  // Evict least-recently-used unpinned entries (never the just-inserted key) until size <= cap.
+  private evictPoolIfNeeded(
+    pool: Map<string, AudioBuffer>,
+    cap: number,
+    protectKey?: string
+  ): void {
+    while (pool.size > cap) {
       let evicted = false;
-      for (const key of this.bgmCache.keys()) {
-        if (!this.pinnedKeys.has(key)) {
-          this.bgmCache.delete(key);
+      for (const key of pool.keys()) {
+        if (key !== protectKey && !this.pinnedKeys.has(key)) {
+          pool.delete(key);
           evicted = true;
           break;
         }
       }
       if (!evicted) {
-        // All entries are pinned; cannot evict further right now
+        // All remaining entries are pinned; cannot evict further right now
         break;
       }
     }
+  }
+
+  private evictBgmIfNeeded(): void {
+    this.evictPoolIfNeeded(this.bgmCache, this.maxBgmEntries);
   }
 
   public load(
@@ -141,6 +174,8 @@ export class AudioAssetLoader {
         pool.set(assetPath, decoded);
         if (kind === "bgm") {
           this.evictBgmIfNeeded();
+        } else if (kind === "ambience") {
+          this.evictPoolIfNeeded(this.ambienceCache, this.maxAmbienceEntries, assetPath);
         }
         return decoded;
       })

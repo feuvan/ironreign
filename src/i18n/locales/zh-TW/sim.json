@@ -210,7 +210,7 @@
     "endgameChronicle": "{{name}}功業既成，達成終局「{{title}}」，史館勒石立傳。",
     "endgameGazetteFallback": "【九州邸報 · {{year}}年{{month}}月】天下大勢已定！{{name}}成就「{{title}}」，九州傳檄共慶升平。",
     "missionExpired": "主命「{{title}}」已逾期未成，功敗垂成。",
-    "missionNotReady": "主命「{{title}}」尚未達成目標（餘 {{days}} 日），請先赴實地執行後再來複命！",
+    "missionNotReady": "主命「{{title}}」尚未達成目標（餘 {{days}} 日），請先赴實地執行後再來復命！",
     "missionAbandonedNoPenalty": "已稟明主上：主命「{{title}}」道阻且長或已逾期，特准免罰銷令。",
     "missionAbandonedPenalty": "已放棄主命「{{title}}」，按例扣除功勳 {{penalty}} 點。",
     "concurrentCapReached": "兼銜已達上限（最多 {{max}} 席），不可貪多失信。",
@@ -537,6 +537,8 @@
     "addrOlderBrotherPeer": "{{name}}仁兄",
     "addrYoungerBrotherPeer": "{{name}}賢弟",
     "addrNeutralPeer": "{{name}}",
+    "addrDaoist": "{{name}}道長",
+    "addrMonastic": "{{name}}大師",
     "greeting": {
       "masterToDisciple": "{{speaker}}含笑頷首，溫言道：「{{address}}近日修為可曾精進？且坐下與{{self}}品茗，共話九州大勢。」",
       "discipleToMaster": "{{speaker}}執弟子禮恭敬深揖：「{{self}}拜見{{address}}！近日行走九州頗有所得，特來向{{address}}請安問策。」",

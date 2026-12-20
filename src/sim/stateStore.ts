@@ -366,8 +366,23 @@ export const DEFAULT_IMPRISONMENT_DAYS = 45;
  * Cleans up lingering non-player map squads and active interceptions belonging
  * to a character who died or ceased roaming as an independent NPC.
  */
-export function cleanupCharacterWorldPresence(state: WorldState, charId: string): void {
+export function cleanupCharacterWorldPresence(
+  state: WorldState,
+  charId: string,
+  options?: { naturalDeath?: boolean }
+): void {
   if (!charId) return;
+  if (!options?.naturalDeath) {
+    const imperialSeat = Object.values(state.locations).find((l) =>
+      l.tags.includes("imperial_capital")
+    );
+    const seatOrg = imperialSeat?.ownerOrgId
+      ? state.organizations[imperialSeat.ownerOrgId]
+      : undefined;
+    if (seatOrg && seatOrg.track === "court" && seatOrg.leaderId === charId) {
+      state.flags.imperial_tyrant_slain = true;
+    }
+  }
   for (const [sqId, sq] of Object.entries(state.squads)) {
     if (sqId !== state.playerSquadId && sq.ownerCharId === charId) {
       if (state.pendingInterception?.targetSquadId === sqId) {
@@ -499,6 +514,45 @@ function isSafeRecordKey(id: string): boolean {
   return Boolean(id) && id !== "__proto__" && id !== "constructor" && id !== "prototype";
 }
 
+/**
+ * Rebuilds a scalar dictionary (`state.vars` / `state.flags`) from untrusted save/mod JSON:
+ * drops `__proto__` / `constructor` / `prototype` keys and any value not matching `isAllowed`.
+ */
+function sanitizeScalarRecord<T>(
+  input: unknown,
+  isAllowed: (v: unknown) => v is T
+): Record<string, T> {
+  const out: Record<string, T> = {};
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return out;
+  for (const key of Object.keys(input)) {
+    if (!isSafeRecordKey(key)) continue;
+    const val = (input as Record<string, unknown>)[key];
+    if (isAllowed(val)) out[key] = val;
+  }
+  return out;
+}
+
+function isVarValue(v: unknown): v is string | number | boolean {
+  return (
+    typeof v === "string" ||
+    typeof v === "boolean" ||
+    (typeof v === "number" && Number.isFinite(v))
+  );
+}
+
+function isFlagValue(v: unknown): v is boolean {
+  return typeof v === "boolean";
+}
+
+/**
+ * Prototype-pollution guard for migrated / deserialized saves: rebuilds `state.vars` and
+ * `state.flags` without dangerous keys or non-scalar values.
+ */
+export function sanitizeVarsAndFlags(state: WorldState): void {
+  state.vars = sanitizeScalarRecord(state.vars, isVarValue) as WorldState["vars"];
+  state.flags = sanitizeScalarRecord(state.flags, isFlagValue) as WorldState["flags"];
+}
+
 function getOwnCharacter(
   state: WorldState,
   charId: string
@@ -513,6 +567,7 @@ function getOwnCharacter(
  * Migrates v1 stringly-typed `state.vars` entries into v2 typed WorldState & Character fields.
  */
 export function migrateLegacyVarsIntoTypedFields(state: WorldState): void {
+  sanitizeVarsAndFlags(state);
   state.councilSessions = state.councilSessions ?? {};
   state.activeMissions = state.activeMissions ?? {};
   state.debateScoutCache = state.debateScoutCache ?? {};

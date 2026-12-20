@@ -765,6 +765,35 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
     });
   };
 
+  // QA-028: two-step inline confirmation before permanently deleting a custom hero.
+  const [pendingDeleteCustomId, setPendingDeleteCustomId] = useState<string | null>(null);
+  const pendingDeleteTimerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (pendingDeleteTimerRef.current !== null) window.clearTimeout(pendingDeleteTimerRef.current);
+    },
+    []
+  );
+  const requestDeleteCustom = (charId: string, charName: string) => {
+    if (pendingDeleteTimerRef.current !== null) {
+      window.clearTimeout(pendingDeleteTimerRef.current);
+      pendingDeleteTimerRef.current = null;
+    }
+    if (pendingDeleteCustomId === charId) {
+      setPendingDeleteCustomId(null);
+      void handleDeleteCustom(charId, charName);
+      return;
+    }
+    playCue("alert");
+    setPendingDeleteCustomId(charId);
+    setWorkshopMsgError(true);
+    setWorkshopMsg(t("common:safeguard.confirmDeleteCustomPrompt", { name: charName }));
+    pendingDeleteTimerRef.current = window.setTimeout(() => {
+      pendingDeleteTimerRef.current = null;
+      setPendingDeleteCustomId((cur) => (cur === charId ? null : cur));
+    }, 4000);
+  };
+
   const handleDeleteCustom = async (charId: string, charName: string) => {
     const nextList = customCharacters.filter((cc, idx) => (cc.id ?? `custom_${idx + 1}`) !== charId);
     await onSaveCustomCharacters(selectedPackId, nextList);
@@ -1461,7 +1490,16 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                 <span
                                   role="button"
                                   tabIndex={0}
-                                  title={t("title:setup.deleteCustomTitle", { name: c.name })}
+                                  title={
+                                    pendingDeleteCustomId === c.id
+                                      ? t("common:safeguard.confirmDeleteCustomPrompt", { name: c.name })
+                                      : t("title:setup.deleteCustomTitle", { name: c.name })
+                                  }
+                                  aria-label={
+                                    pendingDeleteCustomId === c.id
+                                      ? t("common:safeguard.confirmDeleteCustomPrompt", { name: c.name })
+                                      : t("title:setup.deleteCustomTitle", { name: c.name })
+                                  }
                                   style={{
                                     marginLeft: "auto",
                                     fontSize: 11,
@@ -1470,21 +1508,26 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                     border: "1px solid rgba(224,88,72,0.55)",
                                     color: "#ff9b8c",
                                     cursor: "pointer",
+                                    ...(pendingDeleteCustomId === c.id
+                                      ? { background: "#8F221D", color: "#fff4e6", fontWeight: 700 }
+                                      : {}),
                                   }}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    void handleDeleteCustom(c.id, c.name);
+                                    requestDeleteCustom(c.id, c.name);
                                   }}
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter" || e.key === " ") {
                                       e.preventDefault();
                                       e.stopPropagation();
-                                      void handleDeleteCustom(c.id, c.name);
+                                      requestDeleteCustom(c.id, c.name);
                                     }
                                   }}
                                   data-testid={`delete-custom-${c.id}`}
                                 >
-                                  {t("title:setup.deleteCustomBtn")}
+                                  {pendingDeleteCustomId === c.id
+                                    ? t("common:safeguard.confirmDeleteCustomBtn")
+                                    : t("title:setup.deleteCustomBtn")}
                                 </span>
                               </>
                             )}
@@ -1600,7 +1643,16 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                   <span
                                     role="button"
                                     tabIndex={0}
-                                    title={t("title:setup.deleteCustomTitle", { name: c.name })}
+                                    title={
+                                    pendingDeleteCustomId === c.id
+                                      ? t("common:safeguard.confirmDeleteCustomPrompt", { name: c.name })
+                                      : t("title:setup.deleteCustomTitle", { name: c.name })
+                                  }
+                                  aria-label={
+                                    pendingDeleteCustomId === c.id
+                                      ? t("common:safeguard.confirmDeleteCustomPrompt", { name: c.name })
+                                      : t("title:setup.deleteCustomTitle", { name: c.name })
+                                  }
                                     style={{
                                       marginLeft: "auto",
                                       fontSize: 11,
@@ -1609,20 +1661,25 @@ export const TitleWorkshop: React.FC<TitleWorkshopProps> = ({
                                       border: "1px solid rgba(224,88,72,0.55)",
                                       color: "#ff9b8c",
                                       cursor: "pointer",
+                                      ...(pendingDeleteCustomId === c.id
+                                        ? { background: "#8F221D", color: "#fff4e6", fontWeight: 700 }
+                                        : {}),
                                     }}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      void handleDeleteCustom(c.id, c.name);
+                                      requestDeleteCustom(c.id, c.name);
                                     }}
                                     onKeyDown={(e) => {
                                       if (e.key === "Enter" || e.key === " ") {
                                         e.preventDefault();
                                         e.stopPropagation();
-                                        void handleDeleteCustom(c.id, c.name);
+                                        requestDeleteCustom(c.id, c.name);
                                       }
                                     }}
                                   >
-                                    {t("title:setup.deleteCustomBtn")}
+                                    {pendingDeleteCustomId === c.id
+                                    ? t("common:safeguard.confirmDeleteCustomBtn")
+                                    : t("title:setup.deleteCustomBtn")}
                                   </span>
                                 </>
                               )}
