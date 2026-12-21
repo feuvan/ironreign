@@ -2,7 +2,7 @@
 // drifting ink-cloud fog-of-war layers, and seasonal atmospheric particle system.
 
 import type { Season } from "../sim/types";
-import { hexWithAlpha, INK_TONES, PAPER_SURFACES, SEASON_PALETTES } from "./palette";
+import { hexWithAlpha, PAPER_SURFACES, SEASON_PALETTES } from "./palette";
 
 let cachedPaperPatternCanvas: HTMLCanvasElement | null = null;
 
@@ -257,13 +257,13 @@ export function drawInkCloudLayer(
   const animTime = reducedMotion ? 0 : timeSec;
   const cloudColor =
     season === "winter"
-      ? "#EFF3F6"
+      ? "#EEF5FA"
       : season === "autumn"
-      ? "#D5C6AF"
+      ? "#D5C0A0"
       : season === "summer"
-      ? "#BAC6C0"
-      : INK_TONES.qing;
-  const edgeOpacity = season === "winter" ? 0.36 : 0.23;
+      ? "#9BB8C2"
+      : "#B8CEBE";
+  const edgeOpacity = season === "winter" ? 0.38 : season === "summer" ? 0.26 : 0.23;
 
   const cloudNodes = [
     { bx: 0.06, by: 0.08, r: 185, speed: 9 },
@@ -291,6 +291,8 @@ export function drawInkCloudLayer(
   }
   ctx.restore();
 }
+
+export const DEFAULT_WORLD_MAP_PARTICLE_COUNT = 110;
 
 export interface WeatherParticle {
   x: number;
@@ -336,14 +338,47 @@ export function updateAndDrawWeatherParticles(
   timeSec: number,
   reducedMotion = false
 ): void {
-  if (particles.length === 0 || reducedMotion) return;
+  if (particles.length === 0) return;
+
+  // Under reducedMotion, render serene stationary seasonal accents with zero displacement/flicker
+  if (reducedMotion) {
+    if (season !== "winter" && season !== "spring") return;
+    ctx.save();
+    for (let i = 0; i < particles.length; i += 2) {
+      const p = particles[i]!;
+      const px = ((p.x % width) + width) % width;
+      const py = ((p.y % height) + height) % height;
+      if (season === "winter") {
+        const isNear = i % 6 === 0;
+        ctx.fillStyle = isNear
+          ? `rgba(255, 255, 255, ${(p.alpha * 0.62).toFixed(3)})`
+          : `rgba(232, 244, 252, ${(p.alpha * 0.44).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, isNear ? p.size * 0.52 : p.size * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(p.angle);
+        ctx.fillStyle =
+          i % 4 === 0 ? "rgba(222, 142, 152, 0.34)" : "rgba(128, 172, 120, 0.28)";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size * 0.62, p.size * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
   ctx.save();
   const dt = Math.min(0.1, Math.max(0.001, dtSec));
 
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i]!;
     if (season === "summer") {
-      // Heavy slanted monsoon rain streaks + soft ground splash ring
+      // Heavy slanted monsoon rain streaks + Jiangnan water-surface ripple rings
       const speedScale = 0.85 + (p.size / 6) * 0.45;
       p.x -= 105 * speedScale * dt;
       p.y += 400 * speedScale * dt;
@@ -351,41 +386,51 @@ export function updateAndDrawWeatherParticles(
         p.x = ((p.x % width) + width) % width + 40;
         p.y = -15;
       }
-      ctx.strokeStyle = `rgba(54, 98, 120, ${p.alpha * 0.58})`;
-      ctx.lineWidth = i % 3 === 0 ? 1.35 : 0.95;
+      ctx.strokeStyle = `rgba(68, 118, 142, ${(p.alpha * 0.62).toFixed(3)})`;
+      ctx.lineWidth = i % 3 === 0 ? 1.4 : 0.95;
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x - 8, p.y + 20 * speedScale);
+      ctx.lineTo(p.x - 8, p.y + 21 * speedScale);
       ctx.stroke();
 
-      if (i % 7 === 0 && p.y > height * 0.65) {
-        ctx.strokeStyle = `rgba(82, 130, 148, ${p.alpha * 0.25})`;
-        ctx.lineWidth = 0.8;
+      if (i % 5 === 0 && p.y > height * 0.52) {
+        const rip = (Math.sin(timeSec * 3.8 + i) * 0.5 + 0.5);
+        ctx.strokeStyle = `rgba(116, 168, 188, ${(p.alpha * (0.34 - rip * 0.16)).toFixed(3)})`;
+        ctx.lineWidth = 0.85;
         ctx.beginPath();
-        ctx.ellipse(p.x - 4, p.y + 18, 4.5, 1.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(p.x - 4, p.y + 18, 3.5 + rip * 5.2, 1.4 + rip * 2.0, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
     } else if (season === "winter") {
-      // Soft layered snowflakes with faint crystalline halo
-      p.x += (Math.sin(timeSec * 1.3 + i) * 20 - 9) * dt;
-      p.y += (24 + p.size * 5.2) * dt;
+      // Dual-depth snowfall: far-field fine snow (65%) + near-field luminous crystalline flakes (35%)
+      const isNear = i % 3 === 0;
+      const depthSpeed = isNear ? 1.32 : 0.72;
+      const swayAmp = isNear ? 24 : 13;
+      p.x += (Math.sin(timeSec * (isNear ? 1.45 : 0.95) + i * 0.8) * swayAmp - (isNear ? 12 : 6)) * dt;
+      p.y += (20 + p.size * 5.0) * depthSpeed * dt;
       if (p.y > height + 10) {
         p.y = -8;
-        p.x = (i * 73) % width;
+        p.x = ((i * 73 + Math.round(timeSec * 19)) % Math.max(1, width));
       }
       if (p.x < -10) p.x += width + 20;
       if (p.x > width + 10) p.x -= width + 20;
 
-      if (i % 4 === 0) {
-        ctx.fillStyle = `rgba(224, 236, 246, ${p.alpha * 0.32})`;
+      if (isNear) {
+        ctx.fillStyle = `rgba(222, 238, 250, ${(p.alpha * 0.34).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 1.15, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.size * 1.18, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${(Math.min(1, p.alpha * 0.96)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(236, 246, 255, ${(p.alpha * 0.74).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(1.05, p.size * 0.36), 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha * 0.92})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * 0.58, 0, Math.PI * 2);
-      ctx.fill();
     } else if (season === "autumn") {
       // Tumbling ochre/vermilion/gamboge autumn leaves
       p.x += (Math.sin(timeSec * 1.7 + i * 0.7) * 28 - 16) * dt;
@@ -393,7 +438,7 @@ export function updateAndDrawWeatherParticles(
       p.angle += p.spin * dt;
       if (p.y > height + 12) {
         p.y = -10;
-        p.x = (i * 101) % width;
+        p.x = (i * 101) % Math.max(1, width);
       }
       if (p.x < -15) p.x += width + 30;
       ctx.save();
@@ -401,14 +446,14 @@ export function updateAndDrawWeatherParticles(
       ctx.rotate(p.angle);
       ctx.fillStyle =
         i % 4 === 0
-          ? "rgba(184, 49, 42, 0.56)"
+          ? "rgba(188, 52, 40, 0.62)"
           : i % 4 === 1
-          ? "rgba(196, 154, 62, 0.54)"
-          : "rgba(142, 75, 50, 0.58)";
+          ? "rgba(212, 162, 58, 0.60)"
+          : "rgba(148, 78, 46, 0.62)";
       ctx.beginPath();
       ctx.ellipse(0, 0, p.size * 0.95, p.size * 0.44, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "rgba(62, 38, 22, 0.3)";
+      ctx.strokeStyle = "rgba(62, 38, 22, 0.32)";
       ctx.lineWidth = 0.6;
       ctx.beginPath();
       ctx.moveTo(-p.size * 0.75, 0);
@@ -416,22 +461,22 @@ export function updateAndDrawWeatherParticles(
       ctx.stroke();
       ctx.restore();
     } else {
-      // Spring willow wisps & peach-blossom petals
+      // Spring willow wisps & rosy peach-blossom petals
       p.x += (Math.cos(timeSec * 1.15 + i) * 24 + 13) * dt;
       p.y += (14 + p.size * 2.6) * dt;
       p.angle += p.spin * dt;
       if (p.y > height + 12) {
         p.y = -10;
-        p.x = (i * 89) % width;
+        p.x = (i * 89) % Math.max(1, width);
       }
       if (p.x > width + 15) p.x -= width + 30;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
       ctx.fillStyle =
-        i % 3 === 0 ? "rgba(212, 126, 138, 0.56)" : "rgba(116, 158, 108, 0.48)";
+        i % 2 === 0 ? "rgba(226, 142, 154, 0.62)" : "rgba(122, 168, 114, 0.52)";
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.size * 0.75, p.size * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, p.size * 0.82, p.size * 0.38, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

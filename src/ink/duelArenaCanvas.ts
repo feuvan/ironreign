@@ -255,9 +255,12 @@ export function triggerSan9ExchangeVfx(
     });
   }
 
+  const willShowFinisherBanner = ex.kind === "finisher" && Boolean(ex.skillName);
   const subtext =
     ex.kind === "finisher"
-      ? ex.skillName
+      ? willShowFinisherBanner
+        ? undefined
+        : ex.skillName
       : ex.kind === "counter"
       ? labels.counterTag
       : ex.kind === "guard_break"
@@ -647,10 +650,11 @@ export function renderSan9DuelArena(
   }
 
   // 3. Drifting ambient ink-ash particles
+  const ambientTime = opts.reducedMotion ? 0 : timeSec;
   ctx.fillStyle = opts.mode === "night_raid" ? "rgba(180,210,255,0.28)" : "rgba(242,208,136,0.24)";
   for (let i = 0; i < 14; i += 1) {
-    const px = ((i * 97 + timeSec * (14 + (i % 4) * 5)) % (width + 40)) - 20;
-    const py = ((i * 53 + Math.sin(timeSec + i) * 18) % (height * 0.78)) + 16;
+    const px = ((i * 97 + ambientTime * (14 + (i % 4) * 5)) % (width + 40)) - 20;
+    const py = ((i * 53 + Math.sin(ambientTime + i) * 18) % (height * 0.78)) + 16;
     ctx.beginPath();
     ctx.arc(px, py, 1.3 + (i % 2) * 0.9, 0, Math.PI * 2);
     ctx.fill();
@@ -674,7 +678,7 @@ export function renderSan9DuelArena(
   // 5. Left & Right Warrior Medallions with lunge / recoil kinematics
   const radius = Math.max(36, Math.min(58, Math.min(width * 0.105, height * 0.24)));
   const shift = (momentum / 100) * Math.min(28, width * 0.04);
-  const idleBob = Math.sin(timeSec * 2.6) * 2.5;
+  const idleBob = opts.reducedMotion ? 0 : Math.sin(timeSec * 2.6) * 2.5;
   const dashDist = Math.min(110, width * 0.19);
 
   const leftX =
@@ -786,43 +790,88 @@ export function renderSan9DuelArena(
     ctx.restore();
   }
 
-  // 8. Dramatic Finisher Calligraphy Cut-In Banner
+  // 8. Dramatic Finisher Calligraphy Top Lacquer Scroll (0px portrait forehead overlap)
   if (anim.finisherBanner) {
     const b = anim.finisherBanner;
     const p = b.life / b.maxLife;
     const alpha = p < 0.15 ? p / 0.15 : p > 0.78 ? (1 - p) / 0.22 : 1;
-    const bandH = 44;
-    const bandY = height * 0.14;
+    const bandY = 6;
+    const bandH = 30;
+    const title = `【${b.skillName}】`;
+    let fontSize = width < 420 ? 17 : width < 560 ? 18 : 19;
+
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    const grad = ctx.createLinearGradient(0, bandY, width, bandY);
+
+    // Measure text and adaptively fit within 17..19px range before applying maxWidth
+    ctx.font = canvasFont("900", fontSize);
+    const maxTextW = Math.max(120, width - 56);
+    while (fontSize > 17 && ctx.measureText(title).width > maxTextW) {
+      fontSize -= 1;
+      ctx.font = canvasFont("900", fontSize);
+    }
+    const textW = Math.min(maxTextW, ctx.measureText(title).width);
+    const scrollW = Math.min(width - 16, Math.max(textW + 58, width * 0.56));
+    const scrollX = (width - scrollW) * 0.5;
+
+    // Black-lacquer tapered scroll band with subtle actor crimson-gold core glow
+    const grad = ctx.createLinearGradient(scrollX, bandY, scrollX + scrollW, bandY);
     if (b.actor === "player") {
-      grad.addColorStop(0, "rgba(138, 28, 22, 0.92)");
-      grad.addColorStop(0.5, "rgba(180, 44, 34, 0.95)");
-      grad.addColorStop(1, "rgba(24, 16, 12, 0)");
+      grad.addColorStop(0, "rgba(18, 13, 10, 0)");
+      grad.addColorStop(0.14, "rgba(22, 16, 12, 0.94)");
+      grad.addColorStop(0.5, "rgba(116, 28, 22, 0.96)");
+      grad.addColorStop(0.86, "rgba(22, 16, 12, 0.94)");
+      grad.addColorStop(1, "rgba(18, 13, 10, 0)");
     } else {
-      grad.addColorStop(0, "rgba(24, 16, 12, 0)");
-      grad.addColorStop(0.5, "rgba(92, 24, 24, 0.95)");
-      grad.addColorStop(1, "rgba(138, 28, 22, 0.92)");
+      grad.addColorStop(0, "rgba(18, 13, 10, 0)");
+      grad.addColorStop(0.14, "rgba(20, 14, 14, 0.94)");
+      grad.addColorStop(0.5, "rgba(82, 20, 24, 0.96)");
+      grad.addColorStop(0.86, "rgba(20, 14, 14, 0.94)");
+      grad.addColorStop(1, "rgba(18, 13, 10, 0)");
     }
     ctx.fillStyle = grad;
-    ctx.fillRect(0, bandY, width, bandH);
-    ctx.strokeStyle = "rgba(244, 207, 122, 0.85)";
-    ctx.lineWidth = 1.5;
+    ctx.fillRect(scrollX, bandY, scrollW, bandH);
+
+    // Tapered mud-gold top & bottom stele hairlines
+    const borderGrad = ctx.createLinearGradient(scrollX, bandY, scrollX + scrollW, bandY);
+    borderGrad.addColorStop(0, "rgba(242, 206, 124, 0)");
+    borderGrad.addColorStop(0.18, "rgba(242, 206, 124, 0.88)");
+    borderGrad.addColorStop(0.5, "rgba(255, 228, 162, 0.96)");
+    borderGrad.addColorStop(0.82, "rgba(242, 206, 124, 0.88)");
+    borderGrad.addColorStop(1, "rgba(242, 206, 124, 0)");
+    ctx.strokeStyle = borderGrad;
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(0, bandY);
-    ctx.lineTo(width, bandY);
-    ctx.moveTo(0, bandY + bandH);
-    ctx.lineTo(width, bandY + bandH);
+    ctx.moveTo(scrollX, bandY);
+    ctx.lineTo(scrollX + scrollW, bandY);
+    ctx.moveTo(scrollX, bandY + bandH);
+    ctx.lineTo(scrollX + scrollW, bandY + bandH);
     ctx.stroke();
 
-    ctx.fillStyle = "#fff4d2";
-    ctx.font = canvasFont("900", 21);
+    // Subtle flanking Song gold diamond finials
+    const midY = bandY + bandH * 0.5;
+    const finialOffset = Math.min(scrollW * 0.5 - 12, textW * 0.5 + 16);
+    if (finialOffset > textW * 0.5 + 6) {
+      ctx.fillStyle = "#f4cf7a";
+      for (const side of [-1, 1]) {
+        const fx = width * 0.5 + side * finialOffset;
+        ctx.beginPath();
+        ctx.moveTo(fx, midY - 3.2);
+        ctx.lineTo(fx + 3.2, midY);
+        ctx.lineTo(fx, midY + 3.2);
+        ctx.lineTo(fx - 3.2, midY);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = "#fff5d8";
+    ctx.font = canvasFont("900", fontSize);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0,0,0,0.85)";
-    ctx.shadowBlur = 6;
-    ctx.fillText(`【${b.skillName}】`, width * 0.5, bandY + bandH / 2 + 1);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+    ctx.shadowBlur = 5;
+    ctx.fillText(title, width * 0.5, midY + 0.5, maxTextW);
     ctx.restore();
   }
 

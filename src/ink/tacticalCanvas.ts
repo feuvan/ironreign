@@ -740,6 +740,11 @@ export function updateAndDrawInkSplashes(
 
 // --- M4: 14x10 Tactical & Siege Battlefield Renderer ---
 
+export interface BattleCounterBadge {
+  glyph: string;
+  tone: "advantage" | "disadvantage";
+}
+
 export interface BattleRenderOptions {
   hoveredCell?: { x: number; y: number } | null;
   selectedCell?: { x: number; y: number } | null;
@@ -748,6 +753,10 @@ export interface BattleRenderOptions {
   validMoveCells?: Array<{ x: number; y: number }>;
   validTargetCells?: Array<{ x: number; y: number }>;
   targetHighlightTone?: "crimson" | "gold";
+  zocCells?: ReadonlyArray<{ x: number; y: number; lethal?: boolean }>;
+  enemyThreatCells?: ReadonlyArray<{ x: number; y: number }>;
+  fireSplashCells?: ReadonlyArray<{ x: number; y: number }>;
+  unitCounterBadges?: Readonly<Record<string, BattleCounterBadge>>;
   activeUnitId?: string | null;
   camera?: TacticalCamera;
   seasonOverride?: Season;
@@ -1302,7 +1311,8 @@ function drawBattleUnitToken(
   cy: number,
   cellSize: number,
   isActive: boolean,
-  timeSec: number
+  timeSec: number,
+  counterBadge?: BattleCounterBadge
 ): void {
   // Conceal enemy hidden units in forest
   if (unit.hidden && !unit.isPlayerTeam) {
@@ -1455,6 +1465,52 @@ function drawBattleUnitToken(
     ctx.fillStyle = "#f4cf7a";
     ctx.textBaseline = "middle";
     ctx.fillText(tag, r - tw * 0.45 + tw * 0.5, -r + 2);
+  }
+
+  // Troop counter round seal tucked onto top-left corner of enemy shield
+  if (counterBadge && counterBadge.glyph.trim().length > 0) {
+    const glyph = counterBadge.glyph.trim();
+    const isAdv = counterBadge.tone === "advantage";
+    const multiChar = glyph.length > 1;
+    const bx = -r * 0.94;
+    const by = -r * 0.78;
+    const badgeFontPx = Math.max(7, Math.min(9.2, cellSize * (multiChar ? 0.145 : 0.195)));
+    ctx.font = canvasFont("800", badgeFontPx);
+
+    const fillCol = isAdv ? "#1d6e52" : "#8c4a1c";
+    const rimCol = isAdv ? "#f2cf84" : "#edb366";
+    const textCol = isAdv ? "#f2fff8" : "#fff3d8";
+
+    if (multiChar) {
+      const bw = Math.min(cellSize * 0.56, Math.max(18, Math.ceil(ctx.measureText(glyph).width) + 6));
+      const bh = Math.max(10.5, Math.min(13, cellSize * 0.25));
+      ctx.fillStyle = fillCol;
+      ctx.beginPath();
+      ctx.roundRect(bx - bw * 0.32, by - bh * 0.5, bw, bh, bh * 0.5);
+      ctx.fill();
+      ctx.strokeStyle = rimCol;
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+
+      ctx.fillStyle = textCol;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(glyph, bx - bw * 0.32 + bw * 0.5, by + 0.5, bw - 4);
+    } else {
+      const br = Math.max(5.8, Math.min(8.2, cellSize * 0.165));
+      ctx.fillStyle = fillCol;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rimCol;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      ctx.fillStyle = textCol;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(glyph, bx, by + 0.5);
+    }
   }
 
   ctx.restore();
@@ -1626,7 +1682,11 @@ export function renderBattleBoard(
     }
   }
 
-  // 2. Move & Target Highlights
+  // 2. Move, ZoC, Threat, Fire-Splash & Target Highlights
+  const activeObj = options.activeUnitId
+    ? battle.units.find((u) => u.alive && u.id === options.activeUnitId) ?? null
+    : null;
+
   if (options.validMoveCells) {
     for (const c of options.validMoveCells) {
       const tx = originX + c.x * cellWidth;
@@ -1640,6 +1700,72 @@ export function renderBattleBoard(
       ctx.restore();
     }
   }
+
+  // 2a. Enemy ZoC lock-step corner hooks (淡绛红宋式锁步角纹; intensified if halberd counters active dead_squad)
+  if (options.zocCells && options.zocCells.length > 0) {
+    const activeIsDeadSquad = activeObj?.troopType === "dead_squad";
+    const arm = Math.max(4.5, Math.min(cellWidth, cellHeight) * 0.24);
+    const barb = Math.max(2, arm * 0.32);
+    ctx.save();
+    for (const c of options.zocCells) {
+      const tx = originX + c.x * cellWidth;
+      const ty = originY + c.y * cellHeight;
+      const isLethal =
+        Boolean(c.lethal) ||
+        (activeIsDeadSquad &&
+          battle.units.some(
+            (u) =>
+              u.alive &&
+              !u.isPlayerTeam &&
+              !u.hidden &&
+              u.troopType === "halberd" &&
+              Math.abs(u.x - c.x) + Math.abs(u.y - c.y) === 1
+          ));
+      const inset = 3;
+      const x0 = tx + inset;
+      const y0 = ty + inset;
+      const x1 = tx + cellWidth - inset;
+      const y1 = ty + cellHeight - inset;
+
+      ctx.fillStyle = isLethal ? "rgba(212, 58, 46, 0.16)" : "rgba(212, 75, 60, 0.09)";
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+
+      ctx.strokeStyle = isLethal ? "rgba(232, 68, 52, 0.78)" : "rgba(212, 75, 60, 0.48)";
+      ctx.lineWidth = isLethal ? 1.85 : 1.35;
+      ctx.beginPath();
+      for (const [cx, cy, sx, sy] of [
+        [x0, y0, 1, 1],
+        [x1, y0, -1, 1],
+        [x0, y1, 1, -1],
+        [x1, y1, -1, -1],
+      ] as const) {
+        ctx.moveTo(cx, cy + sy * arm);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx + sx * arm, cy);
+        ctx.moveTo(cx + sx * barb, cy + sy * barb);
+        ctx.lineTo(cx + sx * arm * 0.65, cy + sy * barb);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 2b. Hovered/selected enemy ranged & charge threat range net (暗朱砂远程威胁虚线框)
+  if (options.enemyThreatCells && options.enemyThreatCells.length > 0) {
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.45;
+    for (const c of options.enemyThreatCells) {
+      const tx = originX + c.x * cellWidth;
+      const ty = originY + c.y * cellHeight;
+      ctx.fillStyle = "rgba(168, 42, 34, 0.14)";
+      ctx.fillRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+      ctx.strokeStyle = "rgba(218, 72, 58, 0.72)";
+      ctx.strokeRect(tx + 2.5, ty + 2.5, cellWidth - 5, cellHeight - 5);
+    }
+    ctx.restore();
+  }
+
   if (options.validTargetCells) {
     const targetColor =
       options.targetHighlightTone === "gold"
@@ -1656,6 +1782,85 @@ export function renderBattleBoard(
       ctx.strokeRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
       ctx.restore();
     }
+  }
+
+  // 2c. Downwind fire-attack dual-stage preview (浓朱砂主燃格 + 藤黄飞白下风蔓延虚框与风向小箭头)
+  if (options.fireSplashCells && options.fireSplashCells.length > 0) {
+    const windDx = battle.windDir === "E" ? 1 : battle.windDir === "W" ? -1 : 0;
+    const windDy = battle.windDir === "S" ? 1 : battle.windDir === "N" ? -1 : 0;
+    const windAng = Math.atan2(windDy, windDx);
+    const firePulse = reducedMotion ? 1 : 0.88 + Math.sin(options.timeSec * 6.4) * 0.12;
+
+    const primaryFireCell = options.touchPreviewCell ?? options.hoveredCell ?? null;
+    if (
+      primaryFireCell &&
+      (!options.validTargetCells ||
+        options.validTargetCells.some(
+          (v) => v.x === primaryFireCell.x && v.y === primaryFireCell.y
+        ))
+    ) {
+      const px = originX + primaryFireCell.x * cellWidth;
+      const py = originY + primaryFireCell.y * cellHeight;
+      ctx.save();
+      ctx.fillStyle = `rgba(196, 46, 32, ${(0.34 * firePulse).toFixed(3)})`;
+      ctx.fillRect(px + 1.5, py + 1.5, cellWidth - 3, cellHeight - 3);
+      ctx.strokeStyle = "#e84a36";
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(px + 2, py + 2, cellWidth - 4, cellHeight - 4);
+      ctx.strokeStyle = "rgba(255, 212, 132, 0.82)";
+      ctx.lineWidth = 1.0;
+      ctx.strokeRect(px + 4.5, py + 4.5, cellWidth - 9, cellHeight - 9);
+      ctx.restore();
+    }
+
+    ctx.save();
+    for (const c of options.fireSplashCells) {
+      const tx = originX + c.x * cellWidth;
+      const ty = originY + c.y * cellHeight;
+      const cx = tx + cellWidth * 0.5;
+      const cy = ty + cellHeight * 0.5;
+      const s = Math.min(cellWidth, cellHeight);
+
+      ctx.fillStyle = `rgba(216, 154, 48, ${(0.24 * firePulse).toFixed(3)})`;
+      ctx.fillRect(tx + 2, ty + 2, cellWidth - 4, cellHeight - 4);
+
+      // Gamboge FeiBai dashed flame perimeter
+      ctx.setLineDash([5, 3]);
+      ctx.lineDashOffset = reducedMotion ? 0 : -options.timeSec * 14;
+      ctx.strokeStyle = "#f4c458";
+      ctx.lineWidth = 1.85;
+      ctx.strokeRect(tx + 2.5, ty + 2.5, cellWidth - 5, cellHeight - 5);
+
+      // Subtle ivory-gold inner dry-brush shimmer line
+      ctx.setLineDash([2.5, 5.5]);
+      ctx.strokeStyle = "rgba(255, 242, 200, 0.72)";
+      ctx.lineWidth = 0.9;
+      ctx.strokeRect(tx + 4.5, ty + 4.5, cellWidth - 9, cellHeight - 9);
+      ctx.setLineDash([]);
+
+      // Downwind directional chevron arrow
+      const arrowLen = Math.max(4.5, s * 0.22);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(windAng);
+      ctx.strokeStyle = "rgba(24, 14, 8, 0.86)";
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(-arrowLen * 0.7, 0);
+      ctx.lineTo(arrowLen * 0.75, 0);
+      ctx.moveTo(arrowLen * 0.15, -arrowLen * 0.55);
+      ctx.lineTo(arrowLen * 0.78, 0);
+      ctx.lineTo(arrowLen * 0.15, arrowLen * 0.55);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#ffe59c";
+      ctx.lineWidth = 1.65;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   // 3. Hover & Selection Frames
@@ -1680,9 +1885,6 @@ export function renderBattleBoard(
 
   // 3.5 Touch 2-Tap Tactical Reticle & Calligraphic Marching/Strike Arc
   if (options.touchPreviewCell) {
-    const activeObj = options.activeUnitId
-      ? battle.units.find((u) => u.alive && u.id === options.activeUnitId) ?? null
-      : null;
     drawTouchPreviewReticleAndArc(
       ctx,
       metrics,
@@ -1712,7 +1914,8 @@ export function renderBattleBoard(
       cy,
       Math.min(cellWidth, cellHeight),
       options.activeUnitId === unit.id,
-      options.timeSec
+      options.timeSec,
+      options.unitCounterBadges?.[unit.id]
     );
     if (hitFlash > 0.05) {
       ctx.save();
