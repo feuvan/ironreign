@@ -12,7 +12,7 @@ import {
   type DebateCardType,
   type DebateOutcomeResult,
 } from "../../sim/rhetoric";
-import type { SimHooks, WorldState } from "../../sim/types";
+import type { DebateStakeKind, SimHooks, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
 
 export interface RhetoricModalProps {
@@ -36,8 +36,25 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
   onMutateState,
   onDismissSummary,
 }) => {
-  const { t } = useTranslation("city");
+  const { t } = useTranslation(["city", "sim"]);
   const debate = state.pendingDebate;
+  const lastStakeKindRef = useRef<DebateStakeKind | undefined>(undefined);
+  if (debate?.stakeKind) {
+    lastStakeKindRef.current = debate.stakeKind;
+  } else if (!debate && !outcomeSummary) {
+    lastStakeKindRef.current = undefined;
+  }
+  const effectiveStakeKind: DebateStakeKind | undefined =
+    debate?.stakeKind ??
+    (state.pendingBattle?.pendingParley ? "battle_parley" : lastStakeKindRef.current);
+  const isBattleParley = effectiveStakeKind === "battle_parley";
+  const isReconcile = effectiveStakeKind === "reconcile";
+  const overlayZIndex =
+    isBattleParley || Boolean(state.pendingBattle)
+      ? 1120
+      : isReconcile
+      ? 1100
+      : undefined;
   const playCardRef = useRef<(card: DebateCardType) => void>(() => {});
   const [confirmForfeit, setConfirmForfeit] = useState(false);
   const [composureHitFlash, setComposureHitFlash] = useState(false);
@@ -181,15 +198,26 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
       })()
     : [];
 
-  const resolvedStakes = debate?.stakes
+  const resolvedStakes = isBattleParley
+    ? t("sim:parley.btn_label")
+    : isReconcile
+    ? t("sim:nemesis.btn_reconcile")
+    : debate?.stakes
     ? KNOWN_STAKES_KEYS.has(debate.stakes)
       ? t(`shared.debateStakes.${debate.stakes}`)
       : debate.stakes
     : "";
 
+  const modalTitle = isBattleParley
+    ? t("sim:parley.modal_banner")
+    : isReconcile
+    ? t("sim:nemesis.btn_reconcile")
+    : t("rhetoric.title");
+
   return (
     <div
       className="ir-modal-backdrop"
+      style={overlayZIndex ? { zIndex: overlayZIndex } : undefined}
       role="dialog"
       aria-modal="true"
       data-testid="rhetoric-modal"
@@ -200,7 +228,7 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
       >
         <div className="ir-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <h2 className="ir-modal-title">{t("rhetoric.title")}</h2>
+            <h2 className="ir-modal-title">{modalTitle}</h2>
             {debate ? (
               <span className="ir-badge" data-testid="rhetoric-round-badge">
                 {t("rhetoric.roundBadge", { round: debate.round, maxRounds: debate.maxRounds })}
@@ -622,7 +650,60 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                               : outcomeSummary.affinityDelta,
                         })}
                       </span>
+                      {isBattleParley && (
+                        <span
+                          className="ir-badge"
+                          style={{
+                            color: outcomeSummary.won ? "#2D4C3E" : "#8F221D",
+                            borderColor: outcomeSummary.won
+                              ? "rgba(75, 109, 91, 0.55)"
+                              : "rgba(184, 49, 42, 0.55)",
+                          }}
+                          data-testid="rhetoric-parley-outcome-badge"
+                        >
+                          {t("sim:parley.modal_banner")}
+                        </span>
+                      )}
+                      {isReconcile && (
+                        <span
+                          className="ir-badge"
+                          style={{
+                            color: outcomeSummary.won ? "#2D4C3E" : "#8F221D",
+                            borderColor: outcomeSummary.won
+                              ? "rgba(75, 109, 91, 0.55)"
+                              : "rgba(184, 49, 42, 0.55)",
+                          }}
+                          data-testid="rhetoric-reconcile-outcome-badge"
+                        >
+                          {t("sim:nemesis.btn_reconcile")}
+                        </span>
+                      )}
                     </div>
+                    {isReconcile && (
+                      <div
+                        style={{ fontSize: 12, marginTop: 6, color: "#5B5146", lineHeight: 1.5 }}
+                        data-testid="rhetoric-reconcile-outcome-note"
+                      >
+                        {outcomeSummary.won
+                          ? t("sim:nemesis.reconcile_win_log", {
+                              name: target?.name ?? t("rhetoric.fallbackTarget"),
+                            })
+                          : t("sim:nemesis.reconcile_lose_log", {
+                              name: target?.name ?? t("rhetoric.fallbackTarget"),
+                            })}
+                      </div>
+                    )}
+                    {isBattleParley && !outcomeSummary.won && (
+                      <div
+                        style={{ fontSize: 12, marginTop: 6, color: "#8F221D", lineHeight: 1.5 }}
+                        data-testid="rhetoric-parley-lose-note"
+                      >
+                        {t("sim:parley.lose_log", {
+                          target: target?.name ?? t("rhetoric.fallbackTarget"),
+                          attacker: player?.name ?? t("rhetoric.fallbackPlayer"),
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <button

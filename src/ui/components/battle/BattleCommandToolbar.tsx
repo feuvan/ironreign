@@ -7,7 +7,15 @@ import {
   type BattleState,
   type BattleUnit,
 } from "../../../sim/battle";
-import type { WorldState } from "../../../sim/types";
+import {
+  ALL_BATTLE_FORMATIONS,
+  FORMATION_SWITCH_SP_COST,
+  FORMATION_UNLOCK_TACTICS,
+  getFormationCounterTag,
+  getUnlockedFormations,
+  PARLEY_SP_COST,
+} from "../../../sim/battleTactics";
+import type { BattleFormationId, WorldState } from "../../../sim/types";
 import { SealStampButton } from "../SealStampButton";
 import {
   DUEL_CUTIN_SP_COST,
@@ -52,6 +60,14 @@ export interface BattleCommandToolbarProps {
   onRetreatBattle: () => void;
   onCycleNextUnit: () => void;
   onEndTurn: () => void;
+  unlockedFormations?: BattleFormationId[];
+  currentFormation?: BattleFormationId;
+  enemyFormation?: BattleFormationId;
+  formationSwitchedThisTurn?: boolean;
+  onSwitchFormation?: (formation: BattleFormationId) => void;
+  canParleyNow?: boolean;
+  parleyDisabledReason?: string;
+  onParleyCutIn?: () => void;
 }
 
 export const BattleCommandToolbar: React.FC<BattleCommandToolbarProps> = ({
@@ -89,11 +105,40 @@ export const BattleCommandToolbar: React.FC<BattleCommandToolbarProps> = ({
   onRetreatBattle,
   onCycleNextUnit,
   onEndTurn,
+  unlockedFormations,
+  currentFormation,
+  enemyFormation,
+  formationSwitchedThisTurn,
+  onSwitchFormation,
+  canParleyNow,
+  parleyDisabledReason,
+  onParleyCutIn,
 }) => {
-  const { t } = useTranslation(["combat", "common", "city"]);
+  const { t } = useTranslation(["combat", "common", "city", "sim"]);
   const spShortTitle = (cost: number) =>
     t("battleView.toolbar.spInsufficient", { cost, sp: playerSp });
   const canRetreat = canRetreatBattle(state);
+
+  const playerCmdId =
+    battle.playerTeam === "attacker" ? battle.attackerCommanderId : battle.defenderCommanderId;
+  const playerCmd = playerCmdId ? state.characters[playerCmdId] : undefined;
+  const resolvedUnlocked = unlockedFormations ?? getUnlockedFormations(state, playerCmd);
+  const resolvedFormation: BattleFormationId =
+    currentFormation ??
+    (battle.playerTeam === "attacker" ? battle.attackerFormation : battle.defenderFormation) ??
+    "square";
+  const resolvedEnemyFormation: BattleFormationId =
+    enemyFormation ??
+    (battle.playerTeam === "attacker" ? battle.defenderFormation : battle.attackerFormation) ??
+    "square";
+  const resolvedFormationSwitched =
+    formationSwitchedThisTurn ?? Boolean(battle.formationSwitchedThisTurn);
+  const formationCounterTag = getFormationCounterTag(resolvedFormation, resolvedEnemyFormation);
+  const isActionLocked =
+    battle.outcome !== "ongoing" ||
+    battle.awaitingDuelCutIn ||
+    Boolean(battle.pendingParley) ||
+    isAiAnimating;
 
   return (
     <>
@@ -291,6 +336,34 @@ export const BattleCommandToolbar: React.FC<BattleCommandToolbarProps> = ({
           className="ir-battle-exec-row"
           style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}
         >
+          {onParleyCutIn && (
+            <button
+              type="button"
+              className="ir-plaque-btn"
+              style={{ borderColor: "#2D5B4E" }}
+              disabled={
+                isActionLocked ||
+                Boolean(battle.parleyUsed) ||
+                canParleyNow === false ||
+                playerSp < PARLEY_SP_COST
+              }
+              title={
+                parleyDisabledReason ??
+                (battle.parleyUsed
+                  ? t("sim:parley.reason_used")
+                  : playerSp < PARLEY_SP_COST
+                  ? t("sim:parley.reason_no_sp", { cost: PARLEY_SP_COST })
+                  : t("sim:parley.modal_banner"))
+              }
+              onClick={() => {
+                playCue("guqin_pluck");
+                onParleyCutIn();
+              }}
+              data-testid="battle-parley-btn"
+            >
+              {t("sim:parley.btn_label")}
+            </button>
+          )}
           <button
             type="button"
             className="ir-plaque-btn"
@@ -379,6 +452,91 @@ export const BattleCommandToolbar: React.FC<BattleCommandToolbarProps> = ({
           />
         </div>
       </div>
+
+      {/* v0.35.0 Formation Switch Strip (4-formation cycle + live counter badge) */}
+      {onSwitchFormation && (
+        <div
+          className="ir-aged-card"
+          style={{
+            padding: "4px 8px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 6,
+          }}
+          data-testid="battle-formation-bar"
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: "#5B5146", marginRight: 2 }}>
+              {t("sim:formation.label")}
+            </span>
+            {ALL_BATTLE_FORMATIONS.map((fId) => {
+              const isCurrent = fId === resolvedFormation;
+              const isUnlocked = resolvedUnlocked.includes(fId);
+              const noSp = playerSp < FORMATION_SWITCH_SP_COST;
+              const disabled =
+                isActionLocked ||
+                isCurrent ||
+                !isUnlocked ||
+                resolvedFormationSwitched ||
+                noSp;
+              const desc = t(`sim:formation.desc.${fId}`);
+              const reason = !isUnlocked
+                ? t("sim:formation.reason_locked", { req: FORMATION_UNLOCK_TACTICS[fId] })
+                : isCurrent
+                ? t("sim:formation.reason_same")
+                : resolvedFormationSwitched
+                ? t("sim:formation.already_switched")
+                : noSp
+                ? t("sim:formation.reason_no_sp", { cost: FORMATION_SWITCH_SP_COST })
+                : "";
+              const tooltip = reason ? `${desc} (${reason})` : desc;
+              return (
+                <button
+                  key={fId}
+                  type="button"
+                  className={`ir-ink-btn ${isCurrent ? "active" : ""}`}
+                  style={{ padding: "2px 8px", fontSize: 11.5 }}
+                  disabled={disabled}
+                  title={tooltip}
+                  onClick={() => {
+                    playCue("wood_clack");
+                    onSwitchFormation(fId);
+                  }}
+                  data-testid={`battle-formation-${fId}`}
+                >
+                  {t(`sim:formation.${fId}`)}
+                </button>
+              );
+            })}
+          </div>
+          <span
+            className="ir-badge"
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color:
+                formationCounterTag === "advantage"
+                  ? "#2D5B4E"
+                  : formationCounterTag === "disadvantage"
+                  ? "#8F221D"
+                  : "#5B5146",
+              borderColor:
+                formationCounterTag === "advantage"
+                  ? "rgba(45,91,78,0.55)"
+                  : formationCounterTag === "disadvantage"
+                  ? "rgba(184,49,42,0.55)"
+                  : "rgba(91,81,70,0.4)",
+            }}
+            data-testid="battle-formation-counter"
+          >
+            {t("sim:formation.counter_badge", {
+              tag: t(`sim:formation.counter_${formationCounterTag}`),
+            })}
+          </span>
+        </div>
+      )}
 
       {/* Advisor Auto-Resolve Drawer */}
       {showAdvisorPreview && prediction && battle.outcome === "ongoing" && (
