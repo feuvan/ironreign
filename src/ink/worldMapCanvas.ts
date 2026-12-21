@@ -159,8 +159,31 @@ function drawRoundedRect(
 
 const MAP_BLEED_X = 60;
 const MAP_BLEED_Y = 40;
+const GLAZE_SCALE = 0.5;
 const seasonalGlazeCache = new Map<string, HTMLCanvasElement>();
-const MAX_GLAZE_CACHE_ENTRIES = 8;
+const MAX_GLAZE_CACHE_ENTRIES = 4;
+
+function computeGlazeGeometryHash(state: WorldState): number {
+  let h = 2166136261;
+  const mix = (n: number) => {
+    h ^= n | 0;
+    h = Math.imul(h, 16777619);
+  };
+  for (const loc of Object.values(state.locations)) {
+    mix(hashId(loc.id));
+    mix(Math.round(loc.x));
+    mix(Math.round(loc.y));
+    mix(hashId(loc.type));
+    const zone = state.regions[loc.regionId]?.climateZone ?? "";
+    if (zone) mix(hashId(zone));
+  }
+  for (const road of state.roads) {
+    if (!road.winterIceOnly) continue;
+    mix(hashId(road.from));
+    mix(hashId(road.to));
+  }
+  return h >>> 0;
+}
 
 const ROUTE_TONE_COLOR: Record<PreviewRouteBadge["tone"], string> = {
   ice: "#8ae0ff",
@@ -195,10 +218,11 @@ function buildSeasonalGlazeOffscreen(
 ): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   const off = document.createElement("canvas");
-  off.width = Math.max(1, Math.round(bleedW));
-  off.height = Math.max(1, Math.round(bleedH));
+  off.width = Math.max(1, Math.round(bleedW * GLAZE_SCALE));
+  off.height = Math.max(1, Math.round(bleedH * GLAZE_SCALE));
   const octx = off.getContext("2d");
   if (!octx) return null;
+  octx.scale(GLAZE_SCALE, GLAZE_SCALE);
 
   const locs = Object.values(state.locations);
   const ox = MAP_BLEED_X;
@@ -325,8 +349,9 @@ function buildSeasonalGlazeOffscreen(
 }
 
 /**
- * Renders the cached offscreen regional climate seasonal glaze over the Kyushu map.
- * Static multi-layer mineral washes are cached per (season, map size, region signature)
+ * Renders the cached offscreen regional climate seasonal glaze over the Nine Provinces map.
+ * Static multi-layer mineral washes are cached at 0.5x resolution per
+ * (season, packId/version, map size, geometry/climate hash) with LRU cap 4
  * so zero radial gradients are allocated per animation frame.
  */
 export function drawSeasonalRegionalGlaze(
@@ -338,8 +363,8 @@ export function drawSeasonalRegionalGlaze(
 ): void {
   const bleedW = state.mapWidth + MAP_BLEED_X * 2;
   const bleedH = state.mapHeight + MAP_BLEED_Y * 2;
-  const regionSig = Object.keys(state.regions).length + ":" + Object.keys(state.locations).length;
-  const cacheKey = `${season}:${Math.round(bleedW)}x${Math.round(bleedH)}:${regionSig}`;
+  const geoHash = computeGlazeGeometryHash(state);
+  const cacheKey = `${season}:${state.packId ?? ""}@${state.packVersion ?? ""}:${Math.round(bleedW)}x${Math.round(bleedH)}:${geoHash}`;
 
   let cached = seasonalGlazeCache.get(cacheKey);
   if (!cached) {
@@ -359,22 +384,22 @@ export function drawSeasonalRegionalGlaze(
     if (season === "winter") {
       ctx.globalCompositeOperation = "screen";
       ctx.globalAlpha = 0.86;
-      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y);
+      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y, bleedW, bleedH);
       // Crisp cool-ink tint pass so snowy whiteness stands out against warm parchment
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 0.28;
-      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y);
+      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y, bleedW, bleedH);
     } else if (season === "autumn") {
       ctx.globalCompositeOperation = "soft-light";
       ctx.globalAlpha = 0.92;
-      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y);
+      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y, bleedW, bleedH);
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 0.44;
-      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y);
+      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y, bleedW, bleedH);
     } else {
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 0.9;
-      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y);
+      ctx.drawImage(cached, -MAP_BLEED_X, -MAP_BLEED_Y, bleedW, bleedH);
     }
     ctx.restore();
   }
