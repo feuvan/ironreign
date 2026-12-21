@@ -3,7 +3,7 @@
     {
       "id": "evt_tale_merchant_jiaozi_run",
       "title": "汴京钱引 · 交子挤兑",
-      "category": "governance",
+      "category": "ambient",
       "once": false,
       "cooldownDays": 240,
       "priority": 73,
@@ -256,7 +256,7 @@
     {
       "id": "evt_tale_merchant_maritime_wreck",
       "title": "市舶风涛 · 番舶竞拍",
-      "category": "governance",
+      "category": "ambient",
       "once": false,
       "cooldownDays": 210,
       "priority": 68,
@@ -1012,7 +1012,7 @@
     {
       "id": "evt_tale_court_censor_impeach",
       "title": "乌台风霜 · 御史弹章",
-      "category": "governance",
+      "category": "ambient",
       "once": false,
       "cooldownDays": 210,
       "priority": 72,
@@ -1304,7 +1304,7 @@
     {
       "id": "evt_tale_court_horse_tea_market",
       "title": "榷场风云 · 茶马互市",
-      "category": "governance",
+      "category": "ambient",
       "once": false,
       "cooldownDays": 200,
       "priority": 69,
