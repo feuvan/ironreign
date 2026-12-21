@@ -105,6 +105,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
   const san9 = duel ? ensureSan9State(duel) : null;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const duelLogPanelRef = useRef<HTMLElement | null>(null);
   const animRef = useRef(createSan9ArenaAnimState());
   const vfxTimersRef = useRef<number[]>([]);
   const [, setArtTick] = useState(0);
@@ -1081,6 +1082,32 @@ export const DuelView: React.FC<DuelViewProps> = ({
               />
             </div>
 
+            {/* Mobile First-Screen Single-Line Latest Exchange Ticker */}
+            <div
+              className="ir-duel-mobile-ticker"
+              data-testid="duel-mobile-ticker"
+              role="status"
+              aria-live="polite"
+            >
+              <span className="ir-duel-mobile-ticker-text">
+                {duel.logs[duel.logs.length - 1] ?? modeInfo.goal}
+              </span>
+              <button
+                type="button"
+                className="ir-duel-mobile-ticker-btn"
+                data-testid="duel-mobile-ticker-expand-btn"
+                onClick={() => {
+                  playCue("bamboo_tick");
+                  duelLogPanelRef.current?.scrollIntoView({
+                    behavior: reducedMotion ? "auto" : "smooth",
+                    block: "nearest",
+                  });
+                }}
+              >
+                {t("duelView.mobileTicker.expandLog")} ▾
+              </button>
+            </div>
+
             {/* Bottom San9 Command Deck & Live Martial Chronicle */}
             <div
               style={{
@@ -1359,6 +1386,7 @@ export const DuelView: React.FC<DuelViewProps> = ({
 
               {/* Right: Live Wuxia / San9 Combat Chronicle */}
               <aside
+                ref={duelLogPanelRef}
                 className="ir-aged-card"
                 style={{
                   padding: "8px 10px",

@@ -573,6 +573,9 @@
       "policySectionTitleTouch": "Duel Directives",
       "clashCounterSeal": "COUNTER!",
       "clashBreakSeal": "GUARD BROKEN"
+    },
+    "mobileTicker": {
+      "expandLog": "Log"
     }
   },
   "battleView": {
@@ -611,7 +614,15 @@
       "clickToAttack": "Click tile to attack directly",
       "noCounterTag": "No Counter",
       "counterLossTag": "Melee Counter ~-{{loss}}",
-      "estLossRange": "{{min}}–{{max}}"
+      "estLossRange": "{{min}}–{{max}}",
+      "commanderAuraTag": "Commander Aura Bonus"
+    },
+    "counterBadge": {
+      "adv": "ADV",
+      "dis": "WEAK"
+    },
+    "firePreview": {
+      "windSpreadHint": "Wind Spread: {{count}} tiles"
     },
     "hints": {
       "enemyTurn": "It is currently the enemy army's turn.",

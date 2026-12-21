@@ -573,6 +573,9 @@
       "policySectionTitleTouch": "一騎討四方針",
       "clashCounterSeal": "招法剋制",
       "clashBreakSeal": "識破破綻"
+    },
+    "mobileTicker": {
+      "expandLog": "戰報"
     }
   },
   "battleView": {
@@ -611,7 +614,15 @@
       "clickToAttack": "點擊此格直接揮兵出擊",
       "noCounterTag": "無反擊",
       "counterLossTag": "近戰反擊 ~-{{loss}} 兵",
-      "estLossRange": "{{min}}–{{max}} 人"
+      "estLossRange": "{{min}}–{{max}} 人",
+      "commanderAuraTag": "主帥統率光環加持"
+    },
+    "counterBadge": {
+      "adv": "克",
+      "dis": "危"
+    },
+    "firePreview": {
+      "windSpreadHint": "順風波及 {{count}} 格"
     },
     "hints": {
       "enemyTurn": "當前為敵軍調遣回合。",

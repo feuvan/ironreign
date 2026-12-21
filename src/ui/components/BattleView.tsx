@@ -73,6 +73,10 @@ import {
 } from "./battle/BattleSidebarPanel";
 import {
   computeBattleForecast,
+  computeEnemyCounterBadges,
+  computeEnemyZocCells,
+  computeFireWindSplashCells,
+  computeHoveredEnemyThreatCells,
   computeTacticsAvailability,
   computeTouchPreviewAction,
   computeValidTargetCells,
@@ -194,6 +198,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     () => getTactilePreferences().reducedMotion
   );
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const hasDismissedOpeningToastRef = useRef<boolean>(false);
   const [clashBanner, setClashBanner] = useState<{
     id: number;
     text: string;
@@ -215,6 +220,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
       bannerTimerRef.current = window.setTimeout(() => setClashBanner(null), 1750);
     }
   };
+
+  useEffect(() => {
+    hasDismissedOpeningToastRef.current = false;
+  }, [battle?.locationId, battle?.attackerOrgId, battle?.defenderOrgId]);
 
   useEffect(() => {
     return subscribeTactilePreferences((prefs) => {
@@ -289,6 +298,40 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const targetHighlightTone: "crimson" | "gold" =
     actionMode === "ram" || actionMode === "ladder" ? "gold" : "crimson";
 
+  const zocCells = useMemo(() => {
+    if (!battle || !activeUnit || actionMode !== "move") return [];
+    if (battle.outcome !== "ongoing" || battle.awaitingDuelCutIn || battle.activeTeam !== battle.playerTeam) {
+      return [];
+    }
+    return computeEnemyZocCells(state, battle, activeUnit);
+  }, [state, battle, activeUnit, actionMode]);
+
+  const inspectCell = hoveredCell ?? touchPreviewCell ?? selectedCell;
+
+  const enemyThreatCells = useMemo(
+    () => computeHoveredEnemyThreatCells(state, battle, inspectCell),
+    [state, battle, inspectCell]
+  );
+
+  const fireTargetCell = useMemo(() => {
+    if (actionMode !== "fire") return null;
+    const candidate = touchPreviewCell ?? hoveredCell;
+    if (!candidate) return null;
+    return validTargetCells.some((c) => c.x === candidate.x && c.y === candidate.y)
+      ? candidate
+      : null;
+  }, [actionMode, touchPreviewCell, hoveredCell, validTargetCells]);
+
+  const fireSplashCells = useMemo(
+    () => computeFireWindSplashCells(battle, fireTargetCell),
+    [battle, fireTargetCell]
+  );
+
+  const unitCounterBadges = useMemo(
+    () => computeEnemyCounterBadges(state, battle, activeUnit, t),
+    [state, battle, activeUnit, t]
+  );
+
   const touchPreviewAction = useMemo(
     () =>
       computeTouchPreviewAction({
@@ -327,6 +370,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
     validMoveCells,
     validTargetCells,
     targetHighlightTone,
+    zocCells,
+    enemyThreatCells,
+    fireSplashCells,
+    unitCounterBadges,
     activeUnitId: activeUnit?.id ?? null,
     reducedMotion,
   });
@@ -340,6 +387,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
     validMoveCells,
     validTargetCells,
     targetHighlightTone,
+    zocCells,
+    enemyThreatCells,
+    fireSplashCells,
+    unitCounterBadges,
     activeUnitId: activeUnit?.id ?? null,
     reducedMotion,
   };
@@ -459,6 +510,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
             validMoveCells: snap.validMoveCells,
             validTargetCells: snap.validTargetCells,
             targetHighlightTone: snap.targetHighlightTone,
+            zocCells: snap.zocCells,
+            enemyThreatCells: snap.enemyThreatCells,
+            fireSplashCells: snap.fireSplashCells,
+            unitCounterBadges: snap.unitCounterBadges,
             activeUnitId: snap.activeUnitId,
             camera: cameraRef.current,
             timeSec: ts / 1000,
@@ -1009,6 +1064,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
       cameraRef.current
     );
     if (!cell) return;
+    if (!hasDismissedOpeningToastRef.current && typeof document !== "undefined") {
+      hasDismissedOpeningToastRef.current = true;
+      document
+        .querySelectorAll<HTMLButtonElement>(".ir-toast-stack--combat .ir-toast-close")
+        .forEach((btn) => btn.click());
+    }
     setConfirmEndTurn(false);
     setConfirmRetreat(false);
     setSelectedCell(cell);
@@ -1518,6 +1579,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   fontSize: 12,
                   display: "flex",
                   justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
                   gap: 10,
                 }}
               >
@@ -1528,7 +1591,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     ? t("battleView.hints.hoverInspectTouch")
                     : t("battleView.hints.hoverInspectDefault")}
                 </span>
-                {actionHint && <span style={{ color: "#8F221D", fontWeight: 600 }}>{actionHint}</span>}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  {actionMode === "fire" && fireTargetCell && (
+                    <span
+                      className="ir-battle-fire-spread-hint"
+                      data-testid="battle-fire-spread-hint"
+                    >
+                      {t("battleView.firePreview.windSpreadHint", {
+                        count: fireSplashCells.length,
+                      })}
+                    </span>
+                  )}
+                  {actionHint && <span style={{ color: "#8F221D", fontWeight: 600 }}>{actionHint}</span>}
+                </span>
               </div>
             </main>
 

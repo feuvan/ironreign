@@ -573,6 +573,9 @@
       "policySectionTitleTouch": "一骑讨四方针",
       "clashCounterSeal": "招法克制",
       "clashBreakSeal": "识破破绽"
+    },
+    "mobileTicker": {
+      "expandLog": "战报"
     }
   },
   "battleView": {
@@ -611,7 +614,15 @@
       "clickToAttack": "点击此格直接挥兵出击",
       "noCounterTag": "无反击",
       "counterLossTag": "近战反击 ~-{{loss}} 兵",
-      "estLossRange": "{{min}}–{{max}} 人"
+      "estLossRange": "{{min}}–{{max}} 人",
+      "commanderAuraTag": "主帅统率光环加持"
+    },
+    "counterBadge": {
+      "adv": "克",
+      "dis": "危"
+    },
+    "firePreview": {
+      "windSpreadHint": "顺风波及 {{count}} 格"
     },
     "hints": {
       "enemyTurn": "当前为敌军调遣回合。",
