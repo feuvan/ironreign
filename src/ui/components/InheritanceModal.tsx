@@ -65,7 +65,7 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
 
   return (
     <div
-      className="ir-modal-backdrop"
+      className="ir-modal-backdrop ir-modal-backdrop--ceremonial"
       role="dialog"
       aria-modal="true"
       data-testid="inheritance-modal"
@@ -73,7 +73,34 @@ export const InheritanceModal: React.FC<InheritanceModalProps> = ({
     >
       <div className="ir-woodblock-panel ir-modal-card" style={{ width: "min(940px, 96vw)" }}>
         <div className="ir-modal-header">
-          <h2 className="ir-modal-title">{t("inheritance.title")}</h2>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <span
+              className="ir-ceremonial-chop"
+              aria-hidden="true"
+              data-testid="inheritance-ceremonial-seal"
+              style={{
+                flexShrink: 0,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minWidth: 42,
+                height: 42,
+                padding: "0 6px",
+                borderRadius: 3,
+                border: "2px solid #f3cf86",
+                background: "linear-gradient(155deg, #c6362b 0%, #8c1e16 100%)",
+                color: "#fff6e6",
+                fontWeight: 900,
+                fontSize: 15,
+                letterSpacing: "0.1em",
+                boxShadow:
+                  "0 4px 12px rgba(143, 34, 29, 0.45), inset 0 0 0 1.5px rgba(255, 232, 198, 0.45)",
+              }}
+            >
+              {t("inheritance.ceremonialSeal")}
+            </span>
+            <h2 className="ir-modal-title">{t("inheritance.title")}</h2>
+          </div>
           <span
             className="ir-badge"
             style={{

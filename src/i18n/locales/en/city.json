@@ -835,7 +835,8 @@
     "previewGrudges": "• Inherited Feuds: {{grudges}}",
     "previewGrudgeEntry": "{{name}} (Severity {{weight}})",
     "previewGrudgesNone": "No unsettled blood feuds remained",
-    "confirmBtn": "Claim the Mantle · Re-enter the Nine Provinces"
+    "confirmBtn": "Claim the Mantle · Re-enter the Nine Provinces",
+    "ceremonialSeal": "HEIR"
   },
   "endgame": {
     "sealText": {
