@@ -105,6 +105,7 @@ export interface BattleViewProps {
   state: WorldState;
   simHooks: SimHooks;
   outcomeSummary?: BattleOutcome | null;
+  hasBlockingOverlay?: boolean;
   onMutateState: (
     updater: (draft: WorldState) => { notice?: string | null; outcome?: BattleOutcome | null }
   ) => void;
@@ -147,6 +148,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   state,
   simHooks,
   outcomeSummary,
+  hasBlockingOverlay = false,
   onMutateState,
   onDismissSummary,
   onDismissOpeningBattleToast,
@@ -416,7 +418,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
   // QA-035 & v0.35.0: fully paused while a Duel/Parley/AI-Challenge modal covers the board or tab is hidden.
   const battleActive = Boolean(battle);
   const modalOverlayActive = Boolean(
-    state.pendingDuel ||
+    hasBlockingOverlay ||
+      state.pendingDuel ||
       state.pendingDebate ||
       battle?.pendingAiDuelChallenge ||
       battle?.pendingParley
@@ -636,6 +639,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   useEffect(() => {
     if (!battle && !outcomeSummary) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (hasBlockingOverlay) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if ((e.key === " " || e.code === "Space" || e.key === "Enter") && isInteractiveKeyTarget(e.target)) {
@@ -698,7 +702,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [battle, outcomeSummary, isAiAnimating, onDismissSummary, state.pendingDuel, state.pendingDebate]);
+  }, [
+    battle,
+    outcomeSummary,
+    hasBlockingOverlay,
+    isAiAnimating,
+    onDismissSummary,
+    state.pendingDuel,
+    state.pendingDebate,
+  ]);
 
   const fordEnemyTarget = useMemo(() => {
     if (!battle || !activeUnit) return undefined;
@@ -864,6 +876,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const commitBattleCellAction = (cell: { x: number; y: number }) => {
     if (!battle || !activeUnit) return;
     if (
+      hasBlockingOverlay ||
       battle.outcome !== "ongoing" ||
       battle.awaitingDuelCutIn ||
       battle.pendingAiDuelChallenge ||
@@ -1138,6 +1151,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setSelectedCell(cell);
 
     if (
+      hasBlockingOverlay ||
       battle.outcome !== "ongoing" ||
       battle.awaitingDuelCutIn ||
       battle.pendingAiDuelChallenge ||

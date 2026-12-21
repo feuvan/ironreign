@@ -1,9 +1,10 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { playCue } from "../../../audio/pentatonicSynth";
 import { useTranslation } from "../../../i18n";
 import { getSceneArtUrl } from "../../../ink/artAssets";
 import type { BattleOutcome, BattleState } from "../../../sim/battle";
 import type { AiDuelChallengePrompt, WorldState } from "../../../sim/types";
+import { useModalFocusTrap } from "../../hooks/useModalFocusTrap";
 import { PortraitCanvas } from "../PortraitCanvas";
 import { SealStampButton } from "../SealStampButton";
 
@@ -386,6 +387,18 @@ export const BattleAiDuelChallengeModal: React.FC<BattleAiDuelChallengeModalProp
   onRespond,
 }) => {
   const { t } = useTranslation(["combat", "sim"]);
+  const focusTrapRef = useModalFocusTrap<HTMLDivElement>(true);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onRespond(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [onRespond]);
   const challengerChar = state.characters[challenge.challengerCharId];
   const targetChar = state.characters[challenge.targetCharId];
   const targetUnit = battle.units.find((u) => u.id === challenge.targetUnitId);
@@ -394,6 +407,8 @@ export const BattleAiDuelChallengeModal: React.FC<BattleAiDuelChallengeModalProp
 
   return (
     <div
+      ref={focusTrapRef}
+      tabIndex={-1}
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="ai-duel-challenge-title"

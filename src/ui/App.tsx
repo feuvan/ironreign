@@ -2770,6 +2770,7 @@ export const App: React.FC = () => {
           state={worldState}
           simHooks={simHooks}
           outcomeSummary={battleSummary}
+          hasBlockingOverlay={Boolean(debateSummary || duelSummary)}
           onMutateState={(updater) => {
             const cur = worldStateRef.current;
             if (!cur) return;
