@@ -71,6 +71,15 @@
       "passive": "crippled_surge",
       "description": "断臂绝境中悟出的孤注一掷心法，单手运劲刚猛无匹。",
       "tier": 2
+    },
+    {
+      "id": "ia_jinzhong",
+      "name": "金刚护体功",
+      "qiRegen": 2,
+      "maxQiBonus": 3,
+      "passive": "huti",
+      "description": "佛门外家护体神功，运功时真气凝成金钟护罩，每合自生护体真气并常驻减免外伤。",
+      "tier": 2
     }
   ],
   "martialCards": [
@@ -975,6 +984,106 @@
       "tier": 2,
       "affinityValue": 18,
       "description": "极寒之地猎得的厚实皮裘，冬日御寒至宝。"
+    },
+    {
+      "id": "item_shan_tianji",
+      "name": "天机白玉扇",
+      "kind": "weapon",
+      "basePrice": 720,
+      "tier": 3,
+      "statBonus": {
+        "intellect": 9,
+        "politics": 5,
+        "charm": 3
+      },
+      "artBonus": {
+        "rhetoric": 1,
+        "tactics": 1
+      },
+      "description": "羊脂白玉为骨、素绢绘九州星象之名士折扇，谋臣儒将执之运筹帷幄，谈笑破敌。"
+    },
+    {
+      "id": "item_bishou_hanyu",
+      "name": "寒玉分水刺",
+      "kind": "weapon",
+      "basePrice": 700,
+      "tier": 3,
+      "statBonus": {
+        "martial": 8,
+        "intellect": 4
+      },
+      "artBonus": {
+        "stealth": 1,
+        "combat": 1
+      },
+      "description": "玄铁嵌西域寒玉锻就的暗影奇刃，锋薄如蝉翼，分水断筋而滴血不沾。"
+    },
+    {
+      "id": "item_jia_jinsi",
+      "name": "天蚕金丝软甲",
+      "kind": "armor",
+      "basePrice": 680,
+      "tier": 3,
+      "statBonus": {
+        "martial": 5,
+        "charm": 4,
+        "intellect": 3
+      },
+      "artBonus": {
+        "stealth": 1
+      },
+      "description": "采雪山天蚕金丝织就的贴身宝甲，轻若无物而不碍轻功，寻常刀剑难伤分毫。"
+    },
+    {
+      "id": "item_yin_yingge",
+      "name": "烟雨玄铁令",
+      "kind": "treasure",
+      "basePrice": 820,
+      "tier": 3,
+      "statBonus": {
+        "intellect": 6,
+        "martial": 5
+      },
+      "artBonus": {
+        "stealth": 1
+      },
+      "description": "江南烟雨暗影阁至高信物，玄铁铸就，凭此令可调动九州暗桩探听秘辛。"
+    },
+    {
+      "id": "item_pu_zixia",
+      "name": "紫霞养气篇",
+      "kind": "manual",
+      "basePrice": 460,
+      "tier": 2,
+      "grantsInnerArtId": "ia_zixia",
+      "description": "名门正宗秘传内功手抄善本，详载紫霞心法调息导气之要诀，研读可通其道。"
+    },
+    {
+      "id": "item_pu_jinzhong",
+      "name": "金刚护体诀",
+      "kind": "manual",
+      "basePrice": 480,
+      "tier": 2,
+      "grantsInnerArtId": "ia_jinzhong",
+      "description": "古刹石刻拓印而成的护体法门总纲，详录金刚护体功运劲凝盾之玄机。"
+    },
+    {
+      "id": "item_pu_yingge",
+      "name": "无影刺杀录",
+      "kind": "manual",
+      "basePrice": 660,
+      "tier": 3,
+      "grantsCardId": "mc_yingge_cisha",
+      "description": "暗影阁历代魁首批注之绝密杀谱，研读可悟绝杀奇招『影阁无影刺』。"
+    },
+    {
+      "id": "item_gift_ruyao",
+      "name": "汝窑天青奉华瓶",
+      "kind": "gift",
+      "basePrice": 360,
+      "tier": 3,
+      "affinityValue": 40,
+      "description": "御窑精烧天青釉瓷瓶，雨过天青云破处，莹润如玉，乃公卿雅士梦寐以求之重礼。"
     }
   ],
   "traits": [
@@ -1075,6 +1184,29 @@
         "command": 6
       },
       "description": "临危不乱，守城抗敌绝不言退。"
+    },
+    {
+      "id": "righteous_beacon",
+      "name": "义薄云天",
+      "category": "blessing",
+      "statMods": {
+        "charm": 6,
+        "command": 4
+      },
+      "description": "孤忠守节、临危不退之高义威名远播九州，所至之处豪杰钦仰、三军用命。"
+    },
+    {
+      "id": "jiaozi_magnate",
+      "name": "钱引巨擘",
+      "category": "title",
+      "statMods": {
+        "politics": 5,
+        "intellect": 5
+      },
+      "artMods": {
+        "commerce": 1
+      },
+      "description": "力挽汴京交子钱引兑付狂澜，信誉贯通南北商埠，执天下票号牛耳。"
     }
   ]
 }

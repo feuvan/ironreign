@@ -500,6 +500,7 @@
     {
       "id": "char_han_shuang",
       "name": "韩霜",
+      "courtesyName": "凝雪",
       "title": "雁门女将",
       "gender": "female",
       "age": 25,
@@ -831,6 +832,7 @@
     {
       "id": "char_meng_zhizhou",
       "name": "孟知周",
+      "courtesyName": "叔固",
       "title": "剑门大将",
       "gender": "male",
       "age": 40,
@@ -1076,6 +1078,7 @@
     {
       "id": "char_gao_canglan",
       "name": "高沧澜",
+      "courtesyName": "海岳",
       "title": "齐鲁镇抚使",
       "gender": "male",
       "age": 45,
@@ -1159,6 +1162,7 @@
     {
       "id": "char_lu_canghai",
       "name": "陆沧海",
+      "courtesyName": "观澜",
       "title": "太湖剑尊",
       "gender": "male",
       "age": 62,
@@ -1244,6 +1248,7 @@
     {
       "id": "char_ba_daokui",
       "name": "拓跋雄",
+      "courtesyName": "霸北",
       "title": "狂刀门主",
       "gender": "male",
       "age": 50,
@@ -1581,6 +1586,7 @@
     {
       "id": "char_su_wanchun",
       "name": "苏晚春",
+      "courtesyName": "灵素",
       "title": "药王谷主",
       "gender": "female",
       "age": 38,
@@ -1660,6 +1666,7 @@
     {
       "id": "char_zhangsun_heng",
       "name": "长孙衡",
+      "courtesyName": "正岳",
       "title": "泰岳掌门",
       "gender": "male",
       "age": 55,
@@ -1740,6 +1747,7 @@
     {
       "id": "char_duan_cangshan",
       "name": "段苍山",
+      "courtesyName": "孤崖",
       "title": "独臂剑魔",
       "gender": "male",
       "age": 41,
@@ -1913,6 +1921,7 @@
     {
       "id": "char_shen_wanjin",
       "name": "沈万金",
+      "courtesyName": "致远",
       "title": "齐鲁会首",
       "gender": "male",
       "age": 52,
@@ -2005,6 +2014,7 @@
     {
       "id": "char_gu_yunxi",
       "name": "顾云溪",
+      "courtesyName": "清漪",
       "title": "淮扬大当家",
       "gender": "female",
       "age": 35,
@@ -2395,6 +2405,7 @@
     {
       "id": "char_pei_lang",
       "name": "裴浪",
+      "courtesyName": "沧波",
       "title": "漕帮龙头",
       "gender": "male",
       "age": 39,
@@ -2474,6 +2485,7 @@
     {
       "id": "char_yan_potian",
       "name": "燕破天",
+      "courtesyName": "振山",
       "title": "伏牛大当家",
       "gender": "male",
       "age": 43,
@@ -11064,6 +11076,126 @@
       "noteKey": "mem.old_rescue",
       "params": {
         "detail": "泰山绝顶共御外侮"
+      }
+    },
+    {
+      "fromCharId": "char_lin_shuwen",
+      "toCharId": "char_xiao_jingxuan",
+      "type": "betrayal",
+      "weight": 58,
+      "noteKey": "mem.court_grudge",
+      "params": {
+        "detail": "汴京度支屡拒权臣私调"
+      }
+    },
+    {
+      "fromCharId": "char_lin_shuwen",
+      "toCharId": "char_fan_zhongmou",
+      "type": "generous_gift",
+      "weight": 62,
+      "noteKey": "mem.merchant_patronage",
+      "params": {
+        "detail": "汴河平籴共稳京畿米价"
+      }
+    },
+    {
+      "fromCharId": "char_fan_zhongmou",
+      "toCharId": "char_gu_yunxi",
+      "type": "mentored",
+      "weight": 66,
+      "noteKey": "mem.merchant_patronage",
+      "params": {
+        "detail": "淮扬总号早年提携掌盘"
+      }
+    },
+    {
+      "fromCharId": "char_lu_qingshan",
+      "toCharId": "char_ye_wuying",
+      "type": "betrayal",
+      "weight": 55,
+      "noteKey": "mem.manor_raid_feud",
+      "params": {
+        "detail": "临安绸庄暗遭影阁勒索"
+      }
+    },
+    {
+      "fromCharId": "char_lu_qingshan",
+      "toCharId": "char_wander_006",
+      "type": "generous_gift",
+      "weight": 54,
+      "noteKey": "mem.merchant_patronage",
+      "params": {
+        "detail": "江南丝茶雅集互通商情"
+      }
+    },
+    {
+      "fromCharId": "char_han_juba",
+      "toCharId": "char_han_tieyi",
+      "type": "generous_gift",
+      "weight": 65,
+      "noteKey": "mem.frontier_aid",
+      "params": {
+        "detail": "朔方马市常年采办军资"
+      }
+    },
+    {
+      "fromCharId": "char_han_juba",
+      "toCharId": "char_shen_wanjin",
+      "type": "mentored",
+      "weight": 64,
+      "noteKey": "mem.merchant_patronage",
+      "params": {
+        "detail": "登莱总号委以塞北边贸"
+      }
+    },
+    {
+      "fromCharId": "char_wenren_ji",
+      "toCharId": "char_zhangsun_heng",
+      "type": "mentored",
+      "weight": 70,
+      "noteKey": "mem.mentored_by_master",
+      "params": {
+        "detail": "奉泰岳师命潜驻洛都观变"
+      }
+    },
+    {
+      "fromCharId": "char_wenren_ji",
+      "toCharId": "char_zhao_mingzhe",
+      "type": "saved_life",
+      "weight": 60,
+      "noteKey": "mem.court_retainer",
+      "params": {
+        "detail": "洛都夜宴暗护贤王脱险"
+      }
+    },
+    {
+      "fromCharId": "char_mo_chen",
+      "toCharId": "char_ye_wuying",
+      "type": "mentored",
+      "weight": 76,
+      "noteKey": "mem.mentored_by_master",
+      "params": {
+        "detail": "烟雨阁中亲授无影刺术"
+      }
+    },
+    {
+      "fromCharId": "char_tie_li",
+      "toCharId": "char_yan_potian",
+      "type": "saved_life",
+      "weight": 80,
+      "noteKey": "mem.frontier_aid",
+      "params": {
+        "detail": "伏牛起义血战背主突围"
+      }
+    },
+    {
+      "fromCharId": "char_liu_ruyan",
+      "toCharId": "char_pei_lang",
+      "type": "saved_life",
+      "weight": 74,
+      "noteKey": "mem.old_rescue",
+      "params": {
+        "detail": "扬州水厄蒙龙头舍命相援"
       }
     }
   ]

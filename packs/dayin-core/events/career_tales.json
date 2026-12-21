@@ -1,0 +1,2643 @@
+{
+  "events": [
+    {
+      "id": "evt_tale_merchant_jiaozi_run",
+      "title": "汴京钱引 · 交子挤兑",
+      "category": "ambient",
+      "once": false,
+      "cooldownDays": 240,
+      "priority": 73,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "merchant"
+              },
+              {
+                "op": "art_gte",
+                "target": "player",
+                "art": "commerce",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.32
+          }
+        ]
+      },
+      "scopes": {
+        "guildPeer": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "merchant"
+              }
+            ]
+          },
+          "sortBy": "wealth",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "tradeCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "trade_hub"
+              },
+              {
+                "op": "location_tag",
+                "tag": "merchant_hub"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$guildPeer",
+          "templateKey": "tale.jiaozi_run.line1",
+          "params": {
+            "location": "$tradeCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.jiaozi_run.prompt",
+          "options": [
+            {
+              "id": "opt_jiaozi_honor",
+              "textKey": "tale.jiaozi_run.choice.honor",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 800
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -800
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$tradeCity",
+                  "prosperityDelta": 8,
+                  "orderDelta": 10
+                },
+                {
+                  "op": "add_trait",
+                  "target": "player",
+                  "trait": "jiaozi_magnate"
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$guildPeer",
+                  "to": "player",
+                  "type": "saved_life",
+                  "weight": 45,
+                  "noteKey": "mem.jiaozi_credit"
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$guildPeer",
+                  "templateKey": "tale.jiaozi_run.honor_done",
+                  "params": {
+                    "location": "$tradeCity"
+                  }
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "tale.jiaozi_run.rumor",
+                  "locationRef": "$tradeCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_jiaozi_swallow",
+              "textKey": "tale.jiaozi_run.choice.swallow",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 1100
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "commerce",
+                  "delta": 1
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$tradeCity",
+                  "orderDelta": -12
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$guildPeer",
+                  "to": "player",
+                  "type": "betrayal",
+                  "weight": 40,
+                  "noteKey": "mem.jiaozi_squeeze"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "tale.jiaozi_run.rumor",
+                  "locationRef": "$tradeCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_jiaozi_debate",
+              "textKey": "tale.jiaozi_run.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$guildPeer",
+                  "topicKey": "tale_jiaozi_credit",
+                  "stakes": "交子信用",
+                  "stakeKind": "scripted",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$guildPeer",
+                      "templateKey": "tale.jiaozi_run.win",
+                      "params": {
+                        "location": "$tradeCity"
+                      }
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 650
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 3
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "economy",
+                      "templateKey": "tale.jiaozi_run.rumor",
+                      "locationRef": "$tradeCity",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$guildPeer",
+                      "templateKey": "tale.jiaozi_run.lose"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -300
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_merchant_maritime_wreck",
+      "title": "市舶风涛 · 番舶竞拍",
+      "category": "ambient",
+      "once": false,
+      "cooldownDays": 210,
+      "priority": 68,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "merchant"
+              },
+              {
+                "op": "location_tag",
+                "target": "player",
+                "tag": "port"
+              }
+            ]
+          },
+          {
+            "op": "char_metric_cmp",
+            "target": "player",
+            "metric": "wealth",
+            "cmp": "gte",
+            "value": 300
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "seaMerchant": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "merchant"
+              }
+            ]
+          },
+          "sortBy": "commerce",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "portCity": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "port"
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$seaMerchant",
+          "templateKey": "tale.maritime_wreck.line1",
+          "params": {
+            "location": "$portCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.maritime_wreck.prompt",
+          "options": [
+            {
+              "id": "opt_maritime_bid",
+              "textKey": "tale.maritime_wreck.choice.bid",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 600
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -600
+                },
+                {
+                  "op": "if",
+                  "condition": {
+                    "op": "not",
+                    "clause": {
+                      "op": "has_item",
+                      "target": "player",
+                      "itemId": "item_gift_ruyao"
+                    }
+                  },
+                  "then": [
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_gift_ruyao"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_curio_haiwai"
+                    }
+                  ]
+                },
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_shu_liutao"
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 2
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "tale.maritime_wreck.rumor",
+                  "locationRef": "$portCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_maritime_syndicate",
+              "textKey": "tale.maritime_wreck.choice.syndicate",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 250
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -250
+                },
+                {
+                  "op": "modify_org_resource",
+                  "orgRef": "player_org",
+                  "treasuryDelta": 900
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$seaMerchant",
+                  "delta": 20
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$seaMerchant",
+                  "templateKey": "tale.maritime_wreck.syndicate_done"
+                }
+              ]
+            },
+            {
+              "id": "opt_maritime_repair",
+              "textKey": "tale.maritime_wreck.choice.repair",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -300
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 4
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$seaMerchant",
+                  "to": "player",
+                  "type": "generous_gift",
+                  "weight": 45,
+                  "noteKey": "mem.maritime_favor"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "tale.maritime_wreck.rumor",
+                  "locationRef": "$portCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_outlaw_birthday_convoy",
+      "title": "生辰巨纲 · 芦荡智取",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 200,
+      "priority": 74,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "outlaw"
+          },
+          {
+            "op": "season_in",
+            "seasons": [
+              "summer",
+              "autumn"
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.32
+          }
+        ]
+      },
+      "scopes": {
+        "escortCaptain": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "not",
+                "clause": {
+                  "op": "rank_gte",
+                  "rank": 4
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "rebelPeer": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$escortCaptain"
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "reedCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "stronghold"
+              },
+              {
+                "op": "location_tag",
+                "tag": "central"
+              }
+            ]
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$rebelPeer",
+          "templateKey": "tale.birthday_convoy.line1",
+          "params": {
+            "location": "$reedCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.birthday_convoy.prompt",
+          "options": [
+            {
+              "id": "opt_convoy_drugged_wine",
+              "textKey": "tale.birthday_convoy.choice.wine",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "stealth",
+                "value": 3
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 950
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "stealth",
+                  "delta": 1
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$escortCaptain",
+                  "to": "player",
+                  "type": "betrayal",
+                  "weight": 45,
+                  "noteKey": "mem.convoy_heist"
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$rebelPeer",
+                  "templateKey": "tale.birthday_convoy.wine_win"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "tale.birthday_convoy.rumor",
+                  "locationRef": "$reedCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_convoy_ambush",
+              "textKey": "tale.birthday_convoy.choice.ambush",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$escortCaptain",
+                  "mode": "brawl",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$rebelPeer",
+                      "templateKey": "tale.birthday_convoy.win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 1100
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 3
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "tale.birthday_convoy.rumor",
+                      "locationRef": "$reedCity",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$escortCaptain",
+                      "templateKey": "tale.birthday_convoy.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -20
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_convoy_distribute",
+              "textKey": "tale.birthday_convoy.choice.distribute",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 350
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 4
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$reedCity",
+                  "populationDelta": 1000
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$rebelPeer",
+                  "to": "player",
+                  "type": "saved_life",
+                  "weight": 40,
+                  "noteKey": "mem.outlaw_charity"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "tale.birthday_convoy.rumor",
+                  "locationRef": "$reedCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_outlaw_shadow_dossier",
+      "title": "烟雨密匣 · 买凶反噬",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 220,
+      "priority": 73,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              },
+              {
+                "op": "art_gte",
+                "target": "player",
+                "art": "stealth",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "targetOfficial": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "personality_gte",
+                "trait": "righteous",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "politics",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "corruptPatron": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$targetOfficial"
+              },
+              {
+                "op": "personality_gte",
+                "trait": "greedy",
+                "value": 60
+              }
+            ]
+          },
+          "sortBy": "wealth",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$corruptPatron",
+          "templateKey": "tale.shadow_dossier.line1",
+          "params": {
+            "actor": "$targetOfficial"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.shadow_dossier.prompt",
+          "options": [
+            {
+              "id": "opt_dossier_contract",
+              "textKey": "tale.shadow_dossier.choice.contract",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$targetOfficial",
+                  "mode": "night_raid",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$corruptPatron",
+                      "templateKey": "tale.shadow_dossier.contract_win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 900
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_bishou_yanyu"
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$targetOfficial",
+                      "to": "player",
+                      "type": "crippled",
+                      "weight": 55,
+                      "noteKey": "mem.shadow_contract"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$targetOfficial",
+                      "templateKey": "tale.shadow_dossier.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -18
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_dossier_flip",
+              "textKey": "tale.shadow_dossier.choice.flip",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$corruptPatron",
+                  "mode": "night_raid",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$targetOfficial",
+                      "templateKey": "tale.shadow_dossier.flip_win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 650
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 3
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$targetOfficial",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 50,
+                      "noteKey": "mem.dossier_warning"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "tale.shadow_dossier.rumor",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$corruptPatron",
+                      "templateKey": "tale.shadow_dossier.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -16
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_dossier_blackmail",
+              "textKey": "tale.shadow_dossier.choice.blackmail",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$corruptPatron",
+                  "topicKey": "tale_dossier_hush",
+                  "stakes": "密匣封口",
+                  "stakeKind": "scripted",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$corruptPatron",
+                      "templateKey": "tale.shadow_dossier.blackmail_win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 1050
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$corruptPatron",
+                      "templateKey": "tale.shadow_dossier.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -18
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_court_censor_impeach",
+      "title": "乌台风霜 · 御史弹章",
+      "category": "ambient",
+      "once": false,
+      "cooldownDays": 210,
+      "priority": 72,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "court"
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 2
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "censor": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "art_gte",
+                "art": "rhetoric",
+                "value": 3
+              }
+            ]
+          },
+          "sortBy": "politics",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "borderGeneral": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$censor"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 75
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "courtCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "imperial_capital"
+              },
+              {
+                "op": "location_tag",
+                "tag": "capital_tier"
+              }
+            ]
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$censor",
+          "templateKey": "tale.censor_impeach.line1",
+          "params": {
+            "location": "$courtCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.censor_impeach.prompt",
+          "options": [
+            {
+              "id": "opt_censor_debate",
+              "textKey": "tale.censor_impeach.choice.debate",
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$censor",
+                  "topicKey": "tale_censor_defense",
+                  "stakes": "御史弹章",
+                  "stakeKind": "scripted",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$censor",
+                      "templateKey": "tale.censor_impeach.debate_win",
+                      "params": {
+                        "location": "$courtCity"
+                      }
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "politics",
+                      "delta": 4
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 3
+                    },
+                    {
+                      "op": "if",
+                      "condition": {
+                        "op": "not",
+                        "clause": {
+                          "op": "has_item",
+                          "target": "player",
+                          "itemId": "item_shan_tianji"
+                        }
+                      },
+                      "then": [
+                        {
+                          "op": "grant_item",
+                          "target": "player",
+                          "itemId": "item_shan_tianji"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": 600
+                        }
+                      ]
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "tale.censor_impeach.rumor",
+                      "locationRef": "$courtCity",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$censor",
+                      "templateKey": "tale.censor_impeach.debate_lose"
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$courtCity",
+                      "orderDelta": -6
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_censor_duel",
+              "textKey": "tale.censor_impeach.choice.duel",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$borderGeneral",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$censor",
+                      "templateKey": "tale.censor_impeach.duel_win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 4
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 2
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "tale.censor_impeach.rumor",
+                      "locationRef": "$courtCity",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$borderGeneral",
+                      "templateKey": "tale.censor_impeach.duel_lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -16
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_censor_fine",
+              "textKey": "tale.censor_impeach.choice.fine",
+              "effects": [
+                {
+                  "op": "if",
+                  "condition": {
+                    "op": "char_metric_cmp",
+                    "target": "player",
+                    "metric": "wealth",
+                    "cmp": "gte",
+                    "value": 300
+                  },
+                  "then": [
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -300
+                    }
+                  ],
+                  "else": [
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "intellect",
+                      "delta": 2
+                    }
+                  ]
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$censor",
+                  "delta": 15
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_court_horse_tea_market",
+      "title": "榷场风云 · 茶马互市",
+      "category": "ambient",
+      "once": false,
+      "cooldownDays": 200,
+      "priority": 69,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "track_is",
+            "target": "player",
+            "track": "court"
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "steppeChief": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 70
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "horseCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "horse_market"
+              },
+              {
+                "op": "location_tag",
+                "tag": "frontier"
+              }
+            ]
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$steppeChief",
+          "templateKey": "tale.horse_tea.line1",
+          "params": {
+            "location": "$horseCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.horse_tea.prompt",
+          "options": [
+            {
+              "id": "opt_horsetea_strict",
+              "textKey": "tale.horse_tea.choice.strict",
+              "effects": [
+                {
+                  "op": "modify_org_resource",
+                  "orgRef": "player_org",
+                  "granaryDelta": 500
+                },
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_ma_shuofang"
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 3
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "economy",
+                  "templateKey": "tale.horse_tea.rumor",
+                  "locationRef": "$horseCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_horsetea_smuggle",
+              "textKey": "tale.horse_tea.choice.smuggle",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 650
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$horseCity",
+                  "treasuryDelta": 700,
+                  "orderDelta": -10
+                }
+              ]
+            },
+            {
+              "id": "opt_horsetea_suppress",
+              "textKey": "tale.horse_tea.choice.suppress",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$steppeChief",
+                  "mode": "duel",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$steppeChief",
+                      "templateKey": "tale.horse_tea.win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 3
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_horse_beijia"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$steppeChief",
+                      "templateKey": "tale.horse_tea.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -14
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_sect_songyang_symposium",
+      "title": "嵩阳讲席 · 儒侠论道",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 220,
+      "priority": 71,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "sect"
+              },
+              {
+                "op": "stat_gte",
+                "target": "player",
+                "stat": "intellect",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "grandScholar": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "sect"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "intellect",
+                "value": 75
+              }
+            ]
+          },
+          "sortBy": "intellect",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "academyLoc": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "scholar_hub"
+          },
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$grandScholar",
+          "templateKey": "tale.songyang_symposium.line1",
+          "params": {
+            "location": "$academyLoc"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.songyang_symposium.prompt",
+          "options": [
+            {
+              "id": "opt_songyang_debate",
+              "textKey": "tale.songyang_symposium.choice.debate",
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$grandScholar",
+                  "topicKey": "tale_songyang_creed",
+                  "stakes": "儒侠义理",
+                  "stakeKind": "discourse",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$grandScholar",
+                      "templateKey": "tale.songyang_symposium.debate_win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "intellect",
+                      "delta": 3
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "rhetoric",
+                      "delta": 1
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_pu_zixia"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "tale.songyang_symposium.rumor",
+                      "locationRef": "$academyLoc",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$grandScholar",
+                      "templateKey": "tale.songyang_symposium.debate_lose"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "intellect",
+                      "delta": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_songyang_spar",
+              "textKey": "tale.songyang_symposium.choice.spar",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$grandScholar",
+                  "mode": "duel",
+                  "isSparring": true,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$grandScholar",
+                      "templateKey": "tale.songyang_symposium.spar_win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 3
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 2
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$grandScholar",
+                      "to": "player",
+                      "type": "mentored",
+                      "weight": 40,
+                      "noteKey": "mem.scholar_mentor"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$grandScholar",
+                      "templateKey": "tale.songyang_symposium.spar_lose"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_songyang_book",
+              "textKey": "tale.songyang_symposium.choice.book",
+              "condition": {
+                "op": "has_item",
+                "target": "player",
+                "itemId": "item_book_songyang"
+              },
+              "effects": [
+                {
+                  "op": "remove_item",
+                  "target": "player",
+                  "itemId": "item_book_songyang"
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 4
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 3
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$grandScholar",
+                  "delta": 22
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$grandScholar",
+                  "templateKey": "tale.songyang_symposium.book_done"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_sect_yaowang_plague",
+      "title": "瘴林试药 · 医毒问心",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 200,
+      "priority": 73,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "sect"
+              },
+              {
+                "op": "has_trait",
+                "target": "player",
+                "trait": "internal_wound"
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.34
+          }
+        ]
+      },
+      "scopes": {
+        "healerMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "apothecary"
+                  },
+                  {
+                    "op": "all",
+                    "clauses": [
+                      {
+                        "op": "track_is",
+                        "track": "sect"
+                      },
+                      {
+                        "op": "stat_gte",
+                        "stat": "intellect",
+                        "value": 75
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "intellect",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "valeLoc": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "apothecary"
+          },
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$healerMaster",
+          "templateKey": "tale.yaowang_plague.line1",
+          "params": {
+            "location": "$valeLoc"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.yaowang_plague.prompt",
+          "options": [
+            {
+              "id": "opt_yaowang_cure",
+              "textKey": "tale.yaowang_plague.choice.cure",
+              "effects": [
+                {
+                  "op": "remove_trait",
+                  "target": "player",
+                  "trait": "internal_wound"
+                },
+                {
+                  "op": "modify_health",
+                  "target": "player",
+                  "delta": 30
+                },
+                {
+                  "op": "grant_inner_art",
+                  "target": "player",
+                  "innerArtId": "ia_jinzhong"
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$healerMaster",
+                  "delta": 18
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$healerMaster",
+                  "templateKey": "tale.yaowang_plague.cure_done"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "tale.yaowang_plague.rumor",
+                  "locationRef": "$valeLoc",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_yaowang_venom",
+              "textKey": "tale.yaowang_plague.choice.venom",
+              "effects": [
+                {
+                  "op": "grant_card",
+                  "target": "player",
+                  "cardId": "mc_dupo_zhen"
+                },
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_elixir_yaowang"
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "stealth",
+                  "delta": 1
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$healerMaster",
+                  "templateKey": "tale.yaowang_plague.venom_done"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_travel_winter_post",
+      "title": "风雪孤驿 · 夜火温酒",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 67,
+      "allowTraveling": true,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "is_traveling",
+            "value": true
+          },
+          {
+            "op": "season_in",
+            "seasons": [
+              "winter"
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.32
+          }
+        ]
+      },
+      "scopes": {
+        "fellowGeneral": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 75
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$fellowGeneral",
+          "templateKey": "tale.winter_post.line1"
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.winter_post.prompt",
+          "options": [
+            {
+              "id": "opt_winter_wine",
+              "textKey": "tale.winter_post.choice.wine",
+              "effects": [
+                {
+                  "op": "if",
+                  "condition": {
+                    "op": "char_metric_cmp",
+                    "target": "player",
+                    "metric": "wealth",
+                    "cmp": "gte",
+                    "value": 60
+                  },
+                  "then": [
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": -60
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "tactics",
+                      "delta": 1
+                    }
+                  ],
+                  "else": [
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 3
+                    }
+                  ]
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$fellowGeneral",
+                  "delta": 20
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$fellowGeneral",
+                  "to": "player",
+                  "type": "generous_gift",
+                  "weight": 35,
+                  "noteKey": "mem.winter_inn_bond"
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$fellowGeneral",
+                  "templateKey": "tale.winter_post.wine_done"
+                }
+              ]
+            },
+            {
+              "id": "opt_winter_spar",
+              "textKey": "tale.winter_post.choice.spar",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$fellowGeneral",
+                  "mode": "duel",
+                  "isSparring": true,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$fellowGeneral",
+                      "templateKey": "tale.winter_post.win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 3
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_wine_luoyang"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$fellowGeneral",
+                      "templateKey": "tale.winter_post.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -8
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_travel_shu_plank_mist",
+      "title": "栈道云迷 · 绝壁古洞",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 200,
+      "priority": 66,
+      "allowTraveling": true,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "is_traveling",
+            "value": true
+          },
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "martial",
+            "value": 58
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.28
+          }
+        ]
+      },
+      "scopes": {
+        "guideScout": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "intellect",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "intellect",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$guideScout",
+          "templateKey": "tale.shu_plank.line1"
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.shu_plank.prompt",
+          "options": [
+            {
+              "id": "opt_plank_cave",
+              "textKey": "tale.shu_plank.choice.cave",
+              "condition": {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "art_gte",
+                    "target": "player",
+                    "art": "stealth",
+                    "value": 2
+                  },
+                  {
+                    "op": "stat_gte",
+                    "target": "player",
+                    "stat": "martial",
+                    "value": 75
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "modify_health",
+                  "target": "player",
+                  "delta": -8
+                },
+                {
+                  "op": "if",
+                  "condition": {
+                    "op": "not",
+                    "clause": {
+                      "op": "has_item",
+                      "target": "player",
+                      "itemId": "item_pu_jinzhong"
+                    }
+                  },
+                  "then": [
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_pu_jinzhong"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_shu_liutao"
+                    }
+                  ]
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$guideScout",
+                  "templateKey": "tale.shu_plank.cave_done"
+                }
+              ]
+            },
+            {
+              "id": "opt_plank_survey",
+              "textKey": "tale.shu_plank.choice.survey",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "command",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                },
+                {
+                  "op": "modify_health",
+                  "target": "player",
+                  "delta": 10
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_travel_jiangnan_painted_boat",
+      "title": "烟雨画舫 · 琵琶暗语",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 66,
+      "allowTraveling": true,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "is_traveling",
+            "value": true
+          },
+          {
+            "op": "season_in",
+            "seasons": [
+              "spring",
+              "summer"
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.3
+          }
+        ]
+      },
+      "scopes": {
+        "boatBroker": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "track_is",
+                    "track": "merchant"
+                  },
+                  {
+                    "op": "stat_gte",
+                    "stat": "charm",
+                    "value": 75
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "charm",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "ambusher": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$boatBroker"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 68
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$boatBroker",
+          "templateKey": "tale.painted_boat.line1"
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.painted_boat.prompt",
+          "options": [
+            {
+              "id": "opt_boat_listen",
+              "textKey": "tale.painted_boat.choice.listen",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 150
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -150
+                },
+                {
+                  "op": "grant_item",
+                  "target": "player",
+                  "itemId": "item_gift_guqin"
+                },
+                {
+                  "op": "modify_art",
+                  "target": "player",
+                  "art": "commerce",
+                  "delta": 1
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$boatBroker",
+                  "delta": 18
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$boatBroker",
+                  "templateKey": "tale.painted_boat.listen_done"
+                }
+              ]
+            },
+            {
+              "id": "opt_boat_brawl",
+              "textKey": "tale.painted_boat.choice.brawl",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$ambusher",
+                  "mode": "brawl",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$boatBroker",
+                      "templateKey": "tale.painted_boat.win"
+                    },
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 520
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$boatBroker",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 40,
+                      "noteKey": "mem.painted_boat_rescue"
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$ambusher",
+                      "templateKey": "tale.painted_boat.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -15
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_tale_travel_autumn_refugee_cart",
+      "title": "秋塞流民 · 古道护幼",
+      "category": "jianghu",
+      "once": false,
+      "cooldownDays": 180,
+      "priority": 67,
+      "allowTraveling": true,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "is_traveling",
+            "value": true
+          },
+          {
+            "op": "season_in",
+            "seasons": [
+              "autumn"
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.32
+          }
+        ]
+      },
+      "scopes": {
+        "raider": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "track_is",
+                    "track": "outlaw"
+                  },
+                  {
+                    "op": "personality_gte",
+                    "trait": "hegemon",
+                    "value": 65
+                  }
+                ]
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "righteousWitness": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$raider"
+              },
+              {
+                "op": "personality_gte",
+                "trait": "righteous",
+                "value": 72
+              }
+            ]
+          },
+          "sortBy": "charm",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "nearCity": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "walled_city"
+          },
+          "sortBy": "population",
+          "sortOrder": "asc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$righteousWitness",
+          "templateKey": "tale.autumn_refugee.line1",
+          "params": {
+            "location": "$nearCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "tale.autumn_refugee.prompt",
+          "options": [
+            {
+              "id": "opt_refugee_escort",
+              "textKey": "tale.autumn_refugee.choice.escort",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$raider",
+                  "mode": "escort_vip",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$righteousWitness",
+                      "templateKey": "tale.autumn_refugee.win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 4
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 2
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$righteousWitness",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 45,
+                      "noteKey": "mem.autumn_escort"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "tale.autumn_refugee.rumor",
+                      "locationRef": "$nearCity",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$raider",
+                      "templateKey": "tale.autumn_refugee.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -14
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_refugee_settle",
+              "textKey": "tale.autumn_refugee.choice.settle",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 200
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -200
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$nearCity",
+                  "populationDelta": 800,
+                  "orderDelta": 6
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "politics",
+                  "delta": 3
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$righteousWitness",
+                  "templateKey": "tale.autumn_refugee.settle_done",
+                  "params": {
+                    "location": "$nearCity"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
