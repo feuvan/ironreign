@@ -150,5 +150,8 @@
     "saveLoadAria": "存档与读档卷宗",
     "diplomacyAria": "外交邦交",
     "endgameAria": "终章列传长卷"
+  },
+  "saveLoad": {
+    "versionTooNewError": "此存档由更新版本的《铁血之治》创建（格式 v{{foundVersion}}，当前最高支持 v{{maxSupportedVersion}}）。请升级游戏后再读取此存档。"
   }
 }

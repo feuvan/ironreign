@@ -16,7 +16,10 @@ import {
   LEGACY_SAVE_SCHEMA_VERSION,
   restoreWorldFromSave,
   SAVE_SCHEMA_VERSION,
+  SaveCorruptedError,
+  SaveVersionTooNewError,
   serializeSave,
+  validateSaveImportJson,
 } from "../../src/sim/saveLoad";
 import {
   doesCharacterFear,
@@ -209,5 +212,109 @@ describe("Phase 1 Architecture: PackRuntimeCatalog Separation, Save v1->v2 Migra
     expect(state.cooldowns?.actionDays.dip_old_cd).toBeUndefined();
     expect(state.gazette.length).toBeLessThanOrEqual(120);
     expect(state.chronicleLog.length).toBeLessThanOrEqual(200);
+  });
+
+  it("loads authentic v0.34.0 golden save fixture through checksum verification and backfills v0.35.0 defaults", () => {
+    const goldenPath = path.resolve(__dirname, "fixtures/v034_golden_save.json");
+    const rawGolden = fs.readFileSync(goldenPath, "utf8");
+
+    // Raw golden save must not yet contain v0.35.0 optional fields
+    const rawParsed = JSON.parse(rawGolden) as {
+      schemaVersion: number;
+      worldState: Record<string, unknown>;
+    };
+    expect(rawParsed.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+    expect(rawParsed.worldState.activeCoalition).toBeUndefined();
+    expect(rawParsed.worldState.nemesisRegistry).toBeUndefined();
+
+    // Checksum verification must succeed untouched on v0.34.0 fixture
+    const saveData = deserializeSave(rawGolden);
+    expect(saveData.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+    expect(saveData.packId).toBe("dayin-core");
+
+    const restored = restoreWorldFromSave(saveData, undefined, BUNDLE);
+    expect(restored.totalDays).toBeGreaterThan(0);
+    expect(restored.activeCoalition).toBeNull();
+    expect(restored.coalitionCooldownUntilDay).toBe(0);
+    expect(restored.alliedAidCooldownByOrg).toEqual({});
+    expect(restored.sowDiscordCooldownByPair).toEqual({});
+    expect(restored.lastAnnualProdigyYear).toBe(0);
+    expect(restored.nemesisRegistry).toEqual({});
+    expect(restored.lastConfidantAidDay).toBe(-999);
+    expect(restored.nemesisChallengeCooldownDay).toBe(0);
+    expect(restored.confidantJailbreakBonus).toBe(0);
+
+    for (const loc of Object.values(restored.locations)) {
+      expect(loc.lastInfiltratorOrgId).toBeNull();
+      expect(loc.lastInfiltratedDay).toBe(-999);
+    }
+
+    // Verify lazy backfill for v0.34-style PendingBattleState lacking v0.35 optional fields
+    const battleSave = JSON.parse(rawGolden) as {
+      schemaVersion: number;
+      packId: string;
+      packVersion: string;
+      scenarioId: string;
+      rngState: number;
+      worldState: Record<string, unknown>;
+      checksum: string;
+    };
+    battleSave.worldState.pendingBattle = {
+      locationId: Object.keys(restored.locations)[0]!,
+      isSiege: false,
+      attackerOrgId: Object.keys(restored.organizations)[0]!,
+      defenderOrgId: Object.keys(restored.organizations)[1]!,
+      turn: 1,
+      windDir: "N",
+      gateHp: 100,
+      gateOpen: false,
+      attackerMorale: 80,
+      defenderMorale: 80,
+      units: [],
+      grid: [],
+    };
+    battleSave.checksum = computeSaveChecksum(
+      battleSave.packId,
+      battleSave.packVersion,
+      battleSave.scenarioId,
+      battleSave.rngState,
+      JSON.stringify(battleSave.worldState),
+      battleSave.schemaVersion
+    );
+    const battleRestored = restoreWorldFromSave(
+      deserializeSave(JSON.stringify(battleSave)),
+      undefined,
+      BUNDLE
+    );
+    expect(battleRestored.pendingBattle?.attackerFormation).toBe("square");
+    expect(battleRestored.pendingBattle?.defenderFormation).toBe("square");
+    expect(battleRestored.pendingBattle?.formationSwitchedThisTurn).toBe(false);
+    expect(battleRestored.pendingBattle?.parleyUsed).toBe(false);
+    expect(battleRestored.pendingBattle?.pendingParley).toBeNull();
+    expect(battleRestored.pendingBattle?.pendingAiDuelChallenge).toBeNull();
+    expect(battleRestored.pendingBattle?.aiDuelChallengeIssued).toBe(false);
+  });
+
+  it("throws SaveVersionTooNewError (not SaveCorruptedError) when loading schemaVersion 99", () => {
+    const goldenPath = path.resolve(__dirname, "fixtures/v034_golden_save.json");
+    const futureObj = JSON.parse(fs.readFileSync(goldenPath, "utf8")) as Record<string, unknown>;
+    futureObj.schemaVersion = 99;
+    const futureRaw = JSON.stringify(futureObj);
+
+    let caught: unknown;
+    try {
+      deserializeSave(futureRaw);
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(SaveVersionTooNewError);
+    expect(caught).not.toBeInstanceOf(SaveCorruptedError);
+    const typedErr = caught as SaveVersionTooNewError;
+    expect(typedErr.foundVersion).toBe(99);
+    expect(typedErr.maxSupportedVersion).toBe(SAVE_SCHEMA_VERSION);
+
+    expect(() =>
+      validateSaveImportJson(futureRaw, [{ id: "dayin-core", version: "1.0.0" }])
+    ).toThrow(SaveVersionTooNewError);
   });
 });

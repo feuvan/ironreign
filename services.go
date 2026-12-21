@@ -458,6 +458,9 @@ func (s *SaveService) ExportChronicle(ctx context.Context, defaultName string, c
 // osExecutableFn resolves the running binary path; tests may override this hook.
 var osExecutableFn = os.Executable
 
+// renameDirFn performs directory renames during atomic mod replacement; tests may override this hook.
+var renameDirFn = os.Rename
+
 func userModsDir() (string, error) {
 	return userDataSubdir("mods")
 }
@@ -857,12 +860,40 @@ func (p *PackService) ImportModFiles(packId string, files map[string]string) err
 	}
 
 	targetDir := filepath.Join(modsRoot, packId)
+	var backupDir string
+	hasBackup := false
+
+	if _, statErr := os.Stat(targetDir); statErr == nil {
+		tmpBackup, err := os.MkdirTemp(modsRoot, ".backup-"+packId+"-*")
+		if err != nil {
+			return err
+		}
+		if err := os.Remove(tmpBackup); err != nil {
+			_ = os.RemoveAll(tmpBackup)
+			return err
+		}
+		backupDir = tmpBackup
+		if err := renameDirFn(targetDir, backupDir); err != nil {
+			return err
+		}
+		hasBackup = true
+	} else if !os.IsNotExist(statErr) {
+		return statErr
+	}
+
 	p.invalidateCacheLocked()
-	_ = os.RemoveAll(targetDir)
-	if err := os.Rename(stageDir, targetDir); err != nil {
+	if err := renameDirFn(stageDir, targetDir); err != nil {
+		if hasBackup {
+			if rbErr := renameDirFn(backupDir, targetDir); rbErr != nil {
+				return fmt.Errorf("atomic replace mod %q failed: %w (rollback failed: %v)", packId, err, rbErr)
+			}
+		}
 		return err
 	}
 	cleanupStage = false
+	if hasBackup {
+		_ = os.RemoveAll(backupDir)
+	}
 	return nil
 }
 

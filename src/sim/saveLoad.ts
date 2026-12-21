@@ -70,6 +70,20 @@ export class SaveCorruptedError extends Error {
   }
 }
 
+export class SaveVersionTooNewError extends Error {
+  public readonly foundVersion: number;
+  public readonly maxSupportedVersion: number;
+
+  constructor(foundVersion: number, maxSupportedVersion = SAVE_SCHEMA_VERSION) {
+    super(
+      `Save schemaVersion ${foundVersion} is newer than max supported version ${maxSupportedVersion}`
+    );
+    this.name = "SaveVersionTooNewError";
+    this.foundVersion = foundVersion;
+    this.maxSupportedVersion = maxSupportedVersion;
+  }
+}
+
 const UNSAFE_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -458,6 +472,13 @@ export function deserializeSave(rawJson: string): SaveData {
     throw new SaveCorruptedError("Save root is not an object");
   }
   const data = parsed as Partial<SaveData>;
+  if (
+    typeof data.schemaVersion === "number" &&
+    Number.isFinite(data.schemaVersion) &&
+    data.schemaVersion > SAVE_SCHEMA_VERSION
+  ) {
+    throw new SaveVersionTooNewError(data.schemaVersion, SAVE_SCHEMA_VERSION);
+  }
   const isSupportedVersion =
     data.schemaVersion === SAVE_SCHEMA_VERSION ||
     data.schemaVersion === LEGACY_SAVE_SCHEMA_VERSION;

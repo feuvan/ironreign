@@ -550,5 +550,117 @@
       "hostileMasterToDisciple": "{{speaker}}怒目拂袖，厲聲喝道：「{{address}}！昔日師門教誨全拋腦後，竟還敢踏足{{location}}，莫怪{{self}}清理門戶！」",
       "hostileParentToChild": "{{speaker}}面沉似水，冷聲喝道：「{{address}}既已背逆至此，還敢來{{location}}見{{self}}？」"
     }
+  },
+  "formation": {
+    "label": "軍陣",
+    "spearhead": "鋒矢陣",
+    "square": "方圓陣",
+    "crane_wing": "鶴翼陣",
+    "goose_flight": "雁行陣",
+    "desc": {
+      "spearhead": "銳卒突前破陣，克制鶴翼陣，受制於雁行陣。",
+      "square": "重盾結陣固守，克制雁行陣，受制於鶴翼陣。",
+      "crane_wing": "兩翼包抄合圍，克制方圓陣，受制於鋒矢陣（需軍學35）。",
+      "goose_flight": "斜列齊射游擊，克制鋒矢陣，受制於方圓陣（需軍學60）。"
+    },
+    "switched_log": "{{side}}變陣為【{{formation}}】（耗略{{cost}}）",
+    "counter_badge": "陣克：{{tag}}",
+    "counter_advantage": "陣勢克敵",
+    "counter_disadvantage": "陣勢受克",
+    "counter_neutral": "勢均力敵",
+    "already_switched": "本回合已變陣一次，需待下回合方可再變。",
+    "reason_locked": "主帥軍學不足，尚未習得此陣（需軍學{{req}}）。",
+    "reason_no_sp": "策略點不足（變陣需耗{{cost}}略）。",
+    "reason_same": "當前已是此軍陣，無需重複變陣。",
+    "commander_aura": "統率將旗"
+  },
+  "bond_combat": {
+    "sworn": "義結金蘭",
+    "mentor": "師徒同心",
+    "savior": "救命恩義",
+    "companion": "同袍協戰",
+    "pincer_log": "{{attacker}}與{{partner}}同袍夾擊（{{bond}}加成 +{{pct}}%）！",
+    "guard_log": "{{partner}}鄰格護衛{{defender}}，化解部分反擊之勢！",
+    "rally_log": "{{attacker}}與同袍合擊破敵，全軍士氣大振（+{{morale}}）！"
+  },
+  "parley": {
+    "btn_label": "陣前攻心",
+    "modal_banner": "陣前攻心 · 三合勸降",
+    "reason_used": "本場合戰已施展過陣前攻心。",
+    "reason_range": "須距目標兩格以內方可陣前喊話攻心。",
+    "reason_leader_immune": "敵軍主帥身負全軍之望，斷難臨陣動搖。",
+    "reason_blood_feud": "目標與你有不共戴天之血仇，豈肯聽你巧言？",
+    "reason_morale_high": "目標士氣尚旺且軍容齊整，暫無機可乘。",
+    "reason_no_sp": "策略點不足（陣前攻心需耗{{cost}}略）。",
+    "win_defect_log": "{{attacker}}一番慷慨陳詞折服{{target}}，該部臨陣倒戈（餘兵{{troops}}）！",
+    "win_rout_log": "{{attacker}}陣前攻心瓦解{{target}}鬥志，敵部潰散，鄰軍士氣動搖！",
+    "lose_log": "{{target}}不為所動，反斥{{attacker}}巧言令色，敵部士氣反漲！"
+  },
+  "ai_challenge": {
+    "modal_title": "敵將陣前搦戰",
+    "modal_prompt": "敵方猛將{{challenger}}拍馬出陣，厲聲向{{target}}叫陣單挑！是否出馬迎戰？",
+    "btn_accept": "拍馬迎戰",
+    "btn_decline": "堅守避鋒",
+    "declined_log": "{{target}}按兵不動、堅守避鋒，受挑部曲士氣微挫，全軍士氣略降。",
+    "accepted_log": "{{target}}慨然應戰，縱馬迎擊敵將{{challenger}}！"
+  },
+  "coalition": {
+    "banner_title": "合縱抗強",
+    "banner_desc": "【合縱抗強】{{leader}}聯合{{count}}邦共禦{{hegemon}}（餘{{days}}日）",
+    "gazette_formed": "【九州合縱】鑑於{{hegemon}}勢大逼人，{{leader}}邀集{{members}}共結抗強盟約，為期半載。",
+    "gazette_collapsed": "【合縱瓦解】針對{{hegemon}}的抗強盟約分崩離析，各國各懷異志。",
+    "gazette_member_peeled": "【盟約生隙】{{member}}退出針對{{hegemon}}的合縱包圍網。"
+  },
+  "allied_aid": {
+    "btn_request": "乞師助陣",
+    "court_expedition": "{{ally}}發兵{{troops}}馳援{{city}}，偏師已星夜啟程！",
+    "sect_strike": "{{ally}}遣門中長老夜襲{{city}}敵營，挫其銳氣並傷敵守將！",
+    "merchant_warchest": "{{ally}}劃撥義粟軍資（銀{{silver}}、糧{{grain}}）運抵前線，並對敵方施以商路禁運！",
+    "outlaw_sabotage": "{{ally}}綠林暗樁潛入{{city}}，焚毀敵軍糧倉並攪亂城防治安！",
+    "reason_not_ally": "須先與該勢力締結同盟方可乞師助陣。",
+    "reason_low_relation": "雙方邦交未深（需好感≥45），盟友暫不願出兵。",
+    "reason_cooldown": "近期已向該盟友乞師（冷卻餘{{days}}日）。",
+    "reason_no_garrison": "盟友鄰近重鎮兵力不足，難以抽調偏師遠征。",
+    "reason_no_funds": "軍資銀兩不足，或盟友庫藏空虛無法調撥。",
+    "reason_invalid_target": "未選定有效的馳援或奇襲目標據點。"
+  },
+  "sow_discord": {
+    "btn_label": "策反離間",
+    "success_broke_ally": "離間奏效！{{orgA}}與{{orgB}}猜忌驟生，當場撕毀盟約！",
+    "success_peeled_coalition": "縱橫奇謀！{{orgA}}與{{orgB}}生隙，合縱包圍網被撕開缺口！",
+    "success_damaged": "流言起效，{{orgA}}與{{orgB}}彼此生疑，邦交大幅轉冷。",
+    "fail_exposed": "離間之計敗露，{{orgA}}與{{orgB}}識破挑撥，對你方戒心更甚。",
+    "reason_cooldown": "近期剛對此二邦施過離間計，須待冷卻結束。",
+    "reason_no_funds": "策反離間需備銀{{silver}}兩及精力{{energy}}點。",
+    "reason_invalid_pair": "須選擇兩個不同的存活勢力方可施展離間。"
+  },
+  "prodigy": {
+    "gazette_debut": "【新秀出山】少年英才{{name}}（{{age}}歲）於{{city}}嶄露頭角"
+  },
+  "nemesis": {
+    "tab_label": "宿敵譜",
+    "kind_blood_avenger": "血海復仇者",
+    "kind_worthy_rival": "一生勁敵",
+    "tier_badge": "第{{tier}}階",
+    "resolved_badge": "已了結",
+    "gazette_avenger_sworn": "【血仇立誓】{{name}}因{{origin}}之恨立誓復仇，閉關苦修誓討公道！",
+    "gazette_rival_inspired": "【勁敵礪劍】{{name}}感佩手下留情，立志精進武學待日後再分高下！",
+    "gazette_pursuit_spotted": "【宿敵來襲】宿敵{{name}}率眾啟程，正循跡趕往{{city}}尋你了斷！",
+    "rival_won_over_log": "宿命一戰後，{{name}}徹底折服於你的武德與氣度，化敵為生死知己！",
+    "btn_reconcile": "杯酒釋怨",
+    "btn_challenge": "飛書戰帖",
+    "reason_not_same_city": "須與目標身處同一城池，方可擺酒釋怨。",
+    "reason_irreconcilable_blood_feud": "三階血海深仇不共戴天，豈是一席酒宴所能抹平？",
+    "reason_no_silver": "行囊銀兩或精力不足，暫無法設宴釋怨。",
+    "reason_cooldown": "戰帖尚在冷卻期，暫不可頻繁約戰。",
+    "reason_unavailable": "目標當前不在世或無法應戰。",
+    "reconcile_win_log": "杯酒釋怨功成！你與{{name}}冰釋前嫌，舊怨消解大半。",
+    "reconcile_lose_log": "酒席言語失歡，{{name}}拂袖而去，雙方芥蒂反添幾分。",
+    "challenge_dispatched_log": "戰帖已飛書送達！{{name}}接帖動身，不日將赴{{city}}與你一決高下。"
+  },
+  "confidant_aid": {
+    "prison_rescue_log": "【知己探監】生死之交{{helper}}打點獄卒探監贈藥，你精力恢復+{{energy}}，越獄把握大增！",
+    "silver_relief_log": "【雪中送炭】知己{{helper}}聞你囊中羞澀，慨然解囊贈銀{{silver}}兩救急！",
+    "scholar_guidance_log": "【知己切磋】{{helper}}邀你煮茶論道，指點{{art}}心得（經驗+{{xp}}）並相告商情風聞。"
   }
 }

@@ -278,6 +278,9 @@ function resolveBuildMetadata(): { version: string; gitSha: string; buildTime: s
 
 const buildMeta = resolveBuildMetadata();
 
+const SIM_CORE_CHUNK_PATTERN =
+  /\/src\/sim\/(types|rng|stateStore|characterStats|honorifics|narrative|packLoader|saveLoad|interpreter\/(schema|trigger|scope))\.ts$/;
+
 function resolveManualChunk(id: string): string | undefined {
   const normalized = id.split(path.sep).join("/");
   if (normalized.includes("/node_modules/")) {
@@ -293,16 +296,25 @@ function resolveManualChunk(id: string): string | undefined {
   if (normalized.includes("/src/i18n/")) {
     return "i18n-core";
   }
+  if (SIM_CORE_CHUNK_PATTERN.test(normalized)) {
+    return "sim-core";
+  }
   if (normalized.includes("/src/sim/")) {
     return "sim";
   }
   if (normalized.includes("/src/ink/") || normalized.includes("/src/audio/")) {
     return "ink-audio";
   }
-  if (/\/src\/ui\/components\/(BattleView|DuelView|RhetoricModal)\.tsx$/.test(normalized)) {
+  if (
+    /\/src\/ui\/components\/(BattleView|DuelView|RhetoricModal)\.tsx$/.test(normalized) ||
+    normalized.includes("/src/ui/components/battle/")
+  ) {
     return "ui-combat";
   }
-  if (/\/src\/ui\/components\/(CityScrollView|CouncilModal|MarketModal)\.tsx$/.test(normalized)) {
+  if (
+    /\/src\/ui\/components\/(CityScrollView|CouncilModal|MarketModal)\.tsx$/.test(normalized) ||
+    normalized.includes("/src/ui/components/city/")
+  ) {
     return "ui-city";
   }
   return undefined;

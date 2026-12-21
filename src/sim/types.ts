@@ -183,6 +183,8 @@ export interface Location {
   sectManuals?: string[];
   tags: string[];
   delegationPolicy?: DelegationPolicy;
+  lastInfiltratorOrgId?: string | null;
+  lastInfiltratedDay?: number;
 }
 
 export interface RoadEdge {
@@ -695,7 +697,13 @@ export interface EventFileData {
 
 // --- SimHooks, Continuations & Pending States ---
 
-export type DebateStakeKind = "discourse" | "recruit" | "alliance" | "scripted";
+export type DebateStakeKind =
+  | "discourse"
+  | "recruit"
+  | "alliance"
+  | "scripted"
+  | "battle_parley"
+  | "reconcile";
 
 export interface DebateSpec {
   targetCharId: string;
@@ -1039,6 +1047,58 @@ export interface BattleUnit {
   moveStepsTaken?: number;
 }
 
+export type BattleFormationId = "spearhead" | "square" | "crane_wing" | "goose_flight";
+export type BattleFormationCounterTag = "advantage" | "disadvantage" | "neutral";
+export type BattleBondSupportKind = "sworn" | "mentor" | "savior" | "companion";
+
+export interface BattlePreviewTacticalMeta {
+  commanderAuraApplied?: boolean;
+  formationTag?: BattleFormationCounterTag;
+  bondKind?: BattleBondSupportKind | null;
+}
+
+export interface AiDuelChallengePrompt {
+  challengerUnitId: string;
+  challengerCharId: string;
+  targetUnitId: string;
+  targetCharId: string;
+  issuedTurn: number;
+}
+
+export interface PendingBattleParleyContext {
+  attackerUnitId: string;
+  targetUnitId: string;
+  targetCharId: string;
+}
+
+export interface CoalitionPact {
+  id: string;
+  targetHegemonOrgId: string;
+  leaderOrgId: string;
+  memberOrgIds: string[];
+  formedDay: number;
+  expiresDay: number;
+}
+
+export type AlliedAidTrackKind =
+  | "court_expedition"
+  | "sect_strike"
+  | "merchant_warchest"
+  | "outlaw_sabotage";
+
+export type NemesisKind = "blood_avenger" | "worthy_rival";
+
+export interface NemesisEntry {
+  charId: string;
+  kind: NemesisKind;
+  originCharId?: string;
+  tier: 1 | 2 | 3;
+  formedDay: number;
+  lastEncounterDay: number;
+  activeSquadId?: string | null;
+  resolved: boolean;
+}
+
 export interface PendingBattleState {
   battleType?: BattleMode;
   locationId: string;
@@ -1082,6 +1142,13 @@ export interface PendingBattleState {
   deferredExileLocationId?: string | null;
   deferredPlayerDefeatTarget?: string | null;
   continuation?: EventContinuation | null;
+  attackerFormation?: BattleFormationId;
+  defenderFormation?: BattleFormationId;
+  formationSwitchedThisTurn?: boolean;
+  parleyUsed?: boolean;
+  pendingParley?: PendingBattleParleyContext | null;
+  pendingAiDuelChallenge?: AiDuelChallengePrompt | null;
+  aiDuelChallengeIssued?: boolean;
 }
 
 export type CouncilMissionCategory =
@@ -1378,6 +1445,15 @@ export interface WorldState {
   playerCareerStats?: PlayerCareerStats;
   nextMemoryId?: number;
   recentNotices?: SimNotice[];
+  activeCoalition?: CoalitionPact | null;
+  coalitionCooldownUntilDay?: number;
+  alliedAidCooldownByOrg?: Record<string, number>;
+  sowDiscordCooldownByPair?: Record<string, number>;
+  lastAnnualProdigyYear?: number;
+  nemesisRegistry?: Record<string, NemesisEntry>;
+  lastConfidantAidDay?: number;
+  nemesisChallengeCooldownDay?: number;
+  confidantJailbreakBonus?: number;
   statsCounters: {
     warsDeclared: number;
     caravansCompleted: number;

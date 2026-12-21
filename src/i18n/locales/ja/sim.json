@@ -550,5 +550,117 @@
       "hostileMasterToDisciple": "{{speaker}}は袖を払って怒声を放った。「{{address}}め！師門の教えを忘れ果て、よくも{{location}}へ足を踏み入れたな。この{{self}}が門戸を清めてくれようぞ！」",
       "hostileParentToChild": "{{speaker}}は険しい面持ちで冷たく言い放った。「{{address}}よ、これほど背きながら、よくぞ{{location}}でこの{{self}}の前に顔を出せたものだな！」"
     }
+  },
+  "formation": {
+    "label": "陣形",
+    "spearhead": "鋒矢の陣",
+    "square": "方円の陣",
+    "crane_wing": "鶴翼の陣",
+    "goose_flight": "雁行の陣",
+    "desc": {
+      "spearhead": "鋭兵で中央突破。鶴翼に強く、雁行に弱い。",
+      "square": "重盾で堅守。雁行に強く、鶴翼に弱い。",
+      "crane_wing": "両翼で包囲。方円に強く、鋒矢に弱い（軍学35必要）。",
+      "goose_flight": "斜列斉射で遊撃。鋒矢に強く、方円に弱い（軍学60必要）。"
+    },
+    "switched_log": "{{side}}が【{{formation}}】へ布陣変更（策{{cost}}消費）",
+    "counter_badge": "陣相性：{{tag}}",
+    "counter_advantage": "陣形有利",
+    "counter_disadvantage": "陣形不利",
+    "counter_neutral": "互角",
+    "already_switched": "このターンはすでに陣形を変更しました。次のターンまでお待ちください。",
+    "reason_locked": "主将の軍学が不足しています（軍学{{req}}が必要）。",
+    "reason_no_sp": "策略点が不足しています（変更には策{{cost}}が必要）。",
+    "reason_same": "すでにその陣形を敷いています。",
+    "commander_aura": "統率軍旗"
+  },
+  "bond_combat": {
+    "sworn": "義兄弟",
+    "mentor": "師弟連携",
+    "savior": "恩義連撃",
+    "companion": "同袍挟撃",
+    "pincer_log": "{{attacker}}と{{partner}}が同袍挟撃（{{bond}}補正 +{{pct}}%）！",
+    "guard_log": "{{partner}}が隣接援護し、{{defender}}への反撃を軽減！",
+    "rally_log": "{{attacker}}と盟友の連携撃破で全軍の士気が高揚（+{{morale}}）！"
+  },
+  "parley": {
+    "btn_label": "陣前説得",
+    "modal_banner": "陣前説得・三合勧降",
+    "reason_used": "この合戦ではすでに陣前説得を使用しました。",
+    "reason_range": "目標の二マス以内でのみ陣前説得を行えます。",
+    "reason_leader_immune": "敵の総大将は全軍の要であり、陣前での勧降は通じません。",
+    "reason_blood_feud": "深い血仇を抱く相手には説得の余地がありません。",
+    "reason_morale_high": "敵部隊は士気旺盛で陣容も整っており、付け入る隙がありません。",
+    "reason_no_sp": "策略点が不足しています（陣前説得には策{{cost}}が必要）。",
+    "win_defect_log": "{{attacker}}の熱弁が{{target}}を動かし、敵部隊が寝返った（残兵{{troops}}）！",
+    "win_rout_log": "{{attacker}}の攻心で{{target}}の戦意が崩壊し潰走、隣接敵軍の士気も動揺！",
+    "lose_log": "{{target}}は動じず{{attacker}}を一喝し、敵部隊の士気が逆に高まった！"
+  },
+  "ai_challenge": {
+    "modal_title": "敵将の一騎討ち挑発",
+    "modal_prompt": "敵の猛将{{challenger}}が馬を進め、{{target}}に一騎討ちを挑んできた！応戦しますか？",
+    "btn_accept": "受けて立つ",
+    "btn_decline": "堅守し避ける",
+    "declined_log": "{{target}}は陣を守り挑発を避けた。部隊の士気がやや揺らぎ、全軍士気が微減した。",
+    "accepted_log": "{{target}}は堂々と応じ、敵将{{challenger}}へ馬を駆った！"
+  },
+  "coalition": {
+    "banner_title": "合従連衡",
+    "banner_desc": "【合従連衡】{{leader}}ら{{count}}勢力が{{hegemon}}包囲網を結成（残{{days}}日）",
+    "gazette_formed": "【九州合従】{{hegemon}}の覇権を阻むべく、{{leader}}が{{members}}を糾合し半年の対抗盟約を締結。",
+    "gazette_collapsed": "【合従瓦解】{{hegemon}}に対する包囲盟約は各勢力の思惑が割れ瓦解した。",
+    "gazette_member_peeled": "【離脱】{{member}}が{{hegemon}}包囲網から離脱した。"
+  },
+  "allied_aid": {
+    "btn_request": "援軍要請",
+    "court_expedition": "{{ally}}が{{city}}へ援軍{{troops}}を派兵、別動隊が急行中！",
+    "sect_strike": "{{ally}}が宗門の長老を派遣し{{city}}の敵陣を夜襲、守備と守将に打撃！",
+    "merchant_warchest": "{{ally}}が前線へ軍資金（銀{{silver}}・兵糧{{grain}}）を融通し、敵勢力へ通商禁輸を発動！",
+    "outlaw_sabotage": "{{ally}}の緑林密偵が{{city}}に潜入、敵糧倉を焼き治安を攪乱！",
+    "reason_not_ally": "援軍要請にはまず同盟締結が必要です。",
+    "reason_low_relation": "友好度が不足しています（好感45以上が必要）。",
+    "reason_cooldown": "この同盟への要請は待機中です（残り{{days}}日）。",
+    "reason_no_garrison": "同盟側の近隣拠点に派兵できる余剰兵力がありません。",
+    "reason_no_funds": "軍資金が不足しているか、同盟の庫蔵に余裕がありません。",
+    "reason_invalid_target": "有効な救援・奇襲対象拠点が選択されていません。"
+  },
+  "sow_discord": {
+    "btn_label": "離間工作",
+    "success_broke_ally": "離間成功！{{orgA}}と{{orgB}}の間に猜疑が生じ、同盟が破棄された！",
+    "success_peeled_coalition": "見事な策謀！{{orgA}}と{{orgB}}に亀裂が入り、合従包囲網に綻びが生じた！",
+    "success_damaged": "流言が効き、{{orgA}}と{{orgB}}の関係が大きく冷え込んだ。",
+    "fail_exposed": "離間工作が露見し、{{orgA}}と{{orgB}}は警戒を強めた。",
+    "reason_cooldown": "この二勢力への離間工作は待機中です。",
+    "reason_no_funds": "離間工作には銀{{silver}}両と精力{{energy}}が必要です。",
+    "reason_invalid_pair": "現存する異なる二勢力を選んでください。"
+  },
+  "prodigy": {
+    "gazette_debut": "【新鋭台頭】若き俊英{{name}}（{{age}}歳）が{{city}}にて頭角を現す"
+  },
+  "nemesis": {
+    "tab_label": "宿敵録",
+    "kind_blood_avenger": "血仇の復讐者",
+    "kind_worthy_rival": "好敵手",
+    "tier_badge": "第{{tier}}段",
+    "resolved_badge": "決着済",
+    "gazette_avenger_sworn": "【復讐の誓い】{{name}}が{{origin}}の恨みを晴らすべく閉関修行に入った！",
+    "gazette_rival_inspired": "【好敵手】{{name}}は命拾いした恩義と悔しさを胸に、さらなる武の高みを目指す！",
+    "gazette_pursuit_spotted": "【宿敵接近】宿敵{{name}}が配下を率い、決着を求めて{{city}}へ進軍中！",
+    "rival_won_over_log": "宿命の一戦の末、{{name}}はあなたの武徳に心服し、生涯の知己となった！",
+    "btn_reconcile": "和解の宴",
+    "btn_challenge": "果たし状",
+    "reason_not_same_city": "相手と同じ城にいるときのみ和解の宴を開けます。",
+    "reason_irreconcilable_blood_feud": "第三段の血仇は酒席の弁舌だけでは解けません。",
+    "reason_no_silver": "酒礼の銀両または精力が不足しています。",
+    "reason_cooldown": "果たし状は待機中です。しばし時をおいてください。",
+    "reason_unavailable": "対象は現在応戦できない状態です。",
+    "reconcile_win_log": "和解の宴が功を奏し、{{name}}との旧怨が大きく解けた。",
+    "reconcile_lose_log": "酒席での語らいは物別れに終わり、{{name}}とのわだかまりが深まった。",
+    "challenge_dispatched_log": "果たし状を届けた！{{name}}は挑戦を受け、まもなく{{city}}へ赴く。"
+  },
+  "confidant_aid": {
+    "prison_rescue_log": "【獄中差入】生死の友{{helper}}が獄卒に手を回し薬を届けた。精力+{{energy}}、脱獄の好機が増した！",
+    "silver_relief_log": "【急難救済】知己{{helper}}が窮状を聞きつけ、銀{{silver}}両を快く融通してくれた！",
+    "scholar_guidance_log": "【知己切磋】{{helper}}と茶を酌み交わし、{{art}}の極意（経験+{{xp}}）と商機を授かった。"
   }
 }

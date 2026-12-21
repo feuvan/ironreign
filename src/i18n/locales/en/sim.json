@@ -550,5 +550,117 @@
       "hostileMasterToDisciple": "{{speaker}} swept a sleeve in fury: \"{{address}}! Having cast aside every teaching of our school, how dare you set foot in {{location}}—do not blame {{self}} for cleansing our gate!\"",
       "hostileParentToChild": "{{speaker}}'s expression turned to ice: \"After such defiance, {{address}}, how dare you come to {{location}} to face {{self}}?\""
     }
+  },
+  "formation": {
+    "label": "Formation",
+    "spearhead": "Wedge",
+    "square": "Phalanx",
+    "crane_wing": "Crane Wing",
+    "goose_flight": "Echelon",
+    "desc": {
+      "spearhead": "Shock breakthrough formation. Counters Crane Wing; countered by Echelon.",
+      "square": "Sturdy defensive wall. Counters Echelon; countered by Crane Wing.",
+      "crane_wing": "Flanking envelopment. Counters Phalanx; countered by Wedge (Tactics 35).",
+      "goose_flight": "Ranged volley & skirmish. Counters Wedge; countered by Phalanx (Tactics 60)."
+    },
+    "switched_log": "{{side}} shifted to {{formation}} (-{{cost}} SP)",
+    "counter_badge": "Matchup: {{tag}}",
+    "counter_advantage": "Counter +12%",
+    "counter_disadvantage": "Countered",
+    "counter_neutral": "Even",
+    "already_switched": "Formation already changed once this turn.",
+    "reason_locked": "Commander Tactics too low for this formation (requires {{req}}).",
+    "reason_no_sp": "Not enough Stratagem Points (requires {{cost}} SP).",
+    "reason_same": "Already deployed in this formation.",
+    "commander_aura": "Aura"
+  },
+  "bond_combat": {
+    "sworn": "Sworn Bond",
+    "mentor": "Mentor",
+    "savior": "Savior",
+    "companion": "Companion",
+    "pincer_log": "{{attacker}} & {{partner}} struck in pincer ({{bond}} +{{pct}}%)!",
+    "guard_log": "{{partner}} shielded {{defender}} from adjacent tile, softening the counterattack!",
+    "rally_log": "{{attacker}}'s bonded takedown rallied army morale (+{{morale}})!"
+  },
+  "parley": {
+    "btn_label": "Parley",
+    "modal_banner": "Field Parley · 3-Round Persuasion",
+    "reason_used": "Field parley has already been used in this battle.",
+    "reason_range": "Target must be within 2 tiles to initiate a field parley.",
+    "reason_leader_immune": "The enemy commander will not waver before the ranks.",
+    "reason_blood_feud": "A bitter blood feud bars any chance of parley.",
+    "reason_morale_high": "Target morale and strength are still too steady to sway.",
+    "reason_no_sp": "Not enough Stratagem Points (requires {{cost}} SP).",
+    "win_defect_log": "{{attacker}}'s appeal won over {{target}} — the unit defected ({{troops}} troops)!",
+    "win_rout_log": "{{attacker}} shattered {{target}}'s resolve — the unit routed and shook nearby foes!",
+    "lose_log": "{{target}} mocked {{attacker}}'s words, bolstering enemy morale!"
+  },
+  "ai_challenge": {
+    "modal_title": "Duel Challenge",
+    "modal_prompt": "Fierce enemy general {{challenger}} rides forth and challenges {{target}} to single combat! Accept?",
+    "btn_accept": "Accept Duel",
+    "btn_decline": "Hold Line",
+    "declined_log": "{{target}} held the line and declined; unit and army morale dipped slightly.",
+    "accepted_log": "{{target}} rode out boldly to meet {{challenger}} in single combat!"
+  },
+  "coalition": {
+    "banner_title": "Coalition",
+    "banner_desc": "[Coalition] {{leader}} & {{count}} realms unite vs {{hegemon}} ({{days}}d left)",
+    "gazette_formed": "[Grand Coalition] Alarmed by {{hegemon}}'s rise, {{leader}} rallied {{members}} into a 180-day pact.",
+    "gazette_collapsed": "[Coalition Fractured] The anti-{{hegemon}} coalition collapsed amid competing ambitions.",
+    "gazette_member_peeled": "[Pact Cracked] {{member}} withdrew from the coalition against {{hegemon}}."
+  },
+  "allied_aid": {
+    "btn_request": "Call Aid",
+    "court_expedition": "{{ally}} dispatched {{troops}} troops toward {{city}}!",
+    "sect_strike": "{{ally}} sent sect elders to raid {{city}}, eroding defenses and wounding its commander!",
+    "merchant_warchest": "{{ally}} delivered war supplies ({{silver}} silver, {{grain}} grain) and embargoed the enemy!",
+    "outlaw_sabotage": "{{ally}} saboteurs infiltrated {{city}}, torching granaries and sowing unrest!",
+    "reason_not_ally": "You must be allied with this faction to call for aid.",
+    "reason_low_relation": "Relations are too low (requires at least 45).",
+    "reason_cooldown": "Allied aid from this faction is on cooldown ({{days}}d left).",
+    "reason_no_garrison": "Ally lacks sufficient garrison near the front to spare an expedition.",
+    "reason_no_funds": "Insufficient funds, or ally coffers cannot spare supplies.",
+    "reason_invalid_target": "No valid target city selected for allied aid."
+  },
+  "sow_discord": {
+    "btn_label": "Sow Discord",
+    "success_broke_ally": "Scheme succeeded! {{orgA}} and {{orgB}} turned suspicious and broke their alliance!",
+    "success_peeled_coalition": "Masterstroke! Rift between {{orgA}} and {{orgB}} breached the coalition!",
+    "success_damaged": "Rumors took hold; relations between {{orgA}} and {{orgB}} cooled sharply.",
+    "fail_exposed": "Plot exposed! {{orgA}} and {{orgB}} saw through the ruse and grew warier of you.",
+    "reason_cooldown": "Discord scheme against this pair is still on cooldown.",
+    "reason_no_funds": "Sowing discord requires {{silver}} silver and {{energy}} energy.",
+    "reason_invalid_pair": "Select two distinct active factions to sow discord."
+  },
+  "prodigy": {
+    "gazette_debut": "[Rising Prodigy] Young talent {{name}} (age {{age}}) made a name in {{city}}"
+  },
+  "nemesis": {
+    "tab_label": "Nemeses",
+    "kind_blood_avenger": "Avenger",
+    "kind_worthy_rival": "Worthy Rival",
+    "tier_badge": "Tier {{tier}}",
+    "resolved_badge": "Resolved",
+    "gazette_avenger_sworn": "[Blood Oath] {{name}} swore vengeance for {{origin}} and entered secluded training!",
+    "gazette_rival_inspired": "[Rival's Vow] Spared in combat, {{name}} vowed to hone their arts for a rematch!",
+    "gazette_pursuit_spotted": "[Nemesis Approaching] Nemesis {{name}} marched out toward {{city}} to settle the score!",
+    "rival_won_over_log": "After a fateful reckoning, {{name}} was won over by your martial honor and became a trusted confidant!",
+    "btn_reconcile": "Reconcile",
+    "btn_challenge": "Send Duel Writ",
+    "reason_not_same_city": "You must be in the same city to host a reconciliation banquet.",
+    "reason_irreconcilable_blood_feud": "A Tier-3 blood feud cannot be settled over wine alone.",
+    "reason_no_silver": "Insufficient silver or energy to host a banquet.",
+    "reason_cooldown": "Duel writs are on cooldown.",
+    "reason_unavailable": "Target is deceased or unavailable.",
+    "reconcile_win_log": "Banquet succeeded! Old grievances with {{name}} largely dissolved.",
+    "reconcile_lose_log": "The banquet soured; {{name}} stormed off with deeper resentment.",
+    "challenge_dispatched_log": "Duel writ delivered! {{name}} accepted and set off for {{city}}."
+  },
+  "confidant_aid": {
+    "prison_rescue_log": "[Prison Visit] Confidant {{helper}} bribed guards with medicine (+{{energy}} energy, higher escape odds)!",
+    "silver_relief_log": "[Timely Relief] Confidant {{helper}} heard of your hardship and gifted {{silver}} silver!",
+    "scholar_guidance_log": "[Tea & Counsel] {{helper}} shared {{art}} insights (+{{xp}} XP) and regional trade tips."
   }
 }

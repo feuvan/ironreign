@@ -107,6 +107,43 @@ export function extractPackCatalogFromState(
 }
 
 /**
+ * Lazily backfills v0.35.0 optional WorldState, Location, and PendingBattle fields
+ * with their canonical defaults so fresh worlds and migrated v0.34 saves remain bit-identical.
+ */
+export function ensureV035StateDefaults(state: Partial<WorldState>): void {
+  if (!state || typeof state !== "object") return;
+  if ("packId" in state && "locations" in state) {
+    state.activeCoalition ??= null;
+    state.coalitionCooldownUntilDay ??= 0;
+    state.alliedAidCooldownByOrg ??= {};
+    state.sowDiscordCooldownByPair ??= {};
+    state.lastAnnualProdigyYear ??= 0;
+    state.nemesisRegistry ??= {};
+    state.lastConfidantAidDay ??= -999;
+    state.nemesisChallengeCooldownDay ??= 0;
+    state.confidantJailbreakBonus ??= 0;
+
+    if (state.locations && typeof state.locations === "object") {
+      for (const loc of Object.values(state.locations)) {
+        if (!loc || typeof loc !== "object") continue;
+        loc.lastInfiltratorOrgId ??= null;
+        loc.lastInfiltratedDay ??= -999;
+      }
+    }
+
+    if (state.pendingBattle && typeof state.pendingBattle === "object") {
+      state.pendingBattle.attackerFormation ??= "square";
+      state.pendingBattle.defenderFormation ??= "square";
+      state.pendingBattle.formationSwitchedThisTurn ??= false;
+      state.pendingBattle.parleyUsed ??= false;
+      state.pendingBattle.pendingParley ??= null;
+      state.pendingBattle.pendingAiDuelChallenge ??= null;
+      state.pendingBattle.aiDuelChallengeIssued ??= false;
+    }
+  }
+}
+
+/**
  * Attaches static PackRuntimeCatalog tables as non-enumerable properties on WorldState.
  * All runtime code reads `state.items`, `state.events`, `state.roads`, etc. normally,
  * while `JSON.stringify(state)` skips ~620 KB of static pack assets automatically.
@@ -128,6 +165,7 @@ export function attachPackCatalog<T extends Partial<WorldState>>(
       configurable: true,
     });
   }
+  ensureV035StateDefaults(state);
   return state;
 }
 
@@ -577,6 +615,9 @@ export function migrateLegacyVarsIntoTypedFields(state: WorldState): void {
   if (typeof state.nextMemoryId !== "number") {
     state.nextMemoryId = state.memoryGraph.length;
   }
+
+  // v0.35.0 optional WorldState / Location / PendingBattle defaults (lazy backfill after checksum)
+  ensureV035StateDefaults(state);
 
   for (const [key, val] of Object.entries(state.vars)) {
     if (!isSafeRecordKey(key)) {

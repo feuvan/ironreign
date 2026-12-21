@@ -150,5 +150,8 @@
     "saveLoadAria": "セーブ・ロード帳",
     "diplomacyAria": "外交",
     "endgameAria": "終章列伝の巻物"
+  },
+  "saveLoad": {
+    "versionTooNewError": "このセーブデータはより新しいバージョンの『鉄血の治』で作成されました（形式 v{{foundVersion}}、現在の対応上限 v{{maxSupportedVersion}}）。ゲームを更新してから読み込んでください。"
   }
 }

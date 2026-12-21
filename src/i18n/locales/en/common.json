@@ -150,5 +150,8 @@
     "saveLoadAria": "Save and load ledger",
     "diplomacyAria": "Diplomacy court",
     "endgameAria": "Endgame biography scroll"
+  },
+  "saveLoad": {
+    "versionTooNewError": "This save was created by a newer version of Iron Reign (schema v{{foundVersion}}; this build supports up to v{{maxSupportedVersion}}). Please update the game to load it."
   }
 }

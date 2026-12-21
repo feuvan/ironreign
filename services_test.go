@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -627,5 +628,89 @@ func TestPackServiceDiscoveryCacheAndInvalidation(t *testing.T) {
 	}
 	if _, err := svc.ReadPackFile("mod-hot-import", "manifest.json"); err == nil {
 		t.Fatal("expected ReadPackFile on removed mod to fail immediately without manual InvalidateCache")
+	}
+}
+
+func TestPackServiceImportModFilesAtomicReplaceAndRollback(t *testing.T) {
+	userData := setupTestUserData(t)
+	modsRoot := filepath.Join(userData, "mods")
+	svc := &PackService{}
+
+	// 1. Install v1 of the mod.
+	v1Files := map[string]string{
+		"manifest.json":       `{"id":"mod-atomic","name":"Atomic Mod v1","version":"1.0.0"}`,
+		"events/custom.json":  `{"events":[{"id":"v1_event"}]}`,
+		"events/v1_only.json": `{"events":[{"id":"legacy_only"}]}`,
+	}
+	if err := svc.ImportModFiles("mod-atomic", v1Files); err != nil {
+		t.Fatalf("initial ImportModFiles(v1) failed: %v", err)
+	}
+
+	// 2. Simulate failure during the second rename (stageDir -> targetDir) after backup succeeds.
+	//    ImportModFiles MUST automatically roll back the backup so v1 remains completely intact.
+	origRename := renameDirFn
+	t.Cleanup(func() { renameDirFn = origRename })
+
+	targetDir := filepath.Join(modsRoot, "mod-atomic")
+	injectedFail := false
+	renameDirFn = func(oldpath, newpath string) error {
+		if newpath == targetDir && strings.Contains(filepath.Base(oldpath), ".import-") {
+			injectedFail = true
+			return errors.New("simulated swap rename failure")
+		}
+		return origRename(oldpath, newpath)
+	}
+
+	v2Files := map[string]string{
+		"manifest.json":      `{"id":"mod-atomic","name":"Atomic Mod v2","version":"2.0.0"}`,
+		"events/custom.json": `{"events":[{"id":"v2_event"}]}`,
+	}
+	if err := svc.ImportModFiles("mod-atomic", v2Files); err == nil {
+		t.Fatal("expected ImportModFiles(v2) to fail when swap rename returns an error")
+	}
+	if !injectedFail {
+		t.Fatal("expected simulated swap failure hook to be triggered")
+	}
+
+	// Verify v1 is completely restored and no leftover .import-* / .backup-* directories remain.
+	gotManifest, err := svc.ReadPackFile("mod-atomic", "manifest.json")
+	if err != nil || !strings.Contains(gotManifest, `"Atomic Mod v1"`) {
+		t.Fatalf("expected rollback to preserve v1 manifest, got %q (err=%v)", gotManifest, err)
+	}
+	gotLegacy, err := svc.ReadPackFile("mod-atomic", "events/v1_only.json")
+	if err != nil || !strings.Contains(gotLegacy, `"legacy_only"`) {
+		t.Fatalf("expected rollback to preserve v1_only.json, got %q (err=%v)", gotLegacy, err)
+	}
+	entriesAfterRollback, err := os.ReadDir(modsRoot)
+	if err != nil {
+		t.Fatalf("ReadDir(modsRoot) after rollback failed: %v", err)
+	}
+	for _, entry := range entriesAfterRollback {
+		if strings.HasPrefix(entry.Name(), ".import-") || strings.HasPrefix(entry.Name(), ".backup-") {
+			t.Fatalf("found leftover temp directory after rollback: %s", entry.Name())
+		}
+	}
+
+	// 3. Restore normal rename and verify atomic upgrade from v1 -> v2 cleans up backup and swaps files cleanly.
+	renameDirFn = origRename
+	if err := svc.ImportModFiles("mod-atomic", v2Files); err != nil {
+		t.Fatalf("ImportModFiles(v2) atomic replacement failed: %v", err)
+	}
+
+	gotV2Manifest, err := svc.ReadPackFile("mod-atomic", "manifest.json")
+	if err != nil || !strings.Contains(gotV2Manifest, `"Atomic Mod v2"`) {
+		t.Fatalf("expected v2 manifest after atomic replace, got %q (err=%v)", gotV2Manifest, err)
+	}
+	if _, err := svc.ReadPackFile("mod-atomic", "events/v1_only.json"); err == nil {
+		t.Fatal("expected obsolete v1_only.json to be absent after atomic replace to v2")
+	}
+	entriesAfterReplace, err := os.ReadDir(modsRoot)
+	if err != nil {
+		t.Fatalf("ReadDir(modsRoot) after replace failed: %v", err)
+	}
+	for _, entry := range entriesAfterReplace {
+		if strings.HasPrefix(entry.Name(), ".import-") || strings.HasPrefix(entry.Name(), ".backup-") {
+			t.Fatalf("found leftover temp directory after atomic replace: %s", entry.Name())
+		}
 	}
 }

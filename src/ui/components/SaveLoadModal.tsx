@@ -14,6 +14,7 @@ import {
   QUICKSAVE_SLOT_ID,
   restoreWorldFromSave,
   SaveCorruptedError,
+  SaveVersionTooNewError,
   serializeSave,
   sortSlotsNewestFirst,
   validateSaveCompatibility,
@@ -290,6 +291,13 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
             version: err.requiredVersion,
           })
         );
+      } else if (err instanceof SaveVersionTooNewError) {
+        setErrorMsg(
+          t("common:saveLoad.versionTooNewError", {
+            foundVersion: err.foundVersion,
+            maxSupportedVersion: err.maxSupportedVersion,
+          })
+        );
       } else if (err instanceof SaveCorruptedError) {
         setErrorMsg(t("city:saveLoad.corruptedError", { message: err.message }));
       } else {
@@ -386,6 +394,13 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
           t("city:saveLoad.missingPackError", {
             packId: err.packId,
             version: err.requiredVersion,
+          })
+        );
+      } else if (err instanceof SaveVersionTooNewError) {
+        setErrorMsg(
+          t("common:saveLoad.versionTooNewError", {
+            foundVersion: err.foundVersion,
+            maxSupportedVersion: err.maxSupportedVersion,
           })
         );
       } else if (err instanceof SaveCorruptedError) {
