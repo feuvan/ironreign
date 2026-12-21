@@ -21,6 +21,13 @@ import {
 import { evaluateEligibleEvents, pickWeightedEventCandidate, startEvent } from "./interpreter/vm";
 import { applyMarketTradePriceImpact } from "./economy";
 import { defaultNarrativeProvider } from "./narrative";
+import {
+  evaluateMonthlyConfidantCrisisAid,
+  onNemesisDuelDefeat,
+  onNemesisInterceptionAvoided,
+  processMonthlyNemesisEvolutionAndPursuit,
+  processNemesisSquadArrivals,
+} from "./nemesis";
 import { resolveSeasonForMonth } from "./packLoader";
 import { DeterministicRNG } from "./rng";
 import {
@@ -647,20 +654,25 @@ export function checkSquadProximity(
 
     const d = Math.hypot(pSquad.pos.x - target.pos.x, pSquad.pos.y - target.pos.y);
     if (d <= interceptRadius) {
+      const isNemesisSquad =
+        target.id.startsWith("sq_nemesis_") || target.targetCharId === state.playerCharId;
       const playerOrg = player.orgId ? state.organizations[player.orgId] : undefined;
       const isAllied =
-        Boolean(player.orgId && target.orgId && player.orgId === target.orgId) ||
-        Boolean(
-          playerOrg &&
-            target.orgId &&
-            (playerOrg.allies.includes(target.orgId) ||
-              (playerOrg.relations[target.orgId] ?? 0) >= 50)
-        );
+        !isNemesisSquad &&
+        (Boolean(player.orgId && target.orgId && player.orgId === target.orgId) ||
+          Boolean(
+            playerOrg &&
+              target.orgId &&
+              (playerOrg.allies.includes(target.orgId) ||
+                (playerOrg.relations[target.orgId] ?? 0) >= 50)
+          ));
 
       let kind: NonNullable<WorldState["pendingInterception"]>["kind"] = "duel_encounter";
       let stealthSuccess: boolean | undefined;
 
-      if (isAllied) {
+      if (isNemesisSquad) {
+        kind = "duel_encounter";
+      } else if (isAllied) {
         kind = "reinforce_ally";
       } else if (pSquad.mode === "martial" && (isOnTrailEdge(state, pSquad) || player.arts.stealth >= 3)) {
         kind = "ambush_squad";
@@ -712,6 +724,7 @@ export function resolveInterception(
   setActionDay(state, `intercept_cd_${pending.targetSquadId}`, state.totalDays);
 
   if (action === "avoid") {
+    onNemesisInterceptionAvoided(state, pending.targetCharId);
     state.pendingInterception = null;
     state.autoPauseReason = null;
     return { resolved: true, outcome: "avoided", detail: t("sim:time.interceptionAvoided") };
@@ -799,6 +812,11 @@ export function resolveInterception(
     if (targetSquad) {
       delete state.squads[targetSquad.id];
     }
+    const winNemesisEntry = state.nemesisRegistry?.[pending.targetCharId];
+    if (winNemesisEntry) {
+      winNemesisEntry.lastEncounterDay = state.totalDays;
+      winNemesisEntry.activeSquadId = null;
+    }
     return {
       resolved: true,
       outcome: "win",
@@ -808,7 +826,9 @@ export function resolveInterception(
           : t("sim:time.interceptionWin"),
     };
   } else {
-    if (player) {
+    if (state.nemesisRegistry?.[pending.targetCharId]) {
+      onNemesisDuelDefeat(state, pending.targetCharId);
+    } else if (player) {
       player.health = clamp(player.health - 12, 1, player.maxHealth);
     }
     return {
@@ -977,6 +997,10 @@ function handleMonthBoundary(
   state.rngState = rng.getState();
   hooks?.onMonthTick?.(state, hooks);
   rng.setState(state.rngState);
+
+  processMonthlyNemesisEvolutionAndPursuit(state, rng);
+  evaluateMonthlyConfidantCrisisAid(state, rng);
+  state.rngState = rng.getState();
 }
 
 export const URGENT_EVENT_PRIORITY_THRESHOLD = 100;
@@ -1038,6 +1062,7 @@ export function tickDay(
     if (state.totalDays >= ch.imprisonedUntilDay) {
       setCharacterImprisoned(state, ch.id, false);
       if (ch.id === state.playerCharId) {
+        state.confidantJailbreakBonus = 0;
         const releaseMsg = t("sim:time.imprisonReleasedTerm", { player: ch.name });
         appendChronicle(state, releaseMsg);
         pushSimNotice(state, releaseMsg, "wood_clack");
@@ -1063,6 +1088,7 @@ export function tickDay(
     );
   }
   checkSquadProximity(state, 28, rng);
+  processNemesisSquadArrivals(state);
 
   if (monthChanged) {
     handleMonthBoundary(state, hooks, narrative, rng);
@@ -2283,6 +2309,7 @@ export function resolveImprisonment(
     }
     player.wealth -= ransomCost;
     setCharacterImprisoned(state, player.id, false);
+    state.confidantJailbreakBonus = 0;
     const msg = t("sim:time.imprisonRansomOk", { player: player.name, cost: ransomCost });
     appendChronicle(state, msg);
     return { ok: true, escaped: true, message: msg };
@@ -2312,7 +2339,15 @@ export function resolveImprisonment(
   const effArts = getEffectiveArts(state, player);
   const effStats = getEffectiveStats(state, player);
   const jbBonus = getCharacterJailbreakBonus(state, player.id);
-  const chance = clamp(0.45 + effArts.stealth * 0.08 + effStats.martial * 0.003 + jbBonus * 0.1, 0.35, 0.92);
+  const confidantBonusPct = Math.max(0, state.confidantJailbreakBonus ?? 0) / 100;
+  if (state.confidantJailbreakBonus) {
+    state.confidantJailbreakBonus = 0;
+  }
+  const chance = clamp(
+    0.45 + effArts.stealth * 0.08 + effStats.martial * 0.003 + jbBonus * 0.1 + confidantBonusPct,
+    0.35,
+    0.92
+  );
   const escaped = activeRng.next() < chance;
   state.rngState = activeRng.getState();
 

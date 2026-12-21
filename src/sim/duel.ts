@@ -27,6 +27,11 @@ import {
   tryAwakenCrippledMastery,
   type DefeatAdventureResult,
 } from "./memoryGraph";
+import {
+  onNemesisDuelDefeat,
+  pruneNemesisRegistry,
+  registerNemesisFromDuelDisposition,
+} from "./nemesis";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import {
@@ -1071,6 +1076,7 @@ export function applyDuelFateChoice(
           xp: xpGain,
         });
   } else if (player && primaryEnemy) {
+    let anonymousExecution = false;
     if (fate === "spare") {
       primaryEnemy.affinityToPlayer = clamp(
         primaryEnemy.affinityToPlayer + 15,
@@ -1155,6 +1161,7 @@ export function applyDuelFateChoice(
         duel.alertLevel < duel.alertThreshold &&
         (getEffectiveArts(state, player).stealth >= 3 ||
           activeRng.next() < 0.35 + getEffectiveArts(state, player).stealth * 0.12);
+      anonymousExecution = silentNightRaid;
       player.infamy = clamp(player.infamy + (silentNightRaid ? 12 : 28), 0, 10_000);
       player.fame = clamp(player.fame + (silentNightRaid ? 8 : 20), 0, 10_000);
       if (duel.mode === "night_raid") {
@@ -1216,6 +1223,12 @@ export function applyDuelFateChoice(
         player: player.name,
         enemy: primaryEnemy.name,
       });
+    }
+
+    if (!anonymousExecution) {
+      registerNemesisFromDuelDisposition(state, primaryEnemy.id, fate, activeRng);
+    } else {
+      pruneNemesisRegistry(state);
     }
   } else if (player && !isSparring) {
     const xpGain = 24;
@@ -1423,6 +1436,8 @@ export function completeDuel(
       ? options.triggerDefeatAdventureOnLoss
       : !hasScriptedLoseBranch && !isBattleCutIn;
 
+  const enemyIsNemesis = Boolean(primaryEnemy && state.nemesisRegistry?.[primaryEnemy.id]);
+
   if (outcome === "lose" && isSparring) {
     const xpGain = 20;
     sparringXpGained = xpGain;
@@ -1437,9 +1452,15 @@ export function completeDuel(
     defeatAdventure = resolveDefeatAdventure(state, state.playerCharId, {
       context: "duel",
       victorCharId: enemyCharIds[0],
+      ...(enemyIsNemesis ? { lethal: false } : {}),
       rng: activeRng,
       narrative,
     });
+    if (enemyIsNemesis && primaryEnemy) {
+      onNemesisDuelDefeat(state, primaryEnemy.id);
+    }
+  } else if (outcome === "lose" && enemyIsNemesis && primaryEnemy) {
+    onNemesisDuelDefeat(state, primaryEnemy.id);
   }
 
   const summary =
