@@ -101,6 +101,11 @@ export function getCityHotspots(locationType: LocationType): CityHotspot[] {
   ];
 }
 
+export interface CityHotspotBadge {
+  text: string;
+  tone: "jade" | "gold" | "crimson";
+}
+
 export interface CityScrollRenderOptions {
   scrollX: number;
   hoveredHotspot: CityHotspotId | null;
@@ -112,6 +117,7 @@ export interface CityScrollRenderOptions {
   particles: WeatherParticle[];
   ripples?: InkTouchRipple[];
   reducedMotion?: boolean;
+  hotspotBadges?: Partial<Record<CityHotspotId, CityHotspotBadge>>;
 }
 
 function drawRoundedRect(
@@ -252,7 +258,8 @@ function drawFloatingArchitecturalPlaque(
   isHovered: boolean,
   isSelected: boolean,
   timeSec: number,
-  reducedMotion = false
+  reducedMotion = false,
+  badge?: CityHotspotBadge
 ): void {
   const layout = computeCityPlaqueLayout(spot);
   const cx = layout.cx;
@@ -333,6 +340,62 @@ function drawFloatingArchitecturalPlaque(
   ctx.font = canvasFont("500", layout.subtitlePx);
   ctx.fillText(layout.subtitleText, cx, py + 34, textMaxW);
 
+  // Floating Song lacquer status hanging tag at top-right corner of plaque
+  if (badge && badge.text.trim().length > 0) {
+    const tagText = badge.text.trim();
+    const tagFontPx = 9.5;
+    ctx.font = canvasFont("700", tagFontPx);
+    const estW = estimatePlaqueTextWidth(tagText, tagFontPx);
+    const measuredW = typeof ctx.measureText === "function" ? ctx.measureText(tagText).width : estW;
+    const tagW = Math.min(82, Math.max(32, Math.ceil(Math.min(measuredW, estW * 1.15)) + 12));
+    const tagH = 17;
+    const tagBob = reducedMotion ? 0 : Math.sin(timeSec * 2.6 + spot.x * 0.02 + 0.8) * 1.2;
+    const tagX = px + plaqueW - tagW * 0.72;
+    const tagY = py - 10 + tagBob;
+
+    const tagFill =
+      badge.tone === "jade"
+        ? "rgba(24, 92, 72, 0.95)"
+        : badge.tone === "crimson"
+        ? "rgba(154, 34, 26, 0.95)"
+        : "rgba(136, 94, 24, 0.95)";
+    const tagBorder =
+      badge.tone === "jade"
+        ? "#84dcb8"
+        : badge.tone === "crimson"
+        ? "#f6b898"
+        : "#f6d88a";
+    const tagInk =
+      badge.tone === "jade"
+        ? "#ecfff7"
+        : badge.tone === "crimson"
+        ? "#fff4ec"
+        : "#fff8e0";
+
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    drawRoundedRect(ctx, tagX, tagY, tagW, tagH, 4);
+    ctx.fillStyle = tagFill;
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+
+    ctx.strokeStyle = tagBorder;
+    ctx.lineWidth = 1.05;
+    ctx.stroke();
+
+    // Small gilt hanging-pin jewel at tag left edge
+    ctx.fillStyle = tagBorder;
+    ctx.beginPath();
+    ctx.arc(tagX + 4.5, tagY + tagH * 0.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = tagInk;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tagText, tagX + tagW * 0.5 + 2, tagY + tagH * 0.54, tagW - 10);
+  }
+
   ctx.restore();
 }
 
@@ -399,8 +462,9 @@ export function renderCityScroll(
     ctx.fillRect(-1, 0, virtualSpanW + 2, SCROLL_VIRTUAL_HEIGHT);
   }
 
-  // 2.5 Diegetic Living City Atmosphere: chimney smoke, warm dusk lantern pools, harbor ripples & ink swallows
-  const timeSec = options.timeSec;
+  // 2.5 Diegetic Living City Atmosphere: chimney smoke, forge sparks, water mist, dusk lanterns & ink swallows
+  const reducedMotion = Boolean(options.reducedMotion);
+  const timeSec = reducedMotion ? 0 : options.timeSec;
   // Rising chimney/incense smoke wisps over tavern & forge
   for (let i = 0; i < 6; i += 1) {
     const baseX = i < 3 ? 460 + (i % 3) * 14 : 1140 + (i % 3) * 14;
@@ -417,6 +481,77 @@ export function renderCityScroll(
     ctx.beginPath();
     ctx.arc(sx, sy, sr, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // Blacksmith forge hearth glow & rising golden-crimson embers (static warm glow under reducedMotion)
+  {
+    const forgeX = 1155;
+    const forgeY = 275;
+    const forgePulse = reducedMotion ? 1 : 0.88 + Math.sin(timeSec * 5.6) * 0.12;
+    const forgeGlowR = (options.isDusk ? 54 : 40) * forgePulse;
+    const fg = ctx.createRadialGradient(forgeX, forgeY, 3, forgeX, forgeY, forgeGlowR);
+    fg.addColorStop(0, `rgba(255, 168, 68, ${((options.isDusk ? 0.42 : 0.26) * forgePulse).toFixed(3)})`);
+    fg.addColorStop(0.52, `rgba(218, 78, 36, ${((options.isDusk ? 0.20 : 0.11) * forgePulse).toFixed(3)})`);
+    fg.addColorStop(1, "rgba(218, 78, 36, 0)");
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.arc(forgeX, forgeY, forgeGlowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!reducedMotion) {
+      for (let i = 0; i < 8; i += 1) {
+        const cyc = (timeSec * 0.64 + i * 0.135) % 1;
+        const ex = forgeX + Math.sin(timeSec * 3.1 + i * 2.3) * (6 + cyc * 14) + ((i % 3) - 1) * 5;
+        const ey = forgeY - cyc * (56 + (i % 3) * 14);
+        const eAlpha = Math.sin(cyc * Math.PI) * (options.isDusk ? 0.92 : 0.72);
+        const eRadius = Math.max(0.9, (2.2 - cyc * 1.15) * (i % 2 === 0 ? 1.1 : 0.85));
+        ctx.fillStyle =
+          i % 3 === 0
+            ? `rgba(255, 224, 128, ${eAlpha.toFixed(3)})`
+            : `rgba(246, 114, 52, ${eAlpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, eRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Sect waterfall / Port harbor water-mist soft luminous glow layer
+  if (artKey === "city_sect" || artKey === "city_port") {
+    const mistAnchors =
+      artKey === "city_sect"
+        ? [
+            { x: 280, y: 318, rx: 96, ry: 34 },
+            { x: 760, y: 342, rx: 118, ry: 38 },
+            { x: 1270, y: 325, rx: 102, ry: 36 },
+          ]
+        : [
+            { x: 320, y: 382, rx: 130, ry: 32 },
+            { x: 780, y: 392, rx: 150, ry: 34 },
+            { x: 1240, y: 378, rx: 135, ry: 32 },
+          ];
+    for (let i = 0; i < mistAnchors.length; i += 1) {
+      const m = mistAnchors[i]!;
+      const drift = reducedMotion ? 0 : Math.sin(timeSec * 0.55 + i * 1.8) * 16;
+      const mx = m.x + drift;
+      const my = m.y;
+      const mg = ctx.createRadialGradient(mx, my, 4, mx, my, m.rx);
+      const baseAlpha = options.isDusk ? 0.15 : 0.21;
+      mg.addColorStop(
+        0,
+        artKey === "city_sect"
+          ? `rgba(218, 240, 236, ${baseAlpha})`
+          : `rgba(214, 234, 244, ${baseAlpha})`
+      );
+      mg.addColorStop(0.6, `rgba(196, 224, 232, ${(baseAlpha * 0.45).toFixed(3)})`);
+      mg.addColorStop(1, "rgba(196, 224, 232, 0)");
+      ctx.save();
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, m.rx, m.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   // Warm flickering architectural lantern pools at dusk
@@ -487,14 +622,14 @@ export function renderCityScroll(
       options.hoveredHotspot === spot.id,
       options.selectedHotspot === spot.id,
       options.timeSec,
-      Boolean(options.reducedMotion)
+      reducedMotion,
+      options.hotspotBadges?.[spot.id]
     );
   }
 
   ctx.restore();
 
   // 4. Drifting ink clouds & seasonal petals/rain/snow
-  const reducedMotion = Boolean(options.reducedMotion);
   drawInkCloudLayer(ctx, canvasWidth, canvasHeight, options.timeSec, options.season, reducedMotion);
   updateAndDrawWeatherParticles(
     ctx,
