@@ -7,27 +7,6 @@ import zhCnCity from "./locales/zh-CN/city.json" with { type: "json" };
 import zhCnCombat from "./locales/zh-CN/combat.json" with { type: "json" };
 import zhCnSim from "./locales/zh-CN/sim.json" with { type: "json" };
 
-import zhTwCommon from "./locales/zh-TW/common.json" with { type: "json" };
-import zhTwTitle from "./locales/zh-TW/title.json" with { type: "json" };
-import zhTwMap from "./locales/zh-TW/map.json" with { type: "json" };
-import zhTwCity from "./locales/zh-TW/city.json" with { type: "json" };
-import zhTwCombat from "./locales/zh-TW/combat.json" with { type: "json" };
-import zhTwSim from "./locales/zh-TW/sim.json" with { type: "json" };
-
-import jaCommon from "./locales/ja/common.json" with { type: "json" };
-import jaTitle from "./locales/ja/title.json" with { type: "json" };
-import jaMap from "./locales/ja/map.json" with { type: "json" };
-import jaCity from "./locales/ja/city.json" with { type: "json" };
-import jaCombat from "./locales/ja/combat.json" with { type: "json" };
-import jaSim from "./locales/ja/sim.json" with { type: "json" };
-
-import enCommon from "./locales/en/common.json" with { type: "json" };
-import enTitle from "./locales/en/title.json" with { type: "json" };
-import enMap from "./locales/en/map.json" with { type: "json" };
-import enCity from "./locales/en/city.json" with { type: "json" };
-import enCombat from "./locales/en/combat.json" with { type: "json" };
-import enSim from "./locales/en/sim.json" with { type: "json" };
-
 export const SUPPORTED_LOCALES = ["zh-CN", "zh-TW", "ja", "en"] as const;
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
 
@@ -41,40 +20,23 @@ export const LOCALE_AUTONYMS: Record<AppLocale, string> = {
 export const I18N_NAMESPACES = ["common", "title", "map", "city", "combat", "sim"] as const;
 export type I18nNamespace = (typeof I18N_NAMESPACES)[number];
 
-export const i18nResources = {
-  "zh-CN": {
-    common: zhCnCommon,
-    title: zhCnTitle,
-    map: zhCnMap,
-    city: zhCnCity,
-    combat: zhCnCombat,
-    sim: zhCnSim,
-  },
-  "zh-TW": {
-    common: zhTwCommon,
-    title: zhTwTitle,
-    map: zhTwMap,
-    city: zhTwCity,
-    combat: zhTwCombat,
-    sim: zhTwSim,
-  },
-  ja: {
-    common: jaCommon,
-    title: jaTitle,
-    map: jaMap,
-    city: jaCity,
-    combat: jaCombat,
-    sim: jaSim,
-  },
-  en: {
-    common: enCommon,
-    title: enTitle,
-    map: enMap,
-    city: enCity,
-    combat: enCombat,
-    sim: enSim,
-  },
-} as const;
+export type LocaleResourceBundle = Record<I18nNamespace, Record<string, unknown>>;
+
+const zhCnResources: LocaleResourceBundle = {
+  common: zhCnCommon,
+  title: zhCnTitle,
+  map: zhCnMap,
+  city: zhCnCity,
+  combat: zhCnCombat,
+  sim: zhCnSim,
+};
+
+export const i18nResources: Record<AppLocale, Record<I18nNamespace, unknown>> = {
+  "zh-CN": zhCnResources,
+  "zh-TW": {} as Record<I18nNamespace, unknown>,
+  ja: {} as Record<I18nNamespace, unknown>,
+  en: {} as Record<I18nNamespace, unknown>,
+};
 
 export const i18nCore: I18nInstance = i18next.createInstance();
 
@@ -84,12 +46,111 @@ void i18nCore.init({
   supportedLngs: [...SUPPORTED_LOCALES],
   ns: [...I18N_NAMESPACES],
   defaultNS: "common",
-  resources: i18nResources,
+  resources: {
+    "zh-CN": zhCnResources,
+  },
   interpolation: {
     escapeValue: false,
   },
   returnNull: false,
 });
+
+const loadedLocales = new Set<AppLocale>(["zh-CN"]);
+const localeLoadPromises = new Map<AppLocale, Promise<void>>();
+let localeSwitchSeq = 0;
+
+async function loadLocaleBundle(
+  locale: Exclude<AppLocale, "zh-CN">
+): Promise<LocaleResourceBundle> {
+  switch (locale) {
+    case "zh-TW": {
+      const [common, title, map, city, combat, sim] = await Promise.all([
+        import("./locales/zh-TW/common.json"),
+        import("./locales/zh-TW/title.json"),
+        import("./locales/zh-TW/map.json"),
+        import("./locales/zh-TW/city.json"),
+        import("./locales/zh-TW/combat.json"),
+        import("./locales/zh-TW/sim.json"),
+      ]);
+      return {
+        common: common.default,
+        title: title.default,
+        map: map.default,
+        city: city.default,
+        combat: combat.default,
+        sim: sim.default,
+      };
+    }
+    case "ja": {
+      const [common, title, map, city, combat, sim] = await Promise.all([
+        import("./locales/ja/common.json"),
+        import("./locales/ja/title.json"),
+        import("./locales/ja/map.json"),
+        import("./locales/ja/city.json"),
+        import("./locales/ja/combat.json"),
+        import("./locales/ja/sim.json"),
+      ]);
+      return {
+        common: common.default,
+        title: title.default,
+        map: map.default,
+        city: city.default,
+        combat: combat.default,
+        sim: sim.default,
+      };
+    }
+    case "en": {
+      const [common, title, map, city, combat, sim] = await Promise.all([
+        import("./locales/en/common.json"),
+        import("./locales/en/title.json"),
+        import("./locales/en/map.json"),
+        import("./locales/en/city.json"),
+        import("./locales/en/combat.json"),
+        import("./locales/en/sim.json"),
+      ]);
+      return {
+        common: common.default,
+        title: title.default,
+        map: map.default,
+        city: city.default,
+        combat: combat.default,
+        sim: sim.default,
+      };
+    }
+  }
+}
+
+export function isLocaleLoaded(locale: AppLocale): boolean {
+  return loadedLocales.has(normalizeLocale(locale));
+}
+
+export function ensureLocaleLoaded(locale: AppLocale): Promise<void> {
+  const normalized = normalizeLocale(locale);
+  if (normalized === "zh-CN" || loadedLocales.has(normalized)) {
+    return Promise.resolve();
+  }
+  const existing = localeLoadPromises.get(normalized);
+  if (existing) {
+    return existing;
+  }
+  const promise = loadLocaleBundle(normalized)
+    .then((bundle) => {
+      for (const ns of I18N_NAMESPACES) {
+        i18nResources[normalized][ns] = bundle[ns];
+        i18nCore.addResourceBundle(normalized, ns, bundle[ns], true, true);
+      }
+      loadedLocales.add(normalized);
+    })
+    .finally(() => {
+      localeLoadPromises.delete(normalized);
+    });
+  localeLoadPromises.set(normalized, promise);
+  return promise;
+}
+
+export async function preloadAllLocales(): Promise<void> {
+  await Promise.all(SUPPORTED_LOCALES.map((locale) => ensureLocaleLoaded(locale)));
+}
 
 export function normalizeLocale(input: string | null | undefined): AppLocale {
   if (!input) return "zh-CN";
@@ -135,11 +196,28 @@ export function getLocale(): AppLocale {
   return normalizeLocale(i18nCore.language);
 }
 
+export async function setLocaleAsync(locale: AppLocale): Promise<void> {
+  const normalized = normalizeLocale(locale);
+  const seq = ++localeSwitchSeq;
+  await ensureLocaleLoaded(normalized);
+  if (seq !== localeSwitchSeq) return;
+  if (i18nCore.language !== normalized) {
+    await i18nCore.changeLanguage(normalized);
+  }
+}
+
 export function setLocale(locale: AppLocale): void {
   const normalized = normalizeLocale(locale);
-  if (i18nCore.language !== normalized) {
-    void i18nCore.changeLanguage(normalized);
+  if (loadedLocales.has(normalized)) {
+    localeSwitchSeq += 1;
+    if (i18nCore.language !== normalized) {
+      void i18nCore.changeLanguage(normalized);
+    }
+    return;
   }
+  void setLocaleAsync(normalized).catch((err) => {
+    console.error("[i18n] Failed to load locale:", normalized, err);
+  });
 }
 
 /**
@@ -148,6 +226,14 @@ export function setLocale(locale: AppLocale): void {
  */
 export function t(key: string, options?: TOptions): string {
   return options ? String(i18nCore.t(key, options)) : String(i18nCore.t(key));
+}
+
+// Preload all locale catalogs in Vitest so synchronous unit tests
+// (`setLocale` / `i18nResources[locale]`) work without changing test callers.
+// Vite folds `!import.meta.env.PROD` to `false` in production builds,
+// tree-shaking this branch so non-zh-CN chunks remain strictly lazy.
+if (!import.meta.env.PROD && import.meta.env.VITEST) {
+  await preloadAllLocales();
 }
 
 export {

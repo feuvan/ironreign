@@ -3,10 +3,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   detectPreferredLocale,
+  ensureLocaleLoaded,
   getLocale,
   I18N_NAMESPACES,
   i18nResources,
+  isLocaleLoaded,
+  preloadAllLocales,
   setLocale,
+  setLocaleAsync,
   SUPPORTED_LOCALES,
   t,
 } from "../../src/i18n/core";
@@ -196,5 +200,53 @@ describe("i18n Zero-Hardcode & 4-Locale Parity Guard", () => {
       missing,
       `Found unresolved static i18n keys:\n${missing.slice(0, 30).join("\n")}`
     ).toEqual([]);
+  });
+
+  it("keeps non-zh-CN locale catalogs lazy-loaded in src/i18n/core.ts and supports async locale switching", async () => {
+    const coreSource = stripComments(
+      fs.readFileSync(path.join(SRC_DIR, "i18n", "core.ts"), "utf8")
+    );
+
+    // Only zh-CN may be statically imported; zh-TW, ja, and en must stay strictly dynamic
+    const staticNonZhCnImports = coreSource.match(
+      /^\s*import\s+[^\n]*from\s+["']\.\/locales\/(zh-TW|ja|en)\/[^"']+["']/gm
+    );
+    expect(staticNonZhCnImports ?? []).toEqual([]);
+
+    for (const ns of I18N_NAMESPACES) {
+      expect(coreSource).toContain(`./locales/zh-CN/${ns}.json`);
+      for (const lazyLocale of ["zh-TW", "ja", "en"] as const) {
+        expect(coreSource).toContain(`import("./locales/${lazyLocale}/${ns}.json")`);
+      }
+    }
+
+    await preloadAllLocales();
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(isLocaleLoaded(locale)).toBe(true);
+    }
+
+    // Concurrent ensureLocaleLoaded calls resolve cleanly without errors
+    await Promise.all(SUPPORTED_LOCALES.flatMap((l) => [ensureLocaleLoaded(l), ensureLocaleLoaded(l)]));
+
+    const prev = getLocale();
+    try {
+      await setLocaleAsync("en");
+      expect(getLocale()).toBe("en");
+      expect(t("common:app.documentTitle")).toContain("Iron Reign");
+
+      await setLocaleAsync("ja");
+      expect(getLocale()).toBe("ja");
+      expect(t("common:app.documentTitle").length).toBeGreaterThan(0);
+
+      await setLocaleAsync("zh-TW");
+      expect(getLocale()).toBe("zh-TW");
+      expect(t("common:app.documentTitle")).toContain("鐵血之治");
+
+      await setLocaleAsync("zh-CN");
+      expect(getLocale()).toBe("zh-CN");
+      expect(t("common:app.documentTitle")).toContain("铁血之治");
+    } finally {
+      await setLocaleAsync(prev);
+    }
   });
 });

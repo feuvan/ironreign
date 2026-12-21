@@ -1,11 +1,15 @@
 import { initReactI18next, useTranslation } from "react-i18next";
 import {
   detectPreferredLocale,
+  ensureLocaleLoaded,
   getLocale,
   i18nCore,
+  isLocaleLoaded,
   LOCALE_AUTONYMS,
   normalizeLocale,
+  preloadAllLocales,
   setLocale,
+  setLocaleAsync,
   SUPPORTED_LOCALES,
   t,
   type AppLocale,
@@ -16,6 +20,9 @@ export const LOCALE_STORAGE_KEY = "ironreign:locale";
 
 if (!(i18nCore as unknown as { __reactBound?: boolean }).__reactBound) {
   i18nCore.use(initReactI18next);
+  i18nCore.on("languageChanged", (lng) => {
+    syncDocumentMeta(normalizeLocale(lng));
+  });
   (i18nCore as unknown as { __reactBound?: boolean }).__reactBound = true;
 }
 
@@ -55,17 +62,26 @@ function syncDocumentMeta(locale: AppLocale): void {
   }
 }
 
-const initialLocale = resolveInitialLocale();
-setLocale(initialLocale);
-syncDocumentMeta(initialLocale);
+let initPromise: Promise<void> | null = null;
 
-i18nCore.on("languageChanged", (lng) => {
-  syncDocumentMeta(normalizeLocale(lng));
-});
+export function initAppI18n(): Promise<void> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      const initialLocale = resolveInitialLocale();
+      try {
+        await setLocaleAsync(initialLocale);
+        syncDocumentMeta(getLocale());
+      } catch (err) {
+        console.error("[i18n] Failed to load initial locale, falling back to zh-CN:", initialLocale, err);
+        syncDocumentMeta(getLocale());
+      }
+    })();
+  }
+  return initPromise;
+}
 
-export function setAppLanguage(locale: AppLocale): void {
+export function setAppLanguage(locale: AppLocale): Promise<void> {
   const normalized = normalizeLocale(locale);
-  setLocale(normalized);
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, normalized);
@@ -73,7 +89,20 @@ export function setAppLanguage(locale: AppLocale): void {
   } catch {
     // Ignore storage persistence errors.
   }
-  syncDocumentMeta(normalized);
+  if (isLocaleLoaded(normalized)) {
+    setLocale(normalized);
+    syncDocumentMeta(normalized);
+    return Promise.resolve();
+  }
+  return setLocaleAsync(normalized)
+    .then(() => {
+      if (getLocale() === normalized) {
+        syncDocumentMeta(normalized);
+      }
+    })
+    .catch((err) => {
+      console.error("[i18n] Failed to switch language:", normalized, err);
+    });
 }
 
 export function getAppLanguage(): AppLocale {
@@ -94,9 +123,13 @@ export {
 
 export {
   detectPreferredLocale,
+  ensureLocaleLoaded,
   i18nCore as i18n,
+  isLocaleLoaded,
   LOCALE_AUTONYMS,
   normalizeLocale,
+  preloadAllLocales,
+  setLocaleAsync,
   SUPPORTED_LOCALES,
   t,
   useTranslation,
