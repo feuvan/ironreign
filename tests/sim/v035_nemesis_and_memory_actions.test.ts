@@ -517,6 +517,32 @@ describe("v0.35.0 Nemesis Registry, Interactive Memory Actions & Confidant Crisi
     expect(state.confidantJailbreakBonus).toBe(0);
     setCharacterImprisoned(state, player.id, false);
 
+    // Without confidant bonus (confidantJailbreakBonus = 0), max-stat jailbreak cap remains strictly 0.92
+    state.totalDays += 1;
+    setCharacterImprisoned(state, player.id, true, 30);
+    state.confidantJailbreakBonus = 0;
+    player.health = player.maxHealth;
+    player.arts.stealth = 5;
+    player.stats.martial = 100;
+    player.jailbreakBonus = 5;
+    let seedBetween92And95 = -1;
+    for (let s = 1; s < 5000; s++) {
+      const val = new DeterministicRNG(s).next();
+      if (val > 0.92 && val < 0.95) {
+        seedBetween92And95 = s;
+        break;
+      }
+    }
+    expect(seedBetween92And95).toBeGreaterThan(0);
+    const cappedRes = resolveImprisonment(
+      state,
+      "jailbreak",
+      new DeterministicRNG(seedBetween92And95)
+    );
+    expect(cappedRes.ok).toBe(true);
+    expect(cappedRes.escaped).toBe(false);
+    setCharacterImprisoned(state, player.id, false);
+
     // Cooldown prevents re-trigger within 60 days
     state.totalDays += CONFIDANT_AID_COOLDOWN_DAYS - 10;
     player.wealth = 10;

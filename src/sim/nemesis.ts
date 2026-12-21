@@ -365,12 +365,11 @@ export function registerNemesisFromDuelDisposition(
 export function onNemesisDuelDefeat(state: WorldState, nemesisCharId: string): boolean {
   const entry = state.nemesisRegistry?.[nemesisCharId];
   const player = state.characters[state.playerCharId];
-  if (!entry || !player) return false;
+  if (!entry || !player || !player.alive) return false;
 
   entry.lastEncounterDay = state.totalDays;
   removeNemesisSquad(state, entry);
 
-  player.alive = true;
   player.health = clamp(Math.max(12, Math.min(player.health, 30)), 12, player.maxHealth);
   player.fame = Math.max(0, player.fame - 15);
   const silverPenalty = Math.min(100, Math.floor(player.wealth * 0.1));
@@ -986,11 +985,43 @@ export function evaluateMonthlyConfidantCrisisAid(
   const primaryArt = getPrimaryArtForPlayer(player);
   awardCharacterArtXp(state, player, primaryArt, CONFIDANT_SCHOLAR_XP_GAIN);
 
-  // Share neighboring region market intel for 30 days
-  const currentRegionId = state.locations[player.locationId]?.regionId;
-  const tipRegion = Object.keys(state.regions)
-    .sort()
-    .find((rid) => rid !== currentRegionId);
+  // Share neighboring region market intel for 30 days (prefer road/trail-adjacent region, fallback nearest)
+  const curLoc = state.locations[player.locationId];
+  const currentRegionId = curLoc?.regionId;
+  let tipRegion: string | undefined;
+  if (curLoc) {
+    const adjacentLocIds = new Set<string>();
+    for (const r of state.roads) {
+      if (r.from === curLoc.id) adjacentLocIds.add(r.to);
+      if (r.to === curLoc.id) adjacentLocIds.add(r.from);
+    }
+    for (const tr of state.trails) {
+      if (tr.from === curLoc.id) adjacentLocIds.add(tr.to);
+      if (tr.to === curLoc.id) adjacentLocIds.add(tr.from);
+    }
+    const directNeighborRegions = Array.from(adjacentLocIds)
+      .map((id) => state.locations[id]?.regionId)
+      .filter((rid): rid is string => Boolean(rid && rid !== currentRegionId))
+      .sort();
+    if (directNeighborRegions.length > 0) {
+      tipRegion = directNeighborRegions[0];
+    } else {
+      const otherLocs = Object.values(state.locations)
+        .filter((l) => l.regionId !== currentRegionId)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - curLoc.x, a.y - curLoc.y) -
+              Math.hypot(b.x - curLoc.x, b.y - curLoc.y) ||
+            a.regionId.localeCompare(b.regionId)
+        );
+      tipRegion = otherLocs[0]?.regionId;
+    }
+  }
+  if (!tipRegion) {
+    tipRegion = Object.keys(state.regions)
+      .sort()
+      .find((rid) => rid !== currentRegionId);
+  }
   if (tipRegion) {
     state.knownMarketRegions = state.knownMarketRegions ?? {};
     state.knownMarketRegions[tipRegion] = Math.max(

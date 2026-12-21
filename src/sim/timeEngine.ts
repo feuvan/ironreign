@@ -2346,7 +2346,7 @@ export function resolveImprisonment(
   const chance = clamp(
     0.45 + effArts.stealth * 0.08 + effStats.martial * 0.003 + jbBonus * 0.1 + confidantBonusPct,
     0.35,
-    0.95
+    0.92
   );
   const escaped = activeRng.next() < chance;
   state.rngState = activeRng.getState();
