@@ -374,6 +374,7 @@
     },
     "char_han_shuang": {
       "name": "韓霜",
+      "courtesyName": "凝雪",
       "title": "雁門の女将",
       "bio": "韓鉄衣の娘。幼きより父に従い朔北の戦場を駆け、銀槍白馬にて雁門関を死守する様は男傑をも凌ぐ。"
     },
@@ -397,6 +398,7 @@
     },
     "char_meng_zhizhou": {
       "name": "孟知周",
+      "courtesyName": "叔固",
       "title": "剣門大将",
       "bio": "西蜀の柱石たる良将。山岳の弩陣戦法を極め、剣門関を守ること十余年にして未だ一度の敗北もない。"
     },
@@ -414,16 +416,19 @@
     },
     "char_gao_canglan": {
       "name": "高滄瀾",
+      "courtesyName": "海岳",
       "title": "斉魯鎮撫使",
       "bio": "一兵卒より身を起こし、海貿と塩政をも掌握した梟雄。青州と揚州の莫大な税収を握り、中原の風雲を静観する。"
     },
     "char_lu_canghai": {
       "name": "陸滄海",
+      "courtesyName": "観瀾",
       "title": "太湖剣尊",
       "bio": "太湖剣廬の当代廬主。龍淵古剣を佩き、かつて単身で七つの賊寨を破り江南に名を轟かせた。沈清秋の恩師。"
     },
     "char_ba_daokui": {
       "name": "拓跋雄",
+      "courtesyName": "覇北",
       "title": "狂刀門主",
       "bio": "『覇刀魁』の異名をとる塞外将門の出身。一振りの寒鉄狂刀で朔北に威を振るい、泰岳正宗とは長きにわたり刀剣の優劣を争う。"
     },
@@ -445,16 +450,19 @@
     },
     "char_su_wanchun": {
       "name": "蘇晩春",
+      "courtesyName": "霊素",
       "title": "薬王谷主",
       "bio": "医と毒の双方を極めた奇女子。人を救う時は必ず奇珍か大きな借りを求め、敵対する者は玄冥寒煞で経脈を封ずる。"
     },
     "char_zhangsun_heng": {
       "name": "長孫衡",
+      "courtesyName": "正岳",
       "title": "泰岳掌門",
       "bio": "泰岳正宗の掌門。九陽真経の残巻を護持し、武林盟主の重責を自任して暗影閣の浸透を食い止める。"
     },
     "char_duan_cangshan": {
       "name": "段蒼山",
+      "courtesyName": "孤崖",
       "title": "隻腕の剣魔",
       "bio": "かつて権臣に抗して片腕を断たれ、白帝城の絶崖にて残陽絶剣を悟った奇傑。今なお三峡の門戸を睨み守る。"
     },
@@ -465,11 +473,13 @@
     },
     "char_shen_wanjin": {
       "name": "沈万金",
+      "courtesyName": "致遠",
       "title": "斉魯会首",
       "bio": "登莱海貿の巨擘にして、買官により官位を得た紅頂皇商。大船団を海外へ送り出し、その財力は北方の戦局を左右する。"
     },
     "char_gu_yunxi": {
       "name": "顧雲渓",
+      "courtesyName": "清漪",
       "title": "淮揚大当家",
       "bio": "江南の奇女子。淮揚塩茶幇を統率し、江東水軍と太湖漕幇を巧みに結びつけて南北の商路を均衡させている。"
     },
@@ -495,11 +505,13 @@
     },
     "char_pei_lang": {
       "name": "裴浪",
+      "courtesyName": "滄波",
       "title": "漕幇の龍頭",
       "bio": "太湖漕幇の頭領。義を重んじて財を惜しまず、水寨にて数多の乱世流民を救済してきた。太湖剣廬とは敵とも友ともつかぬ間柄。"
     },
     "char_yan_potian": {
       "name": "燕破天",
+      "courtesyName": "振山",
       "title": "伏牛大当家",
       "bio": "元は大胤辺軍の校尉。権臣の軍餉着服に憤激して反旗を翻し伏牛水寨へ拠り、奸臣を誅し万民を救うことを誓う。"
     },
@@ -1229,6 +1241,38 @@
     "item_fur_saiwai": {
       "name": "塞外紫貂裘",
       "description": "極寒の地で獲られた厚手の黒貂皮の外套。厳冬を凌ぐ至宝。"
+    },
+    "item_shan_tianji": {
+      "name": "天機白玉扇",
+      "description": "羊脂白玉を骨とし素絹に九州の星象を描きし名士の折扇。謀臣儒将これを執りて帷幄に籌を運らし、談笑のうちに敵を破る。"
+    },
+    "item_bishou_hanyu": {
+      "name": "寒玉分水刺",
+      "description": "玄鉄に西域の寒玉を嵌めて鍛え上げし暗影の奇刃。刃は蝉の羽のごとく薄く、水を分かち筋を断ちて滴血すら留めず。"
+    },
+    "item_jia_jinsi": {
+      "name": "天蚕金糸軟甲",
+      "description": "雪山の天蚕金糸を織り成せし肌着の宝甲。軽きこと無物のごとく軽功を妨げず、尋常の刀剣にては毫も傷つけ難し。"
+    },
+    "item_yin_yingge": {
+      "name": "煙雨玄鉄令",
+      "description": "江南煙雨暗影閣の至高なる信物。玄鉄にて鋳造せられ、この令をもって九州の密偵を動かし秘辛を探らしむるを得。"
+    },
+    "item_pu_zixia": {
+      "name": "紫霞養気篇",
+      "description": "名門正宗に秘伝せられし内功の手抄善本。紫霞心法の調息導気の要訣を詳載し、研読すればその奥義に通ず。"
+    },
+    "item_pu_jinzhong": {
+      "name": "金剛護体訣",
+      "description": "古刹の石刻より拓本せる護体法門の総綱。金剛護体功の運勁凝盾の玄機を詳録す。"
+    },
+    "item_pu_yingge": {
+      "name": "無影刺殺録",
+      "description": "暗影閣の歴代魁首が批注を加えし絶密の殺譜。研読すれば絶殺奇招『影閣無影刺』を悟る。"
+    },
+    "item_gift_ruyao": {
+      "name": "汝窯天青奉華瓶",
+      "description": "御窯にて精焼せられし天青釉の磁瓶。雨過ぎ天青雲破る処、玉のごとく瑩潤にして、公卿雅士が垂涎する重礼なり。"
     }
   },
   "innerArts": {
@@ -1263,6 +1307,10 @@
     "ia_duanbi_jue": {
       "name": "独臂残陽功",
       "description": "隻腕の絶境にて悟りを開いた背水の心法。片手で放つ剛勁は並ぶものなし。"
+    },
+    "ia_jinzhong": {
+      "name": "金剛護体功",
+      "description": "仏門外家の護体神功。運気すれば真気が金鐘の護盾と化し、毎合おのずと護体真気を生じて常時外傷を軽減す。"
     }
   },
   "martialCards": {
@@ -1439,6 +1487,14 @@
     "iron_will": {
       "name": "鉄血の孤忠",
       "description": "危急に臨んでも動ぜず、城を死守して一歩たりとも退かぬ不屈の忠義。"
+    },
+    "righteous_beacon": {
+      "name": "義薄雲天",
+      "description": "孤忠を守り危難に臨みて退かざる高義の威名、九州に轟く。到る処にて豪傑これを欽仰し、三軍みな命を効す。"
+    },
+    "jiaozi_magnate": {
+      "name": "銭引巨擘",
+      "description": "汴京の交子手形兌換の狂瀾を挽回し、信誉は南北の商埠を貫きて天下の票号に牛耳を執る。"
     }
   },
   "events": {
@@ -1588,6 +1644,69 @@
     },
     "evt_war_alliance_grand_coalition": {
       "title": "盟主合従・九州決戦"
+    },
+    "evt_chronicle_xiangyang_ch1_ration": {
+      "title": "金牌北召・第一巻：軍餉横領"
+    },
+    "evt_chronicle_xiangyang_ch2_edicts": {
+      "title": "金牌北召・第二巻：矯詔金牌"
+    },
+    "evt_chronicle_xiangyang_ch3_stand": {
+      "title": "金牌北召・第三巻：漢水孤城"
+    },
+    "evt_chronicle_blade_ch1_gorge": {
+      "title": "断臂残陽・第一巻：白帝残剣"
+    },
+    "evt_chronicle_blade_ch2_ambush_trace": {
+      "title": "断臂残陽・第二巻：鉄騎旧創"
+    },
+    "evt_chronicle_blade_ch3_reckoning": {
+      "title": "断臂残陽・第三巻：残陽決着"
+    },
+    "evt_chronicle_shadow_ch1_stolen_scroll": {
+      "title": "泰岳煙雨・第一巻：禁閣盗難"
+    },
+    "evt_chronicle_shadow_ch2_double_agent": {
+      "title": "泰岳煙雨・第二巻：画舫潜鋒"
+    },
+    "evt_chronicle_shadow_ch3_summit": {
+      "title": "泰岳煙雨・第三巻：絶頂煙雨"
+    },
+    "evt_tale_merchant_jiaozi_run": {
+      "title": "汴京銭引・交子取付騒動"
+    },
+    "evt_tale_merchant_maritime_wreck": {
+      "title": "市舶風濤・番船競売"
+    },
+    "evt_tale_outlaw_birthday_convoy": {
+      "title": "生辰巨綱・芦原智奪"
+    },
+    "evt_tale_outlaw_shadow_dossier": {
+      "title": "煙雨密匣・暗殺反撃"
+    },
+    "evt_tale_court_censor_impeach": {
+      "title": "烏台風霜・御史弾劾"
+    },
+    "evt_tale_court_horse_tea_market": {
+      "title": "榷場風雲・茶馬互市"
+    },
+    "evt_tale_sect_songyang_symposium": {
+      "title": "嵩陽講席・儒侠論道"
+    },
+    "evt_tale_sect_yaowang_plague": {
+      "title": "瘴林試薬・医毒問心"
+    },
+    "evt_tale_travel_winter_post": {
+      "title": "風雪孤駅・夜火温酒"
+    },
+    "evt_tale_travel_shu_plank_mist": {
+      "title": "桟道雲迷・絶壁古洞"
+    },
+    "evt_tale_travel_jiangnan_painted_boat": {
+      "title": "煙雨画舫・琵琶暗語"
+    },
+    "evt_tale_travel_autumn_refugee_cart": {
+      "title": "秋塞流民・古道護送"
     }
   },
   "eventPrompts": {
@@ -1653,7 +1772,15 @@
     "关津验牒通商": "関所検牒と通商",
     "评定方略折中": "評定方略の折衷",
     "弃暗投明": "帰順説得",
-    "化解宿仇": "宿怨の氷解"
+    "化解宿仇": "宿怨の氷解",
+    "前线军饷": "前線の軍餉",
+    "潼关旧仇": "潼関の旧仇",
+    "双面暗桩": "二重間者の去就",
+    "正邪止戈": "正邪止戈の議",
+    "交子信用": "交子手形の信用",
+    "密匣封口": "密匣の口封じ",
+    "御史弹章": "御史の弾劾奏状",
+    "儒侠义理": "儒侠の義理"
   },
   "memoryDetails": {
     "太湖剑庐授艺十年": "太湖剣廬にて十年の剣技伝授",
@@ -1679,7 +1806,19 @@
     "嵩阳讲席唱和经义": "嵩陽の講席にて経義を唱和した",
     "早年军旅传授阵图": "若き日の陣中にて陣図を授けた",
     "幽谷采药亲授针灸": "幽谷の薬採りにて鍼灸の秘法を授かった",
-    "泰山绝顶共御外侮": "泰山の絶頂にて共に外敵を退けた"
+    "泰山绝顶共御外侮": "泰山の絶頂にて共に外敵を退けた",
+    "汴京度支屡拒权臣私调": "汴京度支にて権臣の私的流用を幾度も拒絶せり",
+    "汴河平籴共稳京畿米价": "汴河の平糴にて共に京畿の米価を安定せしめたり",
+    "淮扬总号早年提携掌盘": "往年、淮揚総号にて帳場差配に引き立てられたり",
+    "临安绸庄暗遭影阁勒索": "臨安の絹問屋が暗影閣の恐喝に遭いし因縁",
+    "江南丝茶雅集互通商情": "江南の絹茶雅集にて互いに商情を通じ合えり",
+    "朔方马市常年采办军资": "朔方の馬市にて長年にわたり軍資を買い付けたり",
+    "登莱总号委以塞北边贸": "登莱総号より塞北の辺境交易を託されたり",
+    "奉泰岳师命潜驻洛都观变": "泰岳の師命を奉じ洛都に潜伏して変を窺えり",
+    "洛都夜宴暗护贤王脱险": "洛都の夜宴にて密かに賢王を護り危難を脱せり",
+    "烟雨阁中亲授无影刺术": "煙雨閣中にて自ら無影刺の秘術を授けたり",
+    "伏牛起义血战背主突围": "伏牛蜂起の血戦にて主を背負い包囲を突破せり",
+    "扬州水厄蒙龙头舍命相援": "揚州の水難にて龍頭の捨身の救援を蒙れり"
   },
   "narrative": {
     "epic.crack_opening.line1": "大胤{year}年{season}、{location}に風雲急を告ぐ。{speaker}は高楼に立ちて九州の山河を遠望し、長嘆して曰く。「天柱まさに傾かんとし、諸侯おのおの異心を抱く。江湖とて独り善く保つ能わず。」",
@@ -2069,6 +2208,201 @@
     "epic.canal_ch3.line1": "{speaker}は{location}の会館にて盟約を読み上ぐ。「朝廷の徴税、宗門の護衛、商団の流通、水寨の津守り――この四軌が合流してこそ乱世を安らかに渡り得ん！」",
     "epic.canal_ch3.choice.pact": "商団・水寨・宗門の三者互保の盟を結び、四海の通衢を拓く",
     "epic.canal_ch3.choice.monopoly": "勢いに乗じて沿道の航路と薬材専売を併呑し、財源を独占す",
-    "epic.canal_ch3.rumor": "【九州邸報・{year}年{month}月】{actor}が{location}にて九州の漕運・薬貿の大局を定め、南北の商路に往年の繁華蘇る！"
+    "epic.canal_ch3.rumor": "【九州邸報・{year}年{month}月】{actor}が{location}にて九州の漕運・薬貿の大局を定め、南北の商路に往年の繁華蘇る！",
+    "mem.xiangyang_aid": "襄陽籌餉の馳援（{detail}）",
+    "mem.broken_blade_bond": "残剣印心の旧誼（{detail}）",
+    "mem.tongguan_oath": "潼関止戈の盟誓（{detail}）",
+    "mem.shadow_covenant": "泰岳煙雨の定約（{detail}）",
+    "mem.jiaozi_credit": "汴京兌換の立信（{detail}）",
+    "mem.jiaozi_squeeze": "取付併呑の確執（{detail}）",
+    "mem.maritime_favor": "市舶済船の旧恩（{detail}）",
+    "mem.convoy_heist": "芦原智奪の生辰綱（{detail}）",
+    "mem.outlaw_charity": "劫綱賑民の義挙（{detail}）",
+    "mem.shadow_contract": "暗夜承契の密約（{detail}）",
+    "mem.dossier_warning": "密匣示警の救危（{detail}）",
+    "mem.winter_inn_bond": "風雪孤駅の温酒（{detail}）",
+    "mem.painted_boat_rescue": "画舫護険の恩義（{detail}）",
+    "mem.autumn_escort": "秋塞古道の護民（{detail}）",
+    "talk.greeting.sworn_older.friendly": "{speaker}は豪快に笑いて腕を取り、濁酒をなみなみと注ぐ。「{listener}、{location}へ参りしに何の遠慮が要ろうか。この{self_pronoun}が熱燗と佳肴を調えたり、今日こそ杯を交わし旧情を語り明かさん！」",
+    "talk.greeting.sworn_younger.friendly": "{speaker}は喜色を湛え、衣を整えて深く一揖す。「{listener}、遠路はるばる{location}までご足労なり。この{self_pronoun}、久しくお待ち申しておりましたぞ。近頃の九州の大勢、ぜひご教示を！」",
+    "talk.greeting.fellow_sect.friendly": "{speaker}は同門と見て微笑み、拳を抱きて礼をなす。「おお、{listener}ではないか！同じ山門を出でて今日{location}にて再会叶うとは、{self_pronoun}の平生もっとも欣快とするところ。さあ座して剣道を語らわん。」",
+    "talk.greeting.fellow_sect.neutral": "{speaker}は微かに頷き、抱拳の礼を取る。「{listener}、別来恙なきや。門中の務めも多端なる折、此度{location}へ参られしは何の御用か。」",
+    "talk.greeting.elder_to_junior.friendly": "{speaker}は鬚を撫でて微笑み、嘉賞の眼差しを向く。「{listener}、気度いよいよ沈着にして昔日に勝る進境なり。せっかく{location}へ参りしからには、この{self_pronoun}と手談清談に興じては如何。」",
+    "talk.greeting.junior_to_elder.neutral": "{speaker}は容を斂め後輩の礼を執りて拱手す。「{self_pronoun}、{listener}に拝謁いたす。かねて先達の高風を仰ぎおり、今日{location}にて清範を瞻るを得しは幸甚の極みに存じます。」",
+    "chronicle.xy_ch1.line1": "{speaker}は剣を按じて{location}の城楼に立ち、軍餉未払いの公文を広げて目尻を赤くす。「前線の甲士は戈を枕に待機せるに、朝堂の転運司は幾度も糧餉を中抜きし、三軍将士の心を凍らしめたり！」",
+    "chronicle.xy_ch1.prompt": "襄陽前線の軍餉は逼迫し、朝廷の権臣は百方より掣肘す。閣下いかに決断すべきや。",
+    "chronicle.xy_ch1.choice.fund": "私財五百両を投じ前線の軍餉を援く",
+    "chronicle.xy_ch1.choice.debate": "朝堂にて権臣を論破し軍餉の大義を争う",
+    "chronicle.xy_ch1.choice.skim": "機に便乗し輸送の軍銀を私腹に収む",
+    "chronicle.xy_ch1.debate_win": "{speaker}は満廷の面前で論破せられ辞窮して顔色を失い、やむなく転運勘合に署判して糧銀を星夜{location}へ急送せしめたり！",
+    "chronicle.xy_ch1.debate_lose": "{speaker}は冷笑して巻を閉じ、歳入逼迫を口実に糧餉議案を棚上げす。前線の軍心いよいよ浮足立てり。",
+    "chronicle.xy_ch1.rumor_aid": "【九州邸報・{year}年{month}月】聞くところによれば{actor}は兵食を力籌して{location}へ馳援せり。前線の士気大いに振るい、士林こぞってその忠義を称賛す！",
+    "chronicle.xy_ch1.rumor_skim": "【九州邸報・{year}年{month}月】{location}へ輸送の軍餉が故なく欠損せり。巷間にて{actor}の関与が囁かれ、辺将みな切歯扼腕す。",
+    "chronicle.xy_ch2.line1": "塵煙もうもうと上がり、駅馬あいついで斃る。{speaker}は{location}の帥帳にて朱漆の勅匣を捧げ、沈痛に嘆ず。「一月のうちに十二道もの帰還催促の勅書金牌が降るとは、朝廷は臨陣に掣肘して自ら長城を毀たんとするか！」",
+    "chronicle.xy_ch2.prompt": "帰還を促す勅書金牌が踵を接して至り、前線の戦機は瞬く間に去らんとす。閣下いかに応ぜん。",
+    "chronicle.xy_ch2.choice.intercept": "古道に伏して十二道の勅書金牌を奪う",
+    "chronicle.xy_ch2.choice.counsel": "密書を送り「将在外、君命有所不受」と説く",
+    "chronicle.xy_ch2.win": "{speaker}は奪取せられし偽勅と兵符を受け取り、深く感銘して長揖す。「もし閣下が古道に夜伏して矯詔の奸計を暴かずば、大好の山河も危うく敵手に委ぬるところなりき！」",
+    "chronicle.xy_ch2.lose": "{speaker}は勅匣を護りつつ血路を切り開きて疾走し、冷たく喝破す。「御使の金牌を奪わんとは大胆不敵、必ずや汝らを身敗名裂に至らしめん！」",
+    "chronicle.xy_ch2.rumor": "【九州邸報・{year}年{month}月】風聞によれば十二道の北召金牌が{location}の古道にて滞留し、{actor}が密かに周旋せし由。朝野騒然たり。",
+    "chronicle.xy_ch3.line1": "漢水は蒼茫として、敵騎黒雲のごとく城下へ迫る。{speaker}は鎧を纏いて槍を横たえ、{location}の城頭の旌旗を仰ぎ見て朗々と叫ぶ。「孤城に援軍なし、ただ血戦報国あるのみ！閣下、某と共にこの城を守り抜く志はなきや！」",
+    "chronicle.xy_ch3.prompt": "漢水の孤城は敵兵に囲まれ、孤忠の名将は生死の瀬戸際にあり。いかに択ぶべきや。",
+    "chronicle.xy_ch3.choice.defend": "鎧を纏い城壁へ！孤忠の名将と死戦す",
+    "chronicle.xy_ch3.choice.recruit": "旧朝の命脈尽きたりと説き自陣へ迎う",
+    "chronicle.xy_ch3.win": "血戦終日に及び、敵陣ついに総崩れとなりて北へ遁走せり！{speaker}は槍鋒の血を拭い、{location}の城下にて長揖す。「今日ともに死戦せし閣下の大義、まことに青史を照らすに足る！」",
+    "chronicle.xy_ch3.lose": "強敵の鉄騎は怒濤のごとく、{speaker}は浴血の殿を務めて{location}の内城へ退く。城防は損なわれしも孤忠はなお屈せず。",
+    "chronicle.xy_ch3.recruit_win": "{speaker}は北を望みて三度稽首し、慨然と印綬を擲つ。「昏朝みずから忠良を絶つ。某は閣下に従いて山河を再興し、九州を清めん！」",
+    "chronicle.xy_ch3.rumor_praise": "【九州邸報・{year}年{month}月】{actor}は孤忠の名将と肩を並べ{location}にて強敵を大破せり。その義は雲天に薄り、九州の万民香を焚きて称頌す！",
+    "chronicle.xy_ch3.rumor_stand": "【九州邸報・{year}年{month}月】{location}の血戦に捷報至る！{actor}は危難に臨み城頭へ登りて孤鎮を死守し、敵軍は兵を損じて撤退せり。",
+    "chronicle.xy_ch3.rumor_recruit": "【九州邸報・{year}年{month}月】天下震動す！守鎮の名将{actor}は旧朝の節鉞を辞し、{location}にて旗を改めて明主へ帰順せり！",
+    "chronicle.blade_ch1.line1": "江風烈しく吹きすさび、{speaker}は独り{location}の絶壁の古松に凭る。空なる右袖を風に翻し、冷徹なる眼差しを向けて曰く。「片腕を失いし後、世人みな某の剣意も折れたりと言う。閣下、わが隻腕の三招を試す胆ありや。」",
+    "chronicle.blade_ch1.prompt": "隻腕の奇侠は孤高に試剣を挑むも、眉宇に積年の血仇を秘む。閣下いかに交わりを結ばん。",
+    "chronicle.blade_ch1.choice.spar": "隻腕の残剣三招を受け武道を印証す",
+    "chronicle.blade_ch1.choice.wine": "烈酒と傷薬を贈り潼関の血仇を聞く",
+    "chronicle.blade_ch1.win": "{speaker}は剣を収めて節を打ち大笑す。「見事なり！この一式『断臂残陽斬』を知音に贈らん。折るるとも屈せざるこの剣意、ゆめ辱むることなかれ！」",
+    "chronicle.blade_ch1.lose": "{speaker}は剣先を地に点じて勢を止め、淡然と語る。「なお捨身の決絶に三分欠くといえど、筋骨は見込みあり。異日また相見えん。」",
+    "chronicle.blade_ch1.wine_line": "{speaker}は仰いで烈酒を飲み干し、断臂の古傷を撫でて低く語る。「往年、潼関の血戦にて鉄騎の闇討ちに遭い片腕を失えり。この仇一日雪がずば、某一日として心安からず！」",
+    "chronicle.blade_ch2.line1": "{speaker}は{location}の関外の荒坡に立ち、遠方に連なる篝火を指さして寒々と告ぐ。「{actor}の鉄騎大営はかの谷中にあり。往年折られし半截の佩剣、いまなお奴の帥帳に懸けられておるわ！」",
+    "chronicle.blade_ch2.prompt": "積年の宿敵は指呼の間にあり。鉄騎大営への夜探を助くべきか、あるいは調停に奔走して私怨を解くべきか。",
+    "chronicle.blade_ch2.choice.raid": "剣魔を助け鉄騎営へ夜襲し残剣を奪還す",
+    "chronicle.blade_ch2.choice.mediate": "両陣を奔走し私怨を解き公義へ導く",
+    "chronicle.blade_ch2.raid_win": "{speaker}は取り戻せし断剣の残片を摩り、眸に電光を宿す。「大恩は言を尽くさず！この一刀を護身に贈らん。他日必ずや仇敵と死生を決すべし！」",
+    "chronicle.blade_ch2.raid_lose": "{speaker}は冷笑しつつ刀を振るいて夜襲者を退く。「汝ら鼠輩の分際で本帥の大営を窺うとは！かの隻腕の匹夫へ伝えよ、首を洗いて待てとな！」",
+    "chronicle.blade_ch2.mediate_win": "{speaker}は久しく黙然たりしが、緩やかに剣を鞘へ納む。「閣下の言もっともなり……連年の兵火に民は塗炭の苦しみを嘗む。彼もし兵を罷め戈を止むるなら、旧怨はひとまず措かん。」",
+    "chronicle.blade_ch2.mediate_lose": "{speaker}は袖を払いて怒号す。「断臂の痛みを知らぬ者が、軽々しく忘却を説くか！この一戦、断じて避け難し！」",
+    "chronicle.blade_ch3.truce_line": "残陽は血のごとく、{speaker}と{actor}はおのおの親衛を退け、約に従いて{location}の古亭に会す。{speaker}は沈声にて曰く。「往年の旧怨、今日ここにて決着せん。万事は閣下の中保に委ぬ。」",
+    "chronicle.blade_ch3.prompt_truce": "両雄ついに和議の席に着けり。自ら潼関の停戦止戈の盟誓を見届くるや否や。",
+    "chronicle.blade_ch3.choice.truce": "仲立ちとなり潼関止戈の盟約を結ばす",
+    "chronicle.blade_ch3.truce_win": "{speaker}は杯を擲ちて嘆服す。「閣下のごとき仁義の君子が仲立ちすれば、{location}はこれより三年息兵せん！この巻『金剛護体訣』を謝礼とす。」",
+    "chronicle.blade_ch3.rumor_truce": "【九州邸報・{year}年{month}月】{actor}は仲立ちして積年の断臂血仇を氷解せしめ、{location}にて止戈の盟誓を結ばしめたり。江湖の美談として語り継がる！",
+    "chronicle.blade_ch3.duel_line": "暮色四方に迫り、{speaker}と{actor}は{location}の官道にて狭路相逢す。{speaker}は古傷が疼くを抑え、低く問う。「今日、彼亡ぶか我死ぬかのみ。閣下の御意や如何。」",
+    "chronicle.blade_ch3.prompt_duel": "断臂の宿怨ついに血戦の時を迎う。友に代わりて出陣せんか、あるいは傍観せんか。",
+    "chronicle.blade_ch3.choice.duel": "友に代わり宿敵の猛将と死生を決す",
+    "chronicle.blade_ch3.choice.aloof": "両者に関わらず乱に乗じ関道の財を収む",
+    "chronicle.blade_ch3.duel_win": "{speaker}は宿敵の敗走を見届け、天を仰ぎ長嘯して熱涙を流す。「大仇ついに報ぜり！この『独臂残陽功』ことごとく閣下へ伝授せん。これより{location}に遺恨なし！」",
+    "chronicle.blade_ch3.duel_lose": "{speaker}は兵を収めて冷笑す。「他人の代打ちを買い出づるとは身の程知らずよ。ただ幾分の胆気に免じ、ひとまず命は助けおかん！」",
+    "chronicle.blade_ch3.rumor_duel": "【九州邸報・{year}年{month}月】{location}の夕陽、血に染まる！{actor}は隻腕の奇侠に代わりて悍将を挫き、残陽の剣名いまや九州を震撼せしむ！",
+    "chronicle.shadow_ch1.line1": "夜霧が{location}の蔵経禁閣を包む。{speaker}は石段より一枚の玄鉄煙雨鏢を拾い上げ、厳かに告ぐ。「鎮派の秘典が昨夜盗まれぬ。暗影閣の魔手すでに山門の腹地に及べり。閣下、真相究明に助力願えまじきや。」",
+    "chronicle.shadow_ch1.prompt": "泰岳禁閣の秘典失窃により、正邪の暗流にわかに湧く。閣下いずれの陣営に与せん。",
+    "chronicle.shadow_ch1.choice.orthodox": "正道の託を受け暗影の潜伏者を徹底追及す",
+    "chronicle.shadow_ch1.choice.shadow": "煙雨閣へ密通し秘伝の重利を分かち合う",
+    "chronicle.shadow_ch1.rumor": "【九州邸報・{year}年{month}月】聞くところによれば{location}の蔵経禁閣が昨夜盗難に遭い、{actor}は正邪百年の紛争に巻き込まれり。江湖の暗潮、洶湧たり。",
+    "chronicle.shadow_ch2.line1": "細雨が{location}の画舫の彫窓を打つ。{speaker}は半片の密符をもてあそびつつ冷笑す。「閣下よくぞここを突き止めたり。正邪両道のいずれにも我が耳目が潜むこと、すでに見破られしか。」",
+    "chronicle.shadow_ch2.prompt": "画舫のうちに二重間者の行跡を暴けり。その場で卓を覆し捕縛せんか、重金もて寝返らせんか。",
+    "chronicle.shadow_ch2.choice.brawl": "画舫の卓を覆し二重間者をその場で捕らう",
+    "chronicle.shadow_ch2.choice.turncoat": "重金と縦横の弁で間者を己が側へ寝返らす",
+    "chronicle.shadow_ch2.brawl_win": "{speaker}は得物を弾き飛ばされ、歯噛みして懐中の秘伝書を差し出す。「おのれ手強し！此度の失態、煙雨閣は断じてただでは措かぬぞ。」",
+    "chronicle.shadow_ch2.brawl_lose": "{speaker}は覆りし酒卓を盾に江霧の中へ躍り込み遁走せり。ただ冷笑のみが江面に木霊す。",
+    "chronicle.shadow_ch2.debate_win": "{speaker}は銀票と利害を秤にかけ、にわかに破顔一笑す。「時務を識る者こそ俊傑なり。この天蚕金糸軟甲と閣中の密報、これより唯だ閣下の馬首にのみ従わん！」",
+    "chronicle.shadow_ch2.debate_lose": "{speaker}は鼻でせせら笑い密箋を引き裂く。「たかが黄白の財にて我らを離間せんとは片腹痛し！」言い捨てて悠然と去れり。",
+    "chronicle.shadow_ch3.line1": "雲海翻湧し、{location}の絶頂にて正道の群雄と{actor}麾下の死士が抜刃して対峙す。{speaker}は朗々と問う。「百年わたる正邪の恩怨、今日かならず決着を見ん。閣下いかに石を下さるるや。」",
+    "chronicle.shadow_ch3.prompt": "泰岳の絶頂、煙雨迷離たり。正邪百年の劫数はすべて閣下の一念に係れり。",
+    "chronicle.shadow_ch3.choice.duel": "平生の立場に従い山頂にて敵魁首と決戦す",
+    "chronicle.shadow_ch3.choice.pact": "盟主の座を執り「江湖止殺公議」を立つ",
+    "chronicle.shadow_ch3.shadow_win": "{speaker}は軽く掌を打ちて笑い、寒玉分水刺を差し出す。「{location}の一戦にて暗影の威名定まれり！この神刃こそ閣下の絶世の鋒芒に相応し。」",
+    "chronicle.shadow_ch3.orthodox_win": "{speaker}は合掌して号を唱え、天蚕金糸軟甲を贈る。「邪焔すでに挫かれ、{location}の山門に清寧帰れり。武林の正道みな閣下の大徳を銘記す！」",
+    "chronicle.shadow_ch3.duel_lose": "{speaker}は構えを解き山頂の石碑の傍らに佇み、淡然と言う。「百年の宿怨は一朝にして覆せず。閣下、お引き取りあれ。」",
+    "chronicle.shadow_ch3.pact_win": "{speaker}は深く一揖して嘆賞す。「閣下の胸懐は天下を容れ、ついに正邪両道をして{location}に止殺公議を結ばしめたり！この煙雨玄鉄令こそ公議盟主の証なり！」",
+    "chronicle.shadow_ch3.pact_lose": "{speaker}は冷笑して袖を払う。「正邪は両立せず、豈に一紙の空文もて拭い去るべけんや。」",
+    "chronicle.shadow_ch3.rumor_duel": "【九州邸報・{year}年{month}月】{location}絶頂の煙雨激戦、武林を震撼す！{actor}は群雄を圧伏し、正邪百年の格局ここにて一変せり！",
+    "chronicle.shadow_ch3.rumor_pact": "【九州邸報・{year}年{month}月】千古の奇聞なり！{actor}は{location}にて正邪二魁を説伏し、江湖止殺公議を樹立せり。四海こぞって驚嘆す！",
+    "tale.jiaozi_run.line1": "{location}の銭引務の前、人声鼎沸す。{speaker}は顔面蒼白にて駆け付け告ぐ。「巷間にて官庫の現銭枯渇せりとの流言広まり、数百の預金者が票号へ押しかけ交子手形の取付騒ぎに及びぬ！直ちに手を打たずば全城の商脈たちまち潰えん！」",
+    "tale.jiaozi_run.prompt": "汴京銭引に突如取付騒動勃発し、商団の信用は累卵の危うきにあり。閣下いかに処せん。",
+    "tale.jiaozi_run.choice.honor": "八百両を投じ全額兌換して信義を立つ",
+    "tale.jiaozi_run.choice.swallow": "取付の恐慌に乗じ安値で同業の票号を呑む",
+    "tale.jiaozi_run.choice.debate": "楼上より雄弁を振るい預金者と商団を鎮む",
+    "tale.jiaozi_run.honor_done": "{speaker}は拱手して拝謝す。「閣下、千金を擲ちて{location}の銭引の信用を守り抜かれぬ。これより商界こぞって御身を銭引巨擘と仰がん！」",
+    "tale.jiaozi_run.win": "{speaker}は帳簿照合と連帯保証の策を聞き、衆商を率いて連声称賛す。{location}の取付騒動、頃刻にして鎮まれり！",
+    "tale.jiaozi_run.lose": "市井の恐慌抑え難く、預金者は蜂のごとく押しかく。{speaker}はやむなく資産を投げ売りて帳尻を合わせ、甚大なる損失を被れり。",
+    "tale.jiaozi_run.rumor": "【九州邸報・{year}年{month}月】{location}に交子手形の取付騒動突発す。{actor}居中にて斡旋せるも、全城の銭引相場は激しく動揺せり。",
+    "tale.maritime_wreck.line1": "颶風ようやく歇み、{location}の市舶司埠頭は灯火煌々たり。{speaker}は声を潜めて告ぐ。「南洋の番船一隻が暗礁に乗り上げ、船底の秘宝と兵書の孤本がいま市舶司の暗標競売に付されんとす！」",
+    "tale.maritime_wreck.prompt": "市舶司の海難番貨の開札迫り、諸方の豪商みな腕を撫す。閣下いかに謀らん。",
+    "tale.maritime_wreck.choice.bid": "六百両の暗標を投じ番船の秘宝を独占す",
+    "tale.maritime_wreck.choice.syndicate": "商団合資で海損を分かち厚利を共分す",
+    "tale.maritime_wreck.choice.repair": "義により三百両を出し遭難番船を修繕す",
+    "tale.maritime_wreck.syndicate_done": "{speaker}は掌を打ちて絶賛す。「合資分担こそ商道長久の理に叶う。此度の剰余はことごとく公庫へ納めん、大善なり！」",
+    "tale.maritime_wreck.rumor": "【九州邸報・{year}年{month}月】{location}市舶司にて遭難番船の珍玩が競売せられ、{actor}の豪気なる落札ぶりは沿海商賈の名を驚かせり。",
+    "tale.birthday_convoy.line1": "酷暑に蝉鳴き、{location}の官道沿いの芦原に緊迫の気配漂う。{speaker}は身を乗り出し囁く。「権臣が民より搾り取りし十万貫の生辰巨綱がまさに過境せんとす。護送軍将の備え厳重なれど、兄弟らは皆お主の策を待ちわびておるぞ！」",
+    "tale.birthday_convoy.prompt": "十万貫の生辰綱は眼前にあり。緑林の豪傑、智もて奪うべきか、力もて強奪すべきか。",
+    "tale.birthday_convoy.choice.wine": "酒売りに化け痺れ薬で無血にて巨綱を奪う",
+    "tale.birthday_convoy.choice.ambush": "手勢を率い官道の護送精兵より強奪す",
+    "tale.birthday_convoy.choice.distribute": "巨綱を奪い財を散じて芦原の飢民を救う",
+    "tale.birthday_convoy.wine_win": "{speaker}は卓を叩きて大笑す。「一瓢の清酒にて百余の官兵をなぎ倒し、刃を交えず巨綱を奪うとは、真に神機妙算なり！」",
+    "tale.birthday_convoy.win": "{speaker}は刀を提げ官箱の鉄錠を斬り落とし、豪快に叫ぶ。「痛快至極！この民脂民膏、今日より我が緑林の兄弟らのものぞ！」",
+    "tale.birthday_convoy.lose": "{speaker}は厳しく軍を督して陣を固め反撃す。「大胆不敵の草賊め、よくも生辰綱に手を出せしものよ！」豪傑らはやむなく重囲を突破せり。",
+    "tale.birthday_convoy.rumor": "【九州邸報・{year}年{month}月】驚天の大事件！権臣の生辰綱が{location}の芦原にて強奪せられ、官府は{actor}に懸賞を懸けて手配す。江湖沸騰せり！",
+    "tale.shadow_dossier.line1": "夜雨が窓を叩き、一基の烏木密匣が音もなく机上に置かる。{speaker}は封蝋を剥がし低声にて曰く。「匣中には千金の賞格と{actor}屋敷の見取図あり。事成らば重賞を奉らん。」",
+    "tale.shadow_dossier.prompt": "煙雨密匣は朝廷の忠良の暗殺を懸賞す。契りを承けんか、反撃せんか、はたまた口封じに脅さんか。",
+    "tale.shadow_dossier.choice.contract": "契りに従い重臣を暗殺して重賞を得る",
+    "tale.shadow_dossier.choice.flip": "忠良へ密告し依頼主たる貪官の私庫を襲う",
+    "tale.shadow_dossier.choice.blackmail": "密匣を盾に依頼主より口止め料を吊り上ぐ",
+    "tale.shadow_dossier.contract_win": "{speaker}は証の品を検め満足げに頷き、重金と煙雨淬影匕を押し出す。「いかにも手際鮮やかなり！」",
+    "tale.shadow_dossier.flip_win": "{speaker}は驚魂ようやく定まり、手を取りて拝謝す。「閣下の密告と奸臣私庫の掃討なくば危うかりき。この救命の大恩、五臓に銘記す！」",
+    "tale.shadow_dossier.blackmail_win": "{speaker}は顔面蒼白となり、歯噛みして千両の口止め銀票を差し出す。「銀を受け取りし上は口を固く閉ざし、二度と姿を見するな！」",
+    "tale.shadow_dossier.lose": "{speaker}の一喝に四方より死士が包囲す。混戦のうちに傷を負いながら血路を開きて脱出せり。",
+    "tale.shadow_dossier.rumor": "【九州邸報・{year}年{month}月】聞くところによれば{actor}は暗殺密匣を看破して奸臣を逆襲せり。江湖は「盗にもまた道あり」と称賛す。",
+    "tale.censor_impeach.line1": "{location}の政事堂に凛冽たる寒気満つ。{speaker}は象笏を執りて班より進み出で、高らかに奏上す。「聞くところによれば閣下の治政には専断多しと。臣、謹みて弾劾奏状を具す、請うらくは当廷にて対質し朝綱を正さん！」",
+    "tale.censor_impeach.prompt": "清流派の御史が満朝にて弾劾に及び、文武百官みな刮目す。閣下いかに弁明せん。",
+    "tale.censor_impeach.choice.debate": "金殿にて御史を論破し経世の功を証す",
+    "tale.censor_impeach.choice.duel": "軍令状を書き辺境へ赴き斬敵の功を立つ",
+    "tale.censor_impeach.choice.fine": "控えめに罰俸を請い朝堂の物議を鎮む",
+    "tale.censor_impeach.debate_win": "{speaker}は政績の実証と籌辺の方略を聴き、嘆服して弾章を収む。「臣、失察せり！閣下こそ真に{location}の柱石の材なり！」",
+    "tale.censor_impeach.debate_lose": "{speaker}は祖制を援引して一歩も引かず、朝堂の議論沸騰し地方の威信やや損なわれたり。",
+    "tale.censor_impeach.duel_win": "{speaker}は御案に呈せられし辺関の捷報を見、拱手して服膺す。「閣下、軍功もて衆口を塞がれたり。老夫ただ感服あるのみ！」",
+    "tale.censor_impeach.duel_lose": "{speaker}は刃を横たえ冷笑す。「文官が武将を気取るとは、自ら辱めを招くに過ぎず！」",
+    "tale.censor_impeach.rumor": "【九州邸報・{year}年{month}月】{location}の烏台弾劾騒動は収束せり。{actor}は清流派を論破し、政声いよいよ高し。",
+    "tale.horse_tea.line1": "秋風砂を巻き、{location}の榷場に馬の嘶き絶えず。{speaker}は馬を勒し鞭を揚げて笑う。「塞外の駿馬ここに雲集せり。もし官府が鉄器禁令を緩むるなら、馬価たちどころに三割減ぜんが如何。」",
+    "tale.horse_tea.prompt": "辺関の茶馬榷場にて交渉たけなわなり。禁鉄の祖制と戦馬の急需、両全は難し。いかに断ぜん。",
+    "tale.horse_tea.choice.strict": "鉄器禁令を厳守し官茶のみで駿馬を購う",
+    "tale.horse_tea.choice.smuggle": "私鉄の密携を黙認し倍の軍馬と軍資を得ん",
+    "tale.horse_tea.choice.suppress": "校場にて馬価を吊り上ぐる塞外の豪強を挫く",
+    "tale.horse_tea.win": "{speaker}は胸を押さえ刀を収め、馬を降りて抱拳す。「中原にも猛将あり！馬価は官府の旧例に従い、二言なし！」",
+    "tale.horse_tea.lose": "{speaker}は大笑しつつ馬を駆り砂塵を巻き上げて去り、榷場の秩序は一時大いに乱れたり。",
+    "tale.horse_tea.rumor": "【九州邸報・{year}年{month}月】{actor}は{location}の茶馬榷場を粛正し、官茶による易馬は絶ゆることなく、辺防大いに固まれり。",
+    "tale.songyang_symposium.line1": "古柏の緑陰深く、{location}の講堂に鐘磬の音清らかに響く。{speaker}は巻を撫で四座へ微笑み問う。「乱世にあたり、儒家の経世済民と侠者の快意恩仇といずれが重きや。願わくは閣下の高論を拝聴せん！」",
+    "tale.songyang_symposium.prompt": "嵩陽の講席に群賢ことごとく集い、儒侠義理の論弁たけなわなり。閣下いかなる道にて応ぜん。",
+    "tale.songyang_symposium.choice.debate": "講壇に登り大儒と論戦し「侠之大者」を説く",
+    "tale.songyang_symposium.choice.spar": "試剣坪にて浩然の剣意もて聖賢の義を証す",
+    "tale.songyang_symposium.choice.book": "嵩陽古籍を献上し書院の清誉を賜る",
+    "tale.songyang_symposium.debate_win": "{speaker}は節を打ちて嘆賞す。「国のため民のためなるこそ、侠の大なる者！この『紫霞養気篇』は閣下の宏論に相応し、請うらくは笑納あれ！」",
+    "tale.songyang_symposium.debate_lose": "{speaker}は微笑み首を振る。「立論は新奇なれど、なお経史の根基に欠く。帰りていま一度春秋を熟読せられよ。」",
+    "tale.songyang_symposium.spar_win": "{speaker}は剣を収め拱手す。「剣のうちに礼を蔵し、動静ことごとく度に叶う！老夫今日、春風に浴するがごとし。」",
+    "tale.songyang_symposium.spar_lose": "{speaker}は微笑みつつ剣勢の偏りを指点す。一番の切磋、なお得る所きわめて多し。",
+    "tale.songyang_symposium.book_done": "{speaker}は両手にて宋刻の孤本を捧げ、喜色満面なり。「書院にて長年失われし旧蔵が講堂へ還るとは、士林こぞって閣下の雅意に感佩す！」",
+    "tale.songyang_symposium.rumor": "【九州邸報・{year}年{month}月】{actor}は{location}の講壇にて群儒を説伏し、儒侠の清名いまや士林に広く轟く。",
+    "tale.yaowang_plague.line1": "深谷に霧嵐たなびき、薬香のうちにほろ苦き気配漂う。{speaker}は{location}の石炉の前に佇み軽嘆す。「嶺南より瘴癘にわかに襲来す。試薬は積年の宿疾を滌ぐべし、また絶世の奇毒を錬るも可なり。万事は閣下の問心に任せん。」",
+    "tale.yaowang_plague.prompt": "薬王幽谷の瘴林試薬。医道固本か、毒理淬刃か、眼前の岐路をいかに択ぶべきや。",
+    "tale.yaowang_plague.choice.cure": "谷主を助け金針百草を試し宿疾を祓う",
+    "tale.yaowang_plague.choice.venom": "谷主と瘴林の奇毒を採り暗器に焼き込む",
+    "tale.yaowang_plague.cure_done": "{speaker}は金針を収め欣然と頷く。「百草は脈を通じ、内傷ことごとく去れり！この『金剛護体功』は心脈を護るに最上なり、いま汝に伝授せん。」",
+    "tale.yaowang_plague.venom_done": "{speaker}は玉瓶と毒蒺藜を手渡す。「毒をもって毒を制すもまた江湖生存の道なり、ゆめ慎みて用うべし。」",
+    "tale.yaowang_plague.rumor": "【九州邸報・{year}年{month}月】聞くところによれば{actor}は{location}にて身を挺して試薬し瘴癘を鎮め、あわせて護体の奇功を得たり。杏林こぞって称頌す。",
+    "tale.winter_post.line1": "朔風雪を巻き、古道の孤駅にて柴火ぱちぱちと爆ぜる。{speaker}は肩の積雪を払い、酒瓢箪を解きて笑う。「大雪に道は閉ざされぬ。同じく天涯の旅人なれば、炭火を囲みて烈酒一壺を温めては如何。」",
+    "tale.winter_post.prompt": "風雪の孤駅にて異陣の名将と邂逅せり。炉火暖かき夜、友とならんか、剣を交えんか。",
+    "tale.winter_post.choice.wine": "名を隠し炉を囲み酒を温め兵勢を論ず",
+    "tale.winter_post.choice.spar": "雪を踏み三合の寸止め手合わせで技量を試す",
+    "tale.winter_post.wine_done": "{speaker}は熱酒を一碗飲み干し、暢然と大笑す。「君が一席の兵勢高論、十年の陣図苦読に勝る！来日沙場にて相見ゆる折は、必ず三分の情けを残さん。」",
+    "tale.winter_post.win": "{speaker}は雪を踏みて招を収め、陳醸の杜康一甕を投げ寄越す。「見事なる手並み！風雪の夜にかくのごとき好敵手に遇うとは、旅の甲斐あり！」",
+    "tale.winter_post.lose": "{speaker}は朗笑して兵を収め、扶け起こして共に熱酒を酌む。「雪地は滑りやすし、御免蒙る！」",
+    "tale.shu_plank.line1": "桟道に雲霧立ち込め、百丈の深澗より濤声雷のごとく響く。{speaker}は対岸の絶壁の藤蔓に覆われし石の裂け目を指さし驚く。「崖壁の彼方に先賢が鑿ちし蔵剣の古洞あるごとし。されど山石湿りて険悪きわまりなし！」",
+    "tale.shu_plank.prompt": "雲霧の桟道にて突如絶壁の古洞を発見す。危うきを冒し秘宝を探らんか、堅実に険関を測量せんか。",
+    "tale.shu_plank.choice.cave": "軽功を振るい絶壁を攀じ古洞の秘巻を探る",
+    "tale.shu_plank.choice.survey": "従者に険道の地形を測らせ堅実に越ゆ",
+    "tale.shu_plank.cave_done": "{speaker}は桟道へ降り立つを受け止め、古巻を広げて驚嘆す。「まこと絶壁の石匣より失伝の秘典を得るとは、富貴は険中に求むべしとは実に誠なり！」",
+    "tale.painted_boat.line1": "春雨は牛毛のごとく細やかにして、一艘の画舫が琵琶の清音を伴い緩やかに着岸す。{speaker}は簾を掲げて微笑む。「遠路の旅人殿、舫へ上がりて江南の新曲を一曲聴き、ついでに南北奇貨の闇相場など探りては如何。」",
+    "tale.painted_boat.prompt": "煙雨画舫の琵琶の調べに暗語潜み、隔艙よりは微かに殺気漂う。閣下いかに処せん。",
+    "tale.painted_boat.choice.listen": "百五十金を贈り曲に耳を傾け商情を探る",
+    "tale.painted_boat.choice.brawl": "隔艙の伏兵を看破し卓を覆して敵を退く",
+    "tale.painted_boat.listen_done": "{speaker}は口元を覆いて笑い、焦尾琴譜と密抄の商情を捧ぐ。「閣下はまこと風雅を解する御方なり。南北の相場、すべて譜中の暗記に収めたり。」",
+    "tale.painted_boat.win": "{speaker}は驚魂ようやく鎮まり、急ぎ紋銀を捧げて深拝す。「閣下の慧眼にて奸計を見破り舫を護らずば、満船の貨銀ことごとく賊手に落つるところなりき！」",
+    "tale.painted_boat.lose": "{speaker}は冷笑して早舟に躍り乗り、煙雨の彼方へ遁走す。「余計な首を突っ込むものよ、次かくのごとき幸運はあるまいぞ！」",
+    "tale.autumn_refugee.line1": "秋風蕭瑟たり。古道の傍らにて数台の流民の破車が游騎に囲まる。{speaker}は急ぎ馬を遮り叫ぶ。「前方の潰兵が{location}へ向かう流民の婦女子を略奪せり！願わくは侠士、義によりてお救いあれ！」",
+    "tale.autumn_refugee.prompt": "秋塞の古道にて流民が略奪に遭い、老幼の啼哭野に響く。刀を抜き殿を務めんか、財を散じ安頓せんか。",
+    "tale.autumn_refugee.choice.escort": "刀を横たえ殿を務め略奪の潰兵を撃退す",
+    "tale.autumn_refugee.choice.settle": "行嚢の銀糧を分かち流民を近城へ安住さす",
+    "tale.autumn_refugee.win": "{speaker}は老幼を庇いつつ幾度も拝謝す。「閣下、刀を横たえて民を水火より救われぬ。かかる仁侠の風骨、必ずや九州に鳴り響かん！」",
+    "tale.autumn_refugee.lose": "{speaker}は鞭を振るい冷笑しつつ馬を飛ばして去る。幸い流民らは乱に乗じて林間へ逃れ、命を全うせり。",
+    "tale.autumn_refugee.settle_done": "{speaker}は流民に代わりて叩頭拝謝す。「閣下の賜銀により、郷里の者どもようやく{location}にて再び安住の生業を立てられん！」",
+    "tale.autumn_refugee.rumor": "【九州邸報・{year}年{month}月】秋塞の古道より仁侠の義挙伝わる。{actor}は単騎にて老幼を護り敵を退け、{location}の万民こぞって口を極めて称賛す！"
   }
 }
