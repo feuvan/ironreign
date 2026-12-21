@@ -85,7 +85,9 @@
     "events/epic.json",
     "events/jianghu.json",
     "events/governance.json",
-    "events/endgame.json"
+    "events/endgame.json",
+    "events/chronicles.json",
+    "events/career_tales.json"
   ],
   "narrativeFile": "narrative.json"
 }

@@ -1,0 +1,2640 @@
+{
+  "events": [
+    {
+      "id": "evt_chronicle_xiangyang_ch1_ration",
+      "title": "金牌北召 · 卷一：克扣军饷",
+      "category": "epic",
+      "once": true,
+      "priority": 86,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "year_gte",
+            "year": 1128
+          },
+          {
+            "op": "flag_is",
+            "flag": "epic_opening_seen",
+            "value": true
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "var_cmp",
+              "name": "chronicle_xiangyang_stage",
+              "cmp": "gte",
+              "value": 1
+            }
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.42
+          }
+        ]
+      },
+      "scopes": {
+        "loyalMarshal": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "not",
+                "clause": {
+                  "op": "rank_gte",
+                  "rank": 4
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 78
+              },
+              {
+                "op": "personality_gte",
+                "trait": "righteous",
+                "value": 70
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "cunningMinister": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$loyalMarshal"
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "politics",
+                "value": 80
+              }
+            ]
+          },
+          "sortBy": "politics",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "fortressCity": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "fortress"
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$loyalMarshal",
+          "templateKey": "chronicle.xy_ch1.line1",
+          "params": {
+            "location": "$fortressCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "chronicle.xy_ch1.prompt",
+          "options": [
+            {
+              "id": "opt_xy1_fund_marshal",
+              "textKey": "chronicle.xy_ch1.choice.fund",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 500
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -500
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$fortressCity",
+                  "granaryDelta": 1200,
+                  "orderDelta": 8
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$loyalMarshal",
+                  "delta": 25
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$loyalMarshal",
+                  "to": "player",
+                  "type": "saved_life",
+                  "weight": 45,
+                  "noteKey": "mem.xiangyang_aid"
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$cunningMinister",
+                  "delta": -15
+                },
+                {
+                  "op": "set_flag",
+                  "flag": "xy_backed_marshal",
+                  "value": true
+                },
+                {
+                  "op": "set_var",
+                  "name": "chronicle_xiangyang_stage",
+                  "value": 1
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "chronicle.xy_ch1.rumor_aid",
+                  "locationRef": "$fortressCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_xy1_debate_minister",
+              "textKey": "chronicle.xy_ch1.choice.debate",
+              "condition": {
+                "op": "art_gte",
+                "target": "player",
+                "art": "rhetoric",
+                "value": 2
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$cunningMinister",
+                  "topicKey": "chronicle_xy_rations",
+                  "stakes": "前线军饷",
+                  "stakeKind": "scripted",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$cunningMinister",
+                      "templateKey": "chronicle.xy_ch1.debate_win",
+                      "params": {
+                        "location": "$fortressCity"
+                      }
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$fortressCity",
+                      "granaryDelta": 1500,
+                      "treasuryDelta": 600
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "politics",
+                      "delta": 3
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 2
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$loyalMarshal",
+                      "delta": 20
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$loyalMarshal",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 40,
+                      "noteKey": "mem.xiangyang_aid"
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "xy_backed_marshal",
+                      "value": true
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_xiangyang_stage",
+                      "value": 1
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "chronicle.xy_ch1.rumor_aid",
+                      "locationRef": "$fortressCity",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$cunningMinister",
+                      "templateKey": "chronicle.xy_ch1.debate_lose"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$cunningMinister",
+                      "delta": -12
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$fortressCity",
+                      "orderDelta": -6
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_xiangyang_stage",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_xy1_skim_for_self",
+              "textKey": "chronicle.xy_ch1.choice.skim",
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 650
+                },
+                {
+                  "op": "modify_location",
+                  "target": "$fortressCity",
+                  "granaryDelta": -700,
+                  "orderDelta": -8
+                },
+                {
+                  "op": "add_memory",
+                  "from": "$loyalMarshal",
+                  "to": "player",
+                  "type": "betrayal",
+                  "weight": 35,
+                  "noteKey": "mem.court_grudge"
+                },
+                {
+                  "op": "set_flag",
+                  "flag": "xy_backed_marshal",
+                  "value": false
+                },
+                {
+                  "op": "set_var",
+                  "name": "chronicle_xiangyang_stage",
+                  "value": 1
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "chronicle.xy_ch1.rumor_skim",
+                  "locationRef": "$fortressCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_chronicle_xiangyang_ch2_edicts",
+      "title": "金牌北召 · 卷二：矫诏金牌",
+      "category": "epic",
+      "once": true,
+      "priority": 87,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "chronicle_xiangyang_stage",
+            "cmp": "eq",
+            "value": 1
+          },
+          {
+            "op": "year_gte",
+            "year": 1130
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.45
+          }
+        ]
+      },
+      "scopes": {
+        "loyalMarshal": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "not",
+                "clause": {
+                  "op": "rank_gte",
+                  "rank": 4
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 78
+              },
+              {
+                "op": "personality_gte",
+                "trait": "righteous",
+                "value": 70
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "envoyRider": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$loyalMarshal"
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "not",
+                "clause": {
+                  "op": "rank_gte",
+                  "rank": 4
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 65
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "fortressCity": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "fortress"
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$loyalMarshal",
+          "templateKey": "chronicle.xy_ch2.line1",
+          "params": {
+            "location": "$fortressCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "chronicle.xy_ch2.prompt",
+          "options": [
+            {
+              "id": "opt_xy2_intercept_edict",
+              "textKey": "chronicle.xy_ch2.choice.intercept",
+              "condition": {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "art_gte",
+                    "target": "player",
+                    "art": "stealth",
+                    "value": 2
+                  },
+                  {
+                    "op": "stat_gte",
+                    "target": "player",
+                    "stat": "martial",
+                    "value": 70
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$envoyRider",
+                  "mode": "night_raid",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$loyalMarshal",
+                      "templateKey": "chronicle.xy_ch2.win"
+                    },
+                    {
+                      "op": "if",
+                      "condition": {
+                        "op": "not",
+                        "clause": {
+                          "op": "has_item",
+                          "target": "player",
+                          "itemId": "item_yin_hufu"
+                        }
+                      },
+                      "then": [
+                        {
+                          "op": "grant_item",
+                          "target": "player",
+                          "itemId": "item_yin_hufu"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "op": "modify_wealth",
+                          "target": "player",
+                          "delta": 700
+                        }
+                      ]
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "tactics",
+                      "delta": 1
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "xy_edict_broken",
+                      "value": true
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_xiangyang_stage",
+                      "value": 2
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "chronicle.xy_ch2.rumor",
+                      "locationRef": "$fortressCity",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$envoyRider",
+                      "templateKey": "chronicle.xy_ch2.lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -18
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_xiangyang_stage",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_xy2_counsel_prudence",
+              "textKey": "chronicle.xy_ch2.choice.counsel",
+              "effects": [
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 3
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$loyalMarshal",
+                  "delta": 18
+                },
+                {
+                  "op": "set_flag",
+                  "flag": "xy_edict_broken",
+                  "value": true
+                },
+                {
+                  "op": "set_var",
+                  "name": "chronicle_xiangyang_stage",
+                  "value": 2
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "chronicle.xy_ch2.rumor",
+                  "locationRef": "$fortressCity",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_chronicle_xiangyang_ch3_stand",
+      "title": "金牌北召 · 卷三：汉水孤城",
+      "category": "epic",
+      "once": true,
+      "priority": 89,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "chronicle_xiangyang_stage",
+            "cmp": "eq",
+            "value": 2
+          },
+          {
+            "op": "year_gte",
+            "year": 1132
+          },
+          {
+            "op": "rank_gte",
+            "target": "player",
+            "rank": 1
+          },
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "org_track_is",
+                "orgRef": "player_org",
+                "track": "court"
+              },
+              {
+                "op": "org_track_is",
+                "orgRef": "player_org",
+                "track": "sect"
+              },
+              {
+                "op": "org_track_is",
+                "orgRef": "player_org",
+                "track": "merchant"
+              },
+              {
+                "op": "org_track_is",
+                "orgRef": "player_org",
+                "track": "outlaw"
+              }
+            ]
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.5
+          }
+        ]
+      },
+      "scopes": {
+        "loyalMarshal": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "not",
+                "clause": {
+                  "op": "rank_gte",
+                  "rank": 4
+                }
+              },
+              {
+                "op": "stat_gte",
+                "stat": "command",
+                "value": 78
+              },
+              {
+                "op": "personality_gte",
+                "trait": "righteous",
+                "value": 70
+              }
+            ]
+          },
+          "sortBy": "command",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "fortressCity": {
+          "target": "location",
+          "filter": {
+            "op": "location_tag",
+            "tag": "fortress"
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "invaderOrg": {
+          "target": "org",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not_same_entity",
+                "rightRef": "player_org"
+              },
+              {
+                "op": "not_same_entity",
+                "leftRef": "$loyalMarshal",
+                "rightRef": "this"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "org_track_is",
+                    "track": "court"
+                  },
+                  {
+                    "op": "org_track_is",
+                    "track": "outlaw"
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "treasury",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$loyalMarshal",
+          "templateKey": "chronicle.xy_ch3.line1",
+          "params": {
+            "location": "$fortressCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "chronicle.xy_ch3.prompt",
+          "options": [
+            {
+              "id": "opt_xy3_defend_together",
+              "textKey": "chronicle.xy_ch3.choice.defend",
+              "effects": [
+                {
+                  "op": "start_battle",
+                  "attackerOrgRef": "player_org",
+                  "defenderOrgRef": "$invaderOrg",
+                  "locationRef": "$fortressCity",
+                  "isSiege": false,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$loyalMarshal",
+                      "templateKey": "chronicle.xy_ch3.win",
+                      "params": {
+                        "location": "$fortressCity"
+                      }
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "command",
+                      "delta": 5
+                    },
+                    {
+                      "op": "add_trait",
+                      "target": "player",
+                      "trait": "righteous_beacon"
+                    },
+                    {
+                      "op": "if",
+                      "condition": {
+                        "op": "flag_is",
+                        "flag": "xy_backed_marshal",
+                        "value": true
+                      },
+                      "then": [
+                        {
+                          "op": "grant_item",
+                          "target": "player",
+                          "itemId": "item_pu_bawang"
+                        },
+                        {
+                          "op": "emit_rumor",
+                          "category": "war",
+                          "templateKey": "chronicle.xy_ch3.rumor_praise",
+                          "locationRef": "$fortressCity",
+                          "params": {
+                            "actor": "$hero"
+                          }
+                        }
+                      ],
+                      "else": [
+                        {
+                          "op": "emit_rumor",
+                          "category": "war",
+                          "templateKey": "chronicle.xy_ch3.rumor_stand",
+                          "locationRef": "$fortressCity",
+                          "params": {
+                            "actor": "$hero"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_xiangyang_stage",
+                      "value": 3
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$loyalMarshal",
+                      "templateKey": "chronicle.xy_ch3.lose",
+                      "params": {
+                        "location": "$fortressCity"
+                      }
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -20
+                    },
+                    {
+                      "op": "modify_location",
+                      "target": "$fortressCity",
+                      "orderDelta": -10
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_xiangyang_stage",
+                      "value": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_xy3_recruit_marshal",
+              "textKey": "chronicle.xy_ch3.choice.recruit",
+              "condition": {
+                "op": "all",
+                "clauses": [
+                  {
+                    "op": "flag_is",
+                    "flag": "xy_backed_marshal",
+                    "value": true
+                  },
+                  {
+                    "op": "rank_gte",
+                    "target": "player",
+                    "rank": 3
+                  },
+                  {
+                    "op": "not_same_entity",
+                    "leftRef": "$loyalMarshal",
+                    "rightRef": "player_org"
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "change_track",
+                  "target": "$loyalMarshal",
+                  "track": "court",
+                  "orgRef": "player_org",
+                  "mode": "direct"
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$loyalMarshal",
+                  "delta": 30
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "charm",
+                  "delta": 4
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$loyalMarshal",
+                  "templateKey": "chronicle.xy_ch3.recruit_win"
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "politics",
+                  "templateKey": "chronicle.xy_ch3.rumor_recruit",
+                  "locationRef": "$fortressCity",
+                  "params": {
+                    "actor": "$loyalMarshal"
+                  }
+                },
+                {
+                  "op": "set_var",
+                  "name": "chronicle_xiangyang_stage",
+                  "value": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_chronicle_blade_ch1_gorge",
+      "title": "断臂残阳 · 卷一：白帝残剑",
+      "category": "epic",
+      "once": true,
+      "priority": 85,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "year_gte",
+            "year": 1128
+          },
+          {
+            "op": "stat_gte",
+            "target": "player",
+            "stat": "martial",
+            "value": 62
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "var_cmp",
+              "name": "chronicle_broken_blade_stage",
+              "cmp": "gte",
+              "value": 1
+            }
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.38
+          }
+        ]
+      },
+      "scopes": {
+        "maimedMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "has_trait",
+                    "trait": "broken_arm"
+                  },
+                  {
+                    "op": "all",
+                    "clauses": [
+                      {
+                        "op": "track_is",
+                        "track": "sect"
+                      },
+                      {
+                        "op": "stat_gte",
+                        "stat": "martial",
+                        "value": 80
+                      },
+                      {
+                        "op": "personality_gte",
+                        "trait": "vengeful",
+                        "value": 75
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "gorgePass": {
+          "target": "location",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "chokepoint"
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "location_tag",
+                    "tag": "west"
+                  },
+                  {
+                    "op": "location_tag",
+                    "tag": "pass"
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "population",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$maimedMaster",
+          "templateKey": "chronicle.blade_ch1.line1",
+          "params": {
+            "location": "$gorgePass"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "chronicle.blade_ch1.prompt",
+          "options": [
+            {
+              "id": "opt_blade1_spar",
+              "textKey": "chronicle.blade_ch1.choice.spar",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$maimedMaster",
+                  "mode": "duel",
+                  "isSparring": true,
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$maimedMaster",
+                      "templateKey": "chronicle.blade_ch1.win"
+                    },
+                    {
+                      "op": "grant_card",
+                      "target": "player",
+                      "cardId": "mc_duanbi_canyang"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 3
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$maimedMaster",
+                      "to": "player",
+                      "type": "mentored",
+                      "weight": 45,
+                      "noteKey": "mem.broken_blade_bond"
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_broken_blade_stage",
+                      "value": 1
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$maimedMaster",
+                      "templateKey": "chronicle.blade_ch1.lose"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "martial",
+                      "delta": 1
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -10
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_broken_blade_stage",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_blade1_wine",
+              "textKey": "chronicle.blade_ch1.choice.wine",
+              "condition": {
+                "op": "char_metric_cmp",
+                "target": "player",
+                "metric": "wealth",
+                "cmp": "gte",
+                "value": 180
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -180
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$maimedMaster",
+                  "delta": 22
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                },
+                {
+                  "op": "dialogue",
+                  "speakerRef": "$maimedMaster",
+                  "templateKey": "chronicle.blade_ch1.wine_line"
+                },
+                {
+                  "op": "set_var",
+                  "name": "chronicle_broken_blade_stage",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_chronicle_blade_ch2_ambush_trace",
+      "title": "断臂残阳 · 卷二：铁骑旧创",
+      "category": "epic",
+      "once": true,
+      "priority": 86,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "chronicle_broken_blade_stage",
+            "cmp": "eq",
+            "value": 1
+          },
+          {
+            "op": "year_gte",
+            "year": 1130
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.45
+          }
+        ]
+      },
+      "scopes": {
+        "maimedMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "has_trait",
+                    "trait": "broken_arm"
+                  },
+                  {
+                    "op": "all",
+                    "clauses": [
+                      {
+                        "op": "track_is",
+                        "track": "sect"
+                      },
+                      {
+                        "op": "stat_gte",
+                        "stat": "martial",
+                        "value": 80
+                      },
+                      {
+                        "op": "personality_gte",
+                        "trait": "vengeful",
+                        "value": 75
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "cavalryLord": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$maimedMaster"
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 78
+              },
+              {
+                "op": "personality_gte",
+                "trait": "hegemon",
+                "value": 60
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "passLoc": {
+          "target": "location",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "pass"
+              },
+              {
+                "op": "location_tag",
+                "tag": "central"
+              }
+            ]
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$maimedMaster",
+          "templateKey": "chronicle.blade_ch2.line1",
+          "params": {
+            "location": "$passLoc",
+            "actor": "$cavalryLord"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "chronicle.blade_ch2.prompt",
+          "options": [
+            {
+              "id": "opt_blade2_night_raid",
+              "textKey": "chronicle.blade_ch2.choice.raid",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$cavalryLord",
+                  "mode": "night_raid",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$maimedMaster",
+                      "templateKey": "chronicle.blade_ch2.raid_win"
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_dao_yanling"
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "stealth",
+                      "delta": 1
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "blade_vengeance_stoked",
+                      "value": true
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_broken_blade_stage",
+                      "value": 2
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$cavalryLord",
+                      "templateKey": "chronicle.blade_ch2.raid_lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -16
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "blade_vengeance_stoked",
+                      "value": true
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_broken_blade_stage",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_blade2_mediate",
+              "textKey": "chronicle.blade_ch2.choice.mediate",
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$maimedMaster",
+                  "topicKey": "chronicle_blade_feud",
+                  "stakes": "潼关旧仇",
+                  "stakeKind": "scripted",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$maimedMaster",
+                      "templateKey": "chronicle.blade_ch2.mediate_win"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 3
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "blade_vengeance_cooled",
+                      "value": true
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_broken_blade_stage",
+                      "value": 2
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$maimedMaster",
+                      "templateKey": "chronicle.blade_ch2.mediate_lose"
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "blade_vengeance_stoked",
+                      "value": true
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_broken_blade_stage",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_chronicle_blade_ch3_reckoning",
+      "title": "断臂残阳 · 卷三：残阳了断",
+      "category": "epic",
+      "once": true,
+      "priority": 88,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "chronicle_broken_blade_stage",
+            "cmp": "eq",
+            "value": 2
+          },
+          {
+            "op": "year_gte",
+            "year": 1132
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.5
+          }
+        ]
+      },
+      "scopes": {
+        "maimedMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "any",
+                "clauses": [
+                  {
+                    "op": "has_trait",
+                    "trait": "broken_arm"
+                  },
+                  {
+                    "op": "all",
+                    "clauses": [
+                      {
+                        "op": "track_is",
+                        "track": "sect"
+                      },
+                      {
+                        "op": "stat_gte",
+                        "stat": "martial",
+                        "value": 80
+                      },
+                      {
+                        "op": "personality_gte",
+                        "trait": "vengeful",
+                        "value": 75
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "cavalryLord": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$maimedMaster"
+              },
+              {
+                "op": "track_is",
+                "track": "court"
+              },
+              {
+                "op": "stat_gte",
+                "stat": "martial",
+                "value": 78
+              },
+              {
+                "op": "personality_gte",
+                "trait": "hegemon",
+                "value": 60
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "passLoc": {
+          "target": "location",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "pass"
+              },
+              {
+                "op": "location_tag",
+                "tag": "central"
+              }
+            ]
+          },
+          "sortBy": "totalGarrison",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "if",
+          "condition": {
+            "op": "flag_is",
+            "flag": "blade_vengeance_cooled",
+            "value": true
+          },
+          "then": [
+            {
+              "op": "dialogue",
+              "speakerRef": "$maimedMaster",
+              "templateKey": "chronicle.blade_ch3.truce_line",
+              "params": {
+                "location": "$passLoc",
+                "actor": "$cavalryLord"
+              }
+            },
+            {
+              "op": "choice",
+              "promptKey": "chronicle.blade_ch3.prompt_truce",
+              "options": [
+                {
+                  "id": "opt_blade3_seal_truce",
+                  "textKey": "chronicle.blade_ch3.choice.truce",
+                  "effects": [
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_pu_jinzhong"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 4
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$maimedMaster",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 55,
+                      "noteKey": "mem.tongguan_oath"
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$cavalryLord",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 50,
+                      "noteKey": "mem.tongguan_oath"
+                    },
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$cavalryLord",
+                      "templateKey": "chronicle.blade_ch3.truce_win",
+                      "params": {
+                        "location": "$passLoc"
+                      }
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "politics",
+                      "templateKey": "chronicle.blade_ch3.rumor_truce",
+                      "locationRef": "$passLoc",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_broken_blade_stage",
+                      "value": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "op": "dialogue",
+              "speakerRef": "$maimedMaster",
+              "templateKey": "chronicle.blade_ch3.duel_line",
+              "params": {
+                "location": "$passLoc",
+                "actor": "$cavalryLord"
+              }
+            },
+            {
+              "op": "choice",
+              "promptKey": "chronicle.blade_ch3.prompt_duel",
+              "options": [
+                {
+                  "id": "opt_blade3_champion_duel",
+                  "textKey": "chronicle.blade_ch3.choice.duel",
+                  "effects": [
+                    {
+                      "op": "start_duel",
+                      "enemyRef": "$cavalryLord",
+                      "mode": "duel",
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "speakerRef": "$maimedMaster",
+                          "templateKey": "chronicle.blade_ch3.duel_win",
+                          "params": {
+                            "location": "$passLoc"
+                          }
+                        },
+                        {
+                          "op": "grant_inner_art",
+                          "target": "player",
+                          "innerArtId": "ia_duanbi_jue"
+                        },
+                        {
+                          "op": "modify_stat",
+                          "target": "player",
+                          "stat": "martial",
+                          "delta": 5
+                        },
+                        {
+                          "op": "modify_org_relation",
+                          "orgARef": "player_org",
+                          "orgBRef": "$cavalryLord",
+                          "delta": -25
+                        },
+                        {
+                          "op": "add_memory",
+                          "from": "$maimedMaster",
+                          "to": "player",
+                          "type": "saved_life",
+                          "weight": 60,
+                          "noteKey": "mem.broken_blade_bond"
+                        },
+                        {
+                          "op": "emit_rumor",
+                          "category": "jianghu",
+                          "templateKey": "chronicle.blade_ch3.rumor_duel",
+                          "locationRef": "$passLoc",
+                          "params": {
+                            "actor": "$hero"
+                          }
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "chronicle_broken_blade_stage",
+                          "value": 3
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "speakerRef": "$cavalryLord",
+                          "templateKey": "chronicle.blade_ch3.duel_lose"
+                        },
+                        {
+                          "op": "modify_health",
+                          "target": "player",
+                          "delta": -20
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "chronicle_broken_blade_stage",
+                          "value": 3
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "opt_blade3_profit_aloof",
+                  "textKey": "chronicle.blade_ch3.choice.aloof",
+                  "effects": [
+                    {
+                      "op": "modify_wealth",
+                      "target": "player",
+                      "delta": 500
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "intellect",
+                      "delta": 2
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$maimedMaster",
+                      "delta": -15
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_broken_blade_stage",
+                      "value": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_chronicle_shadow_ch1_stolen_scroll",
+      "title": "泰岳烟雨 · 卷一：禁阁失窃",
+      "category": "epic",
+      "once": true,
+      "priority": 85,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "year_gte",
+            "year": 1129
+          },
+          {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "sect"
+              },
+              {
+                "op": "track_is",
+                "target": "player",
+                "track": "outlaw"
+              },
+              {
+                "op": "art_gte",
+                "target": "player",
+                "art": "stealth",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "clause": {
+              "op": "var_cmp",
+              "name": "chronicle_shadow_orthodox_stage",
+              "cmp": "gte",
+              "value": 1
+            }
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.4
+          }
+        ]
+      },
+      "scopes": {
+        "orthodoxLeader": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "sect"
+              },
+              {
+                "op": "rank_gte",
+                "rank": 3
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "shadowMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$orthodoxLeader"
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              },
+              {
+                "op": "art_gte",
+                "art": "stealth",
+                "value": 4
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "sacredMount": {
+          "target": "location",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "martial_hub"
+              },
+              {
+                "op": "location_tag",
+                "tag": "east"
+              }
+            ]
+          },
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$orthodoxLeader",
+          "templateKey": "chronicle.shadow_ch1.line1",
+          "params": {
+            "location": "$sacredMount"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "chronicle.shadow_ch1.prompt",
+          "options": [
+            {
+              "id": "opt_shadow1_orthodox",
+              "textKey": "chronicle.shadow_ch1.choice.orthodox",
+              "effects": [
+                {
+                  "op": "set_flag",
+                  "flag": "shadow_arc_side_orthodox",
+                  "value": true
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$orthodoxLeader",
+                  "delta": 18
+                },
+                {
+                  "op": "modify_stat",
+                  "target": "player",
+                  "stat": "intellect",
+                  "delta": 2
+                },
+                {
+                  "op": "set_var",
+                  "name": "chronicle_shadow_orthodox_stage",
+                  "value": 1
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "chronicle.shadow_ch1.rumor",
+                  "locationRef": "$sacredMount",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opt_shadow1_shadow",
+              "textKey": "chronicle.shadow_ch1.choice.shadow",
+              "effects": [
+                {
+                  "op": "set_flag",
+                  "flag": "shadow_arc_side_shadow",
+                  "value": true
+                },
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": 450
+                },
+                {
+                  "op": "modify_affinity",
+                  "target": "$shadowMaster",
+                  "delta": 18
+                },
+                {
+                  "op": "set_var",
+                  "name": "chronicle_shadow_orthodox_stage",
+                  "value": 1
+                },
+                {
+                  "op": "emit_rumor",
+                  "category": "jianghu",
+                  "templateKey": "chronicle.shadow_ch1.rumor",
+                  "locationRef": "$sacredMount",
+                  "params": {
+                    "actor": "$hero"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_chronicle_shadow_ch2_double_agent",
+      "title": "泰岳烟雨 · 卷二：画舫潜锋",
+      "category": "epic",
+      "once": true,
+      "priority": 86,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "chronicle_shadow_orthodox_stage",
+            "cmp": "eq",
+            "value": 1
+          },
+          {
+            "op": "year_gte",
+            "year": 1131
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.45
+          }
+        ]
+      },
+      "scopes": {
+        "doubleAgent": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not",
+                "clause": {
+                  "op": "rank_gte",
+                  "rank": 4
+                }
+              },
+              {
+                "op": "art_gte",
+                "art": "stealth",
+                "value": 3
+              }
+            ]
+          },
+          "sortBy": "stealth",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "shadowCity": {
+          "target": "location",
+          "filter": {
+            "op": "any",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "shadow_hub"
+              },
+              {
+                "op": "location_tag",
+                "tag": "trade_hub"
+              }
+            ]
+          },
+          "sortBy": "prosperity",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$doubleAgent",
+          "templateKey": "chronicle.shadow_ch2.line1",
+          "params": {
+            "location": "$shadowCity"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "chronicle.shadow_ch2.prompt",
+          "options": [
+            {
+              "id": "opt_shadow2_brawl",
+              "textKey": "chronicle.shadow_ch2.choice.brawl",
+              "effects": [
+                {
+                  "op": "start_duel",
+                  "enemyRef": "$doubleAgent",
+                  "mode": "brawl",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$doubleAgent",
+                      "templateKey": "chronicle.shadow_ch2.brawl_win"
+                    },
+                    {
+                      "op": "if",
+                      "condition": {
+                        "op": "flag_is",
+                        "flag": "shadow_arc_side_shadow",
+                        "value": true
+                      },
+                      "then": [
+                        {
+                          "op": "grant_item",
+                          "target": "player",
+                          "itemId": "item_pu_yingge"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "op": "grant_item",
+                          "target": "player",
+                          "itemId": "item_pu_zixia"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_shadow_orthodox_stage",
+                      "value": 2
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$doubleAgent",
+                      "templateKey": "chronicle.shadow_ch2.brawl_lose"
+                    },
+                    {
+                      "op": "modify_health",
+                      "target": "player",
+                      "delta": -16
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_shadow_orthodox_stage",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_shadow2_turncoat",
+              "textKey": "chronicle.shadow_ch2.choice.turncoat",
+              "condition": {
+                "op": "all",
+                "clauses": [
+                  {
+                    "op": "char_metric_cmp",
+                    "target": "player",
+                    "metric": "wealth",
+                    "cmp": "gte",
+                    "value": 350
+                  },
+                  {
+                    "op": "art_gte",
+                    "target": "player",
+                    "art": "rhetoric",
+                    "value": 2
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "modify_wealth",
+                  "target": "player",
+                  "delta": -350
+                },
+                {
+                  "op": "start_debate",
+                  "targetRef": "$doubleAgent",
+                  "topicKey": "chronicle_shadow_mole",
+                  "stakes": "双面暗桩",
+                  "stakeKind": "scripted",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$doubleAgent",
+                      "templateKey": "chronicle.shadow_ch2.debate_win"
+                    },
+                    {
+                      "op": "modify_art",
+                      "target": "player",
+                      "art": "stealth",
+                      "delta": 1
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_jia_jinsi"
+                    },
+                    {
+                      "op": "set_flag",
+                      "flag": "shadow_mole_turned",
+                      "value": true
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_shadow_orthodox_stage",
+                      "value": 2
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$doubleAgent",
+                      "templateKey": "chronicle.shadow_ch2.debate_lose"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$doubleAgent",
+                      "delta": -15
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_shadow_orthodox_stage",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evt_chronicle_shadow_ch3_summit",
+      "title": "泰岳烟雨 · 卷三：绝顶烟雨",
+      "category": "epic",
+      "once": true,
+      "priority": 89,
+      "allowTraveling": false,
+      "trigger": {
+        "op": "all",
+        "clauses": [
+          {
+            "op": "var_cmp",
+            "name": "chronicle_shadow_orthodox_stage",
+            "cmp": "eq",
+            "value": 2
+          },
+          {
+            "op": "year_gte",
+            "year": 1133
+          },
+          {
+            "op": "rng_lt",
+            "threshold": 0.5
+          }
+        ]
+      },
+      "scopes": {
+        "orthodoxLeader": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "track_is",
+                "track": "sect"
+              },
+              {
+                "op": "rank_gte",
+                "rank": 3
+              }
+            ]
+          },
+          "sortBy": "fame",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "shadowMaster": {
+          "target": "character",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "not",
+                "clause": {
+                  "op": "is_player"
+                }
+              },
+              {
+                "op": "not_same_entity",
+                "rightRef": "$orthodoxLeader"
+              },
+              {
+                "op": "track_is",
+                "track": "outlaw"
+              },
+              {
+                "op": "art_gte",
+                "art": "stealth",
+                "value": 4
+              }
+            ]
+          },
+          "sortBy": "martial",
+          "sortOrder": "desc",
+          "limit": 1
+        },
+        "sacredMount": {
+          "target": "location",
+          "filter": {
+            "op": "all",
+            "clauses": [
+              {
+                "op": "location_tag",
+                "tag": "martial_hub"
+              },
+              {
+                "op": "location_tag",
+                "tag": "east"
+              }
+            ]
+          },
+          "limit": 1
+        },
+        "hero": {
+          "target": "character",
+          "filter": {
+            "op": "is_player"
+          },
+          "limit": 1
+        }
+      },
+      "steps": [
+        {
+          "op": "dialogue",
+          "speakerRef": "$orthodoxLeader",
+          "templateKey": "chronicle.shadow_ch3.line1",
+          "params": {
+            "location": "$sacredMount",
+            "actor": "$shadowMaster"
+          }
+        },
+        {
+          "op": "choice",
+          "promptKey": "chronicle.shadow_ch3.prompt",
+          "options": [
+            {
+              "id": "opt_shadow3_duel_champion",
+              "textKey": "chronicle.shadow_ch3.choice.duel",
+              "effects": [
+                {
+                  "op": "if",
+                  "condition": {
+                    "op": "flag_is",
+                    "flag": "shadow_arc_side_shadow",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "op": "start_duel",
+                      "enemyRef": "$orthodoxLeader",
+                      "mode": "duel",
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "speakerRef": "$shadowMaster",
+                          "templateKey": "chronicle.shadow_ch3.shadow_win",
+                          "params": {
+                            "location": "$sacredMount"
+                          }
+                        },
+                        {
+                          "op": "grant_item",
+                          "target": "player",
+                          "itemId": "item_bishou_hanyu"
+                        },
+                        {
+                          "op": "modify_stat",
+                          "target": "player",
+                          "stat": "martial",
+                          "delta": 5
+                        },
+                        {
+                          "op": "add_memory",
+                          "from": "$shadowMaster",
+                          "to": "player",
+                          "type": "saved_life",
+                          "weight": 55,
+                          "noteKey": "mem.shadow_covenant"
+                        },
+                        {
+                          "op": "emit_rumor",
+                          "category": "jianghu",
+                          "templateKey": "chronicle.shadow_ch3.rumor_duel",
+                          "locationRef": "$sacredMount",
+                          "params": {
+                            "actor": "$hero"
+                          }
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "chronicle_shadow_orthodox_stage",
+                          "value": 3
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "speakerRef": "$orthodoxLeader",
+                          "templateKey": "chronicle.shadow_ch3.duel_lose"
+                        },
+                        {
+                          "op": "modify_health",
+                          "target": "player",
+                          "delta": -20
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "chronicle_shadow_orthodox_stage",
+                          "value": 3
+                        }
+                      ]
+                    }
+                  ],
+                  "else": [
+                    {
+                      "op": "start_duel",
+                      "enemyRef": "$shadowMaster",
+                      "mode": "duel",
+                      "onWin": [
+                        {
+                          "op": "dialogue",
+                          "speakerRef": "$orthodoxLeader",
+                          "templateKey": "chronicle.shadow_ch3.orthodox_win",
+                          "params": {
+                            "location": "$sacredMount"
+                          }
+                        },
+                        {
+                          "op": "grant_item",
+                          "target": "player",
+                          "itemId": "item_jia_jinsi"
+                        },
+                        {
+                          "op": "modify_stat",
+                          "target": "player",
+                          "stat": "martial",
+                          "delta": 5
+                        },
+                        {
+                          "op": "add_memory",
+                          "from": "$orthodoxLeader",
+                          "to": "player",
+                          "type": "saved_life",
+                          "weight": 55,
+                          "noteKey": "mem.shadow_covenant"
+                        },
+                        {
+                          "op": "emit_rumor",
+                          "category": "jianghu",
+                          "templateKey": "chronicle.shadow_ch3.rumor_duel",
+                          "locationRef": "$sacredMount",
+                          "params": {
+                            "actor": "$hero"
+                          }
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "chronicle_shadow_orthodox_stage",
+                          "value": 3
+                        }
+                      ],
+                      "onLose": [
+                        {
+                          "op": "dialogue",
+                          "speakerRef": "$shadowMaster",
+                          "templateKey": "chronicle.shadow_ch3.duel_lose"
+                        },
+                        {
+                          "op": "modify_health",
+                          "target": "player",
+                          "delta": -20
+                        },
+                        {
+                          "op": "set_var",
+                          "name": "chronicle_shadow_orthodox_stage",
+                          "value": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "opt_shadow3_peace_pact",
+              "textKey": "chronicle.shadow_ch3.choice.pact",
+              "condition": {
+                "op": "all",
+                "clauses": [
+                  {
+                    "op": "rank_gte",
+                    "target": "player",
+                    "rank": 3
+                  },
+                  {
+                    "op": "art_gte",
+                    "target": "player",
+                    "art": "rhetoric",
+                    "value": 3
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "start_debate",
+                  "targetRef": "$shadowMaster",
+                  "topicKey": "chronicle_shadow_truce",
+                  "stakes": "正邪止戈",
+                  "stakeKind": "alliance",
+                  "onWin": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$orthodoxLeader",
+                      "templateKey": "chronicle.shadow_ch3.pact_win",
+                      "params": {
+                        "location": "$sacredMount"
+                      }
+                    },
+                    {
+                      "op": "modify_org_relation",
+                      "orgARef": "$orthodoxLeader",
+                      "orgBRef": "$shadowMaster",
+                      "delta": 40
+                    },
+                    {
+                      "op": "grant_item",
+                      "target": "player",
+                      "itemId": "item_yin_yingge"
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "politics",
+                      "delta": 4
+                    },
+                    {
+                      "op": "modify_stat",
+                      "target": "player",
+                      "stat": "charm",
+                      "delta": 4
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$orthodoxLeader",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 50,
+                      "noteKey": "mem.shadow_covenant"
+                    },
+                    {
+                      "op": "add_memory",
+                      "from": "$shadowMaster",
+                      "to": "player",
+                      "type": "saved_life",
+                      "weight": 50,
+                      "noteKey": "mem.shadow_covenant"
+                    },
+                    {
+                      "op": "emit_rumor",
+                      "category": "jianghu",
+                      "templateKey": "chronicle.shadow_ch3.rumor_pact",
+                      "locationRef": "$sacredMount",
+                      "params": {
+                        "actor": "$hero"
+                      }
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_shadow_orthodox_stage",
+                      "value": 3
+                    }
+                  ],
+                  "onLose": [
+                    {
+                      "op": "dialogue",
+                      "speakerRef": "$shadowMaster",
+                      "templateKey": "chronicle.shadow_ch3.pact_lose"
+                    },
+                    {
+                      "op": "modify_affinity",
+                      "target": "$shadowMaster",
+                      "delta": -15
+                    },
+                    {
+                      "op": "set_var",
+                      "name": "chronicle_shadow_orthodox_stage",
+                      "value": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
