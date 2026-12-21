@@ -17,10 +17,18 @@ import {
 } from "./economy";
 import { startBattle } from "./battle";
 import {
+  addCharacterMerit,
   executeMonthlyDelegations,
   getRankTitle,
   refreshMonthlyBountyContracts,
 } from "./career";
+import {
+  areCoalitionPartners,
+  debutAnnualRisingProdigies,
+  evaluateMonthlyCoalitionCheck,
+  isCoalitionMember,
+  pruneCoalitionAndAidCooldowns,
+} from "./coalition";
 import { resolveAiPeaceTreaties } from "./diplomacy";
 import {
   compactMemoryGraph,
@@ -190,8 +198,13 @@ function resolveAiArmyAssault(
     delete state.squads[squad.id];
     return;
   }
-  if (destLoc.ownerOrgId === attackerOrg.id) {
-    // Properly merge reinforcing squads into friendly garrison instead of deleting them
+  const isFriendlyDest =
+    destLoc.ownerOrgId === attackerOrg.id ||
+    (squad.intent === "reinforce" &&
+      (attackerOrg.allies.includes(destLoc.ownerOrgId) ||
+        areCoalitionPartners(state, attackerOrg.id, destLoc.ownerOrgId)));
+  if (isFriendlyDest) {
+    // Properly merge reinforcing squads into friendly/allied garrison instead of deleting them
     if (squad.intent === "reinforce" && squad.troops && squad.troops.length > 0) {
       const maxGarrison = Math.min(
         MAX_TROOPS_CAP,
@@ -207,6 +220,11 @@ function resolveAiArmyAssault(
         }
       }
     }
+    delete state.squads[squad.id];
+    return;
+  }
+
+  if (areCoalitionPartners(state, attackerOrg.id, destLoc.ownerOrgId)) {
     delete state.squads[squad.id];
     return;
   }
@@ -1337,7 +1355,20 @@ function handleUprisingsAndUnrest(
     const triggerProb = clamp(0.25 + (25 - loc.order) * 0.025, 0.25, 0.85);
     if (rng.next() >= triggerProb) continue;
 
-    const rebelOrg = rng.pick(outlawOrgs);
+    // Attribute uprising to the infiltrating outlaw org within the 60-day infiltration span if still active
+    const infiltratorOrg =
+      loc.lastInfiltratorOrgId &&
+      typeof loc.lastInfiltratedDay === "number" &&
+      loc.lastInfiltratedDay >= 0 &&
+      state.totalDays - loc.lastInfiltratedDay <= 60
+        ? state.organizations[loc.lastInfiltratorOrgId]
+        : undefined;
+    const infiltratorActive =
+      Boolean(infiltratorOrg) &&
+      infiltratorOrg!.track === "outlaw" &&
+      (Boolean(infiltratorOrg!.leaderId && state.characters[infiltratorOrg!.leaderId]?.alive) ||
+        Object.values(state.characters).some((c) => c.alive && c.orgId === infiltratorOrg!.id));
+    const rebelOrg = infiltratorActive ? infiltratorOrg! : rng.pick(outlawOrgs);
     if (!rebelOrg) continue;
 
     const rebelLeader = rebelOrg.leaderId
@@ -1355,6 +1386,14 @@ function handleUprisingsAndUnrest(
         ? { sword_shield: 400, dead_squad: 250 }
         : { sword_shield: 650 };
       loc.totalGarrison = 650;
+      if (infiltratorActive) {
+        loc.lastInfiltratorOrgId = null;
+        loc.lastInfiltratedDay = -999;
+        const player = state.characters[state.playerCharId];
+        if (player && player.alive && player.orgId === rebelOrg.id) {
+          addCharacterMerit(state, player.id, 45);
+        }
+      }
       if (prevRulerId && rebelLeader) {
         pushMemoryEdge(
           state,
@@ -1485,6 +1524,7 @@ function runFactionMilitaryAndTradeAi(
       const nOrg = state.organizations[nOrgId];
       if (!nOrg || (nOrg.track !== "court" && nOrg.track !== "outlaw")) continue;
       if (org.atWarWith.includes(nOrg.id)) continue;
+      if (areCoalitionPartners(state, org.id, nOrg.id)) continue;
 
       const nOwnedCount = locList.filter((l) => l.ownerOrgId === nOrg.id).length;
       const isGreatPowerRivalry =
@@ -1515,6 +1555,7 @@ function runFactionMilitaryAndTradeAi(
       (nid) =>
         !org.allies.includes(nid) &&
         !org.atWarWith.includes(nid) &&
+        !areCoalitionPartners(state, org.id, nid) &&
         (org.relations[nid] ?? 0) < -20
     );
     const baseDrive =
@@ -1528,6 +1569,7 @@ function runFactionMilitaryAndTradeAi(
           other.id !== org.id &&
           !org.allies.includes(other.id) &&
           !org.atWarWith.includes(other.id) &&
+          !areCoalitionPartners(state, org.id, other.id) &&
           (org.relations[other.id] ?? 0) < -20 &&
           locList.some((l) => l.ownerOrgId === other.id)
       );
@@ -1568,8 +1610,15 @@ function runFactionMilitaryAndTradeAi(
       rng.next() < 0.42 * expeditionWeight
     ) {
       const enemyLocs = locList.filter(
-        (l) => l.ownerOrgId && org.atWarWith.includes(l.ownerOrgId)
+        (l) =>
+          l.ownerOrgId &&
+          org.atWarWith.includes(l.ownerOrgId) &&
+          !areCoalitionPartners(state, org.id, l.ownerOrgId)
       );
+      const coalitionHegemonId =
+        isCoalitionMember(state, org.id) && state.activeCoalition
+          ? state.activeCoalition.targetHegemonOrgId
+          : null;
       // Prefer adjacent (staging, enemyTarget) pairs where concentrated force has realistic win odds
       let staging: Location | undefined;
       let targetLoc: Location | undefined;
@@ -1580,7 +1629,9 @@ function runFactionMilitaryAndTradeAi(
         for (const eLoc of enemyLocs) {
           const isAdj = adjSet.has(eLoc.id);
           const ratio = (sLoc.totalGarrison * 0.48) / Math.max(300, eLoc.totalGarrison);
-          const score = (isAdj ? 10 : 0) + ratio * 6;
+          const coalitionFocusBonus =
+            coalitionHegemonId && eLoc.ownerOrgId === coalitionHegemonId ? 18 : 0;
+          const score = (isAdj ? 10 : 0) + ratio * 6 + coalitionFocusBonus;
           if (score > bestPairScore) {
             bestPairScore = score;
             staging = sLoc;
@@ -1986,6 +2037,7 @@ function sanitizeBoundedWorld(state: WorldState): void {
     }
   }
   pruneExpiredCooldowns(state);
+  pruneCoalitionAndAidCooldowns(state);
 }
 
 export function runMonthlyAiTick(
@@ -2004,10 +2056,12 @@ export function runMonthlyAiTick(
 
   // 2. Carrying capacity, logistic population growth, mortality/successors, and NPC replenishment
   maintainWorldPopulationAndRoster(state, activeRng);
+  debutAnnualRisingProdigies(state, activeRng);
 
-  // 3. MemoryGraph-driven diplomacy, defections, vendettas & AI peace treaties
+  // 3. MemoryGraph-driven diplomacy, defections, vendettas, AI peace treaties & anti-hegemon coalitions
   evaluateMemoryDrivenDiplomacyAndGrudges(state, activeRng);
   resolveAiPeaceTreaties(state, activeRng);
+  evaluateMonthlyCoalitionCheck(state, activeRng);
 
   // 3b. Living Kyushu: idle NPC roaming, visiting & quiet cultivation
   runLivingNpcRoamingAndGrowth(state, activeRng);

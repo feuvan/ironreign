@@ -4,13 +4,18 @@ import { useTranslation } from "../../i18n";
 import {
   breakAlliance,
   canExecuteDiplomacy,
+  canRequestAlliedAid,
+  canSowDiscord,
   declareWar,
   embargoOrganization,
   evaluateDiplomacyAcceptance,
   fundOrganization,
+  getEligibleAlliedAidTargets,
   isOrgEmbargoedBy,
   proposeAlliance,
   proposePeace,
+  requestAlliedAid,
+  sowDiscordBetweenOrgs,
 } from "../../sim/diplomacy";
 import type { WorldState } from "../../sim/types";
 import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
@@ -26,6 +31,10 @@ export interface DiplomacyModalProps {
 type DiplomacyFilter = "all" | "ally" | "war" | "neutral";
 
 type DiplomacyConfirmAction = { orgId: string; kind: "war" | "break" } | null;
+type DiplomacyAuxAction =
+  | { orgId: string; kind: "aid"; targetLocId: string }
+  | { orgId: string; kind: "discord"; partnerOrgId: string }
+  | null;
 
 export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
   state,
@@ -39,6 +48,7 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
   const [feedbackError, setFeedbackError] = useState(false);
   // QA-028: irreversible diplomatic acts (declare war / break alliance) need a second click.
   const [confirmAction, setConfirmAction] = useState<DiplomacyConfirmAction>(null);
+  const [auxAction, setAuxAction] = useState<DiplomacyAuxAction>(null);
   const focusTrapRef = useModalFocusTrap<HTMLDivElement>();
 
   const player = state.characters[state.playerCharId];
@@ -138,6 +148,82 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
           className="ir-modal-body"
           style={{ display: "flex", flexDirection: "column", gap: 12 }}
         >
+          {state.activeCoalition && (() => {
+            const pact = state.activeCoalition;
+            const hegemon = state.organizations[pact.targetHegemonOrgId];
+            const leader = state.organizations[pact.leaderOrgId];
+            const daysLeft = Math.max(1, pact.expiresDay - state.totalDays);
+            return (
+              <div
+                className="ir-aged-card"
+                style={{
+                  padding: "10px 12px",
+                  borderLeft: "4px solid #8F221D",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                }}
+                data-testid="diplomacy-coalition-banner"
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                    minWidth: 0,
+                  }}
+                >
+                  <span
+                    className="ir-badge"
+                    style={{
+                      color: "#8F221D",
+                      borderColor: "rgba(143,34,29,0.55)",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {t("sim:coalition.banner_title")}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 12.5,
+                      color: "#2B251F",
+                      fontWeight: 600,
+                      overflowWrap: "anywhere",
+                      minWidth: 0,
+                      flex: "1 1 200px",
+                    }}
+                  >
+                    {t("sim:coalition.banner_desc", {
+                      leader: leader?.name ?? pact.leaderOrgId,
+                      count: pact.memberOrgIds.length,
+                      hegemon: hegemon?.name ?? pact.targetHegemonOrgId,
+                      days: daysLeft,
+                    })}
+                  </span>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                  {pact.memberOrgIds.map((mId) => {
+                    const mOrg = state.organizations[mId];
+                    return (
+                      <span
+                        key={mId}
+                        className="ir-badge"
+                        style={{
+                          fontSize: 11,
+                          color: "#3F352B",
+                          borderColor: "rgba(138,109,68,0.45)",
+                        }}
+                      >
+                        {mOrg?.name ?? mId}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
           {!myOrg ? (
             <div className="ir-aged-card" style={{ padding: 14, fontSize: 13.5, color: "#5B5146" }}>
               {t("diplomacy.noOrgBanner")}
@@ -177,7 +263,7 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(min(290px, 100%), 1fr))",
                   gap: 10,
                 }}
               >
@@ -194,6 +280,25 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                   const breakCheck = canExecuteDiplomacy(state, player.id, org.id, "break_alliance");
                   const fundCheck = canExecuteDiplomacy(state, player.id, org.id, "fund_org");
                   const embargoCheck = canExecuteDiplomacy(state, player.id, org.id, "embargo_org");
+                  const aidTargets = isAlly ? getEligibleAlliedAidTargets(state, org.id, player.id) : [];
+                  const aidCheck = isAlly
+                    ? canRequestAlliedAid(state, org.id, aidTargets[0]?.id, player.id)
+                    : null;
+                  const discordPartners = Object.values(state.organizations)
+                    .filter((cand) => cand.id !== org.id && cand.id !== myOrg.id)
+                    .sort((a, b) => {
+                      const aCoal = state.activeCoalition?.memberOrgIds.includes(a.id) ? 0 : 1;
+                      const bCoal = state.activeCoalition?.memberOrgIds.includes(b.id) ? 0 : 1;
+                      if (aCoal !== bCoal) return aCoal - bCoal;
+                      const aAlly = org.allies.includes(a.id) ? 0 : 1;
+                      const bAlly = org.allies.includes(b.id) ? 0 : 1;
+                      if (aAlly !== bAlly) return aAlly - bAlly;
+                      return a.name.localeCompare(b.name);
+                    });
+                  const defaultDiscordPartnerId = discordPartners[0]?.id ?? "";
+                  const discordCheck = defaultDiscordPartnerId
+                    ? canSowDiscord(state, org.id, defaultDiscordPartnerId, player.id)
+                    : null;
                   const treatyEval = !isAlly
                     ? evaluateDiplomacyAcceptance(
                         state,
@@ -511,7 +616,182 @@ export const DiplomacyModal: React.FC<DiplomacyModalProps> = ({
                             ? t("diplomacy.btnEmbargoCost", { cost: embargoCheck.costSilver })
                             : t("diplomacy.btnEmbargo")}
                         </button>
+
+                        {isAlly && (
+                          <button
+                            type="button"
+                            className="ir-plaque-btn"
+                            aria-disabled={!aidCheck?.ok}
+                            style={!aidCheck?.ok ? { opacity: 0.6 } : undefined}
+                            title={aidCheck?.reason}
+                            onClick={() => {
+                              if (!aidCheck?.ok) {
+                                playCue("alert");
+                                setFeedbackError(true);
+                                setFeedback(aidCheck?.reason ?? t("sim:allied_aid.reason_invalid_target"));
+                                return;
+                              }
+                              playCue("wood_clack");
+                              setConfirmAction(null);
+                              setAuxAction(
+                                auxAction?.orgId === org.id && auxAction.kind === "aid"
+                                  ? null
+                                  : {
+                                      orgId: org.id,
+                                      kind: "aid",
+                                      targetLocId: aidTargets[0]?.id ?? "",
+                                    }
+                              );
+                            }}
+                            data-testid={`diplomacy-aid-${org.id}`}
+                          >
+                            {t("sim:allied_aid.btn_request")}
+                          </button>
+                        )}
+
+                        {discordPartners.length > 0 && (
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            aria-disabled={!discordCheck?.ok}
+                            style={!discordCheck?.ok ? { opacity: 0.6 } : undefined}
+                            title={discordCheck?.reason}
+                            onClick={() => {
+                              playCue("wood_clack");
+                              setConfirmAction(null);
+                              setAuxAction(
+                                auxAction?.orgId === org.id && auxAction.kind === "discord"
+                                  ? null
+                                  : {
+                                      orgId: org.id,
+                                      kind: "discord",
+                                      partnerOrgId: defaultDiscordPartnerId,
+                                    }
+                              );
+                            }}
+                            data-testid={`diplomacy-discord-${org.id}`}
+                          >
+                            {t("sim:sow_discord.btn_label")}
+                          </button>
+                        )}
                       </div>
+
+                      {auxAction?.orgId === org.id && auxAction.kind === "aid" && (
+                        <div
+                          className="ir-inline-confirm-row"
+                          style={{ flexWrap: "wrap", gap: 6, alignItems: "center" }}
+                          data-testid={`diplomacy-aid-panel-${org.id}`}
+                        >
+                          <select
+                            className="ir-ink-btn"
+                            style={{ flex: "1 1 150px", minWidth: 0, maxWidth: "100%" }}
+                            value={auxAction.targetLocId}
+                            onChange={(e) =>
+                              setAuxAction({
+                                orgId: org.id,
+                                kind: "aid",
+                                targetLocId: e.target.value,
+                              })
+                            }
+                            data-testid={`diplomacy-aid-select-${org.id}`}
+                          >
+                            {aidTargets.map((loc) => {
+                              const ownerName = loc.ownerOrgId
+                                ? state.organizations[loc.ownerOrgId]?.name ?? loc.ownerOrgId
+                                : "—";
+                              return (
+                                <option key={loc.id} value={loc.id}>
+                                  {loc.name} · {ownerName}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <button
+                            type="button"
+                            className="ir-plaque-btn"
+                            onClick={() => {
+                              const locId = auxAction.targetLocId;
+                              setAuxAction(null);
+                              onMutateState((draft) => {
+                                const res = requestAlliedAid(draft, org.id, locId);
+                                playCue(res.ok ? "war_drum" : "alert");
+                                setFeedbackError(!res.ok);
+                                setFeedback(res.message);
+                                return res.ok ? res.message : null;
+                              });
+                            }}
+                            data-testid={`diplomacy-aid-confirm-${org.id}`}
+                          >
+                            {t("sim:allied_aid.btn_request")}
+                          </button>
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            onClick={() => {
+                              playCue("wood_clack");
+                              setAuxAction(null);
+                            }}
+                          >
+                            {t("common:actions.cancel")}
+                          </button>
+                        </div>
+                      )}
+
+                      {auxAction?.orgId === org.id && auxAction.kind === "discord" && (
+                        <div
+                          className="ir-inline-confirm-row"
+                          style={{ flexWrap: "wrap", gap: 6, alignItems: "center" }}
+                          data-testid={`diplomacy-discord-panel-${org.id}`}
+                        >
+                          <select
+                            className="ir-ink-btn"
+                            style={{ flex: "1 1 150px", minWidth: 0, maxWidth: "100%" }}
+                            value={auxAction.partnerOrgId}
+                            onChange={(e) =>
+                              setAuxAction({
+                                orgId: org.id,
+                                kind: "discord",
+                                partnerOrgId: e.target.value,
+                              })
+                            }
+                            data-testid={`diplomacy-discord-select-${org.id}`}
+                          >
+                            {discordPartners.map((cand) => (
+                              <option key={cand.id} value={cand.id}>
+                                {cand.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="ir-plaque-btn"
+                            onClick={() => {
+                              const partnerId = auxAction.partnerOrgId;
+                              setAuxAction(null);
+                              onMutateState((draft) => {
+                                const res = sowDiscordBetweenOrgs(draft, org.id, partnerId);
+                                playCue(res.ok && res.succeeded ? "seal_stamp" : "alert");
+                                setFeedbackError(!res.ok || !res.succeeded);
+                                setFeedback(res.message);
+                                return res.ok ? res.message : null;
+                              });
+                            }}
+                            data-testid={`diplomacy-discord-confirm-${org.id}`}
+                          >
+                            {t("sim:sow_discord.btn_label")}
+                          </button>
+                          <button
+                            type="button"
+                            className="ir-ink-btn"
+                            onClick={() => {
+                              playCue("wood_clack");
+                              setAuxAction(null);
+                            }}
+                          >
+                            {t("common:actions.cancel")}
+                          </button>
+                        </div>
+                      )}
                       {confirmAction?.orgId === org.id && (
                         <div
                           className="ir-inline-confirm-row"
