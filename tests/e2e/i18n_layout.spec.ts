@@ -123,9 +123,11 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, `i18n_03_map_${locale}.png`) });
 
       if (locale === "ja") {
-        // Verify unified Settings Drawer + custom obsidian InkSelect dropdown renders cleanly
+        // Verify unified Settings Drawer + mutual exclusion with Goal Compass + custom InkSelect dropdown
         await page.locator('[data-testid="settings-drawer-btn"]').click();
         await expect(page.locator('[data-testid="settings-drawer"]')).toBeVisible();
+        await expect(page.locator('[data-testid="goal-compass-card"]')).toHaveCount(0);
+        await expect(page.locator('[data-testid="expand-compass-btn"]')).toHaveCount(0);
         await page.locator('[data-testid="locale-selector"]').click();
         await expect(page.locator('[data-testid="locale-selector-menu"]')).toBeVisible();
         await page.screenshot({
@@ -160,5 +162,96 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
     }
 
     expect(errors, `Unexpected runtime errors: ${errors.join(" | ")}`).toEqual([]);
+  });
+
+  test("settings drawer mutuality & 4-locale tablet/mobile overflow audit (en & ja on 390x844 and 768x1024)", async ({
+    browser,
+  }) => {
+    const viewports = [
+      { label: "mobile-390x844", width: 390, height: 844, isMobile: true, hasTouch: true },
+      { label: "tablet-768x1024", width: 768, height: 1024, isMobile: false, hasTouch: true },
+    ] as const;
+    const locales = [
+      { code: "en" as const, browserLocale: "en-US" },
+      { code: "ja" as const, browserLocale: "ja-JP" },
+    ] as const;
+
+    for (const vp of viewports) {
+      for (const loc of locales) {
+        const ctx = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          isMobile: vp.isMobile,
+          hasTouch: vp.hasTouch,
+          locale: loc.browserLocale,
+        });
+        const page = await ctx.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (e) => errors.push(e.message));
+        page.on("console", (m) => {
+          if (m.type() === "error") errors.push(m.text());
+        });
+
+        // 1. World Map + Settings Drawer mutual exclusion with Goal Compass
+        await page.goto("/");
+        await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("lang", loc.code);
+        await page.locator('[data-testid="title-new-campaign-btn"]').click();
+        await page.locator('[data-testid="start-campaign-btn"]').click();
+        await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+        await assertNoViewportOverflow(page, `${vp.label} ${loc.code} map`);
+
+        await page.locator('[data-testid="settings-drawer-btn"]').click();
+        await expect(page.locator('[data-testid="settings-drawer"]')).toBeVisible();
+        await expect(page.locator('[data-testid="goal-compass-card"]')).toHaveCount(0);
+        await expect(page.locator('[data-testid="expand-compass-btn"]')).toHaveCount(0);
+        await page.locator('[data-testid="settings-drawer-btn"]').click();
+
+        // 2. City Scroll View
+        await page.locator('[data-testid="enter-current-location-btn"]').click();
+        await expect(page.locator('[data-testid="city-scroll-view"]')).toBeVisible();
+        await assertNoViewportOverflow(page, `${vp.label} ${loc.code} city`);
+
+        // 3. 14x10 Battle View from City Government
+        await page.locator('[data-testid="gov-launch-battle-btn"]').click();
+        const confirmBtn = page.locator('[data-testid="gov-confirm-launch-battle-btn"]');
+        if (await confirmBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+          await confirmBtn.click();
+        }
+        await expect(page.locator('[data-testid="battle-view-modal"]')).toBeVisible();
+        await page.waitForTimeout(180);
+        await assertNoViewportOverflow(page, `${vp.label} ${loc.code} battle`);
+
+        // 4. San9 Duel View (verify zero overflow + mobile ticker visible at <= 768px + no finisher text clip)
+        await page.goto("/");
+        await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
+        await page.locator('[data-testid="title-new-campaign-btn"]').click();
+        await page.locator('[data-testid="start-campaign-btn"]').click();
+        await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+        const expandCompassBtn = page.locator('[data-testid="expand-compass-btn"]');
+        if (await expandCompassBtn.isVisible().catch(() => false)) {
+          await expandCompassBtn.click();
+        }
+        await page.locator('[data-testid="compass-quick-spar-btn"]').click();
+        await expect(page.locator('[data-testid="duel-view-modal"]')).toBeVisible();
+        await page.waitForTimeout(180);
+        await expect(page.locator('[data-testid="duel-mobile-ticker"]')).toBeVisible();
+        await assertNoViewportOverflow(page, `${vp.label} ${loc.code} duel`);
+
+        const clippedFinisher = await page.evaluate(() => {
+          const nodes = Array.from(document.querySelectorAll<HTMLElement>(".ir-san9-finisher-btn"));
+          return nodes.some((el) => el.scrollWidth > el.clientWidth + 2);
+        });
+        expect(
+          clippedFinisher,
+          `${vp.label} ${loc.code}: duel finisher button has horizontal text overflow`
+        ).toBe(false);
+
+        expect(
+          errors,
+          `Unexpected runtime errors on ${vp.label} (${loc.code}): ${errors.join(" | ")}`
+        ).toEqual([]);
+        await ctx.close();
+      }
+    }
   });
 });

@@ -573,6 +573,9 @@
       "policySectionTitleTouch": "一騎討ち四方針",
       "clashCounterSeal": "相性優勢",
       "clashBreakSeal": "見切り破り"
+    },
+    "mobileTicker": {
+      "expandLog": "戦報"
     }
   },
   "battleView": {
@@ -611,7 +614,15 @@
       "clickToAttack": "このマスをクリックして即時攻撃",
       "noCounterTag": "反撃なし",
       "counterLossTag": "近接反撃 ~-{{loss}} 兵",
-      "estLossRange": "{{min}}–{{max}}名"
+      "estLossRange": "{{min}}–{{max}}名",
+      "commanderAuraTag": "主将統率威光補正"
+    },
+    "counterBadge": {
+      "adv": "優",
+      "dis": "劣"
+    },
+    "firePreview": {
+      "windSpreadHint": "風下延焼 {{count}} マス"
     },
     "hints": {
       "enemyTurn": "現在は敵軍の行動ターンである。",

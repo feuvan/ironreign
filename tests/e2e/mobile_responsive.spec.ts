@@ -91,6 +91,33 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     await expect(page.locator('[data-testid="market-modal"]')).toBeVisible();
     await page.waitForTimeout(220);
     await assertNoMobileOverflow(page, "mobile market");
+
+    // Verify last goods card's +1 & Max-Load buttons are not occluded by sticky dispatch footer
+    const marketCards = page.locator('[data-testid="market-price-table"] > .ir-aged-card');
+    const marketCardCount = await marketCards.count();
+    expect(marketCardCount, "market should list goods cards").toBeGreaterThan(0);
+    const lastMarketCard = marketCards.last();
+    await lastMarketCard.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(120);
+    const marketFooterBox = await page.locator('[data-testid="market-dispatch-footer"]').boundingBox();
+    expect(marketFooterBox, "market sticky dispatch footer box").not.toBeNull();
+    const lastPlusOneBtn = lastMarketCard.locator("button", { hasText: /^\+1$/ }).first();
+    const lastPlusOneBox = await lastPlusOneBtn.boundingBox();
+    expect(lastPlusOneBox, "last market card +1 button box").not.toBeNull();
+    expect(
+      lastPlusOneBox!.y + lastPlusOneBox!.height,
+      "last market card +1 button must sit above sticky dispatch footer"
+    ).toBeLessThanOrEqual(marketFooterBox!.y + 2);
+    const lastMaxLoadBtn = lastPlusOneBtn.locator("xpath=..").locator("button").last();
+    if (await lastMaxLoadBtn.isVisible().catch(() => false)) {
+      const lastMaxLoadBox = await lastMaxLoadBtn.boundingBox();
+      expect(lastMaxLoadBox, "last market card max-load button box").not.toBeNull();
+      expect(
+        lastMaxLoadBox!.y + lastMaxLoadBox!.height,
+        "last market card max-load button must sit above sticky dispatch footer"
+      ).toBeLessThanOrEqual(marketFooterBox!.y + 2);
+    }
+
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_05_market.png") });
     await page.locator('[data-testid="market-close-btn"]').click();
 
@@ -98,6 +125,17 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     await page.locator('[data-testid="enter-current-location-btn"]').click();
     await expect(page.locator('[data-testid="city-scroll-view"]')).toBeVisible();
     await assertNoMobileOverflow(page, "mobile city");
+
+    // Verify first resident plaque card right edge sits fully inside .ir-plaque-list viewport (no half-char clip)
+    const plaqueListBox = await page.locator(".ir-plaque-list").first().boundingBox();
+    const firstResidentCardBox = await page.locator(".ir-resident-card").first().boundingBox();
+    expect(plaqueListBox, "city plaque list box").not.toBeNull();
+    expect(firstResidentCardBox, "first resident card box").not.toBeNull();
+    expect(
+      firstResidentCardBox!.x + firstResidentCardBox!.width,
+      "first resident card right edge must fit completely within .ir-plaque-list"
+    ).toBeLessThanOrEqual(plaqueListBox!.x + plaqueListBox!.width + 1);
+
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_06_city.png") });
 
     // 6. Rhetoric Modal (2x2 mobile card grid even on 390px narrow phones!)
@@ -136,6 +174,18 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
     const duelExecBox = await page.locator(".ir-duel-exec-bar").boundingBox();
     expect(duelExecBox, "mobile single-row duel exec bar").not.toBeNull();
     expect(duelExecBox!.height, "duel exec bar fits single row").toBeLessThanOrEqual(62);
+    const duelTicker = page.locator('[data-testid="duel-mobile-ticker"]');
+    await expect(duelTicker, "mobile first-screen duel exchange ticker").toBeVisible();
+    const duelTickerBox = await duelTicker.boundingBox();
+    expect(duelTickerBox, "mobile duel ticker box").not.toBeNull();
+    expect(
+      duelTickerBox!.y,
+      "duel mobile ticker sits above duel execution bar on first screen"
+    ).toBeLessThan(duelExecBox!.y);
+    expect(
+      duelTickerBox!.y + duelTickerBox!.height,
+      "duel mobile ticker fits above the fold on 390x844"
+    ).toBeLessThanOrEqual(844);
     await assertNoMobileOverflow(page, "mobile duel");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_08_duel.png") });
 
@@ -163,6 +213,34 @@ test.describe("Mobile Viewport (390x844 iPhone) Responsive & Touch Audit", () =>
       battleCanvasBox!.y,
       "tactical canvas sits above thumb-zone command deck on mobile"
     ).toBeLessThan(battleCmdBox!.y);
+
+    // Verify combat toast (if present) does not overlap player units sidebar, and stepper is not truncated
+    const combatToast = page.locator('[data-testid="global-toast-stack"].ir-toast-stack--combat');
+    const allyAside = page.locator(".ir-battle-body-grid > aside").first();
+    if (
+      (await combatToast.isVisible().catch(() => false)) &&
+      (await allyAside.isVisible().catch(() => false))
+    ) {
+      const toastBox = await combatToast.boundingBox();
+      const asideBox = await allyAside.boundingBox();
+      if (toastBox && asideBox) {
+        const verticallySeparated =
+          toastBox.y + toastBox.height <= asideBox.y + 2 ||
+          toastBox.y >= asideBox.y + asideBox.height - 2;
+        expect(
+          verticallySeparated,
+          `combat toast (${toastBox.y}..${toastBox.y + toastBox.height}) must not overlap player units aside (${asideBox.y}..${asideBox.y + asideBox.height})`
+        ).toBe(true);
+      }
+    }
+    const stepperOverflow = await page.locator('[data-testid="battle-tactical-stepper"]').evaluate((el) => ({
+      scrollW: el.scrollWidth,
+      clientW: el.clientWidth,
+    }));
+    expect(
+      stepperOverflow.scrollW,
+      `mobile battle stepper should not truncate horizontally (${stepperOverflow.scrollW} > ${stepperOverflow.clientW})`
+    ).toBeLessThanOrEqual(stepperOverflow.clientW + 2);
 
     // Verify camera 1.5x zoom toggle and collapsible tactics drawer
     await page.locator('[data-testid="battle-camera-zoom-btn"]').click();

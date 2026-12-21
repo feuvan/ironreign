@@ -112,12 +112,37 @@ body,
 
 @keyframes ir-scroll-unfurl {
   from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    opacity: 0.92;
+    transform: translateY(8px) scale(0.99);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ir-ceremonial-chop-stamp {
+  0% {
+    opacity: 0.72;
+    transform: scale(1.34) rotate(-6deg);
+    box-shadow:
+      0 0 0 8px rgba(194, 53, 44, 0.36),
+      0 10px 26px rgba(0, 0, 0, 0.65);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-2.5deg);
+    box-shadow:
+      0 0 0 4px rgba(194, 53, 44, 0.22),
+      0 6px 18px rgba(0, 0, 0, 0.55);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+    box-shadow:
+      0 0 0 0 rgba(194, 53, 44, 0),
+      0 6px 18px rgba(0, 0, 0, 0.55),
+      inset 0 0 0 2px rgba(255, 232, 198, 0.48);
   }
 }
 
@@ -159,7 +184,7 @@ body,
 }
 
 .ir-modal-card {
-  animation: ir-scroll-unfurl 0.18s ease-out;
+  animation: ir-scroll-unfurl 0.14s ease-out;
 }
 
 .ir-aged-card {
@@ -688,6 +713,19 @@ body,
   z-index: 50;
 }
 
+.ir-modal-backdrop--ceremonial {
+  background-color: rgba(10, 8, 6, 0.90);
+}
+
+.ir-settings-drawer,
+[data-testid="settings-drawer"] {
+  background: rgba(16, 13, 10, 0.985) !important;
+  border: 1px solid rgba(214, 178, 104, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 206, 0.12),
+    0 16px 40px rgba(0, 0, 0, 0.78);
+}
+
 .ir-modal-card {
   width: min(920px, 100%);
   max-height: min(90vh, 860px);
@@ -817,6 +855,39 @@ body,
   font-weight: 800;
   color: #231c16;
   line-height: 1.25;
+}
+
+html[lang="en"] .ir-san9-finisher-name,
+html[lang="ja"] .ir-san9-finisher-name {
+  font-size: 11.5px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+html[lang="en"] .ir-san9-policy-btn,
+html[lang="ja"] .ir-san9-policy-btn,
+html[lang="en"] .ir-san9-finisher-btn,
+html[lang="ja"] .ir-san9-finisher-btn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ir-duel-mobile-ticker {
+  display: none;
+}
+
+.ir-battle-fire-spread-hint {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: rgba(184, 49, 42, 0.14);
+  border: 1px solid rgba(184, 49, 42, 0.48);
+  color: #8f221d;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .ir-san9-finisher-cost {
@@ -2872,6 +2943,36 @@ html[lang="zh-TW"] .ir-title-brush {
   gap: 8px;
 }
 
+.ir-ceremonial-chop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px 8px;
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  color: #fff6e6;
+  background: linear-gradient(155deg, #c6362b 0%, #8c1e16 100%);
+  border: 2.5px solid #f3cf86;
+  border-radius: 3px;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 2px rgba(255, 232, 198, 0.48);
+  transform: rotate(-3deg);
+  animation: ir-ceremonial-chop-stamp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+html[lang="en"] .ir-ceremonial-chop {
+  font-family: var(--font-en-display);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+
 .ir-outcome-chop {
   width: 54px;
   height: 54px;
@@ -2887,8 +2988,9 @@ html[lang="zh-TW"] .ir-title-brush {
   box-shadow:
     0 6px 18px rgba(0, 0, 0, 0.55),
     inset 0 0 0 2px rgba(255, 232, 198, 0.48);
-  transform: rotate(-4deg);
+  transform: rotate(-3deg);
   border-radius: 3px;
+  animation: ir-ceremonial-chop-stamp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ir-outcome-chop.victory {
@@ -3905,12 +4007,12 @@ html[lang="en"] .ir-outcome-chop {
     width: calc(100vw - 16px);
   }
   .ir-toast-stack--combat {
-    top: auto;
+    top: calc(52px + env(safe-area-inset-top));
     left: 50%;
     right: auto;
     transform: translateX(-50%);
     width: calc(100vw - 16px);
-    bottom: calc(62px + env(safe-area-inset-bottom));
+    bottom: auto;
   }
   .ir-modal-feedback-bar {
     padding: 7px 12px;
@@ -4313,6 +4415,13 @@ html[data-reduced-motion="true"] *::after {
   transition-duration: 0.05s !important;
 }
 
+html[data-reduced-motion="true"] .ir-ceremonial-chop,
+html[data-reduced-motion="true"] .ir-outcome-chop {
+  animation: none !important;
+  transform: scale(1) rotate(-3deg) !important;
+  opacity: 1 !important;
+}
+
 /* Coarse Touch Kinesthetics: Springy Lacquer/Plaque Press & Keyboard Hint Removal */
 @media (pointer: coarse) {
   .ir-kbd-hint,
@@ -4525,8 +4634,12 @@ html[data-reduced-motion="true"] *::after {
 
   /* 5. 14x10 Tactical Battle: Canvas First at Eye Level + Thumb-Zone Collapsible Command Deck */
   .ir-toast-stack--combat {
-    top: auto !important;
-    bottom: calc(66px + env(safe-area-inset-bottom)) !important;
+    top: calc(52px + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: calc(100vw - 16px);
   }
   .ir-battle-center-col {
     display: flex !important;
@@ -4541,11 +4654,20 @@ html[data-reduced-motion="true"] *::after {
   }
   .ir-battle-center-col > .ir-tactical-stepper {
     order: 2;
-    padding: 4px 7px !important;
-    font-size: 10.5px !important;
-    overflow-x: auto;
-    flex-wrap: nowrap !important;
-    white-space: nowrap;
+    padding: 4px 6px !important;
+    gap: 3px 4px !important;
+    font-size: clamp(9.5px, 2.6vw, 10.5px) !important;
+    overflow-x: visible;
+    flex-wrap: wrap !important;
+    white-space: normal;
+  }
+  .ir-battle-center-col > .ir-tactical-stepper .ir-tactical-step-pill {
+    padding: 2px 5px;
+    font-size: clamp(9.5px, 2.6vw, 10.5px);
+    line-height: 1.25;
+  }
+  .ir-battle-center-col > .ir-tactical-stepper .ir-tactical-step-sep {
+    display: none;
   }
   .ir-battle-center-col > .ir-battle-advisor-drawer {
     order: 3;
@@ -4605,7 +4727,49 @@ html[data-reduced-motion="true"] *::after {
     min-height: 36px;
   }
 
-  /* 6. San9 Duel: Non-Wrapping Fighter Names & Single-Row Compact Thumb Execution Bar */
+  /* 6. San9 Duel: Non-Wrapping Fighter Names, Mobile Exchange Ticker & Single-Row Thumb Execution Bar */
+  .ir-duel-mobile-ticker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    background: linear-gradient(180deg, rgba(24, 19, 15, 0.96) 0%, rgba(16, 13, 10, 0.985) 100%);
+    border: 1px solid rgba(214, 178, 104, 0.56);
+    border-radius: 5px;
+    box-shadow: inset 0 1px 0 rgba(255, 240, 206, 0.08);
+    color: #f6e7c7;
+    font-size: 11.5px;
+    line-height: 1.3;
+    flex-shrink: 0;
+  }
+  .ir-duel-mobile-ticker-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: #f6e7c7;
+  }
+  .ir-duel-mobile-ticker-btn {
+    flex-shrink: 0;
+    padding: 3px 8px;
+    border-radius: 3px;
+    border: 1px solid rgba(214, 178, 104, 0.6);
+    background: rgba(184, 49, 42, 0.28);
+    color: #f6dfaa;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ir-duel-mobile-ticker-btn:hover {
+    background: rgba(184, 49, 42, 0.45);
+    border-color: #f2cf84;
+  }
   .ir-duel-fighter-head {
     flex-direction: column;
     align-items: flex-start;
@@ -4647,6 +4811,50 @@ html[data-reduced-motion="true"] *::after {
   .ir-rhetoric-cards-grid .ir-plaque-btn {
     padding: 8px 9px !important;
     gap: 3px !important;
+  }
+}
+
+/* Narrow-Phone Refinement (<= 480px): City Resident Snap Cards & Full-Width Market Stepper */
+@media (max-width: 480px) {
+  .ir-plaque-list {
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding-right: 12px !important;
+  }
+  .ir-resident-card {
+    flex: 0 0 min(248px, calc(100% - 34px));
+    min-width: 0;
+    max-width: calc(100% - 28px);
+    scroll-snap-align: start;
+  }
+
+  [data-testid="market-price-table"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding-bottom: 18px;
+  }
+  [data-testid="market-price-table"] > .ir-aged-card {
+    padding: 9px 10px !important;
+  }
+  .ir-market-stepper-row,
+  [data-testid="market-price-table"] > .ir-aged-card > div:nth-child(3) > div:first-child {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 5px !important;
+  }
+  .ir-market-stepper-controls,
+  [data-testid="market-price-table"] > .ir-aged-card > div:nth-child(3) > div:first-child > div {
+    display: flex !important;
+    width: 100%;
+    gap: 4px !important;
+  }
+  .ir-market-stepper-controls > button,
+  [data-testid="market-price-table"] > .ir-aged-card > div:nth-child(3) > div:first-child > div > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 30px !important;
+    padding: 3px 4px !important;
+    font-size: 11px !important;
   }
 }
 
