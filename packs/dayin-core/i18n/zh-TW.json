@@ -489,6 +489,38 @@
     "item_fur_saiwai": {
       "name": "塞外紫貂裘",
       "description": "極寒之地獵得的厚實皮裘，冬日禦寒至寶。"
+    },
+    "item_shan_tianji": {
+      "name": "天機白玉扇",
+      "description": "羊脂白玉為骨、素絹繪九州星象之名士折扇，謀臣儒將執之運籌帷幄，談笑破敵。"
+    },
+    "item_bishou_hanyu": {
+      "name": "寒玉分水刺",
+      "description": "玄鐵嵌西域寒玉鍛就的暗影奇刃，鋒薄如蟬翼，分水斷筋而滴血不沾。"
+    },
+    "item_jia_jinsi": {
+      "name": "天蠶金絲軟甲",
+      "description": "採雪山天蠶金絲織就的貼身寶甲，輕若無物而不礙輕功，尋常刀劍難傷分毫。"
+    },
+    "item_yin_yingge": {
+      "name": "煙雨玄鐵令",
+      "description": "江南煙雨暗影閣至高信物，玄鐵鑄就，憑此令可調動九州暗樁探聽秘辛。"
+    },
+    "item_pu_zixia": {
+      "name": "紫霞養氣篇",
+      "description": "名門正宗秘傳內功手抄善本，詳載紫霞心法調息導氣之要訣，研讀可通其道。"
+    },
+    "item_pu_jinzhong": {
+      "name": "金剛護體訣",
+      "description": "古剎石刻拓印而成的護體法門總綱，詳錄金剛護體功運勁凝盾之玄機。"
+    },
+    "item_pu_yingge": {
+      "name": "無影刺殺錄",
+      "description": "暗影閣歷代魁首批註之絕密殺譜，研讀可悟絕殺奇招『影閣無影刺』。"
+    },
+    "item_gift_ruyao": {
+      "name": "汝窯天青奉華瓶",
+      "description": "御窯精燒天青釉瓷瓶，雨過天青雲破處，瑩潤如玉，乃公卿雅士夢寐以求之重禮。"
     }
   },
   "innerArts": {
@@ -523,6 +555,10 @@
     "ia_duanbi_jue": {
       "name": "獨臂殘陽功",
       "description": "斷臂絕境中悟出的孤注一擲心法，單手運勁剛猛無匹。"
+    },
+    "ia_jinzhong": {
+      "name": "金剛護體功",
+      "description": "佛門外家護體神功，運功時真氣凝成金鐘護罩，每合自生護體真氣並常駐減免外傷。"
     }
   },
   "martialCards": {
@@ -699,6 +735,14 @@
     "iron_will": {
       "name": "鐵血孤忠",
       "description": "臨危不亂，守城抗敵絕不言退。"
+    },
+    "righteous_beacon": {
+      "name": "義薄雲天",
+      "description": "孤忠守節、臨危不退之高義威名遠播九州，所至之處豪傑欽仰、三軍用命。"
+    },
+    "jiaozi_magnate": {
+      "name": "錢引巨擘",
+      "description": "力挽汴京交子錢引兌付狂瀾，信譽貫通南北商埠，執天下票號牛耳。"
     }
   },
   "events": {
@@ -848,6 +892,69 @@
     },
     "evt_war_alliance_grand_coalition": {
       "title": "盟主合縱 · 九州決戰"
+    },
+    "evt_chronicle_xiangyang_ch1_ration": {
+      "title": "金牌北召 · 卷一：剋扣軍餉"
+    },
+    "evt_chronicle_xiangyang_ch2_edicts": {
+      "title": "金牌北召 · 卷二：矯詔金牌"
+    },
+    "evt_chronicle_xiangyang_ch3_stand": {
+      "title": "金牌北召 · 卷三：漢水孤城"
+    },
+    "evt_chronicle_blade_ch1_gorge": {
+      "title": "斷臂殘陽 · 卷一：白帝殘劍"
+    },
+    "evt_chronicle_blade_ch2_ambush_trace": {
+      "title": "斷臂殘陽 · 卷二：鐵騎舊創"
+    },
+    "evt_chronicle_blade_ch3_reckoning": {
+      "title": "斷臂殘陽 · 卷三：殘陽了斷"
+    },
+    "evt_chronicle_shadow_ch1_stolen_scroll": {
+      "title": "泰岳煙雨 · 卷一：禁閣失竊"
+    },
+    "evt_chronicle_shadow_ch2_double_agent": {
+      "title": "泰岳煙雨 · 卷二：畫舫潛鋒"
+    },
+    "evt_chronicle_shadow_ch3_summit": {
+      "title": "泰岳煙雨 · 卷三：絕頂煙雨"
+    },
+    "evt_tale_merchant_jiaozi_run": {
+      "title": "汴京錢引 · 交子擠兌"
+    },
+    "evt_tale_merchant_maritime_wreck": {
+      "title": "市舶風濤 · 番舶競拍"
+    },
+    "evt_tale_outlaw_birthday_convoy": {
+      "title": "生辰巨綱 · 蘆蕩智取"
+    },
+    "evt_tale_outlaw_shadow_dossier": {
+      "title": "煙雨密匣 · 買兇反噬"
+    },
+    "evt_tale_court_censor_impeach": {
+      "title": "烏臺風霜 · 御史彈章"
+    },
+    "evt_tale_court_horse_tea_market": {
+      "title": "榷場風雲 · 茶馬互市"
+    },
+    "evt_tale_sect_songyang_symposium": {
+      "title": "嵩陽講席 · 儒俠論道"
+    },
+    "evt_tale_sect_yaowang_plague": {
+      "title": "瘴林試藥 · 醫毒問心"
+    },
+    "evt_tale_travel_winter_post": {
+      "title": "風雪孤驛 · 夜火溫酒"
+    },
+    "evt_tale_travel_shu_plank_mist": {
+      "title": "棧道雲迷 · 絕壁古洞"
+    },
+    "evt_tale_travel_jiangnan_painted_boat": {
+      "title": "煙雨畫舫 · 琵琶暗語"
+    },
+    "evt_tale_travel_autumn_refugee_cart": {
+      "title": "秋塞流民 · 古道護幼"
     }
   },
   "characters": {
@@ -889,6 +996,7 @@
     },
     "char_han_shuang": {
       "name": "韓霜",
+      "courtesyName": "凝雪",
       "title": "雁門女將",
       "bio": "韓鐵衣之女，少隨父征戰朔北，銀槍白馬守雁門雄關，巾幗不讓鬚眉。"
     },
@@ -912,6 +1020,7 @@
     },
     "char_meng_zhizhou": {
       "name": "孟知周",
+      "courtesyName": "叔固",
       "title": "劍門大將",
       "bio": "西蜀柱石良將，深諳山地弩陣之法，守劍門十餘年未嘗敗績。"
     },
@@ -929,16 +1038,19 @@
     },
     "char_gao_canglan": {
       "name": "高滄瀾",
+      "courtesyName": "海岳",
       "title": "齊魯鎮撫使",
       "bio": "起於行伍而兼顧海貿鹽政的梟雄人物，握青州與揚州重稅，觀望中原風雲。"
     },
     "char_lu_canghai": {
       "name": "陸滄海",
+      "courtesyName": "觀瀾",
       "title": "太湖劍尊",
       "bio": "太湖劍廬當代廬主，佩龍淵古劍，昔年孤身破七寨而名動江南，乃沈清秋恩師。"
     },
     "char_ba_daokui": {
       "name": "拓跋雄",
+      "courtesyName": "霸北",
       "title": "狂刀門主",
       "bio": "人稱『霸刀魁』，出身塞外將門，一柄寒鐵狂刀威震朔北，與泰岳正宗素有刀劍之爭。"
     },
@@ -960,16 +1072,19 @@
     },
     "char_su_wanchun": {
       "name": "蘇晚春",
+      "courtesyName": "靈素",
       "title": "藥王谷主",
       "bio": "醫毒雙修之奇女子，救人必索奇珍或人情，傷人則以玄冥寒煞封脈。"
     },
     "char_zhangsun_heng": {
       "name": "長孫衡",
+      "courtesyName": "正岳",
       "title": "泰岳掌門",
       "bio": "泰岳正宗掌門，執九陽真經殘卷，以武林盟主之望自期，力抗暗影閣滲透。"
     },
     "char_duan_cangshan": {
       "name": "段蒼山",
+      "courtesyName": "孤崖",
       "title": "獨臂劍魔",
       "bio": "昔年拒抗權臣遭斷一臂，遂居白帝絕崖悟出殘陽絕劍，守禦三峽門戶。"
     },
@@ -980,11 +1095,13 @@
     },
     "char_shen_wanjin": {
       "name": "沈萬金",
+      "courtesyName": "致遠",
       "title": "齊魯會首",
       "bio": "登萊海貿巨擘，兼捐官紅頂皇商，船隊遠航海外，財力足可左右北方戰局。"
     },
     "char_gu_yunxi": {
       "name": "顧雲溪",
+      "courtesyName": "清漪",
       "title": "淮揚大當家",
       "bio": "江南奇女子，執掌淮揚鹽茶幫，巧借江東水師與太湖漕幫平衡南北商路。"
     },
@@ -1010,11 +1127,13 @@
     },
     "char_pei_lang": {
       "name": "裴浪",
+      "courtesyName": "滄波",
       "title": "漕幫龍頭",
       "bio": "太湖漕幫魁首，仗義疏財，曾於水寨接濟無數亂世流民，與太湖劍廬亦敵亦友。"
     },
     "char_yan_potian": {
       "name": "燕破天",
+      "courtesyName": "振山",
       "title": "伏牛大當家",
       "bio": "原為大胤邊軍校尉，因權臣剋扣軍餉逼反落草伏牛水寨，立誓誅奸佞救蒼生。"
     },
@@ -1956,7 +2075,202 @@
     "epic.canal_ch3.line1": "{speaker}在{location}會館宣讀盟約：「朝廷徵稅、宗門護鏢、商幫通貨、水寨守津，四軌合流方可安度亂世！」",
     "epic.canal_ch3.choice.pact": "締結商幫、水寨與宗門三方互保之盟，四海通衢",
     "epic.canal_ch3.choice.monopoly": "趁勢吞併沿途航道與藥材專賣，獨掌財源",
-    "epic.canal_ch3.rumor": "【九州邸報 · {year}年{month}月】{actor}於{location}立定九州漕運藥貿大局，南北商路繁華重振！"
+    "epic.canal_ch3.rumor": "【九州邸報 · {year}年{month}月】{actor}於{location}立定九州漕運藥貿大局，南北商路繁華重振！",
+    "mem.xiangyang_aid": "襄陽籌餉馳援（{detail}）",
+    "mem.broken_blade_bond": "殘劍印心舊誼（{detail}）",
+    "mem.tongguan_oath": "潼關止戈盟誓（{detail}）",
+    "mem.shadow_covenant": "泰岳煙雨定約（{detail}）",
+    "mem.jiaozi_credit": "汴京兌付立信（{detail}）",
+    "mem.jiaozi_squeeze": "擠兌吞併票號（{detail}）",
+    "mem.maritime_favor": "市舶濟船舊恩（{detail}）",
+    "mem.convoy_heist": "蘆蕩智取生辰綱（{detail}）",
+    "mem.outlaw_charity": "劫綱散財賑民（{detail}）",
+    "mem.shadow_contract": "暗夜承契行刺（{detail}）",
+    "mem.dossier_warning": "密匣示警救危（{detail}）",
+    "mem.winter_inn_bond": "風雪孤驛溫酒（{detail}）",
+    "mem.painted_boat_rescue": "畫舫掀案護險（{detail}）",
+    "mem.autumn_escort": "秋塞古道護民（{detail}）",
+    "talk.greeting.sworn_older.friendly": "{speaker}大笑攬臂，滿斟濁酒：「{listener}既到{location}，何須見外？{self_pronoun}備下熱酒好菜，今日正好把盞暢敘舊情！」",
+    "talk.greeting.sworn_younger.friendly": "{speaker}喜形於色，忙整衣深揖：「{listener}遠來{location}，風塵僕僕，{self_pronoun}在此久候，正欲請教近來九州大勢！」",
+    "talk.greeting.fellow_sect.friendly": "{speaker}見是同門，含笑抱拳：「原來是{listener}！同出山門，今日竟在{location}重逢，{self_pronoun}甚慰平生，且坐下一敘劍道。」",
+    "talk.greeting.fellow_sect.neutral": "{speaker}微微頷首，抱拳為禮：「{listener}別來無恙？門中事務繁雜，不知此番行至{location}所為何事？」",
+    "talk.greeting.elder_to_junior.friendly": "{speaker}撫鬚微笑，目光嘉許：「{listener}氣度沉凝，較昔日大有長進。既來{location}，不妨與{self_pronoun}對弈清談一番。」",
+    "talk.greeting.junior_to_elder.neutral": "{speaker}斂容執晚輩禮，拱手道：「{self_pronoun}見過{listener}。久仰前輩高風，今日於{location}得瞻清範，幸何如之。」",
+    "chronicle.xy_ch1.line1": "{speaker}按劍立於{location}城樓，展開一紙欠餉公文，目眥微紅：「前線甲士枕戈待旦，朝堂轉運司卻屢屢剋扣糧餉，寒了三軍將士之心！」",
+    "chronicle.xy_ch1.prompt": "襄陽前線軍餉告急、朝中權臣百般掣肘，閣下當如何決斷？",
+    "chronicle.xy_ch1.choice.fund": "傾私財五百兩馳援前線軍餉",
+    "chronicle.xy_ch1.choice.debate": "登堂舌戰權臣力爭兵食大義",
+    "chronicle.xy_ch1.choice.skim": "順水推舟截留轉運銀糧自肥",
+    "chronicle.xy_ch1.debate_win": "{speaker}被當庭駁得辭窮色變，只得簽發轉運勘合，批撥糧銀星夜馳送{location}！",
+    "chronicle.xy_ch1.debate_lose": "{speaker}冷笑合卷，以歲入吃緊為由擱置糧餉議案，前線軍心愈見浮躁。",
+    "chronicle.xy_ch1.rumor_aid": "【九州邸報 · {year}年{month}月】聞{actor}力籌兵食馳援{location}，前線軍心大振，士林盛讚其忠義！",
+    "chronicle.xy_ch1.rumor_skim": "【九州邸報 · {year}年{month}月】{location}轉運軍餉莫名虧空，坊間竊議{actor}涉案其中，邊將切齒。",
+    "chronicle.xy_ch2.line1": "塵煙滾滾，驛馬連斃數匹。{speaker}於{location}帥帳手捧朱漆敕匣，沉聲嘆道：「一月之內連降十二道催歸金牌，朝廷竟欲臨陣掣肘，自毀長城！」",
+    "chronicle.xy_ch2.prompt": "催歸金牌接踵而至，前線戰機稍縱即逝，閣下作何應對？",
+    "chronicle.xy_ch2.choice.intercept": "於古道伏擊奪下十二道催歸金牌",
+    "chronicle.xy_ch2.choice.counsel": "密書勸名將「將在外，君命有所不受」",
+    "chronicle.xy_ch2.win": "{speaker}接過截獲的假託敕令與兵符，動容長揖：「若非閣下夜伏古道揭破矯詔奸計，大好河山險些拱手讓人！」",
+    "chronicle.xy_ch2.lose": "{speaker}護著敕匣殺開血路疾馳而去，冷喝道：「膽敢截奪御使金牌，定教爾等身敗名裂！」",
+    "chronicle.xy_ch2.rumor": "【九州邸報 · {year}年{month}月】傳聞十二道北召金牌滯留{location}古道，{actor}密謀周旋，朝野嘩然。",
+    "chronicle.xy_ch3.line1": "漢水蒼茫，敵騎黑壓壓壓向城下。{speaker}披掛橫槍，回望{location}城頭旌旗，朗聲道：「孤城無援，唯有血戰報國！閣下可願與某共守此城？」",
+    "chronicle.xy_ch3.prompt": "漢水孤城兵臨城下，孤忠名將生死一線，如何抉擇？",
+    "chronicle.xy_ch3.choice.defend": "披甲登陴！與孤忠名將並肩血戰城下",
+    "chronicle.xy_ch3.choice.recruit": "陳說舊朝氣數已盡，迎名將改投本陣",
+    "chronicle.xy_ch3.win": "血戰竟日，敵陣終於崩潰北遁！{speaker}拭去槍鋒血跡，於{location}城下長揖：「今日並肩死戰，閣下之義足照青史！」",
+    "chronicle.xy_ch3.lose": "強敵鐵騎如潮，{speaker}浴血斷後掩護退入{location}內城，城防受損而孤忠未屈。",
+    "chronicle.xy_ch3.recruit_win": "{speaker}望北長拜三稽首，慨然擲印：「昏朝自絕忠良，某願隨閣下重整河山，再清九州！」",
+    "chronicle.xy_ch3.rumor_praise": "【九州邸報 · {year}年{month}月】{actor}與孤忠名將並肩大破強敵於{location}，義薄雲天，九州百姓焚香稱頌！",
+    "chronicle.xy_ch3.rumor_stand": "【九州邸報 · {year}年{month}月】{location}血戰告捷！{actor}臨危登城死守孤鎮，敵軍折兵退去。",
+    "chronicle.xy_ch3.rumor_recruit": "【九州邸報 · {year}年{month}月】天下震動！守鎮名將{actor}辭去舊朝節鉞，於{location}改旗易幟另投明主！",
+    "chronicle.blade_ch1.line1": "江風獵獵，{speaker}獨倚{location}絕壁古松，空蕩的右袖隨風翻捲，冷目瞥來：「斷臂之後，世人皆道某劍意已折，閣下可敢試我單手三招？」",
+    "chronicle.blade_ch1.prompt": "獨臂奇俠孤傲試劍，眉宇間暗藏多年血仇，閣下欲如何結交？",
+    "chronicle.blade_ch1.choice.spar": "接其單手殘劍三招印證武道",
+    "chronicle.blade_ch1.choice.wine": "贈烈酒傷藥聽其傾訴潼關斷臂血仇",
+    "chronicle.blade_ch1.win": "{speaker}收劍擊節大笑：「好！這式『斷臂殘陽斬』便贈與知音，切莫辱沒了這股寧折不彎的劍意！」",
+    "chronicle.blade_ch1.lose": "{speaker}劍尖點地止勢，淡然道：「尚欠三分捨命決絕，然筋骨可造，異日再會。」",
+    "chronicle.blade_ch1.wine_line": "{speaker}仰首飲盡烈酒，撫著斷臂舊創低聲道：「昔年潼關血戰遭鐵騎暗算斷臂，此仇一日不雪，某一日難安！」",
+    "chronicle.blade_ch2.line1": "{speaker}立於{location}關外荒坡，指著遠處連綿燈火寒聲道：「{actor}的鐵騎大營就在谷中，昔年折斷的那半截佩劍正懸於其帥帳之內！」",
+    "chronicle.blade_ch2.prompt": "舊仇宿敵咫尺在望，是要助其夜探鐵騎大營，抑或奔走調停化解私怨？",
+    "chronicle.blade_ch2.choice.raid": "助劍魔夜探鐵騎大營奪回斷劍殘片",
+    "chronicle.blade_ch2.choice.mediate": "於兩陣之間奔走調停，勸其化私仇為公義",
+    "chronicle.blade_ch2.raid_win": "{speaker}摩挲著失而復得的斷劍殘片，眸中寒光如電：「大恩不言謝！此刀贈君防身，他日必與仇敵決一生死！」",
+    "chronicle.blade_ch2.raid_lose": "{speaker}冷笑揮刀迫退夜襲來人：「憑爾等鼠輩也敢窺探本帥大營？回去轉告那斷臂匹夫，洗頸就戮！」",
+    "chronicle.blade_ch2.mediate_win": "{speaker}默然良久，緩緩歸劍入鞘：「閣下言之有理……連年兵燹百姓塗炭，若彼肯罷兵止戈，舊怨或可另作計較。」",
+    "chronicle.blade_ch2.mediate_lose": "{speaker}拂袖怒道：「斷臂之痛非君所受，豈可輕言相忘？此戰勢在必行！」",
+    "chronicle.blade_ch3.truce_line": "殘陽如血，{speaker}與{actor}各撤親衛，依約齊聚{location}古亭。{speaker}沉聲道：「昔年舊怨今日在此了結，全憑閣下居中作保。」",
+    "chronicle.blade_ch3.prompt_truce": "兩位宿敵已肯坐席議和，是否親自見證潼關罷兵止戈盟誓？",
+    "chronicle.blade_ch3.choice.truce": "居中主盟，促成潼關罷兵止戈之約",
+    "chronicle.blade_ch3.truce_win": "{speaker}擲杯嘆服：「有閣下這般仁義君子居中斡旋，{location}從此息兵三年！這卷《金剛護體訣》便作謝禮。」",
+    "chronicle.blade_ch3.rumor_truce": "【九州邸報 · {year}年{month}月】{actor}居中斡旋化解多年斷臂血仇，於{location}立下止戈盟誓，傳為江湖美談！",
+    "chronicle.blade_ch3.duel_line": "暮色四合，{speaker}與{actor}於{location}官道狹路相逢。{speaker}傷勢初發，沉聲道：「今日不是他亡便是我死，閣下意下如何？」",
+    "chronicle.blade_ch3.prompt_duel": "斷臂宿怨終迎血戰時刻，閣下是代友出戰還是置身事外？",
+    "chronicle.blade_ch3.choice.duel": "拔劍代友出戰宿敵統帥，一決生死",
+    "chronicle.blade_ch3.choice.aloof": "兩不相幫，趁亂收攏關道財貨坐收漁利",
+    "chronicle.blade_ch3.duel_win": "{speaker}見宿敵敗退，仰天長嘯熱淚縱橫：「大仇得報！這門『獨臂殘陽功』盡數傳予閣下，從此{location}再無遺恨！」",
+    "chronicle.blade_ch3.duel_lose": "{speaker}收兵冷笑：「敢代人出頭卻不自量力，念你尚有幾分膽氣，姑留一命！」",
+    "chronicle.blade_ch3.rumor_duel": "【九州邸報 · {year}年{month}月】{location}夕陽染血！{actor}代斷臂奇俠力挫悍將，殘陽劍名震動九州！",
+    "chronicle.shadow_ch1.line1": "夜霧籠罩{location}藏經禁閣。{speaker}拈起石階上一枚玄鐵煙雨鏢，神色凝重：「鎮派秘典昨夜失竊，暗影閣伸手已至山門腹地，閣下可願相助查明？」",
+    "chronicle.shadow_ch1.prompt": "泰岳禁閣秘典失竊、正邪暗流驟起，閣下欲站隊何方？",
+    "chronicle.shadow_ch1.choice.orthodox": "受正道之託徹查暗影潛樁",
+    "chronicle.shadow_ch1.choice.shadow": "暗通煙雨閣分一杯秘籍重利",
+    "chronicle.shadow_ch1.rumor": "【九州邸報 · {year}年{month}月】聞{location}藏經禁閣昨夜失竊，{actor}捲入正邪百年紛爭，江湖暗潮洶湧。",
+    "chronicle.shadow_ch2.line1": "細雨打在{location}畫舫雕窗之上。{speaker}把玩著半片密符冷笑：「閣下既能尋到此處，想必已猜透正邪兩道皆有我安插的耳目？」",
+    "chronicle.shadow_ch2.prompt": "畫舫之中撞破雙面暗樁行跡，是當場掀案擒拿還是重金策反？",
+    "chronicle.shadow_ch2.choice.brawl": "客棧畫舫掀案擒拿雙面暗樁",
+    "chronicle.shadow_ch2.choice.turncoat": "斥重金並施縱橫術反策反暗樁為己用",
+    "chronicle.shadow_ch2.brawl_win": "{speaker}被震落兵刃，咬牙交出懷中密藏秘籍：「算你狠！此番失手，煙雨閣絕不會善罷甘休。」",
+    "chronicle.shadow_ch2.brawl_lose": "{speaker}藉著翻倒的酒案躍入江霧遁走，只餘冷笑迴盪江面。",
+    "chronicle.shadow_ch2.debate_win": "{speaker}掂量銀票與利害，忽然展顏一笑：「識時務者為俊傑。這件天蠶金絲軟甲與閣中密報，從此唯閣下馬首是瞻！」",
+    "chronicle.shadow_ch2.debate_lose": "{speaker}冷嗤一聲撕碎密箋：「休想以區區黃白離間我等！」言罷揚長而去。",
+    "chronicle.shadow_ch3.line1": "雲海翻湧，{location}絕頂之上正道群雄與{actor}麾下死士拔刃對峙。{speaker}朗聲問道：「百年正邪恩怨今日必見分曉，閣下將如何落子？」",
+    "chronicle.shadow_ch3.prompt": "泰岳絕頂煙雨迷離，正邪百年劫數盡繫於閣下一念之間：",
+    "chronicle.shadow_ch3.choice.duel": "依平生立場登頂決戰對方魁首",
+    "chronicle.shadow_ch3.choice.pact": "執盟主牛耳立「江湖止殺公議」調和正邪",
+    "chronicle.shadow_ch3.shadow_win": "{speaker}撫掌輕笑，將寒玉分水刺遞來：「{location}一戰定鼎暗影聲威！此刃配得上閣下的絕世鋒芒。」",
+    "chronicle.shadow_ch3.orthodox_win": "{speaker}合掌宣號，贈出天蠶金絲軟甲：「邪焰既挫，{location}山門重歸清寧，武林正道銘感閣下大德！」",
+    "chronicle.shadow_ch3.duel_lose": "{speaker}收勢立於絕頂石碑旁，淡然道：「百年宿怨非一朝可傾，閣下請回吧。」",
+    "chronicle.shadow_ch3.pact_win": "{speaker}長揖讚嘆：「閣下胸懷天下，竟令正邪兩道於{location}簽下止殺公議！此枚煙雨玄鐵令當歸公議盟主！」",
+    "chronicle.shadow_ch3.pact_lose": "{speaker}冷笑拂袖：「正邪不兩立，豈是一紙空文所能抹平？」",
+    "chronicle.shadow_ch3.rumor_duel": "【九州邸報 · {year}年{month}月】{location}絕頂煙雨激戰震動武林！{actor}力壓群雄，正邪百年格局就此改寫！",
+    "chronicle.shadow_ch3.rumor_pact": "【九州邸報 · {year}年{month}月】千古奇聞！{actor}於{location}舌服正邪二魁，立下江湖止殺公議，四海稱奇！",
+    "tale.jiaozi_run.line1": "{location}錢引務門前人聲鼎沸。{speaker}面色慘白趕來相告：「坊間忽傳官庫現錢枯竭，數百儲戶正擁堵票號擠兌交子，若不立時處置，全城商脈必潰！」",
+    "tale.jiaozi_run.prompt": "汴京錢引突爆發擠兌風潮，商幫信用危如累卵，閣下如何應對？",
+    "tale.jiaozi_run.choice.honor": "傾八百銀全額兌付托市立信",
+    "tale.jiaozi_run.choice.swallow": "趁擠兌恐慌低價吞併同行票號",
+    "tale.jiaozi_run.choice.debate": "登樓舌戰穩住儲戶與商幫人心",
+    "tale.jiaozi_run.honor_done": "{speaker}拱手拜謝：「閣下一擲千金穩住{location}錢引信用，從此商界莫不尊您為錢引巨擘！」",
+    "tale.jiaozi_run.win": "{speaker}聽罷帳冊核驗與聯保之策，率眾商連聲稱善，{location}擠兌風波頃刻平息！",
+    "tale.jiaozi_run.lose": "市井恐慌難抑，儲戶蜂擁擠兌，{speaker}只得折價變現平帳，損失頗重。",
+    "tale.jiaozi_run.rumor": "【九州邸報 · {year}年{month}月】{location}突發交子擠兌風潮，{actor}居中斡旋，全城錢引行情劇烈波動。",
+    "tale.maritime_wreck.line1": "颶風方歇，{location}市舶司碼頭燈火通明。{speaker}壓低聲音道：「一艘南洋番舶觸礁遇險，船中壓艙秘寶與兵書孤本正由市舶司暗標競拍！」",
+    "tale.maritime_wreck.prompt": "市舶司海難番貨開標在即，各路巨賈摩拳擦掌，閣下作何打算？",
+    "tale.maritime_wreck.choice.bid": "擲六百兩暗標獨攬番舶壓艙秘寶",
+    "tale.maritime_wreck.choice.syndicate": "倡議商幫合股分攤海損共分厚利",
+    "tale.maritime_wreck.choice.repair": "仗義出資三百兩修繕失事番船結善緣",
+    "tale.maritime_wreck.syndicate_done": "{speaker}撫掌稱妙：「合股分險最合商道長遠，此番盈餘悉數充入公庫，大善！」",
+    "tale.maritime_wreck.rumor": "【九州邸報 · {year}年{month}月】{location}市舶司拍賣失事番舶珍玩，{actor}出手闊綽，名動沿海商賈。",
+    "tale.birthday_convoy.line1": "酷暑蟬鳴，{location}官道蘆蕩邊風聲緊俏。{speaker}探身低語：「權臣搜刮的十萬貫生辰巨綱正押運過境，護綱軍將戒備森嚴，弟兄們都等著你定計！」",
+    "tale.birthday_convoy.prompt": "十萬貫生辰綱近在眼前，綠林豪傑當智取抑或強奪？",
+    "tale.birthday_convoy.choice.wine": "偽扮酒販智下蒙汗藥無傷取綱",
+    "tale.birthday_convoy.choice.ambush": "率眾強奪官道押綱精兵",
+    "tale.birthday_convoy.choice.distribute": "劫綱後開倉散財賑濟蘆蕩飢民",
+    "tale.birthday_convoy.wine_win": "{speaker}拍案大笑：「一瓢清酒放倒百餘官軍，不動刀兵便得巨綱，真乃神機妙算！」",
+    "tale.birthday_convoy.win": "{speaker}提刀斬斷官箱鐵鎖，豪聲道：「痛快！這批民脂民膏今日歸我綠林弟兄了！」",
+    "tale.birthday_convoy.lose": "{speaker}厲聲督軍結陣反撲：「好大膽的草寇，竟敢打生辰綱的主意！」眾好漢只得殺出重圍。",
+    "tale.birthday_convoy.rumor": "【九州邸報 · {year}年{month}月】驚天巨案！權臣生辰綱於{location}蘆蕩遭劫，官府懸賞緝拿{actor}，江湖沸騰！",
+    "tale.shadow_dossier.line1": "夜雨敲窗，一尊烏木密匣悄然擺上案頭。{speaker}掀開封蠟低聲道：「匣中是千金賞格與{actor}府邸圖譜，事成之後重酬奉上。」",
+    "tale.shadow_dossier.prompt": "煙雨密匣懸賞刺殺朝中忠良，閣下欲承契、反噬還是敲詐封口？",
+    "tale.shadow_dossier.choice.contract": "按契潛入刺殺目標重臣以取重酬",
+    "tale.shadow_dossier.choice.flip": "向忠良示警並反劫買兇貪官私庫",
+    "tale.shadow_dossier.choice.blackmail": "持密匣向買兇者坐地起價封口",
+    "tale.shadow_dossier.contract_win": "{speaker}驗過信物滿意頷首，推過重金與煙雨淬影匕：「果然乾脆俐落！」",
+    "tale.shadow_dossier.flip_win": "{speaker}驚魂甫定，執手拜謝：「多虧閣下暗中示警並除奸佞私庫，此救命之恩銘記五內！」",
+    "tale.shadow_dossier.blackmail_win": "{speaker}臉色鐵青，咬牙奉上千兩封口銀票：「拿了銀子便守口如瓶，莫再露面！」",
+    "tale.shadow_dossier.lose": "{speaker}怒喝一聲，四面死士驟然合圍，混戰中負傷突圍而去。",
+    "tale.shadow_dossier.rumor": "【九州邸報 · {year}年{month}月】聞{actor}暗破買兇密匣反制奸佞，江湖傳頌其盜亦有道。",
+    "tale.censor_impeach.line1": "{location}政事堂上寒氣森然。{speaker}手持象笏出班高奏：「聞閣下治下頗多專斷之舉，臣謹具彈章，請當庭對質以正朝綱！」",
+    "tale.censor_impeach.prompt": "清流御史當朝彈劾，滿堂文武側目而視，閣下如何自辯？",
+    "tale.censor_impeach.choice.debate": "金殿舌戰清流御史自證經世之功",
+    "tale.censor_impeach.choice.duel": "自立軍令狀親赴邊境斬敵立功",
+    "tale.censor_impeach.choice.fine": "低調罰俸自省以平息朝堂物議",
+    "tale.censor_impeach.debate_win": "{speaker}聽罷政績實據與籌邊方略，嘆服收回彈章：「臣失察矣！閣下實乃{location}柱石之才！」",
+    "tale.censor_impeach.debate_lose": "{speaker}援引祖制步步緊逼，朝堂議論洶洶，地方威信略受挫損。",
+    "tale.censor_impeach.duel_win": "{speaker}見邊關捷報呈於御案，拱手服膺：「閣下以軍功塞悠悠之口，老夫佩服！」",
+    "tale.censor_impeach.duel_lose": "{speaker}橫刃冷笑：「文官強充武將，不過自取其辱！」",
+    "tale.censor_impeach.rumor": "【九州邸報 · {year}年{month}月】{location}烏臺彈劾風波平息，{actor}力折清流、政聲益著。",
+    "tale.horse_tea.line1": "秋風捲沙，{location}榷場馬嘶不絕。{speaker}勒馬揚鞭笑道：「塞外駿馬雲集，若官府肯放寬鐵器禁令，馬價立減三成，如何？」",
+    "tale.horse_tea.prompt": "邊關茶馬榷場交涉正酣，禁鐵祖制與戰馬急需難兩全，如何定奪？",
+    "tale.horse_tea.choice.strict": "嚴守禁鐵令，僅以官茶平價易換良駒",
+    "tale.horse_tea.choice.smuggle": "默許夾帶私鐵換取雙倍戰馬軍資",
+    "tale.horse_tea.choice.suppress": "校場彈壓哄抬馬價的塞外豪強",
+    "tale.horse_tea.win": "{speaker}捂胸收刀，翻身下馬抱拳：「中原自有猛將！馬價依官府舊例，絕無二言！」",
+    "tale.horse_tea.lose": "{speaker}大笑縱馬揚塵而去，榷場秩序一時大亂。",
+    "tale.horse_tea.rumor": "【九州邸報 · {year}年{month}月】{actor}整肅{location}茶馬榷場，官茶易馬源源不絕，邊防大固。",
+    "tale.songyang_symposium.line1": "古柏陰濃，{location}講堂鐘磬清越。{speaker}撫卷笑問四座：「亂世之中，儒家經世濟民與俠者快意恩仇孰重？願聞閣下高論！」",
+    "tale.songyang_symposium.prompt": "嵩陽講席群賢畢至，儒俠義理之辯正酣，閣下欲以何道應之？",
+    "tale.songyang_symposium.choice.debate": "登講壇舌戰大儒闡明「俠之大者」",
+    "tale.songyang_symposium.choice.spar": "試劍坪以浩然劍意印證聖賢經義",
+    "tale.songyang_symposium.choice.book": "呈獻嵩陽古籍換取書院清譽",
+    "tale.songyang_symposium.debate_win": "{speaker}擊節嘆賞：「為國為民，俠之大者！此篇《紫霞養氣篇》正合閣下宏論，敬請笑納！」",
+    "tale.songyang_symposium.debate_lose": "{speaker}含笑搖頭：「立論雖新，尚欠經史根基，歸去不妨再讀春秋。」",
+    "tale.songyang_symposium.spar_win": "{speaker}收劍拱手：「劍中藏禮，動靜合度！老夫今日如沐春風。」",
+    "tale.songyang_symposium.spar_lose": "{speaker}微笑指點劍勢偏頗，一番切磋仍覺受益匪淺。",
+    "tale.songyang_symposium.book_done": "{speaker}雙手捧過宋刻孤本，喜不自勝：「書院失傳多年的舊藏重歸講堂，士林皆感閣下雅意！」",
+    "tale.songyang_symposium.rumor": "【九州邸報 · {year}年{month}月】{actor}於{location}登壇論道折服群儒，儒俠清名遠播士林。",
+    "tale.yaowang_plague.line1": "深谷霧嵐繚繞，藥香中暗浮苦澀。{speaker}立於{location}石爐前輕嘆：「嶺南瘴癘突至，試藥既可滌蕩陳年宿疾，亦能煉出絕世奇毒，全憑閣下問心擇道。」",
+    "tale.yaowang_plague.prompt": "藥王幽谷瘴林試藥，醫道固本與毒理淬刃擺在眼前，如何抉擇？",
+    "tale.yaowang_plague.choice.cure": "助谷主以身試金針百草，滌蕩宿疾固本培元",
+    "tale.yaowang_plague.choice.venom": "隨谷主採集瘴林奇毒淬煉暗器",
+    "tale.yaowang_plague.cure_done": "{speaker}收起金針欣然頷首：「百草通脈，內傷盡去！這門『金剛護體功』最能護持心脈，今傳予你。」",
+    "tale.yaowang_plague.venom_done": "{speaker}遞過玉瓶與毒蒺藜：「以毒攻毒亦是江湖生存之道，切記慎用。」",
+    "tale.yaowang_plague.rumor": "【九州邸報 · {year}年{month}月】聞{actor}於{location}以身試藥平抑瘴癘，兼得護體奇功，杏林稱頌。",
+    "tale.winter_post.line1": "朔風捲雪，古道孤驛柴火劈啪作響。{speaker}拍落肩頭積雪，解下酒葫蘆笑道：「大雪封路，同是天涯行旅之人，何不共烤炭火溫一壺烈酒？」",
+    "tale.winter_post.prompt": "風雪孤驛偶遇異陣名將，爐火正暖，閣下欲與之為友抑或試劍？",
+    "tale.winter_post.choice.wine": "隱去名號圍爐煮酒共論天下兵勢",
+    "tale.winter_post.choice.spar": "踏雪出驛三合點到為止試其深淺",
+    "tale.winter_post.wine_done": "{speaker}滿飲一碗熱酒，暢然大笑：「聽君一席兵勢高論，勝過苦讀十載陣圖！來日沙場相見，必留三分情面。」",
+    "tale.winter_post.win": "{speaker}踏雪收招，拋來一罈陳釀杜康：「好身手！風雪夜能遇此敵手，不虛此行！」",
+    "tale.winter_post.lose": "{speaker}朗笑收兵，扶起同飲熱酒：「雪地濕滑，承讓了！」",
+    "tale.shu_plank.line1": "棧道雲霧漫捲，百丈深澗濤聲如雷。{speaker}指著對面絕壁藤蔓掩映的石縫驚道：「崖壁之上似有先賢鑿刻的藏劍古洞，然山石濕滑凶險異常！」",
+    "tale.shu_plank.prompt": "雲霧棧道忽現絕壁古洞，是鋌而走險探穴尋秘，還是穩步測繪險關？",
+    "tale.shu_plank.choice.cave": "施展輕功攀絕壁探古洞藏書",
+    "tale.shu_plank.choice.survey": "命隨行測繪險道地形穩步過關",
+    "tale.shu_plank.cave_done": "{speaker}接應著落回棧道，驚嘆展開古卷：「竟真在絕壁石匣中尋得失傳秘典，果然富貴險中求！」",
+    "tale.painted_boat.line1": "春雨細如牛毛，一葉畫舫伴著琵琶清音緩緩靠岸。{speaker}挑簾輕笑：「客官遠道行旅，可願入舫聽一曲江南新調，順道打聽南北奇貨暗盤？」",
+    "tale.painted_boat.prompt": "煙雨畫舫琵琶聲中似藏暗語，隔艙更隱隱透出寒意，閣下如何抉擇？",
+    "tale.painted_boat.choice.listen": "雅贈百五十金入席聽曲，套取南北奇貨密報",
+    "tale.painted_boat.choice.brawl": "識破隔艙伏兵殺機，掀案護舫退敵",
+    "tale.painted_boat.listen_done": "{speaker}掩口一笑，奉上焦尾琴譜與密抄商情：「閣下果然是風雅明白人，南北行情盡在譜中暗記。」",
+    "tale.painted_boat.win": "{speaker}驚魂甫定，忙捧出紋銀深拜：「若非閣下慧眼識奸、掀案護舫，滿船貨銀早落入賊手！」",
+    "tale.painted_boat.lose": "{speaker}冷笑躍上快舟遁入煙雨：「多管閒事，下次可沒這般好運！」",
+    "tale.autumn_refugee.line1": "秋風蕭瑟，古道旁數輛流民破車被游騎圍困。{speaker}急呼攔馬：「前方潰兵正搶掠遷往{location}的流民婦孺，還請俠士仗義援手！」",
+    "tale.autumn_refugee.prompt": "秋塞古道流民遭劫，孤弱啼哭震野，閣下當拔刀斷後還是散財安頓？",
+    "tale.autumn_refugee.choice.escort": "橫刀斷後擊潰劫掠流民的潰兵游騎",
+    "tale.autumn_refugee.choice.settle": "分撥行囊銀糧安頓流民赴近城落戶",
+    "tale.autumn_refugee.win": "{speaker}護著老幼拜謝不止：「閣下橫刀救民於水火，此等仁俠風骨必傳遍九州！」",
+    "tale.autumn_refugee.lose": "{speaker}揮鞭冷笑掠馬而去，幸而流民趁亂逃入林間保住性命。",
+    "tale.autumn_refugee.settle_done": "{speaker}代眾流民叩首致謝：「蒙閣下賜銀安頓，鄉親們終於能在{location}重新安家立業！」",
+    "tale.autumn_refugee.rumor": "【九州邸報 · {year}年{month}月】秋塞古道傳出仁俠義舉，{actor}單騎護幼退敵，{location}百姓無不交口稱讚！"
   },
   "crossTrackRules": {
     "rule_gongfeng_keqing": {
@@ -2043,7 +2357,15 @@
     "关津验牒通商": "關津驗牒通商",
     "评定方略折中": "評定方略折中",
     "弃暗投明": "棄暗投明",
-    "化解宿仇": "化解宿仇"
+    "化解宿仇": "化解宿仇",
+    "前线军饷": "前線軍餉",
+    "潼关旧仇": "潼關舊仇",
+    "双面暗桩": "雙面暗樁",
+    "正邪止戈": "正邪止戈",
+    "交子信用": "交子信用",
+    "密匣封口": "密匣封口",
+    "御史弹章": "御史彈章",
+    "儒侠义理": "儒俠義理"
   },
   "memoryDetails": {
     "太湖剑庐授艺十年": "太湖劍廬授藝十年",
@@ -2069,6 +2391,18 @@
     "嵩阳讲席唱和经义": "嵩陽講席唱和經義",
     "早年军旅传授阵图": "早年軍旅傳授陣圖",
     "幽谷采药亲授针灸": "幽谷採藥親授針灸",
-    "泰山绝顶共御外侮": "泰山絕頂共禦外侮"
+    "泰山绝顶共御外侮": "泰山絕頂共禦外侮",
+    "汴京度支屡拒权臣私调": "汴京度支屢拒權臣私調",
+    "汴河平籴共稳京畿米价": "汴河平糴共穩京畿米價",
+    "淮扬总号早年提携掌盘": "淮揚總號早年提攜掌盤",
+    "临安绸庄暗遭影阁勒索": "臨安綢莊暗遭影閣勒索",
+    "江南丝茶雅集互通商情": "江南絲茶雅集互通商情",
+    "朔方马市常年采办军资": "朔方馬市常年採辦軍資",
+    "登莱总号委以塞北边贸": "登萊總號委以塞北邊貿",
+    "奉泰岳师命潜驻洛都观变": "奉泰岳師命潛駐洛都觀變",
+    "洛都夜宴暗护贤王脱险": "洛都夜宴暗護賢王脫險",
+    "烟雨阁中亲授无影刺术": "煙雨閣中親授無影刺術",
+    "伏牛起义血战背主突围": "伏牛起義血戰背主突圍",
+    "扬州水厄蒙龙头舍命相援": "揚州水厄蒙龍頭捨命相援"
   }
 }
