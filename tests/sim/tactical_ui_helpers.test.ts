@@ -177,7 +177,7 @@ describe("v0.35 Tactical UI Helpers Parity with battle.ts", () => {
     expect(computeFireWindSplashCells(battleBarrier, { x: BATTLE_GRID_WIDTH - 1, y: 5 })).toEqual([]);
   });
 
-  it("computeEnemyZocCells aligns with entersEnemyZoC, hidden concealment, and dead_squad halberd denial", () => {
+  it("computeEnemyZocCells aligns with entersEnemyZoC, hidden concealment, and dead_squad wall-only halberd denial", () => {
     const state = makeWorld(2001);
     const battle = createOpenFieldBattle(state, "N", 2001);
     const ally = battle.units.find((u) => u.isPlayerTeam && u.alive)!;
@@ -204,29 +204,62 @@ describe("v0.35 Tactical UI Helpers Parity with battle.ts", () => {
     expect(zocKeys).toEqual(new Set(["5,5", "7,5", "6,4", "6,6"]));
     expect(zocNormal.every((c) => !c.lethal)).toBe(true);
 
-    // Confirm getReachableBattleCells halts expansion through ZoC cell (5,5)
-    const reachable = getReachableBattleCells(state, ally.id);
-    expect(reachable.some((c) => c.x === 5 && c.y === 5)).toBe(true);
+    // Confirm getReachableBattleCells can step into ZoC cell (5,5)
+    const reachableNormal = getReachableBattleCells(state, ally.id);
+    expect(reachableNormal.some((c) => c.x === 5 && c.y === 5)).toBe(true);
 
     // Hidden enemy does not project ZoC
     enemy.hidden = true;
     expect(computeEnemyZocCells(state, battle, ally)).toEqual([]);
 
-    // dead_squad is exempt from non-halberd ZoC, but receives lethal denial from non-confused halberd
+    // Scenario A (Plain ground): dead_squad is completely exempt from ZoC, even next to an enemy halberd
     enemy.hidden = false;
-    ally.troopType = "dead_squad";
-    expect(computeEnemyZocCells(state, battle, ally)).toEqual([]);
-
     enemy.troopType = "halberd";
-    const zocHalberd = computeEnemyZocCells(state, battle, ally);
-    expect(new Set(zocHalberd.map((c) => `${c.x},${c.y}`))).toEqual(
-      new Set(["5,5", "7,5", "6,4", "6,6"])
-    );
-    expect(zocHalberd.every((c) => c.lethal === true)).toBe(true);
+    ally.troopType = "dead_squad";
+    ally.x = 5;
+    ally.y = 5;
+    ally.moveBudget = 3;
+    expect(computeEnemyZocCells(state, battle, ally)).toEqual([]);
+    const reachablePlainDeadSquad = getReachableBattleCells(state, ally.id);
+    // dead_squad can walk right past the halberd on plain tiles (e.g. (5,5)->(5,4)->(6,4)->(7,4))
+    expect(reachablePlainDeadSquad.some((c) => c.x === 7 && c.y === 4)).toBe(true);
+    expect(reachablePlainDeadSquad.some((c) => c.x === 6 && c.y === 4)).toBe(true);
 
-    // Confused halberd no longer blocks dead_squad
+    // Scenario B (Wall tiles): halberd at (7,5) guards wall at (6,5); remote wall at (6,2) is unguarded
+    enemy.x = 7;
+    enemy.y = 5;
+    ally.x = 5;
+    ally.y = 5; // distance 2 from halberd (not pinned)
+    ally.moveBudget = 4;
+    getBattleTile(battle, 6, 5)!.terrain = "wall";
+    getBattleTile(battle, 6, 2)!.terrain = "wall";
+
+    const zocWallGuard = computeEnemyZocCells(state, battle, ally);
+    expect(zocWallGuard).toEqual([{ x: 6, y: 5, lethal: true }]);
+    const reachableWallGuard = getReachableBattleCells(state, ally.id);
+    // Guarded wall (6,5) is blocked, unguarded wall (6,2) and adjacent plain (6,4) remain reachable
+    expect(reachableWallGuard.some((c) => c.x === 6 && c.y === 5)).toBe(false);
+    expect(reachableWallGuard.some((c) => c.x === 6 && c.y === 2)).toBe(true);
+    expect(reachableWallGuard.some((c) => c.x === 6 && c.y === 4)).toBe(true);
+
+    // Scenario C (dead_squad pinned within <= 1 of halberd): all wall tiles are blocked, plain tiles remain open
+    ally.x = 7;
+    ally.y = 4; // distance 1 from halberd at (7,5)
+    ally.moveBudget = 4;
+    const zocPinned = computeEnemyZocCells(state, battle, ally);
+    expect(new Set(zocPinned.map((c) => `${c.x},${c.y}`))).toEqual(new Set(["6,5", "6,2"]));
+    expect(zocPinned.every((c) => c.lethal === true)).toBe(true);
+    const reachablePinned = getReachableBattleCells(state, ally.id);
+    expect(reachablePinned.some((c) => c.x === 6 && c.y === 5)).toBe(false);
+    expect(reachablePinned.some((c) => c.x === 6 && c.y === 2)).toBe(false);
+    expect(reachablePinned.some((c) => c.x === 6 && c.y === 4)).toBe(true);
+
+    // Scenario D (Confused halberd): no longer blocks dead_squad on walls
     enemy.confusedTurns = 1;
     expect(computeEnemyZocCells(state, battle, ally)).toEqual([]);
+    const reachableConfused = getReachableBattleCells(state, ally.id);
+    expect(reachableConfused.some((c) => c.x === 6 && c.y === 5)).toBe(true);
+    expect(reachableConfused.some((c) => c.x === 6 && c.y === 2)).toBe(true);
   });
 
   it("computeHoveredEnemyThreatCells returns full movement + range threat envelope and respects terrain", () => {

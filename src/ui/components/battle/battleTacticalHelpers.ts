@@ -61,8 +61,9 @@ const ORTHO_DIRS: ReadonlyArray<{ dx: number; dy: number }> = [
  * Computes enemy Zone of Control (ZoC) cells for the active unit.
  * Mirrors battle.ts `entersEnemyZoC` and `isHalberdBlockingDeadSquad` rules:
  * - Standard units are halted by orthogonal adjacency to any visible alive enemy.
- * - `dead_squad` is exempt from standard ZoC, except non-confused enemy `halberd` units
- *   exert a lethal denial zone (`lethal: true`) blocking wall-scaling / gate infiltration.
+ * - `dead_squad` is completely exempt from ZoC on non-wall tiles; it is only blocked
+ *   on `wall` tiles (`lethal: true`) when a visible non-confused enemy `halberd` is
+ *   within Manhattan distance <= 1 of that wall tile OR within <= 1 of `activeUnit`.
  * TODO(Wave-2): delegate directly to battle.ts `getEnemyZocCells`.
  */
 export function computeEnemyZocCells(
@@ -80,12 +81,35 @@ export function computeEnemyZocCells(
 
   const isDeadSquad = activeUnit.troopType === "dead_squad";
   const enemyOccupied = new Set(visibleEnemies.map((e) => `${e.x},${e.y}`));
+
+  if (isDeadSquad) {
+    const activeHalberds = visibleEnemies.filter(
+      (e) => e.troopType === "halberd" && e.confusedTurns <= 0
+    );
+    if (activeHalberds.length === 0) return [];
+
+    const unitPinnedByHalberd = activeHalberds.some(
+      (h) => manhattan(h.x, h.y, activeUnit.x, activeUnit.y) <= 1
+    );
+    const blockedWalls: Array<{ x: number; y: number; lethal: true }> = [];
+    for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
+      for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+        const tile = getBattleTile(battle, x, y);
+        if (!tile || tile.terrain !== "wall") continue;
+        if (enemyOccupied.has(`${x},${y}`)) continue;
+        if (
+          unitPinnedByHalberd ||
+          activeHalberds.some((h) => manhattan(h.x, h.y, x, y) <= 1)
+        ) {
+          blockedWalls.push({ x, y, lethal: true });
+        }
+      }
+    }
+    return blockedWalls;
+  }
+
   const cellMap = new Map<string, { x: number; y: number; lethal?: boolean }>();
-
   for (const enemy of visibleEnemies) {
-    const isHalberdDenial = enemy.troopType === "halberd" && enemy.confusedTurns <= 0;
-    if (isDeadSquad && !isHalberdDenial) continue;
-
     for (const d of ORTHO_DIRS) {
       const nx = enemy.x + d.dx;
       const ny = enemy.y + d.dy;
@@ -96,10 +120,7 @@ export function computeEnemyZocCells(
       if (!tile || tile.terrain === "river") continue;
       if (tile.terrain === "gate" && !battle.gateOpen && !tile.gateOpen) continue;
 
-      const existing = cellMap.get(key);
-      if (isDeadSquad) {
-        cellMap.set(key, { x: nx, y: ny, lethal: true });
-      } else if (!existing) {
+      if (!cellMap.has(key)) {
         cellMap.set(key, { x: nx, y: ny });
       }
     }
