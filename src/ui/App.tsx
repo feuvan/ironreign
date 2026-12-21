@@ -4,6 +4,7 @@ import { normalizeLocale, useTranslation } from "../i18n";
 import { preloadCoreArtwork } from "../ink/artAssets";
 import {
   createWeatherParticles,
+  DEFAULT_WORLD_MAP_PARTICLE_COUNT,
   spawnInkTouchRipple,
   type InkTouchRipple,
   type WeatherParticle,
@@ -13,8 +14,10 @@ import {
   computeFittedViewport,
   hitTestWorldMap,
   renderWorldMap,
+  type LocationPosture,
   type MapHitResult,
   type MapViewport,
+  type PreviewRouteBadge,
 } from "../ink/worldMapCanvas";
 import { platformBridge, type PackSourceInfo } from "../platform/bridge";
 import {
@@ -70,6 +73,7 @@ import {
   extractAutosaveSnapshot,
   QUICKSAVE_SLOT_ID,
   restoreWorldFromSave,
+  SaveVersionTooNewError,
   serializeSave,
   validateSaveCompatibility,
   type AutosaveTransitionSnapshot,
@@ -84,6 +88,7 @@ import {
 import {
   getCharacterPassAccessOrgIds,
   getDaysPerSecond,
+  getPlayerDailyTravelSpeed,
   pathfind,
   resolveInterception,
   startPlayerTravel,
@@ -481,7 +486,9 @@ export const App: React.FC = () => {
   const mapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewportRef = useRef<MapViewport | null>(null);
   const targetViewportRef = useRef<MapViewport | null>(null);
-  const mapParticlesRef = useRef<WeatherParticle[]>(createWeatherParticles(70, 1400, 900, 4242));
+  const mapParticlesRef = useRef<WeatherParticle[]>(
+    createWeatherParticles(DEFAULT_WORLD_MAP_PARTICLE_COUNT, 1400, 900, 4242)
+  );
   const mapDragRef = useRef<{
     dragging: boolean;
     startX: number;
@@ -694,16 +701,22 @@ export const App: React.FC = () => {
         );
       } catch (err) {
         try {
-          await platformBridge.reportSmokeResult(
-            false,
-            err instanceof Error ? err.message : String(err)
-          );
+          const msg =
+            err instanceof SaveVersionTooNewError
+              ? t("common:saveLoad.versionTooNewError", {
+                  foundVersion: err.foundVersion,
+                  maxSupportedVersion: err.maxSupportedVersion,
+                })
+              : err instanceof Error
+              ? err.message
+              : String(err);
+          await platformBridge.reportSmokeResult(false, msg);
         } catch {
           // Ignore secondary IPC failure during shutdown.
         }
       }
     })();
-  }, [appReady, bundle, packError]);
+  }, [appReady, bundle, packError, t]);
 
   const handleSelectPack = useCallback(
     (packId: string) => {
@@ -861,11 +874,20 @@ export const App: React.FC = () => {
         }
       } catch (err) {
         playCue("alert");
-        pushGlobalToast(err instanceof Error ? err.message : String(err), "error");
+        const msg =
+          err instanceof SaveVersionTooNewError
+            ? t("common:saveLoad.versionTooNewError", {
+                foundVersion: err.foundVersion,
+                maxSupportedVersion: err.maxSupportedVersion,
+              })
+            : err instanceof Error
+            ? err.message
+            : String(err);
+        pushGlobalToast(msg, "error");
         setShowSaveLoad(true);
       }
     },
-    [packs, handleLoadWorld, pushGlobalToast, t]
+    [ensurePackBundleLoaded, packs, handleLoadWorld, pushGlobalToast, t]
   );
 
   // Auto-open EndgameScrollModal when worldState.endgameResult is newly produced (unacknowledged)
@@ -948,11 +970,20 @@ export const App: React.FC = () => {
         }),
         "quick"
       );
-    } catch {
+    } catch (err) {
       playCue("alert");
-      flashSaveToast(t("city:saveLoad.quickLoadMissing"), "error");
+      if (err instanceof SaveVersionTooNewError) {
+        const msg = t("common:saveLoad.versionTooNewError", {
+          foundVersion: err.foundVersion,
+          maxSupportedVersion: err.maxSupportedVersion,
+        });
+        flashSaveToast(msg, "error");
+        pushGlobalToast(msg, "error");
+      } else {
+        flashSaveToast(t("city:saveLoad.quickLoadMissing"), "error");
+      }
     }
-  }, [flashSaveToast, handleLoadWorld, packs, t]);
+  }, [ensurePackBundleLoaded, flashSaveToast, handleLoadWorld, packs, pushGlobalToast, t]);
 
   const resetSessionToTitle = useCallback(() => {
     pentatonicSynth.startAmbient();
@@ -1472,13 +1503,94 @@ export const App: React.FC = () => {
     return m && m.status === "accepted" ? m.targetLocationId ?? null : null;
   }, [worldState]);
 
-  const mapPreviewPath = useMemo(() => {
+  const mapPostureData = useMemo<{
+    locationPostureMap: Readonly<Record<string, LocationPosture>>;
+    atWarLocationIds: ReadonlySet<string>;
+  }>(() => {
+    const postureMap: Record<string, LocationPosture> = {};
+    const atWarIds = new Set<string>();
+    if (!worldState) {
+      return { locationPostureMap: postureMap, atWarLocationIds: atWarIds };
+    }
+    const player = worldState.characters[worldState.playerCharId];
+    const playerOrgId = player?.orgId ?? null;
+    const playerOrg = playerOrgId ? worldState.organizations[playerOrgId] : undefined;
+    const alliesSet = new Set(playerOrg?.allies ?? []);
+    const atWarSet = new Set(playerOrg?.atWarWith ?? []);
+
+    for (const loc of Object.values(worldState.locations)) {
+      const ownerOrgId = loc.ownerOrgId;
+      const ownerOrg = ownerOrgId ? worldState.organizations[ownerOrgId] : undefined;
+      const isSelf = Boolean(
+        (playerOrgId && ownerOrgId === playerOrgId) || (player && loc.rulerCharId === player.id)
+      );
+      const isHostile =
+        !isSelf &&
+        Boolean(
+          playerOrgId &&
+            ownerOrgId &&
+            (atWarSet.has(ownerOrgId) || ownerOrg?.atWarWith.includes(playerOrgId))
+        );
+      const isAlly =
+        !isSelf &&
+        !isHostile &&
+        Boolean(
+          playerOrgId &&
+            ownerOrgId &&
+            (alliesSet.has(ownerOrgId) || ownerOrg?.allies.includes(playerOrgId))
+        );
+      postureMap[loc.id] = isSelf
+        ? "self"
+        : isHostile
+        ? "hostile"
+        : isAlly
+        ? "ally"
+        : "neutral";
+    }
+
+    // Mark active battle sites, marching army targets, and warring front-line borders
+    if (worldState.pendingBattle?.locationId) {
+      atWarIds.add(worldState.pendingBattle.locationId);
+    }
+    if (worldState.pendingDefenseBattle?.locationId) {
+      atWarIds.add(worldState.pendingDefenseBattle.locationId);
+    }
+    for (const sq of Object.values(worldState.squads)) {
+      if (sq.kind === "army" && sq.destinationId) {
+        atWarIds.add(sq.destinationId);
+      }
+    }
+    for (const road of worldState.roads) {
+      const locA = worldState.locations[road.from];
+      const locB = worldState.locations[road.to];
+      if (!locA?.ownerOrgId || !locB?.ownerOrgId || locA.ownerOrgId === locB.ownerOrgId) {
+        continue;
+      }
+      const orgA = worldState.organizations[locA.ownerOrgId];
+      const orgB = worldState.organizations[locB.ownerOrgId];
+      if (
+        orgA?.atWarWith.includes(locB.ownerOrgId) ||
+        orgB?.atWarWith.includes(locA.ownerOrgId)
+      ) {
+        atWarIds.add(locA.id);
+        atWarIds.add(locB.id);
+      }
+    }
+
+    return { locationPostureMap: postureMap, atWarLocationIds: atWarIds };
+  }, [worldState]);
+
+  const mapPreviewRoute = useMemo<{
+    path: { nodes: string[]; tone: "road" | "trail" | "ice" | "blocked" };
+    badge: PreviewRouteBadge;
+  } | null>(() => {
     if (!worldState) return null;
     const destId = hoveredLocationId ?? selectedLocationId;
     if (!destId) return null;
     const player = worldState.characters[worldState.playerCharId];
     if (!player || player.locationId === destId) return null;
     const passOrgs = getCharacterPassAccessOrgIds(worldState, player.id);
+    const dailySpeed = Math.max(1, getPlayerDailyTravelSpeed(worldState, travelMode));
     const res = pathfind(
       worldState,
       player.locationId,
@@ -1489,12 +1601,22 @@ export const App: React.FC = () => {
       passOrgs
     );
     if (res && res.path.length >= 2) {
+      const days = Math.max(1, Math.ceil(res.totalDistance / dailySpeed));
       const tone: "road" | "trail" | "ice" = res.usedWinterIce
         ? "ice"
         : res.usedTrail
         ? "trail"
         : "road";
-      return { nodes: res.path, tone };
+      const label =
+        tone === "ice"
+          ? t("map:canvas.routeEtaIce", { days })
+          : tone === "trail"
+          ? t("map:canvas.routeEtaTrail", { days })
+          : t("map:canvas.routeEtaRoad", { days });
+      return {
+        path: { nodes: res.path, tone },
+        badge: { label, tone },
+      };
     }
     if (travelMode === "regular") {
       const mar = pathfind(
@@ -1507,18 +1629,24 @@ export const App: React.FC = () => {
         passOrgs
       );
       if (mar && mar.path.length >= 2) {
-        return { nodes: mar.path, tone: "blocked" as const };
+        return {
+          path: { nodes: mar.path, tone: "blocked" },
+          badge: { label: t("map:canvas.routeBlocked"), tone: "blocked" },
+        };
       }
     }
     return null;
-  }, [worldState, hoveredLocationId, selectedLocationId, travelMode]);
+  }, [worldState, hoveredLocationId, selectedLocationId, travelMode, t]);
 
   const mapRenderRef = useRef({
     worldState,
     hoveredLocationId,
     selectedLocationId,
     activeMissionTargetLocId,
-    mapPreviewPath,
+    mapPreviewPath: mapPreviewRoute?.path ?? null,
+    previewRouteBadge: mapPreviewRoute?.badge ?? null,
+    locationPostureMap: mapPostureData.locationPostureMap,
+    atWarLocationIds: mapPostureData.atWarLocationIds,
     seasonPreview,
     hasBlockingMapModal,
     reducedMotion: getTactilePreferences().reducedMotion,
@@ -1543,7 +1671,10 @@ export const App: React.FC = () => {
     hoveredLocationId,
     selectedLocationId,
     activeMissionTargetLocId,
-    mapPreviewPath,
+    mapPreviewPath: mapPreviewRoute?.path ?? null,
+    previewRouteBadge: mapPreviewRoute?.badge ?? null,
+    locationPostureMap: mapPostureData.locationPostureMap,
+    atWarLocationIds: mapPostureData.atWarLocationIds,
     seasonPreview,
     hasBlockingMapModal,
     reducedMotion: reducedMotionPref,
@@ -1669,6 +1800,9 @@ export const App: React.FC = () => {
             selectedLocationId: snap.selectedLocationId,
             missionTargetLocationId: snap.activeMissionTargetLocId,
             previewPath: snap.mapPreviewPath,
+            previewRouteBadge: snap.previewRouteBadge,
+            locationPostureMap: snap.locationPostureMap,
+            atWarLocationIds: snap.atWarLocationIds,
             seasonOverride: snap.seasonPreview ?? undefined,
             timeSec: ts / 1000,
             dtSec,

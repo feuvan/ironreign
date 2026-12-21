@@ -181,7 +181,11 @@
     "imperialRoad": "官道・街道",
     "secretTrail": "山野の間道",
     "iceTag": "[氷]",
-    "winterFord": "冬季結氷の古渡"
+    "winterFord": "冬季結氷の古渡",
+    "postureSelf": "自勢力領",
+    "postureAlly": "同盟勢力",
+    "postureHostile": "交戦敵領",
+    "missionTarget": "主命目標"
   },
   "rosterModal": {
     "title": "九州人物名鑑 ({{count}}名)",
@@ -200,6 +204,10 @@
     "commanderGlyph": "帥",
     "iceOpenGlyph": "氷",
     "iceClosedGlyph": "封",
+    "routeEtaRoad": "街道 · {{days}}日",
+    "routeEtaTrail": "間道 · {{days}}日",
+    "routeEtaIce": "氷渡 · {{days}}日",
+    "routeBlocked": "関所封鎖",
     "squadGlyph": {
       "caravan": "商",
       "army": "軍",

@@ -835,7 +835,8 @@
     "previewGrudges": "• 引き継ぐ仇：{{grudges}}",
     "previewGrudgeEntry": "{{name}}（恨み{{weight}}）",
     "previewGrudgesNone": "先代に未完の血讐なし",
-    "confirmBtn": "衣鉢を継ぎ九州へ再出立"
+    "confirmBtn": "衣鉢を継ぎ九州へ再出立",
+    "ceremonialSeal": "継承"
   },
   "endgame": {
     "sealText": {

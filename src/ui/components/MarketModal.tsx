@@ -273,7 +273,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
 
         <div
           className="ir-modal-body"
-          style={{ display: "flex", flexDirection: "column", gap: 12 }}
+          style={{ display: "flex", flexDirection: "column", gap: 12, minHeight: 0 }}
         >
           {/* Tab Strip */}
           <div style={{ display: "flex", gap: 8, borderBottom: "1px solid rgba(43,37,31,0.25)", paddingBottom: 8 }}>
@@ -302,7 +302,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
           </div>
 
           {activeTab === "trade" ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingBottom: 24 }}>
               {/* Top 3 Profitable Arbitrage Trade Routes Finder */}
               {topArbitrageRoutes.length > 0 && (
                 <div
@@ -453,10 +453,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
 
               {/* Regional Price Comparison & Tactile Abacus Cargo Tally Cards */}
               <div
+                className="ir-market-price-grid"
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))",
                   gap: 10,
+                  paddingBottom: 18,
                 }}
                 data-testid="market-price-table"
               >
@@ -551,16 +553,46 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                       </div>
 
                       {/* Abacus Caravan Stepper & Load Bar */}
-                      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
-                          <span style={{ fontSize: 11.5, color: "#5B5146", fontWeight: 600 }}>
+                      <div
+                        className="ir-market-stepper"
+                        style={{ display: "flex", flexDirection: "column", gap: 6 }}
+                      >
+                        <div
+                          className="ir-market-stepper-row"
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "stretch",
+                            gap: 5,
+                          }}
+                        >
+                          <span
+                            className="ir-market-stepper-label"
+                            style={{ fontSize: 11.5, color: "#5B5146", fontWeight: 600 }}
+                          >
                             {t("market.colCaravanLoad")}
                           </span>
-                          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                          <div
+                            className="ir-market-stepper-controls"
+                            style={{
+                              display: "grid",
+                              gridTemplateColumns:
+                                "repeat(2, minmax(0, 1fr)) minmax(32px, 0.9fr) repeat(2, minmax(0, 1fr)) minmax(46px, 1.35fr)",
+                              alignItems: "center",
+                              gap: 4,
+                              width: "100%",
+                            }}
+                          >
                             <button
                               type="button"
                               className="ir-ink-btn"
-                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              style={{
+                                minHeight: 30,
+                                padding: "2px 4px",
+                                fontSize: 11.5,
+                                justifyContent: "center",
+                                whiteSpace: "nowrap",
+                              }}
                               disabled={loadQty <= 0}
                               onClick={() => setQty(loadQty - 5)}
                             >
@@ -569,7 +601,13 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             <button
                               type="button"
                               className="ir-ink-btn"
-                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              style={{
+                                minHeight: 30,
+                                padding: "2px 4px",
+                                fontSize: 11.5,
+                                justifyContent: "center",
+                                whiteSpace: "nowrap",
+                              }}
                               disabled={loadQty <= 0}
                               onClick={() => setQty(loadQty - 1)}
                             >
@@ -590,7 +628,13 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             <button
                               type="button"
                               className="ir-ink-btn"
-                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              style={{
+                                minHeight: 30,
+                                padding: "2px 4px",
+                                fontSize: 11.5,
+                                justifyContent: "center",
+                                whiteSpace: "nowrap",
+                              }}
                               disabled={loadQty >= maxAffordable}
                               onClick={() => setQty(loadQty + 1)}
                             >
@@ -599,7 +643,13 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             <button
                               type="button"
                               className="ir-ink-btn"
-                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              style={{
+                                minHeight: 30,
+                                padding: "2px 4px",
+                                fontSize: 11.5,
+                                justifyContent: "center",
+                                whiteSpace: "nowrap",
+                              }}
                               disabled={loadQty >= maxAffordable}
                               onClick={() => setQty(loadQty + 5)}
                             >
@@ -608,7 +658,13 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             <button
                               type="button"
                               className="ir-ink-btn"
-                              style={{ padding: "1px 6px", fontSize: 11 }}
+                              style={{
+                                minHeight: 30,
+                                padding: "2px 4px",
+                                fontSize: 11.5,
+                                justifyContent: "center",
+                                whiteSpace: "nowrap",
+                              }}
                               disabled={maxAffordable <= 0 || loadQty >= maxAffordable}
                               onClick={() => setQty(maxAffordable)}
                             >

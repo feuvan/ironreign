@@ -7,6 +7,7 @@ import {
   renderCityScroll,
   SCROLL_VIRTUAL_HEIGHT,
   SCROLL_VIRTUAL_WIDTH,
+  type CityHotspotBadge,
   type CityHotspotId,
 } from "../../ink/cityScroll";
 import {
@@ -141,6 +142,40 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     return ch && ch.alive && ch.locationId === location.id ? ch : null;
   }, [selectedNpcId, state.characters, location.id]);
 
+  const ownerOrg = location.ownerOrgId ? state.organizations[location.ownerOrgId] : undefined;
+  const ruler = location.rulerCharId ? state.characters[location.rulerCharId] : undefined;
+  const activeMission = useMemo(
+    () => (player ? getActiveCouncilMission(state, player.id) : null),
+    [state, player]
+  );
+  const activeMissionStatus = useMemo(
+    () => (player && activeMission ? checkCouncilMissionStatus(state, player.id) : null),
+    [state, player, activeMission]
+  );
+  const promoCheck = useMemo(
+    () => (player ? canPromote(state, player.id) : null),
+    [state, player]
+  );
+
+  const hotspotBadges = useMemo<Partial<Record<CityHotspotId, CityHotspotBadge>>>(() => {
+    const badges: Partial<Record<CityHotspotId, CityHotspotBadge>> = {};
+    if (activeMissionStatus?.ready) {
+      badges.gov = { text: t("cityScroll.badges.reportMission"), tone: "jade" };
+    } else if (promoCheck?.eligible) {
+      badges.gov = { text: t("cityScroll.badges.canPromote"), tone: "gold" };
+    }
+    if (!hasDrunkInTavernToday(state)) {
+      badges.tavern = { text: t("cityScroll.badges.canDrink"), tone: "gold" };
+    }
+    if (!hasTrainedToday(state) && (player?.health ?? 0) >= 20) {
+      badges.dojo = { text: t("cityScroll.badges.canTrain"), tone: "gold" };
+    }
+    if ((player?.health ?? 100) < 35) {
+      badges.home = { text: t("cityScroll.badges.restAdvised"), tone: "crimson" };
+    }
+    return badges;
+  }, [activeMissionStatus?.ready, promoCheck?.eligible, state, player?.health, t]);
+
   const cityRenderRef = useRef({
     location,
     scrollX,
@@ -150,6 +185,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     season,
     keyboardLocked,
     reducedMotion,
+    hotspotBadges,
   });
   cityRenderRef.current = {
     location,
@@ -160,6 +196,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     season,
     keyboardLocked,
     reducedMotion,
+    hotspotBadges,
   };
   const canvasBoundsRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
 
@@ -278,6 +315,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             particles: particlesRef.current,
             ripples: ripplesRef.current,
             reducedMotion: snap.reducedMotion,
+            hotspotBadges: snap.hotspotBadges,
           });
           drewAtLeastOnce = true;
         }
@@ -401,21 +439,6 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
       glideScrollTo(targetCenterX - rect.width * 0.5);
     }
   };
-
-  const ownerOrg = location.ownerOrgId ? state.organizations[location.ownerOrgId] : undefined;
-  const ruler = location.rulerCharId ? state.characters[location.rulerCharId] : undefined;
-  const activeMission = useMemo(
-    () => (player ? getActiveCouncilMission(state, player.id) : null),
-    [state, player]
-  );
-  const activeMissionStatus = useMemo(
-    () => (player && activeMission ? checkCouncilMissionStatus(state, player.id) : null),
-    [state, player, activeMission]
-  );
-  const promoCheck = useMemo(
-    () => (player ? canPromote(state, player.id) : null),
-    [state, player]
-  );
 
   // Keyboard 1-6 shortcuts to jump directly to the 6 city districts when no modal is open
   useEffect(() => {
@@ -548,23 +571,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
         {hotspots.map((spot, idx) => {
           const isActive = selectedHotspot === spot.id && !selectedNpc;
           const isUnderlying = selectedHotspot === spot.id && Boolean(selectedNpc);
-          const badgeInfo: { text: string; tone: "jade" | "gold" | "crimson" } | null = (() => {
-            if (spot.id === "gov") {
-              if (activeMissionStatus?.ready) {
-                return { text: t("cityScroll.badges.reportMission"), tone: "jade" };
-              }
-              if (promoCheck?.eligible) {
-                return { text: t("cityScroll.badges.canPromote"), tone: "gold" };
-              }
-            } else if (spot.id === "tavern" && !hasDrunkInTavernToday(state)) {
-              return { text: t("cityScroll.badges.canDrink"), tone: "gold" };
-            } else if (spot.id === "dojo" && !hasTrainedToday(state) && (player?.health ?? 0) >= 20) {
-              return { text: t("cityScroll.badges.canTrain"), tone: "gold" };
-            } else if (spot.id === "home" && (player?.health ?? 100) < 35) {
-              return { text: t("cityScroll.badges.restAdvised"), tone: "crimson" };
-            }
-            return null;
-          })();
+          const badgeInfo = hotspotBadges[spot.id] ?? null;
           return (
             <button
               key={spot.id}

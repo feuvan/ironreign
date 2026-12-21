@@ -835,7 +835,8 @@
     "previewGrudges": "• 銘記舊仇：{{grudges}}",
     "previewGrudgeEntry": "{{name}}（仇重{{weight}}）",
     "previewGrudgesNone": "先主生前並無未了血仇",
-    "confirmBtn": "執印承續衣缽 · 再入九州"
+    "confirmBtn": "執印承續衣缽 · 再入九州",
+    "ceremonialSeal": "傳璽"
   },
   "endgame": {
     "sealText": {

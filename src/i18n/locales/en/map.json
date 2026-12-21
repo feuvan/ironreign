@@ -181,7 +181,11 @@
     "imperialRoad": "Imperial Road",
     "secretTrail": "Secret Trail",
     "iceTag": "[❄]",
-    "winterFord": "Winter Frozen Ford"
+    "winterFord": "Winter Frozen Ford",
+    "postureSelf": "Own Territory",
+    "postureAlly": "Allied Hold",
+    "postureHostile": "Hostile Hold",
+    "missionTarget": "Mission Target"
   },
   "rosterModal": {
     "title": "Nine Provinces Character Roster ({{count}})",
@@ -200,6 +204,10 @@
     "commanderGlyph": "C",
     "iceOpenGlyph": "❄",
     "iceClosedGlyph": "✕",
+    "routeEtaRoad": "Road · {{days}}d",
+    "routeEtaTrail": "Trail · {{days}}d",
+    "routeEtaIce": "Ice · {{days}}d",
+    "routeBlocked": "Pass Blocked",
     "squadGlyph": {
       "caravan": "C",
       "army": "A",

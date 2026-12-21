@@ -125,6 +125,13 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const [compassCollapsed, setCompassCollapsed] = useState(() =>
     typeof window !== "undefined" && window.innerWidth > 900 && state.totalDays <= 1 ? false : true
   );
+  const prevTotalDaysRef = useRef(state.totalDays);
+  useEffect(() => {
+    if (prevTotalDaysRef.current <= 1 && state.totalDays > 1) {
+      setCompassCollapsed(true);
+    }
+    prevTotalDaysRef.current = state.totalDays;
+  }, [state.totalDays]);
   const [showHelpPopover, setShowHelpPopover] = useState(false);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
   const [internalShowWorldLedger, setInternalShowWorldLedger] = useState(false);
@@ -530,7 +537,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
       {showSettingsDrawer && (
         <div
           ref={settingsDrawerRef}
-          className="ir-glass-panel"
+          className="ir-glass-panel ir-settings-drawer"
           style={{
             position: "fixed",
             top: 66,
@@ -541,6 +548,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             display: "flex",
             flexDirection: "column",
             gap: 10,
+            background: "rgba(16, 13, 10, 0.985)",
             boxShadow: "0 14px 36px rgba(0, 0, 0, 0.65)",
           }}
           data-testid="settings-drawer"
@@ -707,7 +715,21 @@ export const MapHUD: React.FC<MapHUDProps> = ({
                 { value: "autumn", label: t("map:hud.seasonAutumn") },
                 { value: "winter", label: t("map:hud.seasonWinter") },
               ]}
-              onChange={(v) => onSetSeasonPreview(v ? (v as Season) : null)}
+              onChange={(v) => {
+                const nextSeason = v ? (v as Season) : null;
+                playCue(
+                  nextSeason === "spring"
+                    ? "season_spring"
+                    : nextSeason === "summer"
+                    ? "season_summer"
+                    : nextSeason === "autumn"
+                    ? "season_autumn"
+                    : nextSeason === "winter"
+                    ? "season_winter"
+                    : "bamboo_tick"
+                );
+                onSetSeasonPreview(nextSeason);
+              }}
               testId="season-preview-select"
             />
           </div>
@@ -1531,8 +1553,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         );
       })()}
 
-      {/* Floating Goal Compass & Live World Headline (non-blocking top-right guide) */}
-      {!interception && (
+      {/* Floating Goal Compass & Live World Headline (mutually exclusive with settings/help overlay) */}
+      {!interception && !showSettingsDrawer && !showHelpPopover && (
         compassCollapsed ? (
           <button
             type="button"
@@ -1898,6 +1920,63 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         </div>
         <div>
           <span style={{ color: "#8ae0ff", fontWeight: 700 }}>{t("map:legend.iceTag")}</span> {t("map:legend.winterFord")}
+        </div>
+        <div
+          style={{
+            marginTop: 3,
+            paddingTop: 4,
+            borderTop: "1px solid rgba(216, 186, 124, 0.24)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 3,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: "50%",
+                border: "2px solid #f2cf84",
+                boxShadow: "0 0 0 1px rgba(242, 207, 132, 0.45)",
+                display: "inline-block",
+                flexShrink: 0,
+              }}
+            />
+            <span>{t("map:legend.postureSelf")}</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: "50%",
+                border: "2px solid #5ea38c",
+                background: "rgba(94, 163, 140, 0.25)",
+                display: "inline-block",
+                flexShrink: 0,
+              }}
+            />
+            <span>{t("map:legend.postureAlly")}</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: "50%",
+                border: "2px solid #d94b3d",
+                background: "rgba(217, 75, 61, 0.25)",
+                display: "inline-block",
+                flexShrink: 0,
+              }}
+            />
+            <span>{t("map:legend.postureHostile")}</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ color: "#e64b3b", fontWeight: 900, lineHeight: 1 }}>◆</span>
+            <span>{t("map:legend.missionTarget")}</span>
+          </div>
         </div>
       </div>
 
