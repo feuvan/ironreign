@@ -19,6 +19,7 @@ import type {
   MemoryEdge,
   MemoryEdgeType,
   NarrativeProvider,
+  NemesisEntry,
   PendingInheritanceState,
   TrackId,
   WorldState,
@@ -283,6 +284,74 @@ export function getMemorySummaryForCharacter(
     totalGratitudeWeight,
     totalGrudgeWeight,
   };
+}
+
+export function getCharacterNemesisEntry(
+  state: WorldState,
+  charId: string
+): NemesisEntry | null {
+  return state.nemesisRegistry?.[charId] ?? null;
+}
+
+export function getActiveNemesisEntries(state: WorldState): NemesisEntry[] {
+  const registry = state.nemesisRegistry;
+  if (!registry) return [];
+  return Object.values(registry)
+    .filter((entry) => !entry.resolved && Boolean(state.characters[entry.charId]?.alive))
+    .sort((a, b) => b.tier - a.tier || a.formedDay - b.formedDay || a.charId.localeCompare(b.charId));
+}
+
+export function hasIrreconcilableBloodFeud(
+  state: WorldState,
+  charId: string,
+  againstCharId = state.playerCharId
+): boolean {
+  const entry = state.nemesisRegistry?.[charId];
+  if (!entry || entry.resolved || entry.kind !== "blood_avenger" || entry.tier < 3) {
+    return false;
+  }
+  return state.memoryGraph.some(
+    (e) =>
+      e.fromCharId === charId &&
+      e.toCharId === againstCharId &&
+      e.type === "slain_kin_or_master" &&
+      e.weight >= 75
+  );
+}
+
+export function attenuateMemoryGrudges(
+  state: WorldState,
+  targetCharId: string,
+  playerCharId = state.playerCharId,
+  reductionRatio = 0.7
+): { edgesAffected: number; totalWeightRemoved: number } {
+  const ratio = clamp(reductionRatio, 0.1, 1);
+  let edgesAffected = 0;
+  let totalWeightRemoved = 0;
+  const kept: MemoryEdge[] = [];
+
+  for (const edge of state.memoryGraph) {
+    const isPairGrudge =
+      isGrudgeEdge(edge.type) &&
+      ((edge.fromCharId === targetCharId && edge.toCharId === playerCharId) ||
+        (edge.fromCharId === playerCharId && edge.toCharId === targetCharId));
+    if (!isPairGrudge) {
+      kept.push(edge);
+      continue;
+    }
+    edgesAffected += 1;
+    const nextWeight = Math.floor(edge.weight * (1 - ratio));
+    if (nextWeight < 5) {
+      totalWeightRemoved += edge.weight;
+      continue;
+    }
+    totalWeightRemoved += edge.weight - nextWeight;
+    edge.weight = nextWeight;
+    kept.push(edge);
+  }
+
+  state.memoryGraph = kept;
+  return { edgesAffected, totalWeightRemoved };
 }
 
 export function evaluateBattleRecognition(
@@ -626,6 +695,8 @@ export function resolveDefeatAdventure(
     ? state.characters[options.victorCharId]
     : undefined;
 
+  const victorIsNemesis = Boolean(victor && state.nemesisRegistry?.[victor.id]);
+
   let outcome: DefeatOutcomeKind;
   if (options.forcedOutcome) {
     outcome = options.forcedOutcome;
@@ -633,6 +704,7 @@ export function resolveDefeatAdventure(
     outcome = "death";
   } else if (
     options.lethal !== false &&
+    !victorIsNemesis &&
     (context === "duel" || context === "battle") &&
     victor &&
     char.infamy >= 120 &&
