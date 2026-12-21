@@ -701,15 +701,37 @@ function isCellInEnemyZoC(
 
 /**
  * Pure UI/Sim single-source-of-truth export of all cells inside enemy Zone of Control
- * for `activeUnit`, marking burning or troop-countered cells as `lethal`.
+ * for `activeUnit`.
+ * - For `dead_squad`: completely exempt from regular ZoC on non-wall tiles; marks only
+ *   unoccupied wall tiles blocked by `isHalberdBlockingDeadSquad` with `lethal: true`.
+ * - For all other troops: marks passable tiles orthogonally adjacent to visible alive enemies
+ *   (and annotates optional `countered` / `burning` metadata without overloading `lethal`).
  */
 export function getEnemyZocCells(
   state: WorldState,
   battle: PendingBattleState,
   activeUnit: BattleUnit
-): Array<{ x: number; y: number; lethal?: boolean }> {
-  if (!activeUnit.alive || activeUnit.troopType === "dead_squad") {
+): Array<{ x: number; y: number; lethal?: boolean; countered?: boolean; burning?: boolean }> {
+  if (!activeUnit.alive) {
     return [];
+  }
+
+  if (activeUnit.troopType === "dead_squad") {
+    const blockedWalls: Array<{ x: number; y: number; lethal?: boolean }> = [];
+    for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
+      for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
+        const tile = battle.grid[y]?.[x] ?? null;
+        if (!tile || tile.terrain !== "wall") continue;
+        const occupant = battle.units.find(
+          (u) => u.alive && !u.hidden && u.x === x && u.y === y
+        );
+        if (occupant && occupant.id !== activeUnit.id) continue;
+        if (isHalberdBlockingDeadSquad(battle, activeUnit, x, y)) {
+          blockedWalls.push({ x, y, lethal: true });
+        }
+      }
+    }
+    return blockedWalls;
   }
 
   const dirs = [
@@ -718,7 +740,10 @@ export function getEnemyZocCells(
     { dx: 0, dy: 1 },
     { dx: 0, dy: -1 },
   ];
-  const cellMap = new Map<string, { x: number; y: number; lethal?: boolean }>();
+  const cellMap = new Map<
+    string,
+    { x: number; y: number; lethal?: boolean; countered?: boolean; burning?: boolean }
+  >();
 
   for (const enemy of battle.units) {
     if (!enemy.alive || enemy.team === activeUnit.team || enemy.hidden) continue;
@@ -738,13 +763,23 @@ export function getEnemyZocCells(
       );
       if (occupant && occupant.id !== activeUnit.id) continue;
 
-      const isLethal = countersActive || (tile.fireTurnsRemaining ?? 0) > 0;
+      const isBurning = (tile.fireTurnsRemaining ?? 0) > 0;
       const key = `${nx},${ny}`;
       const existing = cellMap.get(key);
       if (existing) {
-        if (isLethal) existing.lethal = true;
+        if (countersActive) existing.countered = true;
+        if (isBurning) existing.burning = true;
       } else {
-        cellMap.set(key, isLethal ? { x: nx, y: ny, lethal: true } : { x: nx, y: ny });
+        const entry: {
+          x: number;
+          y: number;
+          lethal?: boolean;
+          countered?: boolean;
+          burning?: boolean;
+        } = { x: nx, y: ny };
+        if (countersActive) entry.countered = true;
+        if (isBurning) entry.burning = true;
+        cellMap.set(key, entry);
       }
     }
   }
@@ -753,7 +788,7 @@ export function getEnemyZocCells(
 }
 
 function isHalberdBlockingDeadSquad(
-  battle: BattleState,
+  battle: PendingBattleState,
   deadUnit: BattleUnit,
   targetX: number,
   targetY: number

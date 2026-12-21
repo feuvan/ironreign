@@ -409,8 +409,8 @@ const BOND_CONFIG: Record<
   { pincerMult: number; rallyMorale: number; priority: number }
 > = {
   sworn: { pincerMult: 1.22, rallyMorale: 4, priority: 4 },
-  mentor: { pincerMult: 1.18, rallyMorale: 3, priority: 3 },
-  savior: { pincerMult: 1.15, rallyMorale: 3, priority: 2 },
+  mentor: { pincerMult: 1.15, rallyMorale: 3, priority: 3 },
+  savior: { pincerMult: 1.1, rallyMorale: 3, priority: 2 },
   companion: { pincerMult: 1.1, rallyMorale: 2, priority: 1 },
 };
 
@@ -602,7 +602,10 @@ export function canTriggerBattleParley(
     return { ok: false, reason: t("sim:parley.reason_blood_feud") };
   }
 
-  // Morale <= 58 or troops <= 55%
+  // Morale <= 58 or troops <= 55%.
+  // Intentionally checks both unit morale and army-level morale because regular combat attrition
+  // in battle.ts primarily reduces battle.attackerMorale / battle.defenderMorale while unit.morale
+  // stays at its initial 85 unless shaken by parley or challenge.
   const enemyTeamMorale =
     target.team === "attacker" ? battle.attackerMorale : battle.defenderMorale;
   const troopRatio = target.troops / Math.max(1, target.maxTroops);
@@ -727,11 +730,12 @@ export function syncBattleParleyCutIn(
     if (isLowLoyaltyHighAffinity) {
       target.team = playerTeam;
       target.isPlayerTeam = playerTeam === (battle.playerTeam ?? "attacker");
-      target.troops = Math.max(1, Math.min(target.troops, PARLEY_DEFECT_TROOP_CAP));
+      const keptTroops = Math.min(Math.floor(target.troops * 0.6), PARLEY_DEFECT_TROOP_CAP);
+      target.troops = Math.max(1, keptTroops);
       target.maxTroops = Math.min(target.maxTroops, Math.max(target.troops, PARLEY_DEFECT_TROOP_CAP));
       target.acted = true;
       target.moveBudget = 0;
-      target.morale = Math.max(60, target.morale);
+      target.morale = 68;
 
       if (enemyTeam === "attacker") {
         battle.attackerMorale = clamp(battle.attackerMorale - 12, 0, 100);
@@ -775,9 +779,9 @@ export function syncBattleParleyCutIn(
         nearby.alive &&
         nearby.team === enemyTeam &&
         nearby.id !== target.id &&
-        manhattan(nearby.x, nearby.y, target.x, target.y) <= 2
+        manhattan(nearby.x, nearby.y, target.x, target.y) === 1
       ) {
-        nearby.morale = clamp(nearby.morale - 12, 10, 100);
+        nearby.morale = clamp(nearby.morale - 10, 10, 100);
       }
     }
 
@@ -1003,13 +1007,13 @@ export function respondToAiDuelChallenge(
   };
 
   if (targetUnit && targetUnit.alive) {
-    targetUnit.morale = applyFlooredMoraleDrop(targetUnit.morale, 12);
+    targetUnit.morale = applyFlooredMoraleDrop(targetUnit.morale, 8);
   }
   const playerTeam = battle.playerTeam ?? "attacker";
   if (playerTeam === "attacker") {
-    battle.attackerMorale = applyFlooredMoraleDrop(battle.attackerMorale, 8);
+    battle.attackerMorale = applyFlooredMoraleDrop(battle.attackerMorale, 4);
   } else {
-    battle.defenderMorale = applyFlooredMoraleDrop(battle.defenderMorale, 8);
+    battle.defenderMorale = applyFlooredMoraleDrop(battle.defenderMorale, 4);
   }
 
   const msg = t("sim:ai_challenge.declined_log", { target: targetName });
