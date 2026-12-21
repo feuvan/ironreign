@@ -204,19 +204,68 @@ function resolveAiArmyAssault(
       (attackerOrg.allies.includes(destLoc.ownerOrgId) ||
         areCoalitionPartners(state, attackerOrg.id, destLoc.ownerOrgId)));
   if (isFriendlyDest) {
-    // Properly merge reinforcing squads into friendly/allied garrison instead of deleting them
+    // Properly merge reinforcing squads into friendly/allied garrison and return any capacity overflow
+    // to the origin staging city (or nearest owned city) so troops are strictly conserved.
     if (squad.intent === "reinforce" && squad.troops && squad.troops.length > 0) {
       const maxGarrison = Math.min(
         MAX_TROOPS_CAP,
         Math.floor(destLoc.population * 0.25)
       );
+      const overflowStacks: TroopStack[] = [];
       for (const stack of squad.troops) {
+        const count = Math.max(0, stack.count);
         const room = Math.max(0, maxGarrison - destLoc.totalGarrison);
-        const add = Math.min(room, Math.max(0, stack.count));
+        const add = Math.min(room, count);
         if (add > 0) {
           destLoc.garrisonTroops[stack.type] =
             (destLoc.garrisonTroops[stack.type] ?? 0) + add;
           destLoc.totalGarrison += add;
+        }
+        const leftover = count - add;
+        if (leftover > 0) {
+          overflowStacks.push({ type: stack.type, count: leftover, morale: stack.morale });
+        }
+      }
+
+      if (overflowStacks.length > 0) {
+        const originId = squad.path[0];
+        const returnLocs = Object.values(state.locations)
+          .filter((l) => l.ownerOrgId === attackerOrg.id && l.id !== destLoc.id)
+          .sort((a, b) => {
+            const aOrig = a.id === originId ? 0 : 1;
+            const bOrig = b.id === originId ? 0 : 1;
+            if (aOrig !== bOrig) return aOrig - bOrig;
+            const aHq = a.id === attackerOrg.hqLocationId ? 0 : 1;
+            const bHq = b.id === attackerOrg.hqLocationId ? 0 : 1;
+            if (aHq !== bHq) return aHq - bHq;
+            const da = Math.hypot(a.x - destLoc.x, a.y - destLoc.y);
+            const db = Math.hypot(b.x - destLoc.x, b.y - destLoc.y);
+            if (Math.abs(da - db) > 1e-6) return da - db;
+            return a.id.localeCompare(b.id);
+          });
+
+        for (const st of overflowStacks) {
+          let rem = st.count;
+          for (const rLoc of returnLocs) {
+            if (rem <= 0) break;
+            const rMax = Math.min(MAX_TROOPS_CAP, Math.floor(rLoc.population * 0.25));
+            const rRoom = Math.max(0, rMax - rLoc.totalGarrison);
+            const put = Math.min(rRoom, rem);
+            if (put > 0) {
+              rLoc.garrisonTroops[st.type] = (rLoc.garrisonTroops[st.type] ?? 0) + put;
+              rLoc.totalGarrison += put;
+              rem -= put;
+            }
+          }
+          if (rem > 0 && returnLocs[0]) {
+            const fallback = returnLocs[0];
+            const put = Math.min(Math.max(0, MAX_TROOPS_CAP - fallback.totalGarrison), rem);
+            if (put > 0) {
+              fallback.garrisonTroops[st.type] =
+                (fallback.garrisonTroops[st.type] ?? 0) + put;
+              fallback.totalGarrison += put;
+            }
+          }
         }
       }
     }

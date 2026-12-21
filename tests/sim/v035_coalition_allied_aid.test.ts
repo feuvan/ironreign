@@ -258,14 +258,68 @@ describe("v0.35.0 Geopolitics: Anti-Hegemon Coalition, 4-Track Allied Aid, Sow D
     expect(courtCooldown.ok).toBe(false);
     expect(courtCooldown.reasonKey).toBe("sim:allied_aid.reason_cooldown");
 
-    // Simulate arrival of the allied reinforcing squad at player's city: troops merge into friendly garrison
+    // Simulate arrival of the allied reinforcing squad at player's city: exact troop conservation
     const myCityGarrisonBefore = myCity.totalGarrison;
+    const stagingAfterDispatch = stagingCity.totalGarrison;
+    expect(dispatchedSquad.ownerCharId).not.toBe(player.id);
+    expect(state.characters[dispatchedSquad.ownerCharId]?.alive).toBe(true);
     dispatchedSquad.pos = { x: myCity.x, y: myCity.y };
     dispatchedSquad.edgeIndex = dispatchedSquad.path.length - 1;
     dispatchedSquad.edgeProgress = 1;
     runDailyAiTick(state);
     expect(state.squads[courtOk.squadId!]).toBeUndefined();
-    expect(myCity.totalGarrison).toBeGreaterThan(myCityGarrisonBefore);
+    const myCityGain = myCity.totalGarrison - myCityGarrisonBefore;
+    const stagingReturn = stagingCity.totalGarrison - stagingAfterDispatch;
+    expect(myCityGain + stagingReturn).toBe(squadTroops);
+    expect(myCityGain).toBeGreaterThan(0);
+
+    // --- 1b) Court Allied Aid near-full target city: overflow strictly returned to staging city ---
+    state.totalDays += 35; // clear 30d cooldown
+    const myCityCap = Math.floor(myCity.population * 0.25);
+    const targetRoom = 200;
+    myCity.totalGarrison = Math.max(0, myCityCap - targetRoom);
+    myCity.garrisonTroops = { sword_shield: myCity.totalGarrison };
+    stagingCity.population = Math.max(stagingCity.population, 40_000);
+    stagingCity.garrisonTroops = { sword_shield: 2000, crossbow: 1000 };
+    stagingCity.totalGarrison = 3000;
+
+    const nearFullBeforeDest = myCity.totalGarrison;
+    const nearFullBeforeStaging = stagingCity.totalGarrison;
+    const courtNearFull = requestAlliedAid(state, courtAlly.id, myCity.id);
+    expect(courtNearFull.ok).toBe(true);
+    const nfSquad = state.squads[courtNearFull.squadId!]!;
+    const nfSquadTroops = (nfSquad.troops ?? []).reduce((s, st) => s + st.count, 0);
+    expect(nfSquadTroops).toBe(1140);
+    expect(nearFullBeforeStaging - stagingCity.totalGarrison).toBe(nfSquadTroops);
+    const stagingPostDispatch = stagingCity.totalGarrison;
+
+    nfSquad.pos = { x: myCity.x, y: myCity.y };
+    nfSquad.edgeIndex = nfSquad.path.length - 1;
+    nfSquad.edgeProgress = 1;
+    runDailyAiTick(state);
+    expect(state.squads[courtNearFull.squadId!]).toBeUndefined();
+    const destDelta = myCity.totalGarrison - nearFullBeforeDest;
+    const returnedDelta = stagingCity.totalGarrison - stagingPostDispatch;
+    expect(destDelta).toBe(targetRoom);
+    expect(returnedDelta).toBe(nfSquadTroops - targetRoom);
+    expect(destDelta + returnedDelta).toBe(nfSquadTroops);
+    expect(nearFullBeforeStaging - stagingCity.totalGarrison).toBe(destDelta);
+
+    // --- 1c) Court Allied Aid with NO living ally officers/leader: must reject, never assign player ---
+    state.totalDays += 35;
+    for (const ch of Object.values(state.characters)) {
+      if (ch.orgId === courtAlly.id) {
+        ch.alive = false;
+      }
+    }
+    const stagingBeforeHeadless = stagingCity.totalGarrison;
+    const headlessFail = requestAlliedAid(state, courtAlly.id, myCity.id);
+    expect(headlessFail.ok).toBe(false);
+    expect(headlessFail.reasonKey).toBe("sim:allied_aid.reason_no_garrison");
+    expect(stagingCity.totalGarrison).toBe(stagingBeforeHeadless);
+    expect(
+      Object.values(state.squads).some((sq) => sq.orgId === courtAlly.id && sq.ownerCharId === player.id)
+    ).toBe(false);
 
     // --- 2) Sect Allied Aid: 18% garrison/order erosion + defender commander wounded ---
     enemyCity.garrisonTroops = { sword_shield: 2000 };

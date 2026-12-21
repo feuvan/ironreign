@@ -26,6 +26,7 @@ import type {
 } from "./types";
 
 export const COALITION_MIN_LOCATIONS = 11;
+export const COALITION_MIN_TERRITORY_SHARE = 0.32;
 export const COALITION_TROOP_RATIO = 1.35;
 export const COALITION_DURATION_DAYS = 180;
 export const COALITION_COOLDOWN_DAYS = 120;
@@ -335,8 +336,8 @@ export function evaluateMonthlyCoalitionCheck(
     return;
   }
 
-  // 3. Identify hegemon candidate (>= 11 non-ruined locations & >= 1.35x runner-up total troops)
-  const { locCountByOrg, troopsByOrg } = computeOrgMilitaryStrength(state);
+  // 3. Identify hegemon candidate (>= 11 non-ruined locations, >= 32% non-ruined share & >= 1.35x runner-up total troops)
+  const { locCountByOrg, troopsByOrg, nonRuinedTotal } = computeOrgMilitaryStrength(state);
   const militaryOrgs = Object.values(state.organizations)
     .filter((o) => o.track === "court" || o.track === "outlaw")
     .sort((a, b) => {
@@ -358,6 +359,9 @@ export function evaluateMonthlyCoalitionCheck(
     militaryOrgs.length >= 2 ? troopsByOrg.get(militaryOrgs[1]!.id) ?? 0 : 0;
 
   if (topLocs < COALITION_MIN_LOCATIONS) return;
+  if (nonRuinedTotal > 0 && topLocs / nonRuinedTotal < COALITION_MIN_TERRITORY_SHARE) {
+    return;
+  }
   if (topTroops <= 0) return;
   if (runnerUpTroops > 0 && topTroops < runnerUpTroops * COALITION_TROOP_RATIO) {
     return;
@@ -562,6 +566,21 @@ export function getEligibleAlliedAidTargets(
     });
 }
 
+function findAliveAllyCommander(
+  state: WorldState,
+  allyOrg: Organization
+): Character | null {
+  const allyOfficers = Object.values(state.characters)
+    .filter((c) => c.alive && c.orgId === allyOrg.id && c.id !== state.playerCharId)
+    .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id));
+  if (allyOfficers[0]) return allyOfficers[0];
+  const leader = allyOrg.leaderId ? state.characters[allyOrg.leaderId] : undefined;
+  if (leader && leader.alive && leader.id !== state.playerCharId) {
+    return leader;
+  }
+  return null;
+}
+
 function findCourtStagingLocation(
   state: WorldState,
   allyOrg: Organization,
@@ -694,7 +713,11 @@ export function canRequestAlliedAid(
         reason: t("sim:allied_aid.reason_invalid_target"),
       };
     }
-    if (allyOrg.track === "court" && !findCourtStagingLocation(state, allyOrg, targetLoc)) {
+    if (
+      allyOrg.track === "court" &&
+      (!findAliveAllyCommander(state, allyOrg) ||
+        !findCourtStagingLocation(state, allyOrg, targetLoc))
+    ) {
       return {
         ok: false,
         kind,
@@ -740,8 +763,9 @@ export function requestAlliedAid(
   state.alliedAidCooldownByOrg = state.alliedAidCooldownByOrg ?? {};
 
   if (kind === "court_expedition") {
-    const staged = findCourtStagingLocation(state, allyOrg, targetLoc);
-    if (!staged) {
+    const commander = findAliveAllyCommander(state, allyOrg);
+    const staged = commander ? findCourtStagingLocation(state, allyOrg, targetLoc) : null;
+    if (!commander || !staged) {
       return {
         ok: false,
         kind,
@@ -767,6 +791,8 @@ export function requestAlliedAid(
     if (totalDrawn === 0 && staging.totalGarrison >= ALLIED_AID_COURT_MIN_GARRISON) {
       totalDrawn = Math.floor(staging.totalGarrison * ALLIED_AID_COURT_DRAW_RATIO);
       sentStacks.push({ type: "sword_shield", count: totalDrawn, morale: 88 });
+      const remaining = Math.max(0, staging.totalGarrison - totalDrawn);
+      staging.garrisonTroops = remaining > 0 ? { sword_shield: remaining } : {};
     }
     if (totalDrawn <= 0) {
       return {
@@ -782,10 +808,7 @@ export function requestAlliedAid(
     deductAidCost(actor, myOrg, check.costSilver);
     state.alliedAidCooldownByOrg[allyOrg.id] = state.totalDays + ALLIED_AID_COOLDOWN_DAYS;
 
-    const allyOfficers = Object.values(state.characters)
-      .filter((c) => c.alive && c.orgId === allyOrg.id && c.id !== state.playerCharId)
-      .sort((a, b) => b.stats.command - a.stats.command || a.id.localeCompare(b.id));
-    const commanderId = allyOfficers[0]?.id ?? allyOrg.leaderId ?? actor.id;
+    const commanderId = commander.id;
 
     let seq = Object.keys(state.squads).length + 1;
     let sqId = `sq_ally_aid_${state.totalDays}_${seq}`;
