@@ -374,6 +374,7 @@
     },
     "char_han_shuang": {
       "name": "Han Shuang",
+      "courtesyName": "Ningxue",
       "title": "Lady General of Yanmen",
       "bio": "Daughter of Han Tieyi, raised campaigning beside her father on the northern frontier. Mounted on a white charger with silver spear in hand, she guards Yanmen Pass as the equal of any male general."
     },
@@ -397,6 +398,7 @@
     },
     "char_meng_zhizhou": {
       "name": "Meng Zhizhou",
+      "courtesyName": "Shugu",
       "title": "Grand General of Jianmen",
       "bio": "Pillar of Western Shu and master of mountain crossbow formations, he has defended Jianmen Pass for over a decade without suffering a single defeat."
     },
@@ -414,16 +416,19 @@
     },
     "char_gao_canglan": {
       "name": "Gao Canglan",
+      "courtesyName": "Haiyue",
       "title": "Pacification Commissioner of Qilu",
       "bio": "An ambitious strongman risen from the ranks yet fluent in sea trade and salt administration; holding the rich revenues of Qingzhou and Yangzhou, he watches the gathering storm over the Central Plains."
     },
     "char_lu_canghai": {
       "name": "Lu Canghai",
+      "courtesyName": "Guanlan",
       "title": "Taihu Sword Sovereign",
       "bio": "Master of the Taihu Sword Retreat and wielder of the Ancient Longyuan Sword. Famous across Jiangnan for storming seven strongholds alone in his youth, he is the revered mentor of Shen Qingqiu."
     },
     "char_ba_daokui": {
       "name": "Tuoba Xiong",
+      "courtesyName": "Babei",
       "title": "Master of the Mad-Blade Sect",
       "bio": "Known across the frontier as the Overlord of Blades, descended from northern martial nobility; his Cold-Iron Mad Blade awes Shuofang and fuels a bitter blade-versus-sword rivalry with the Mount Tai Orthodox Sect."
     },
@@ -445,16 +450,19 @@
     },
     "char_su_wanchun": {
       "name": "Su Wanchun",
+      "courtesyName": "Lingsu",
       "title": "Mistress of Medicine King Vale",
       "bio": "An enigmatic woman supreme in both medicine and venom; she demands rare treasures or binding favors to save a life, and seals enemies' meridians with Xuanming frost when crossed."
     },
     "char_zhangsun_heng": {
       "name": "Zhangsun Heng",
+      "courtesyName": "Zhengyue",
       "title": "Sect Master of Mount Tai",
       "bio": "Head of the Mount Tai Orthodox Sect and keeper of the Nine Suns Scripture Fragment; aspiring to lead the martial alliance, he fights relentlessly against Shadow Pavilion infiltration."
     },
     "char_duan_cangshan": {
       "name": "Duan Cangshan",
+      "courtesyName": "Guya",
       "title": "One-Armed Sword Fiend",
       "bio": "Maimed of an arm years ago for defying corrupt court power, he retreated to the sheer cliffs of Baidi Citadel, where he forged the Dying Sun sword art while guarding the gateway of the Three Gorges."
     },
@@ -465,11 +473,13 @@
     },
     "char_shen_wanjin": {
       "name": "Shen Wanjin",
+      "courtesyName": "Zhiyuan",
       "title": "Chairman of Qilu League",
       "bio": "Maritime trade colossus of Denglai and an Imperial Patent Merchant whose ocean fleets sail to distant shores; his fortune alone can tip the scales of northern wars."
     },
     "char_gu_yunxi": {
       "name": "Gu Yunxi",
+      "courtesyName": "Qingyi",
       "title": "Grand Mistress of Huaiyang",
       "bio": "A remarkable woman commanding the Huaiyang Salt & Tea Guild, adroitly balancing the Jiangdong navy and Taihu Canal Gang to keep north-south trade lanes humming."
     },
@@ -495,11 +505,13 @@
     },
     "char_pei_lang": {
       "name": "Pei Lang",
+      "courtesyName": "Cangbo",
       "title": "Dragon Head of the Canal Gang",
       "bio": "Chieftain of the Taihu Canal Gang, open-handed and fierce in brotherhood; he has sheltered countless war refugees in his water stronghold and shares a wary bond of rivalry and friendship with the Taihu Sword Retreat."
     },
     "char_yan_potian": {
       "name": "Yan Potian",
+      "courtesyName": "Zhenshan",
       "title": "Chief of Funiu Stronghold",
       "bio": "Once a Great Yin frontier captain driven into rebellion at Funiu Water Stronghold after corrupt ministers embezzled army pay; he has sworn to slay traitors and deliver the common folk."
     },
@@ -1229,6 +1241,38 @@
     "item_fur_saiwai": {
       "name": "Frontier Sable Cloak",
       "description": "A plush fur cloak hunted in the bitter northern wastes, an unmatched prize for warding off winter cold."
+    },
+    "item_shan_tianji": {
+      "name": "Celestial-Chart White Jade Fan",
+      "description": "A scholar-strategist's folding fan ribbed with mutton-fat white jade and painted with star maps of the Nine Provinces, prized for turning campaigns with ease."
+    },
+    "item_bishou_hanyu": {
+      "name": "Cold-Jade Wave-Parting Stiletto",
+      "description": "An assassin's blade forged of black iron inlaid with Western Regions cold jade—thin as a cicada's wing, parting water and sinew without a drop of blood."
+    },
+    "item_jia_jinsi": {
+      "name": "Celestial-Silkworm Gold-Thread Vest",
+      "description": "A close-fitting under-armor woven from snow-peak celestial silkworm gold thread, light as air so footwork stays unhindered yet impervious to ordinary steel."
+    },
+    "item_yin_yingge": {
+      "name": "Misty Rain Black-Iron Tally",
+      "description": "Supreme token of the Misty Rain Shadow Pavilion forged in black iron, granting command over covert networks across the Nine Provinces."
+    },
+    "item_pu_zixia": {
+      "name": "Violet Mist Qi-Nurturing Treatise",
+      "description": "A prized handwritten scripture of an orthodox sect detailing the breath-guiding essence of the Violet Mist Canon; studying it unlocks the art."
+    },
+    "item_pu_jinzhong": {
+      "name": "Vajra Ward Formula",
+      "description": "Rubbings taken from ancient monastery steles compiling the complete defensive principles of the Vajra Ward Body Art and its qi-shielding stance."
+    },
+    "item_pu_yingge": {
+      "name": "Traceless Assassination Codex",
+      "description": "A forbidden killing manual annotated by generations of Shadow Pavilion masters; studying it reveals the lethal Shadow Pavilion Traceless Strike."
+    },
+    "item_gift_ruyao": {
+      "name": "Sky-Celadon Ru Ware Vase",
+      "description": "An imperial kiln porcelain vase glazed in sky-blue celadon like clear heavens after rain, lustrous as jade and treasured above gold by nobles and literati."
     }
   },
   "innerArts": {
@@ -1263,6 +1307,10 @@
     "ia_duanbi_jue": {
       "name": "One-Armed Dying Sun Art",
       "description": "A desperate, all-or-nothing cultivation born from the ruin of a severed arm, pouring peerless ferocity into single-handed strikes."
+    },
+    "ia_jinzhong": {
+      "name": "Vajra Ward Body Art",
+      "description": "An external Buddhist protective art that condenses qi into a golden-bell ward, generating a protective shield each bout while reducing incoming physical damage."
     }
   },
   "martialCards": {
@@ -1439,6 +1487,14 @@
     "iron_will": {
       "name": "Unbreakable Loyalty",
       "description": "Unshaken in extremity, holding walls and facing odds without ever speaking of retreat."
+    },
+    "righteous_beacon": {
+      "name": "Unwavering Righteousness",
+      "description": "Steadfast loyalty and unyielding valor in peril echo across the Nine Provinces, inspiring heroes to admire and armies to rally."
+    },
+    "jiaozi_magnate": {
+      "name": "Jiaozi Exchange Magnate",
+      "description": "Stemmed the great run on Bianjing's Jiaozi Exchange Notes, earning unshakable credit across every southern and northern commercial hub."
     }
   },
   "events": {
@@ -1588,6 +1644,69 @@
     },
     "evt_war_alliance_grand_coalition": {
       "title": "Grand Coalition · Final Reckoning of the Nine Provinces"
+    },
+    "evt_chronicle_xiangyang_ch1_ration": {
+      "title": "Twelve Gold Tallies · Act I: Withheld Rations"
+    },
+    "evt_chronicle_xiangyang_ch2_edicts": {
+      "title": "Twelve Gold Tallies · Act II: Forged Imperial Edicts"
+    },
+    "evt_chronicle_xiangyang_ch3_stand": {
+      "title": "Twelve Gold Tallies · Act III: Lone Bastion on the Han"
+    },
+    "evt_chronicle_blade_ch1_gorge": {
+      "title": "Dying Sun Blade · Act I: Broken Sword at Baidi"
+    },
+    "evt_chronicle_blade_ch2_ambush_trace": {
+      "title": "Dying Sun Blade · Act II: Scars of the Iron Cavalry"
+    },
+    "evt_chronicle_blade_ch3_reckoning": {
+      "title": "Dying Sun Blade · Act III: Reckoning at Dusk"
+    },
+    "evt_chronicle_shadow_ch1_stolen_scroll": {
+      "title": "Mount Tai & Misty Rain · Act I: The Stolen Scripture"
+    },
+    "evt_chronicle_shadow_ch2_double_agent": {
+      "title": "Mount Tai & Misty Rain · Act II: Blade on the Painted Boat"
+    },
+    "evt_chronicle_shadow_ch3_summit": {
+      "title": "Mount Tai & Misty Rain · Act III: Rain at the Summit"
+    },
+    "evt_tale_merchant_jiaozi_run": {
+      "title": "Bianjing Notes · Run on the Jiaozi Exchange"
+    },
+    "evt_tale_merchant_maritime_wreck": {
+      "title": "Maritime Trade Office · Auction of the Wrecked Junk"
+    },
+    "evt_tale_outlaw_birthday_convoy": {
+      "title": "The Birthday Convoy · Ambush in the Reed Marshes"
+    },
+    "evt_tale_outlaw_shadow_dossier": {
+      "title": "Misty Rain Casket · Contract Turned Back"
+    },
+    "evt_tale_court_censor_impeach": {
+      "title": "Censorate Frost · Memorial of Impeachment"
+    },
+    "evt_tale_court_horse_tea_market": {
+      "title": "Frontier Exchange · Tea-for-Horses Market"
+    },
+    "evt_tale_sect_songyang_symposium": {
+      "title": "Songyang Lecture Hall · Debate of Scholars & Knights"
+    },
+    "evt_tale_sect_yaowang_plague": {
+      "title": "Miasma Trials · Medicine, Venom & Conscience"
+    },
+    "evt_tale_travel_winter_post": {
+      "title": "Snowbound Relay Post · Warm Wine by the Hearth"
+    },
+    "evt_tale_travel_shu_plank_mist": {
+      "title": "Misty Plank Roads · Hidden Cavern on the Cliff"
+    },
+    "evt_tale_travel_jiangnan_painted_boat": {
+      "title": "Misty Rain Boat · Secret Codes in the Pipa"
+    },
+    "evt_tale_travel_autumn_refugee_cart": {
+      "title": "Autumn Frontier Road · Shielding the Refugees"
     }
   },
   "eventPrompts": {
@@ -1653,7 +1772,15 @@
     "关津验牒通商": "Pass Permits & Trade",
     "评定方略折中": "Council Strategy Compromise",
     "弃暗投明": "Defection to the Cause",
-    "化解宿仇": "Settling an Old Feud"
+    "化解宿仇": "Settling an Old Feud",
+    "前线军饷": "Frontline Army Rations",
+    "潼关旧仇": "Old Feud of Tongguan Pass",
+    "双面暗桩": "Double-Agent Allegiance",
+    "正邪止戈": "Orthodox-Shadow Truce",
+    "交子信用": "Credit of Jiaozi Exchange Notes",
+    "密匣封口": "Silence Over the Secret Casket",
+    "御史弹章": "Censor's Memorial of Impeachment",
+    "儒侠义理": "Way of Scholars & Knights"
   },
   "memoryDetails": {
     "太湖剑庐授艺十年": "Ten years of sword tutelage at Lake Tai Sword Lodge",
@@ -1679,7 +1806,19 @@
     "嵩阳讲席唱和经义": "Exchanged classical commentaries at the lecture halls of Songyang",
     "早年军旅传授阵图": "Passed down battle-array charts during early frontier service",
     "幽谷采药亲授针灸": "Taught acupuncture secrets while gathering herbs in Medicine King Vale",
-    "泰山绝顶共御外侮": "Stood shoulder to shoulder atop Mount Tai against outside raiders"
+    "泰山绝顶共御外侮": "Stood shoulder to shoulder atop Mount Tai against outside raiders",
+    "汴京度支屡拒权臣私调": "Repeatedly refused the powerful minister's illicit treasury requisitions in Bianjing",
+    "汴河平籴共稳京畿米价": "Coordinated Bian River grain stabilization to steady capital rice prices",
+    "淮扬总号早年提携掌盘": "Mentored early on to take the helm at the Huaiyang Guild headquarters",
+    "临安绸庄暗遭影阁勒索": "Lin'an silk house secretly extorted by the Shadow Pavilion",
+    "江南丝茶雅集互通商情": "Exchanged market intelligence at Jiangnan silk-and-tea gatherings",
+    "朔方马市常年采办军资": "Procured army supplies year after year at the Shuofang horse markets",
+    "登莱总号委以塞北边贸": "Entrusted by Denglai headquarters with northern frontier trade",
+    "奉泰岳师命潜驻洛都观变": "Stationed covertly in Luodu on Mount Tai master's orders to watch the court",
+    "洛都夜宴暗护贤王脱险": "Secretly escorted the virtuous prince out of danger at a Luodu night banquet",
+    "烟雨阁中亲授无影刺术": "Personally taught the Traceless Strike within the Misty Rain Pavilion",
+    "伏牛起义血战背主突围": "Carried the commander out through a bloody breakout in the Funiu uprising",
+    "扬州水厄蒙龙头舍命相援": "Rescued at grave peril by the gang leader during the Yangzhou floods"
   },
   "narrative": {
     "epic.crack_opening.line1": "In the {season} of Great Yin Year {year}, storm and thunder broke over {location}. Standing atop a high pavilion gazing across the rivers and mountains of the Nine Provinces, {speaker} let out a long sigh: \"The pillars of Heaven are cracking; the regional lords nurse secret ambitions, and even the Jianghu cannot remain untouched.\"",
@@ -2069,6 +2208,201 @@
     "epic.canal_ch3.line1": "Reading aloud the covenant inside the guildhall of {location}, {speaker} proclaimed: \"Court collects taxes, sects guard escorts, merchant guilds move cargo, and water strongholds keep the ferries—only when all four paths flow together can we weather a fractured age!\"",
     "epic.canal_ch3.choice.pact": "Seal a three-way mutual defense pact among guilds, water strongholds, and sects to open every route",
     "epic.canal_ch3.choice.monopoly": "Seize the moment to swallow waterway franchises and medicinal trade monopolies under one grip",
-    "epic.canal_ch3.rumor": "[Realm Gazette · Year {year}, Month {month}] {actor} has secured the grand canal-shipping and apothecary network at {location}, reviving the bustling prosperity of north-south trade!"
+    "epic.canal_ch3.rumor": "[Realm Gazette · Year {year}, Month {month}] {actor} has secured the grand canal-shipping and apothecary network at {location}, reviving the bustling prosperity of north-south trade!",
+    "mem.xiangyang_aid": "Xiangyang Ration Relief ({detail})",
+    "mem.broken_blade_bond": "Broken-Sword Kindred Bond ({detail})",
+    "mem.tongguan_oath": "Tongguan Truce Oath ({detail})",
+    "mem.shadow_covenant": "Mount Tai & Misty Rain Compact ({detail})",
+    "mem.jiaozi_credit": "Bianjing Jiaozi Redemption ({detail})",
+    "mem.jiaozi_squeeze": "Hostile Takeover in the Run ({detail})",
+    "mem.maritime_favor": "Maritime Rescue Gratitude ({detail})",
+    "mem.convoy_heist": "Reed-Marsh Convoy Heist ({detail})",
+    "mem.outlaw_charity": "Outlaw Relief for the Starving ({detail})",
+    "mem.shadow_contract": "Midnight Assassination Pact ({detail})",
+    "mem.dossier_warning": "Secret Casket Warning ({detail})",
+    "mem.winter_inn_bond": "Warm Wine at the Snowbound Post ({detail})",
+    "mem.painted_boat_rescue": "Painted-Boat Ambush Rescue ({detail})",
+    "mem.autumn_escort": "Autumn Road Escort ({detail})",
+    "talk.greeting.sworn_older.friendly": "{speaker} laughed heartily, draping an arm over your shoulder while filling a cup of cloudy wine: \"Why stand on ceremony now that {listener} has reached {location}? {self_pronoun} already set out hot wine and fine dishes—let us drink deep and speak of old times!\"",
+    "talk.greeting.sworn_younger.friendly": "{speaker} brightened at once, smoothing robes to offer a deep bow: \"{listener} has traveled dusty roads to reach {location}. {self_pronoun} has awaited you long, eager to ask your counsel on the tides of the Nine Provinces!\"",
+    "talk.greeting.fellow_sect.friendly": "{speaker} smiled warmly and cupped hands upon recognizing a fellow disciple: \"So it is {listener}! Born of the same mountain gate, yet we meet again here in {location}—{self_pronoun} is truly gladdened. Come, sit and speak of the sword.\"",
+    "talk.greeting.fellow_sect.neutral": "{speaker} gave a measured nod and cupped hands in sect courtesy: \"Have you fared well, {listener}? Sect affairs press heavy of late—pray tell, what business brings you to {location}?\"",
+    "talk.greeting.elder_to_junior.friendly": "{speaker} stroked a beard with an approving smile: \"Your bearing has grown poised and steady, {listener}, far surpassing former days. Since you are in {location}, sit awhile with {self_pronoun} for a game of go and quiet talk.\"",
+    "talk.greeting.junior_to_elder.neutral": "{speaker} composed expression and bowed with the deference of a junior: \"{self_pronoun} pays respects to {listener}. Having long admired your noble renown, to behold your grace here in {location} is high fortune indeed.\"",
+    "chronicle.xy_ch1.line1": "Hand resting on sword hilt atop the battlements of {location}, {speaker} unfurled a dispatch of unpaid stipends, eyes reddened with ire: \"Our armored men sleep on their spears at the front, yet the court transport office skims their rations again and again, chilling the heart of the entire army!\"",
+    "chronicle.xy_ch1.prompt": "Frontline rations run dry while powerful ministers scheme at court. How will you decide?",
+    "chronicle.xy_ch1.choice.fund": "Spend 500 private silver to relieve the frontline garrison",
+    "chronicle.xy_ch1.choice.debate": "Debate the minister in court to fight for army rations",
+    "chronicle.xy_ch1.choice.skim": "Quietly skim the diverted army silver and grain for yourself",
+    "chronicle.xy_ch1.debate_win": "Cornered and pale before the assembled court, {speaker} had no choice but to seal the transport tally and dispatch grain and silver by night toward {location}!",
+    "chronicle.xy_ch1.debate_lose": "With a cold laugh, {speaker} closed the ledger, citing strained revenues to shelve the ration memorial as unrest rippled across the frontier.",
+    "chronicle.xy_ch1.rumor_aid": "[Realm Gazette · Year {year}, Month {month}] Word spreads that {actor} raised urgent rations to relieve {location}; frontline morale surges as scholars hail such steadfast loyalty!",
+    "chronicle.xy_ch1.rumor_skim": "[Realm Gazette · Year {year}, Month {month}] Army supplies bound for {location} vanished in transit; street whispers implicate {actor}, drawing bitter curses from frontier captains.",
+    "chronicle.xy_ch2.line1": "Dust billowed as courier horses collapsed one after another. Inside the command tent of {location}, {speaker} lifted a vermilion lacquer box and sighed darkly: \"Twelve Gold Tallies summoning me back in a single month! The court would hobble its own armies and tear down its Great Wall!\"",
+    "chronicle.xy_ch2.prompt": "Twelve Gold Tallies arrive in relentless succession as victory hangs by a thread. Your move?",
+    "chronicle.xy_ch2.choice.intercept": "Ambush the post road to seize the Twelve Gold Tallies",
+    "chronicle.xy_ch2.choice.counsel": "Send secret counsel: a general afield may refuse court orders",
+    "chronicle.xy_ch2.win": "Receiving the intercepted forged decrees and tally, {speaker} bowed deeply with emotion: \"Had you not lain in wait on the old road to expose this scheme, our fair rivers and mountains would have been surrendered to traitors!\"",
+    "chronicle.xy_ch2.lose": "{speaker} carved a bloody path clear while clutching the decree casket, barking coldly: \"Dare seize an imperial envoy's gold tallies? You shall be ruined before all under Heaven!\"",
+    "chronicle.xy_ch2.rumor": "[Realm Gazette · Year {year}, Month {month}] Rumor says the Twelve Gold Tallies were halted along the post roads of {location}, with {actor} maneuvering behind the curtain to the shock of court and realm.",
+    "chronicle.xy_ch3.line1": "Mist stretched across the vast Han River as dark enemy cavalry pressed toward the walls. Clad in armor with spear levelled, {speaker} glanced back at the banners atop {location} and called out: \"No relief is coming—only blood and duty remain! Will you hold this lone bastion beside me?\"",
+    "chronicle.xy_ch3.prompt": "Enemies encircle the lone bastion on the Han, and the loyal general faces life or death. Choose:",
+    "chronicle.xy_ch3.choice.defend": "Don armor and fight beside the loyal general beneath the walls!",
+    "chronicle.xy_ch3.choice.recruit": "Declare the old court's mandate spent and welcome the general",
+    "chronicle.xy_ch3.win": "After a full day of fierce slaughter, the enemy host broke and fled north! Wiping blood from spearpoint beneath the walls of {location}, {speaker} bowed low: \"Standing side by side today, your righteousness shall shine in the annals!\"",
+    "chronicle.xy_ch3.lose": "The enemy cavalry surged like a tide; {speaker} fought a bloody rearguard into the inner citadel of {location}, walls battered yet unyielding.",
+    "chronicle.xy_ch3.recruit_win": "Bowing thrice toward the north, {speaker} cast down the old seal with resolve: \"A blind court casts away its own loyalists. I will follow you to restore the land and cleanse the Nine Provinces!\"",
+    "chronicle.xy_ch3.rumor_praise": "[Realm Gazette · Year {year}, Month {month}] {actor} stood beside the loyal general to crush the invaders at {location}; hailed for unwavering righteousness, citizens across the Nine Provinces burn incense in praise!",
+    "chronicle.xy_ch3.rumor_stand": "[Realm Gazette · Year {year}, Month {month}] Victory in blood at {location}! {actor} mounted the ramparts in crisis to hold the lone bastion, driving the raiders back in defeat.",
+    "chronicle.xy_ch3.rumor_recruit": "[Realm Gazette · Year {year}, Month {month}] The realm shakes! Garrison commander {actor} relinquished the old dynasty's banners at {location} to pledge allegiance to a new lord!",
+    "chronicle.blade_ch1.line1": "River gales whipped an empty right sleeve as {speaker} leaned alone against an ancient cliff pine at {location}, glancing over coldly: \"Since I lost my arm, the world claims my sword-intent broke too. Dare you test three moves of my single-handed blade?\"",
+    "chronicle.blade_ch1.prompt": "The proud one-armed swordsman offers a trial while nursing an old blood feud. How do you respond?",
+    "chronicle.blade_ch1.choice.spar": "Meet three moves of the single-handed sword to test your art",
+    "chronicle.blade_ch1.choice.wine": "Offer strong wine and salve to hear of the Tongguan feud",
+    "chronicle.blade_ch1.win": "Sheathing the blade with a ringing laugh, {speaker} cried: \"Splendid! Take this One-Armed Dying Sun Slash as a gift to a kindred spirit—never shame its unbending edge!\"",
+    "chronicle.blade_ch1.lose": "{speaker} halted with sword tip tapping stone, speaking calmly: \"You still lack three parts of desperate resolve—yet your frame shows promise. We shall meet again.\"",
+    "chronicle.blade_ch1.wine_line": "Draining the fiery liquor in one draught, {speaker} touched the scarred stump and spoke low: \"Ambushed by iron cavalry outside Tongguan Pass—until that blood debt is paid, I know no peace!\"",
+    "chronicle.blade_ch2.line1": "Standing on a bleak slope outside {location}, {speaker} pointed toward the sprawling campfires below in a voice of ice: \"{actor}'s iron cavalry lies in that valley—and the broken half of my old sword hangs inside that command tent!\"",
+    "chronicle.blade_ch2.prompt": "The sworn nemesis camps within reach. Raid the cavalry camp by night, or mediate peace?",
+    "chronicle.blade_ch2.choice.raid": "Help the swordsman raid the camp to reclaim the broken blade",
+    "chronicle.blade_ch2.choice.mediate": "Shuttle between both camps to turn private vengeance to peace",
+    "chronicle.blade_ch2.raid_win": "Tracing the recovered sword fragment, {speaker} flashed eyes like lightning: \"No words suffice for this debt! Take this saber for protection—one day I shall settle matters to the death!\"",
+    "chronicle.blade_ch2.raid_lose": "Sweeping a blade to drive off the night raiders, {speaker} sneered: \"Such rats dare pry into my camp? Tell that one-armed wretch to bare his neck and wait!\"",
+    "chronicle.blade_ch2.mediate_win": "Silent for a long while, {speaker} slowly slid the blade home: \"Your words ring true... Endless wars crush the common folk. If they will lay down arms, old hatreds can wait.\"",
+    "chronicle.blade_ch2.mediate_lose": "{speaker} flicked a sleeve in fury: \"You did not bear the agony of a severed arm—how dare you speak lightly of forgetting? This duel cannot be stayed!\"",
+    "chronicle.blade_ch3.truce_line": "Beneath a blood-red dusk, {speaker} and {actor} dismissed their guards and met at the ancient pavilion of {location}. {speaker} spoke solemnly: \"Today our old feud ends here, with you standing guarantor between us.\"",
+    "chronicle.blade_ch3.prompt_truce": "Both bitter foes agree to parley. Will you preside over the Tongguan Truce Oath?",
+    "chronicle.blade_ch3.choice.truce": "Preside as witness and seal the Tongguan Truce Oath",
+    "chronicle.blade_ch3.truce_win": "Tossing down a wine cup in admiration, {speaker} declared: \"With a righteous mediator like you, {location} shall know three years of peace! Accept this Vajra Ward Formula in gratitude.\"",
+    "chronicle.blade_ch3.rumor_truce": "[Realm Gazette · Year {year}, Month {month}] {actor} mediated a decades-old blood feud and sealed a truce oath at {location}, celebrated across the Jianghu!",
+    "chronicle.blade_ch3.duel_line": "As twilight closed in, {speaker} and {actor} crossed paths on the highway of {location}. Wincing from an old wound flaring up, {speaker} rasped: \"Today one of us falls—where do you stand?\"",
+    "chronicle.blade_ch3.prompt_duel": "The severed-arm feud reaches its bloody climax. Fight in your friend's stead, or stay aloof?",
+    "chronicle.blade_ch3.choice.duel": "Draw steel and duel the rival commander in your friend's stead",
+    "chronicle.blade_ch3.choice.aloof": "Stand aside and quietly harvest abandoned highway spoils",
+    "chronicle.blade_ch3.duel_win": "Seeing the nemesis driven back in defeat, {speaker} howled toward heaven with brimming tears: \"Avenged at last! I impart the One-Armed Dying Sun Art to you—no regret lingers at {location}!\"",
+    "chronicle.blade_ch3.duel_lose": "Withdrawing with a cold laugh, {speaker} scoffed: \"Meddling beyond your strength—yet for your nerve, I spare your life today!\"",
+    "chronicle.blade_ch3.rumor_duel": "[Realm Gazette · Year {year}, Month {month}] Sunset ran crimson at {location}! {actor} defeated a famed warlord for the one-armed swordsman, shaking the Nine Provinces!",
+    "chronicle.shadow_ch1.line1": "Night mist shrouded the forbidden scripture tower of {location}. Lifting a black-iron Misty Rain dart from the stone steps, {speaker} spoke gravely: \"Our sect's treasured canon was stolen last night—Shadow Pavilion has reached our very heart. Will you help uncover the truth?\"",
+    "chronicle.shadow_ch1.prompt": "A sacred Mount Tai scripture vanishes as orthodox-shadow tensions ignite. Which side do you choose?",
+    "chronicle.shadow_ch1.choice.orthodox": "Accept the orthodox charge and hunt Shadow Pavilion moles",
+    "chronicle.shadow_ch1.choice.shadow": "Deal secretly with Shadow Pavilion for a share of the spoils",
+    "chronicle.shadow_ch1.rumor": "[Realm Gazette · Year {year}, Month {month}] Word leaks that {location}'s forbidden archive was burgled last night, pulling {actor} into a century-old struggle between orthodox and shadow.",
+    "chronicle.shadow_ch2.line1": "Fine drizzle tapped the carved shutters of the painted boat at {location}. Turning half a covert tally in hand, {speaker} smirked: \"Since you tracked me here, you must already guess my eyes sit in both orthodox and shadow halls?\"",
+    "chronicle.shadow_ch2.prompt": "You have cornered the double agent aboard the painted boat. Seize them by force, or turn them?",
+    "chronicle.shadow_ch2.choice.brawl": "Overturn the banquet table and seize the double agent",
+    "chronicle.shadow_ch2.choice.turncoat": "Spend heavy silver and rhetoric to flip the mole to your side",
+    "chronicle.shadow_ch2.brawl_win": "Weapon knocked flying, {speaker} surrendered the hidden manual through gritted teeth: \"Well struck! Yet Shadow Pavilion will never let this slip go unanswered.\"",
+    "chronicle.shadow_ch2.brawl_lose": "Using the overturned banquet table for cover, {speaker} vaulted into the river mist, leaving only cold laughter across the water.",
+    "chronicle.shadow_ch2.debate_win": "Weighing the banknotes and stakes, {speaker} suddenly broke into a smile: \"The wise know which way the wind blows. This gold-thread vest and our covert dispatches are yours to command!\"",
+    "chronicle.shadow_ch2.debate_lose": "{speaker} scoffed and tore the secret note in two: \"Think mere gold can sow discord among us?\" With that, the agent vanished into the rain.",
+    "chronicle.shadow_ch3.line1": "Clouds churned around the summit of {location} as orthodox heroes faced {actor}'s killers with bared steel. {speaker} called out clearly: \"A century of orthodox-shadow enmity ends today—where will you place your stone?\"",
+    "chronicle.shadow_ch3.prompt": "Mist veils Mount Tai's peak; the fate of orthodox sects and shadow assassins hangs on your choice:",
+    "chronicle.shadow_ch3.choice.duel": "Ascend the summit and duel the rival leader for your side",
+    "chronicle.shadow_ch3.choice.pact": "Lead both factions to swear a Jianghu Non-Killing Compact",
+    "chronicle.shadow_ch3.shadow_win": "Clapping softly with a smile, {speaker} offered the Cold-Jade Wave-Parting Stiletto: \"This bout at {location} seals Shadow Pavilion's renown! Such a peerless edge befits your hand.\"",
+    "chronicle.shadow_ch3.orthodox_win": "Pressing palms together in salute, {speaker} presented the Celestial-Silkworm Gold-Thread Vest: \"Evil is checked and {location} knows peace once more—the orthodox world owes you a lasting debt!\"",
+    "chronicle.shadow_ch3.duel_lose": "Stepping back beside the summit stele, {speaker} spoke evenly: \"A century of vendetta cannot be undone in a day. Take your leave.\"",
+    "chronicle.shadow_ch3.pact_win": "Bowing deeply in awe, {speaker} exclaimed: \"Your vision encompasses all under Heaven, bringing both camps to seal a truce at {location}! This Misty Rain Black-Iron Tally belongs to the arbiter of peace!\"",
+    "chronicle.shadow_ch3.pact_lose": "Flicking a sleeve in disdain, {speaker} sneered: \"Light and shadow cannot share one sky—how could a scrap of paper erase old blood?\"",
+    "chronicle.shadow_ch3.rumor_duel": "[Realm Gazette · Year {year}, Month {month}] A fierce summit clash in the rain at {location} rocked the martial world as {actor} prevailed and redrew the century-old balance!",
+    "chronicle.shadow_ch3.rumor_pact": "[Realm Gazette · Year {year}, Month {month}] A marvel for the ages! At {location}, {actor} persuaded orthodox and shadow leaders alike to seal a Jianghu Non-Killing Compact!",
+    "tale.jiaozi_run.line1": "Uproar surged outside the note exchange of {location}. Rushing up pale-faced, {speaker} warned: \"Rumors claim the treasury is out of coin! Hundreds of depositors are mobbing the counters to redeem Jiaozi Exchange Notes—act at once or the city's trade will collapse!\"",
+    "tale.jiaozi_run.prompt": "Panic grips Bianjing's Jiaozi Exchange Notes and merchant credit teeters on ruin. Your move?",
+    "tale.jiaozi_run.choice.honor": "Commit 800 silver to redeem notes in full and restore credit",
+    "tale.jiaozi_run.choice.swallow": "Exploit the panic to buy out rival banking houses dirt-cheap",
+    "tale.jiaozi_run.choice.debate": "Address the hall and calm depositors with steady rhetoric",
+    "tale.jiaozi_run.honor_done": "{speaker} clasped hands in deep gratitude: \"By staking a fortune to save {location}'s Jiaozi Exchange Notes, every merchant house hails you as a true Jiaozi Exchange Magnate!\"",
+    "tale.jiaozi_run.win": "Hearing your audited ledgers and joint-guarantee plan, {speaker} led the merchants in applause—the bank run in {location} subsided at once!",
+    "tale.jiaozi_run.lose": "Market panic proved unstoppable; depositors surged the counters, forcing {speaker} to liquidate assets at heavy loss.",
+    "tale.jiaozi_run.rumor": "[Realm Gazette · Year {year}, Month {month}] A sudden run hit Jiaozi Exchange Notes in {location}, with {actor} stepping into the storm as note rates swung wildly.",
+    "tale.maritime_wreck.line1": "As the typhoon cleared, lanterns blazed along the Maritime Trade Office pier of {location}. Lowering a voice, {speaker} confided: \"A Southern Seas merchant junk struck a reef—its ballast curios and rare military treatises are going to sealed auction at the Maritime Trade Office!\"",
+    "tale.maritime_wreck.prompt": "The Maritime Trade Office opens bids on salvaged foreign cargo while magnates gather. Your plan?",
+    "tale.maritime_wreck.choice.bid": "Place a 600-silver sealed bid to claim the salvaged treasures",
+    "tale.maritime_wreck.choice.syndicate": "Form a merchant syndicate to share marine losses and profits",
+    "tale.maritime_wreck.choice.repair": "Donate 300 silver to refit the wrecked ship and earn goodwill",
+    "tale.maritime_wreck.syndicate_done": "{speaker} clapped in admiration: \"Sharing risk builds lasting trade—the surplus goes straight into our guild treasury. Well done!\"",
+    "tale.maritime_wreck.rumor": "[Realm Gazette · Year {year}, Month {month}] At the Maritime Trade Office auction in {location}, {actor}'s bold bid on salvaged foreign rarities stirred talk across every coastal port.",
+    "tale.birthday_convoy.line1": "Cicadas buzzed through the summer heat along the reed-lined highway of {location}. Leaning close, {speaker} whispered: \"The minister's hundred-thousand-string birthday convoy is passing right through, guarded by crack escort troops—the brothers wait on your scheme!\"",
+    "tale.birthday_convoy.prompt": "The grand birthday convoy rolls past the reed marshes. Take it by guile, or strike by force?",
+    "tale.birthday_convoy.choice.wine": "Pose as wine peddlers and drug the escort without bloodshed",
+    "tale.birthday_convoy.choice.ambush": "Lead the band in a bold ambush against the convoy guards",
+    "tale.birthday_convoy.choice.distribute": "Seize the chests and distribute silver to starving marsh folk",
+    "tale.birthday_convoy.wine_win": "{speaker} slapped the table roaring with laughter: \"One ladle of clear wine floored a hundred soldiers—taking the whole convoy without drawing steel is sheer genius!\"",
+    "tale.birthday_convoy.win": "Hacking open the iron-bound official chests, {speaker} cheered: \"Magnificent! This plunder wrung from the people now belongs to our greenwood brothers!\"",
+    "tale.birthday_convoy.lose": "{speaker} barked orders to close ranks and counterattack: \"Brazen bandits daring touch the birthday convoy!\" Your band barely fought clear.",
+    "tale.birthday_convoy.rumor": "[Realm Gazette · Year {year}, Month {month}] A shocking heist! The grand birthday convoy was looted in the reed marshes of {location}; authorities post warrants for {actor} as the Jianghu cheers!",
+    "tale.shadow_dossier.line1": "Night rain pattered against the window as an ebony casket appeared on your desk. Cracking the wax seal, {speaker} murmured: \"Inside lie a thousand-gold bounty and floor plans of {actor}'s manor—finish the job and riches await.\"",
+    "tale.shadow_dossier.prompt": "A Misty Rain casket offers a bounty on an upright official. Take the hit, flip it, or extort?",
+    "tale.shadow_dossier.choice.contract": "Honor the contract and infiltrate the target's manor for gold",
+    "tale.shadow_dossier.choice.flip": "Warn the upright official and raid the corrupt patron's vault",
+    "tale.shadow_dossier.choice.blackmail": "Use the casket to extort steep hush money from the patron",
+    "tale.shadow_dossier.contract_win": "Inspecting the token with a satisfied nod, {speaker} slid over heavy silver and a Misty Rain Shadow Dagger: \"Clean and decisive work!\"",
+    "tale.shadow_dossier.flip_win": "Still shaken, {speaker} grasped your hands in heartfelt thanks: \"Thanks to your warning and raid on that villain's vault, I owe you my very life!\"",
+    "tale.shadow_dossier.blackmail_win": "Face livid, {speaker} gritted teeth and handed over a thousand silver in banknotes: \"Take the coin, seal your lips, and never show your face again!\"",
+    "tale.shadow_dossier.lose": "At {speaker}'s sharp cry, sworn killers closed in from every side; you broke free only after taking wounds in the melee.",
+    "tale.shadow_dossier.rumor": "[Realm Gazette · Year {year}, Month {month}] Rumor tells how {actor} turned a midnight assassination casket back upon its corrupt sponsor, praised across the Jianghu for outlaw honor.",
+    "tale.censor_impeach.line1": "A chill settled over the Council Hall of {location}. Stepping forward with an ivory tablet raised, {speaker} declared aloud: \"Reports cite willful overreach under your rule—I submit this memorial of impeachment and demand open cross-examination!\"",
+    "tale.censor_impeach.prompt": "An upright censor impeaches you before the court as officials watch closely. How do you answer?",
+    "tale.censor_impeach.choice.debate": "Debate the censor in court to prove your record of governance",
+    "tale.censor_impeach.choice.duel": "Pledge a military oath and win glory against frontier foes",
+    "tale.censor_impeach.choice.fine": "Accept a quiet stipend fine to cool court criticism",
+    "tale.censor_impeach.debate_win": "Reviewing your governance ledgers and frontier plans, {speaker} withdrew the memorial with a sigh: \"I judged in haste! You are truly a pillar of {location}!\"",
+    "tale.censor_impeach.debate_lose": "Citing ancestral statutes relentlessly, {speaker} stirred murmurs across the hall, denting your local authority.",
+    "tale.censor_impeach.duel_win": "Seeing the frontier victory dispatch laid before the throne, {speaker} cupped hands in respect: \"You answered every whisper with steel and merit—this old official salutes you!\"",
+    "tale.censor_impeach.duel_lose": "Leveling a blade with a cold sneer, {speaker} mocked: \"A quill-pushing official playing general only invites disgrace!\"",
+    "tale.censor_impeach.rumor": "[Realm Gazette · Year {year}, Month {month}] The Censorate impeachment storm in {location} has passed, leaving {actor}'s reputation for statesmanship brighter than before.",
+    "tale.horse_tea.line1": "Autumn wind whipped sand across the frontier market of {location} amid neighing herds. Reining in with a grin, {speaker} called out: \"Steppe chargers fill the pens—ease your iron ban just a touch and horse prices drop three parts on the spot!\"",
+    "tale.horse_tea.prompt": "Tea-for-horses talks grow tense between ancestral iron bans and urgent need for warhorses. Decide:",
+    "tale.horse_tea.choice.strict": "Enforce the iron ban and trade official tea at fair rates",
+    "tale.horse_tea.choice.smuggle": "Quietly permit contraband iron to double warhorse supplies",
+    "tale.horse_tea.choice.suppress": "Face the steppe strongman in the yard to curb price-gouging",
+    "tale.horse_tea.win": "Clutching a bruised chest, {speaker} dismounted and cupped fists: \"The Central Plains still breeds fierce warriors! Horse prices stand by the old tariff—not a copper more!\"",
+    "tale.horse_tea.lose": "{speaker} laughed aloud and galloped off in a cloud of dust, throwing the frontier horse exchange into disarray.",
+    "tale.horse_tea.rumor": "[Realm Gazette · Year {year}, Month {month}] {actor} restored order to the {location} tea-for-horses exchange, securing steady mounts to fortify the northern frontier.",
+    "tale.songyang_symposium.line1": "Ancient cypresses shaded the lecture hall of {location} as chimes rang clear. Touching a scroll, {speaker} smiled to the assembly: \"In troubled times, which weighs heavier—Confucian statecraft or chivalric justice? We would hear your insight!\"",
+    "tale.songyang_symposium.prompt": "Scholars and swordsmen crowd Songyang's hall debating the way of the knight. How will you respond?",
+    "tale.songyang_symposium.choice.debate": "Take the lectern and argue that true chivalry serves the folk",
+    "tale.songyang_symposium.choice.spar": "Demonstrate noble sword-intent on the courtyard terrace",
+    "tale.songyang_symposium.choice.book": "Present Songyang rare editions to earn the academy's esteem",
+    "tale.songyang_symposium.debate_win": "{speaker} tapped the armrest in delight: \"To serve state and people—that is the highest chivalry! This Violet Mist Qi-Nurturing Treatise matches your lofty argument; please accept it!\"",
+    "tale.songyang_symposium.debate_lose": "{speaker} shook a head gently: \"Your thesis is bold, yet still thin in classical grounding—return home and study the annals anew.\"",
+    "tale.songyang_symposium.spar_win": "Sheathing the sword with a polite salute, {speaker} beamed: \"Ritual lives within your blade, poised in stillness and motion! Today feels like bathing in a spring breeze.\"",
+    "tale.songyang_symposium.spar_lose": "{speaker} smiled and pointed out subtle flaws in your stance—even in defeat, the exchange left you sharper.",
+    "tale.songyang_symposium.book_done": "Cradling the rare woodblock volume in both hands, {speaker} rejoiced: \"Lost treasures of our hall return at last—every scholar here honors your generosity!\"",
+    "tale.songyang_symposium.rumor": "[Realm Gazette · Year {year}, Month {month}] {actor} took the lectern at {location} and won over the assembled scholars, spreading fame as a refined scholar-knight.",
+    "tale.yaowang_plague.line1": "Valley mist swirled thick with bitter herbal steam beside the stone furnace of {location}. Sighing softly, {speaker} said: \"Southern miasma strikes hard—testing remedies can purge old internal injuries or distill rare venom. Choose according to your heart.\"",
+    "tale.yaowang_plague.prompt": "In Medicine King Vale's miasmic woods, healing mastery and lethal toxins both beckon. Choose:",
+    "tale.yaowang_plague.choice.cure": "Test golden needles and herbs to purge wounds and build vigor",
+    "tale.yaowang_plague.choice.venom": "Gather miasma toxins with the master to temper hidden darts",
+    "tale.yaowang_plague.cure_done": "Putting away the golden needles with a pleased nod, {speaker} said: \"The hundred herbs cleared your meridians and mended old trauma! I now impart the Vajra Ward Body Art to guard your core.\"",
+    "tale.yaowang_plague.venom_done": "Handing over a jade phial and poisoned darts, {speaker} murmured: \"Fighting poison with poison is also a way to survive the Jianghu—wield it with caution.\"",
+    "tale.yaowang_plague.rumor": "[Realm Gazette · Year {year}, Month {month}] Word comes that {actor} risked testing remedies at {location} to curb the miasma, earning a protective art and healers' praise.",
+    "tale.winter_post.line1": "North winds hurled snow against the lone highway relay post while firewood crackled indoors. Brushing frost from a cloak, {speaker} unhooked a wine gourd with a laugh: \"Drifts have sealed the pass—fellow travelers under heaven, why not share the hearth and warm a pot of strong wine?\"",
+    "tale.winter_post.prompt": "A rival-faction commander shares the snowbound hearth. Drink as incognito friends, or spar in snow?",
+    "tale.winter_post.choice.wine": "Hide names and trade grand strategy over warm hearth wine",
+    "tale.winter_post.choice.spar": "Step into the snow for a friendly three-bout test of skill",
+    "tale.winter_post.wine_done": "Draining a steaming bowl with a hearty laugh, {speaker} declared: \"One evening of your strategic insight beats ten years studying array charts! Should we meet on the battlefield, I will owe you courtesy.\"",
+    "tale.winter_post.win": "Halting in the snow, {speaker} tossed over a jar of aged Dukang liquor: \"Fine skill! Meeting such a rival on a blizzard night makes the journey worthwhile!\"",
+    "tale.winter_post.lose": "Laughing aloud, {speaker} sheathed weapons and helped you up for warm wine: \"Slick snow beneath our boots—I had the luck of it!\"",
+    "tale.shu_plank.line1": "Clouds rolled over the cliffside plank road above a thunderous gorge. Pointing toward a vine-draped fissure across the sheer rock face, {speaker} gasped: \"That looks like an ancient sage's hidden sword cavern—yet the wet stone is treacherous beyond belief!\"",
+    "tale.shu_plank.prompt": "An ancient cliff cavern glints through the mist of the plank road. Risk the climb, or survey safely?",
+    "tale.shu_plank.choice.cave": "Use light-footwork to scale the cliff and search the cavern",
+    "tale.shu_plank.choice.survey": "Have scouts chart the mountain pass and cross with care",
+    "tale.shu_plank.cave_done": "Steadying you back onto the planks, {speaker} marveled at the ancient scroll: \"A lost scripture sealed inside a stone cliff box—fortune truly favors the bold!\"",
+    "tale.painted_boat.line1": "Spring rain fell fine as silk as a painted boat glided ashore to crisp pipa notes. Lifting the bamboo blind with a light smile, {speaker} asked: \"Traveler from afar, care to step aboard for a new Jiangnan tune—and whispered rates on northern and southern rarities?\"",
+    "tale.painted_boat.prompt": "Coded melodies drift from the pipa while a chill hints at ambush behind the partition. Decide:",
+    "tale.painted_boat.choice.listen": "Gift 150 silver to hear the tune and gather market secrets",
+    "tale.painted_boat.choice.brawl": "Spot the hidden ambushers, flip the table, and defend the boat",
+    "tale.painted_boat.listen_done": "Smiling behind a sleeve, {speaker} presented a Scorched-Tail Zither Score and coded ledger: \"A connoisseur indeed—every northern and southern price hides within these notes.\"",
+    "tale.painted_boat.win": "Catching breath in relief, {speaker} bowed low with trays of silver: \"Had your sharp eyes not spotted the ambush and flipped the table, our entire cargo would have fallen to brigands!\"",
+    "tale.painted_boat.lose": "Leaping onto a skiff into the misty rain, {speaker} sneered: \"Meddle again and you won't walk away so lightly!\"",
+    "tale.autumn_refugee.line1": "Autumn gusts swept the frontier highway where roving raiders hemmed in several battered refugee carts. Flagging your mount in panic, {speaker} cried: \"Routed troopers ahead are plundering women and children fleeing toward {location}—gallant traveler, lend them your blade!\"",
+    "tale.autumn_refugee.prompt": "Refugee carts are beset on the autumn frontier road. Hold the rear with steel, or fund resettlement?",
+    "tale.autumn_refugee.choice.escort": "Draw blade to hold the rear and scatter the plundering raiders",
+    "tale.autumn_refugee.choice.settle": "Share 200 silver from your pack to settle them in the city",
+    "tale.autumn_refugee.win": "Shielding elders and children, {speaker} bowed again and again: \"You drew steel to pluck innocents from peril—such chivalry will ring across the Nine Provinces!\"",
+    "tale.autumn_refugee.lose": "Cracking a whip with a cold laugh, {speaker} rode off—yet the distraction bought the refugees time to slip safely into the woods.",
+    "tale.autumn_refugee.settle_done": "Kowtowing in gratitude on the villagers' behalf, {speaker} wept: \"With your generous silver, our families can finally rebuild their homes in {location}!\"",
+    "tale.autumn_refugee.rumor": "[Realm Gazette · Year {year}, Month {month}] Chivalry shines on the autumn frontier! {actor} rode alone to shield refugees from raiders, winning heartfelt praise across {location}!"
   }
 }
