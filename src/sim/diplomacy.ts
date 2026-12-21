@@ -5,9 +5,32 @@
 
 import { t } from "../i18n/core";
 import { appendChronicle, getEffectiveStats, hasRankAuthority } from "./characterStats";
+import {
+  areCoalitionPartners,
+  canRequestAlliedAid,
+  canSowDiscord,
+  getEligibleAlliedAidTargets,
+  peelOrgFromCoalition,
+  requestAlliedAid,
+  sowDiscordBetweenOrgs,
+} from "./coalition";
 import { DeterministicRNG } from "./rng";
 import { getActionDay, isCharacterImprisoned, setActionDay } from "./stateStore";
 import type { Organization, WorldState } from "./types";
+
+export {
+  canRequestAlliedAid,
+  canSowDiscord,
+  getEligibleAlliedAidTargets,
+  requestAlliedAid,
+  sowDiscordBetweenOrgs,
+};
+export type {
+  AlliedAidCheckResult,
+  AlliedAidResult,
+  SowDiscordCheckResult,
+  SowDiscordResult,
+} from "./coalition";
 
 export type DiplomacyActionKind =
   | "declare_war"
@@ -533,6 +556,9 @@ export function declareWar(
 
   removeFromList(myOrg.allies, targetOrg.id);
   removeFromList(targetOrg.allies, myOrg.id);
+  if (areCoalitionPartners(state, myOrg.id, targetOrg.id)) {
+    peelOrgFromCoalition(state, myOrg.id);
+  }
   addUnique(myOrg.atWarWith, targetOrg.id);
   addUnique(targetOrg.atWarWith, myOrg.id);
 
@@ -615,6 +641,19 @@ export function proposeAlliance(
 
   addUnique(myOrg.allies, targetOrg.id);
   addUnique(targetOrg.allies, myOrg.id);
+  if (state.activeCoalition) {
+    if (
+      state.activeCoalition.targetHegemonOrgId === myOrg.id &&
+      state.activeCoalition.memberOrgIds.includes(targetOrg.id)
+    ) {
+      peelOrgFromCoalition(state, targetOrg.id);
+    } else if (
+      state.activeCoalition.targetHegemonOrgId === targetOrg.id &&
+      state.activeCoalition.memberOrgIds.includes(myOrg.id)
+    ) {
+      peelOrgFromCoalition(state, myOrg.id);
+    }
+  }
   const relAfter = syncRelation(myOrg, targetOrg, Math.max(65, (myOrg.relations[targetOrg.id] ?? 0) + 25));
   actor.fame = clamp(actor.fame + 25, 0, 100_000);
   setActionDay(state, `dip_propose_alliance_day_${targetOrg.id}`, state.totalDays);
@@ -748,6 +787,16 @@ export function resolveAiPeaceTreaties(state: WorldState, rng: DeterministicRNG)
       // Never sign unilateral AI peace behind the player's back when the player leads either faction,
       // or when the player is actively executing a war/conquest mission or battle between these factions.
       if (a.leaderId === state.playerCharId || b.leaderId === state.playerCharId) {
+        continue;
+      }
+      // Hold the line while an active anti-hegemon coalition binds this member against the hegemon
+      if (
+        state.activeCoalition &&
+        ((state.activeCoalition.targetHegemonOrgId === a.id &&
+          state.activeCoalition.memberOrgIds.includes(b.id)) ||
+          (state.activeCoalition.targetHegemonOrgId === b.id &&
+            state.activeCoalition.memberOrgIds.includes(a.id)))
+      ) {
         continue;
       }
       if (player?.orgId === a.id || player?.orgId === b.id) {

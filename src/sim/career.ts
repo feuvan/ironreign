@@ -3038,6 +3038,8 @@ export function infiltrateCityUnrest(
   loc.granary = Math.max(0, loc.granary - 350);
   actor.infamy = clamp(actor.infamy + 12, 0, 10_000);
   if (actor.orgId) {
+    loc.lastInfiltratorOrgId = actor.orgId;
+    loc.lastInfiltratedDay = state.totalDays;
     addCharacterMerit(state, actor.id, 28);
   }
   awardCharacterArtXp(state, actor, "stealth", 35);
