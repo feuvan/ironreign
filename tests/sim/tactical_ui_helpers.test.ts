@@ -8,7 +8,9 @@ import {
   BATTLE_GRID_WIDTH,
   fireAttack,
   getBattleTile,
+  getEnemyZocCells,
   getReachableBattleCells,
+  previewFireSpreadCells,
   startBattle,
   type BattleState,
   type WindDirection,
@@ -23,6 +25,7 @@ import {
   computeEnemyZocCells,
   computeFireWindSplashCells,
   computeHoveredEnemyThreatCells,
+  computeValidTargetCells,
 } from "../../src/ui/components/battle/battleTacticalHelpers";
 
 const CORE_PACK_DIR = path.resolve(process.cwd(), "packs/dayin-core");
@@ -110,6 +113,10 @@ describe("v0.35 Tactical UI Helpers Parity with battle.ts", () => {
       caster.fireCooldownTurns = 0;
 
       const splash = computeFireWindSplashCells(battle, target);
+      const simSpread = previewFireSpreadCells(battle, target.x, target.y).filter(
+        (c) => c.x !== target.x || c.y !== target.y
+      );
+      expect(splash).toEqual(simSpread);
       expect(splash).toEqual([
         { x: target.x + expectedDx, y: target.y + expectedDy },
         { x: target.x + expectedDx * 2, y: target.y + expectedDy * 2 },
@@ -200,6 +207,7 @@ describe("v0.35 Tactical UI Helpers Parity with battle.ts", () => {
     ally.acted = false;
 
     const zocNormal = computeEnemyZocCells(state, battle, ally);
+    expect(zocNormal).toEqual(getEnemyZocCells(state, battle, ally));
     const zocKeys = new Set(zocNormal.map((c) => `${c.x},${c.y}`));
     expect(zocKeys).toEqual(new Set(["5,5", "7,5", "6,4", "6,6"]));
     expect(zocNormal.every((c) => !c.lethal)).toBe(true);
@@ -378,5 +386,145 @@ describe("v0.35 Tactical UI Helpers Parity with battle.ts", () => {
         (tag) => tag.text === i18nT("combat:battleView.forecast.commanderAuraTag")
       )
     ).toBe(false);
+  });
+
+  it("computeBattleForecast surfaces formationTag (advantage/disadvantage) and bondKind from sim preview", () => {
+    const state = makeWorld(5002);
+    const battle = createOpenFieldBattle(state, "N", 5002);
+    const playerUnits = battle.units.filter((u) => u.isPlayerTeam && u.alive);
+    const ally = playerUnits[0]!;
+    const enemy = battle.units.find((u) => !u.isPlayerTeam && u.alive)!;
+
+    ally.x = 5;
+    ally.y = 5;
+    ally.acted = false;
+    enemy.x = 6;
+    enemy.y = 5;
+    enemy.hidden = false;
+
+    // Pair ally with a second bonded friendly unit adjacent to enemy for sworn pincer
+    const partner = playerUnits[1];
+    expect(partner).toBeDefined();
+    partner!.x = 6;
+    partner!.y = 4;
+    partner!.confusedTurns = 0;
+    const allyCharId = ally.charId ?? state.playerCharId;
+    ally.charId = allyCharId;
+    const partnerCharId =
+      partner!.charId ??
+      Object.keys(state.characters).find((id) => id !== allyCharId && state.characters[id]?.alive)!;
+    partner!.charId = partnerCharId;
+    state.characters[allyCharId]!.swornSiblings = [
+      ...(state.characters[allyCharId]!.swornSiblings ?? []),
+      partnerCharId,
+    ];
+
+    // spearhead counters crane_wing -> advantage
+    if (ally.team === "attacker") {
+      battle.attackerFormation = "spearhead";
+      battle.defenderFormation = "crane_wing";
+    } else {
+      battle.defenderFormation = "spearhead";
+      battle.attackerFormation = "crane_wing";
+    }
+
+    const fakeT = ((key: string, opts?: Record<string, unknown>) =>
+      i18nT(key, opts)) as unknown as TFunction;
+
+    const advForecast = computeBattleForecast({
+      state,
+      battle,
+      activeUnit: ally,
+      actionMode: "attack",
+      inspectCell: { x: enemy.x, y: enemy.y },
+      enemyUnits: [enemy],
+      t: fakeT,
+    });
+    expect(advForecast).not.toBeNull();
+    expect(
+      advForecast!.tags.some(
+        (tag) =>
+          tag.tone === "good" &&
+          tag.text ===
+            i18nT("sim:formation.counter_badge", { tag: i18nT("sim:formation.counter_advantage") })
+      )
+    ).toBe(true);
+    expect(
+      advForecast!.tags.some(
+        (tag) => tag.tone === "good" && tag.text === i18nT("sim:bond_combat.sworn")
+      )
+    ).toBe(true);
+
+    // spearhead is countered by goose_flight -> disadvantage
+    if (ally.team === "attacker") {
+      battle.attackerFormation = "spearhead";
+      battle.defenderFormation = "goose_flight";
+    } else {
+      battle.defenderFormation = "spearhead";
+      battle.attackerFormation = "goose_flight";
+    }
+
+    const disForecast = computeBattleForecast({
+      state,
+      battle,
+      activeUnit: ally,
+      actionMode: "attack",
+      inspectCell: { x: enemy.x, y: enemy.y },
+      enemyUnits: [enemy],
+      t: fakeT,
+    });
+    expect(disForecast).not.toBeNull();
+    expect(
+      disForecast!.tags.some(
+        (tag) =>
+          tag.tone === "bad" &&
+          tag.text ===
+            i18nT("sim:formation.counter_badge", {
+              tag: i18nT("sim:formation.counter_disadvantage"),
+            })
+      )
+    ).toBe(true);
+  });
+
+  it("computeValidTargetCells highlights eligible parley enemies within range <= 2", () => {
+    const state = makeWorld(5003);
+    const battle = createOpenFieldBattle(state, "N", 5003);
+    const ally = battle.units.find((u) => u.isPlayerTeam && u.alive)!;
+    const enemyCmdId =
+      battle.playerTeam === "attacker" ? battle.defenderCommanderId : battle.attackerCommanderId;
+    const enemyOrgId =
+      battle.playerTeam === "attacker" ? battle.defenderOrgId : battle.attackerOrgId;
+    const enemyLeaderId = state.organizations[enemyOrgId]?.leaderId;
+    const nonLeaderEnemy = battle.units.find(
+      (u) => !u.isPlayerTeam && u.alive && u.charId !== enemyCmdId && u.charId !== enemyLeaderId
+    );
+    expect(nonLeaderEnemy).toBeDefined();
+    if (!nonLeaderEnemy!.charId) {
+      const officerChar = Object.values(state.characters).find(
+        (c) =>
+          c.alive &&
+          c.id !== state.playerCharId &&
+          c.id !== enemyCmdId &&
+          c.id !== enemyLeaderId
+      );
+      expect(officerChar).toBeDefined();
+      nonLeaderEnemy!.charId = officerChar!.id;
+    }
+
+    ally.x = 5;
+    ally.y = 5;
+    ally.acted = false;
+    nonLeaderEnemy!.x = 7;
+    nonLeaderEnemy!.y = 5; // distance 2
+    nonLeaderEnemy!.hidden = false;
+    nonLeaderEnemy!.morale = 40;
+    battle.parleyUsed = false;
+    battle.stratagemPoints[battle.playerTeam] = 40;
+
+    const cells = computeValidTargetCells(state, battle, ally, "parley", [nonLeaderEnemy!]);
+    expect(cells).toEqual([{ x: 7, y: 5 }]);
+
+    nonLeaderEnemy!.x = 8; // distance 3 -> out of range
+    expect(computeValidTargetCells(state, battle, ally, "parley", [nonLeaderEnemy!])).toEqual([]);
   });
 });

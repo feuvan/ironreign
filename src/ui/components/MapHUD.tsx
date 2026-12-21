@@ -170,6 +170,31 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const settingsDrawerRef = useRef<HTMLDivElement | null>(null);
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
   const helpPopoverRef = useRef<HTMLElement | null>(null);
+  const hudBarRef = useRef<HTMLElement | null>(null);
+  const [hudBottomOffset, setHudBottomOffset] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = hudBarRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.height > 0) {
+        const nextTop = Math.ceil(rect.bottom + 8);
+        setHudBottomOffset((prev) => (prev === nextTop ? prev : nextTop));
+      }
+    };
+    measure();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(measure);
+      ro.observe(el);
+    }
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   // Close settings drawer & help popover when clicking outside them
   useEffect(() => {
@@ -434,7 +459,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   return (
     <>
       {/* Top Floating Obsidian-Glass HUD Bar */}
-      <header className="ir-hud-bar ir-map-hud-bar" data-testid="map-hud-bar">
+      <header ref={hudBarRef} className="ir-hud-bar ir-map-hud-bar" data-testid="map-hud-bar">
         <div className="ir-hud-group ir-hud-group--identity">
           {player && <PortraitCanvas character={player} width={44} height={52} />}
           <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
@@ -540,7 +565,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           className="ir-glass-panel ir-settings-drawer"
           style={{
             position: "fixed",
-            top: 66,
+            top: hudBottomOffset ?? 66,
             right: 14,
             zIndex: 48,
             width: "min(300px, calc(100vw - 28px))",
@@ -1559,6 +1584,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           <button
             type="button"
             className="ir-glass-panel ir-plaque-btn ir-compass-toggle"
+            style={hudBottomOffset ? { top: hudBottomOffset } : undefined}
             onClick={() => {
               playCue("wood_clack");
               setCompassCollapsed(false);
@@ -1568,7 +1594,11 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             {t("map:compass.expandBtn")}
           </button>
         ) : (
-          <aside className="ir-glass-panel ir-compass-card" data-testid="goal-compass-card">
+          <aside
+            className="ir-glass-panel ir-compass-card"
+            style={hudBottomOffset ? { top: hudBottomOffset } : undefined}
+            data-testid="goal-compass-card"
+          >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ color: "#e65242", fontWeight: 800 }}>◆</span>
@@ -1974,7 +2004,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             <span>{t("map:legend.postureHostile")}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ color: "#e64b3b", fontWeight: 900, lineHeight: 1 }}>◆</span>
+            <span style={{ color: "#e64b3b", fontWeight: 900, lineHeight: 1 }}>◎</span>
             <span>{t("map:legend.missionTarget")}</span>
           </div>
         </div>

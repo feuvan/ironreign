@@ -4526,7 +4526,7 @@ html[data-reduced-motion="true"] .ir-outcome-chop {
   }
   .ir-compass-toggle,
   .ir-compass-card {
-    top: calc(106px + env(safe-area-inset-top)) !important;
+    top: calc(106px + env(safe-area-inset-top));
   }
   .ir-map-zoom-cluster--inspector-open {
     top: calc(146px + env(safe-area-inset-top)) !important;

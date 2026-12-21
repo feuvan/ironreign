@@ -36,6 +36,8 @@ import {
   syncBattleDuelCutIn,
   type BattleOutcome,
 } from "../sim/battle";
+import { syncBattleParleyCutIn } from "../sim/battleTactics";
+import { syncReconcileDebateOutcome } from "../sim/nemesis";
 import {
   acknowledgeCareerEndgame,
   evaluateCareerEndgame,
@@ -97,6 +99,7 @@ import {
 import type {
   AutosaveReasonKey,
   CustomCharacterInput,
+  DebateStakeKind,
   GameSpeed,
   MovementMode,
   PackBundle,
@@ -192,6 +195,10 @@ export const App: React.FC = () => {
   const [manualCouncilOpen, setManualCouncilOpen] = useState<boolean>(false);
   const [marketModalTab, setMarketModalTab] = useState<"trade" | "domestic" | null>(null);
   const [debateSummary, setDebateSummary] = useState<DebateOutcomeResult | null>(null);
+  const lastDebateStakeRef = useRef<{
+    stakeKind?: DebateStakeKind;
+    targetCharId: string;
+  } | null>(null);
   const [duelSummary, setDuelSummary] = useState<DuelOutcome | null>(null);
   const [battleSummary, setBattleSummary] = useState<BattleOutcome | null>(null);
   const [showEndgameModal, setShowEndgameModal] = useState<boolean>(false);
@@ -207,13 +214,22 @@ export const App: React.FC = () => {
     kind: "auto" | "quick" | "error";
   } | null>(null);
   const [globalToasts, setGlobalToasts] = useState<
-    Array<{ id: number; text: string; tone: "info" | "success" | "warning" | "error" }>
+    Array<{
+      id: number;
+      text: string;
+      tone: "info" | "success" | "warning" | "error";
+      category?: "battle_opening";
+    }>
   >([]);
   const pushGlobalToast = useCallback(
-    (text: string, tone: "info" | "success" | "warning" | "error" = "info") => {
+    (
+      text: string,
+      tone: "info" | "success" | "warning" | "error" = "info",
+      category?: "battle_opening"
+    ) => {
       if (!text.trim()) return;
       const id = Date.now() + Math.floor(Math.random() * 1000);
-      setGlobalToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
+      setGlobalToasts((prev) => [...prev.slice(-2), { id, text, tone, category }]);
       if (typeof window !== "undefined") {
         window.setTimeout(
           () => setGlobalToasts((prev) => prev.filter((item) => item.id !== id)),
@@ -223,6 +239,9 @@ export const App: React.FC = () => {
     },
     []
   );
+  const dismissOpeningBattleToasts = useCallback(() => {
+    setGlobalToasts((prev) => prev.filter((item) => item.category !== "battle_opening"));
+  }, []);
   const [inkTransitionActive, setInkTransitionActive] = useState(false);
   const [seasonBanner, setSeasonBanner] = useState<{ id: number; season: Season } | null>(null);
   const prevSeasonRef = useRef<Season | null>(null);
@@ -2175,7 +2194,7 @@ export const App: React.FC = () => {
       playCue("war_drum");
       commitWorldState(next);
       setTravelNotice(res.message);
-      pushGlobalToast(res.message, "success");
+      pushGlobalToast(res.message, "success", "battle_opening");
     },
     [commitWorldState, pushGlobalToast]
   );
@@ -2621,13 +2640,70 @@ export const App: React.FC = () => {
           onMutateState={(updater) => {
             const cur = worldStateRef.current;
             if (!cur) return;
+            const prevDebate = cur.pendingDebate;
+            if (prevDebate) {
+              lastDebateStakeRef.current = {
+                stakeKind: prevDebate.stakeKind,
+                targetCharId: prevDebate.targetCharId,
+              };
+            }
             const next = cloneWorld(cur);
             const { notice, outcome } = updater(next);
+            let finalNotice: string | null = notice ?? null;
+            if (prevDebate && !next.pendingDebate) {
+              if (next.pendingBattle?.pendingParley) {
+                const syncRes = syncBattleParleyCutIn(next, {
+                  ...(outcome ?? {}),
+                  won: Boolean(outcome?.won),
+                });
+                if (syncRes.ok && syncRes.message) {
+                  finalNotice = syncRes.message;
+                }
+              } else if (prevDebate.stakeKind === "reconcile") {
+                syncReconcileDebateOutcome(
+                  next,
+                  outcome
+                    ? { won: outcome.won, targetCharId: outcome.targetCharId }
+                    : { won: false, targetCharId: prevDebate.targetCharId }
+                );
+                lastDebateStakeRef.current = null;
+              }
+            }
+            const simNotice = consumeWorldNotices(next);
             commitWorldState(next);
-            if (notice) setTravelNotice(notice);
+            if (finalNotice ?? simNotice) setTravelNotice(finalNotice ?? simNotice);
             if (outcome !== undefined) setDebateSummary(outcome);
           }}
-          onDismissSummary={() => setDebateSummary(null)}
+          onDismissSummary={() => {
+            const cur = worldStateRef.current;
+            const pendingStake = lastDebateStakeRef.current;
+            lastDebateStakeRef.current = null;
+            if (
+              cur &&
+              (cur.pendingBattle?.pendingParley || pendingStake?.stakeKind === "reconcile")
+            ) {
+              const next = cloneWorld(cur);
+              let syncMsg: string | null = null;
+              if (next.pendingBattle?.pendingParley) {
+                const syncRes = syncBattleParleyCutIn(next, {
+                  ...(debateSummary ?? {}),
+                  won: Boolean(debateSummary?.won),
+                });
+                if (syncRes.ok && syncRes.message) syncMsg = syncRes.message;
+              } else if (pendingStake?.stakeKind === "reconcile") {
+                syncReconcileDebateOutcome(
+                  next,
+                  debateSummary
+                    ? { won: debateSummary.won, targetCharId: debateSummary.targetCharId }
+                    : { won: false, targetCharId: pendingStake.targetCharId }
+                );
+              }
+              const simNotice = consumeWorldNotices(next);
+              commitWorldState(next);
+              if (syncMsg ?? simNotice) setTravelNotice(syncMsg ?? simNotice);
+            }
+            setDebateSummary(null);
+          }}
         />
       )}
 
@@ -2711,6 +2787,7 @@ export const App: React.FC = () => {
             }
           }}
           onDismissSummary={() => setBattleSummary(null)}
+          onDismissOpeningBattleToast={dismissOpeningBattleToasts}
         />
       )}
 
@@ -2798,6 +2875,21 @@ export const App: React.FC = () => {
         <MemoryGraphModal
           state={worldState}
           initialCharId={memoryGraphCharId ?? undefined}
+          onMutateState={(updater) => {
+            const cur = worldStateRef.current;
+            if (!cur) return;
+            const next = cloneWorld(cur);
+            updater(next);
+            const simNotice = consumeWorldNotices(next);
+            if (next.pendingCouncil && !cur.pendingCouncil) {
+              playCue("seal_stamp");
+            }
+            commitWorldState(next);
+            if (simNotice) setTravelNotice(simNotice);
+            if (next.pendingDuel || next.pendingDebate) {
+              setMemoryGraphCharId(undefined);
+            }
+          }}
           onLocateOnMap={(locId) => handleLocateOnMap(locId, false)}
           onClose={() => setMemoryGraphCharId(undefined)}
         />

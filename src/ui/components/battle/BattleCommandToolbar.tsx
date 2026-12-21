@@ -15,7 +15,11 @@ import {
   getUnlockedFormations,
   PARLEY_SP_COST,
 } from "../../../sim/battleTactics";
-import type { BattleFormationId, WorldState } from "../../../sim/types";
+import type {
+  BattleFormationCounterTag,
+  BattleFormationId,
+  WorldState,
+} from "../../../sim/types";
 import { SealStampButton } from "../SealStampButton";
 import {
   DUEL_CUTIN_SP_COST,
@@ -63,6 +67,7 @@ export interface BattleCommandToolbarProps {
   unlockedFormations?: BattleFormationId[];
   currentFormation?: BattleFormationId;
   enemyFormation?: BattleFormationId;
+  formationCounterTag?: BattleFormationCounterTag;
   formationSwitchedThisTurn?: boolean;
   onSwitchFormation?: (formation: BattleFormationId) => void;
   canParleyNow?: boolean;
@@ -108,6 +113,7 @@ export const BattleCommandToolbar: React.FC<BattleCommandToolbarProps> = ({
   unlockedFormations,
   currentFormation,
   enemyFormation,
+  formationCounterTag: formationCounterTagProp,
   formationSwitchedThisTurn,
   onSwitchFormation,
   canParleyNow,
@@ -133,11 +139,14 @@ export const BattleCommandToolbar: React.FC<BattleCommandToolbarProps> = ({
     "square";
   const resolvedFormationSwitched =
     formationSwitchedThisTurn ?? Boolean(battle.formationSwitchedThisTurn);
-  const formationCounterTag = getFormationCounterTag(resolvedFormation, resolvedEnemyFormation);
+  const formationCounterTag =
+    formationCounterTagProp ??
+    getFormationCounterTag(resolvedFormation, resolvedEnemyFormation);
   const isActionLocked =
     battle.outcome !== "ongoing" ||
     battle.awaitingDuelCutIn ||
     Boolean(battle.pendingParley) ||
+    Boolean(battle.pendingAiDuelChallenge) ||
     isAiAnimating;
 
   return (
@@ -339,12 +348,18 @@ export const BattleCommandToolbar: React.FC<BattleCommandToolbarProps> = ({
           {onParleyCutIn && (
             <button
               type="button"
-              className="ir-plaque-btn"
-              style={{ borderColor: "#2D5B4E" }}
+              className={`ir-plaque-btn ${actionMode === "parley" ? "active" : ""}`}
+              style={{
+                borderColor: actionMode === "parley" ? "#f2cf84" : "#2D5B4E",
+                boxShadow:
+                  actionMode === "parley"
+                    ? "0 0 0 1.5px rgba(242,207,132,0.8)"
+                    : undefined,
+              }}
               disabled={
                 isActionLocked ||
                 Boolean(battle.parleyUsed) ||
-                canParleyNow === false ||
+                (actionMode !== "parley" && canParleyNow === false) ||
                 playerSp < PARLEY_SP_COST
               }
               title={
@@ -590,7 +605,10 @@ export const BattleCommandToolbar: React.FC<BattleCommandToolbarProps> = ({
         <span className="ir-tactical-step-sep">→</span>
         <span
           className={`ir-tactical-step-pill ${
-            actionMode === "ram" || actionMode === "ladder" || actionMode === "fire"
+            actionMode === "ram" ||
+            actionMode === "ladder" ||
+            actionMode === "fire" ||
+            actionMode === "parley"
               ? "active"
               : ""
           }`}

@@ -53,16 +53,27 @@ import {
   type BattleOutcome,
   type BattleUnit,
 } from "../../sim/battle";
+import {
+  canTriggerBattleParley,
+  getFormationCounterTag,
+  getUnlockedFormations,
+  PARLEY_MAX_RANGE,
+  PARLEY_SP_COST,
+  respondToAiDuelChallenge,
+  switchBattleFormation,
+  triggerBattleParleyCutIn,
+} from "../../sim/battleTactics";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import { DeterministicRNG } from "../../sim/rng";
 import { shallowPatchWorldState } from "../../sim/stateStore";
-import type { SimHooks, WorldState } from "../../sim/types";
+import type { BattleFormationId, SimHooks, WorldState } from "../../sim/types";
 import {
   BattleCommandToolbar,
   BattleForecastOverlay,
 } from "./battle/BattleCommandToolbar";
 import { BattleHeaderBar } from "./battle/BattleHeaderBar";
 import {
+  BattleAiDuelChallengeModal,
   BattleCompleteOverlay,
   BattleGuideModal,
   BattleOutcomeSummaryPanel,
@@ -98,6 +109,7 @@ export interface BattleViewProps {
     updater: (draft: WorldState) => { notice?: string | null; outcome?: BattleOutcome | null }
   ) => void;
   onDismissSummary: () => void;
+  onDismissOpeningBattleToast?: () => void;
 }
 
 /**
@@ -137,8 +149,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
   outcomeSummary,
   onMutateState,
   onDismissSummary,
+  onDismissOpeningBattleToast,
 }) => {
-  const { t } = useTranslation(["combat", "common", "city"]);
+  const { t } = useTranslation(["combat", "common", "city", "sim"]);
   const battle = getActiveBattle(state);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WeatherParticle[]>(createWeatherParticles(40, 880, 560, 4040));
@@ -296,7 +309,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
   );
 
   const targetHighlightTone: "crimson" | "gold" =
-    actionMode === "ram" || actionMode === "ladder" ? "gold" : "crimson";
+    actionMode === "ram" || actionMode === "ladder" || actionMode === "parley"
+      ? "gold"
+      : "crimson";
 
   const zocCells = useMemo(() => {
     if (!battle || !activeUnit || actionMode !== "move") return [];
@@ -398,11 +413,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const canvasBoundsRef = useRef<{ width: number; height: number }>({ width: 880, height: 560 });
 
   // Canvas animation loop (stable single RAF — never restarts on cell hover).
-  // QA-035: fully paused while a Duel Cut-In covers the board or the tab is hidden.
+  // QA-035 & v0.35.0: fully paused while a Duel/Parley/AI-Challenge modal covers the board or tab is hidden.
   const battleActive = Boolean(battle);
-  const duelOverlayActive = Boolean(state.pendingDuel);
+  const modalOverlayActive = Boolean(
+    state.pendingDuel ||
+      state.pendingDebate ||
+      battle?.pendingAiDuelChallenge ||
+      battle?.pendingParley
+  );
   useEffect(() => {
-    if (!battleActive || duelOverlayActive) return;
+    if (!battleActive || modalOverlayActive) return;
     const canvasEl = canvasRef.current;
     const syncBounds = () => {
       if (!canvasEl) return;
@@ -549,7 +569,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       }
       ro?.disconnect();
     };
-  }, [battleActive, duelOverlayActive]);
+  }, [battleActive, modalOverlayActive]);
 
   const inspectedInfo = useMemo(() => {
     if (!battle) return null;
@@ -602,13 +622,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const cycleReadyUnitRef = useRef<(dir: 1 | -1) => void>(() => {});
   cycleReadyUnitRef.current = cycleReadyUnit;
 
-  // QA-030: exit fire targeting as soon as SP drops below the Fire Attack cost.
+  // QA-030 & v0.35.0: exit fire / parley targeting as soon as SP drops below cost or parley is spent.
   const fireSpNow = battle?.stratagemPoints?.[battle.playerTeam] ?? 0;
+  const parleyUsedNow = Boolean(battle?.parleyUsed);
   useEffect(() => {
     if (actionMode === "fire" && fireSpNow < FIRE_ATTACK_SP_COST) {
       setActionMode("move");
+    } else if (actionMode === "parley" && (parleyUsedNow || fireSpNow < PARLEY_SP_COST)) {
+      setActionMode("move");
     }
-  }, [actionMode, fireSpNow]);
+  }, [actionMode, fireSpNow, parleyUsedNow]);
 
   useEffect(() => {
     if (!battle && !outcomeSummary) return;
@@ -627,7 +650,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
         }
         return;
       }
-      if (!battle || battle.awaitingDuelCutIn) return;
+      if (
+        !battle ||
+        battle.awaitingDuelCutIn ||
+        battle.pendingAiDuelChallenge ||
+        battle.pendingParley ||
+        state.pendingDuel ||
+        state.pendingDebate
+      ) {
+        return;
+      }
       if (battle.outcome !== "ongoing") {
         if (e.code === "Space" || e.key === "Enter") {
           e.preventDefault();
@@ -666,7 +698,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [battle, outcomeSummary, isAiAnimating, onDismissSummary]);
+  }, [battle, outcomeSummary, isAiAnimating, onDismissSummary, state.pendingDuel, state.pendingDebate]);
 
   const fordEnemyTarget = useMemo(() => {
     if (!battle || !activeUnit) return undefined;
@@ -831,7 +863,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   const commitBattleCellAction = (cell: { x: number; y: number }) => {
     if (!battle || !activeUnit) return;
-    if (battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
+    if (
+      battle.outcome !== "ongoing" ||
+      battle.awaitingDuelCutIn ||
+      battle.pendingAiDuelChallenge ||
+      battle.pendingParley ||
+      state.pendingDebate
+    ) {
+      return;
+    }
     if (isAiAnimating || battle.activeTeam !== battle.playerTeam) return;
 
     if (actionMode === "move") {
@@ -1020,6 +1060,31 @@ export const BattleView: React.FC<BattleViewProps> = ({
         setActionHint(res.message);
         return {};
       });
+      return;
+    }
+
+    if (actionMode === "parley") {
+      const clickedEnemy = enemyUnits.find((u) => !u.hidden && u.x === cell.x && u.y === cell.y);
+      if (!clickedEnemy) {
+        playCue("alert");
+        setActionHint(t("sim:parley.reason_range"));
+        return;
+      }
+      onMutateState((draft) => {
+        const res = triggerBattleParleyCutIn(
+          draft,
+          activeUnit.id,
+          clickedEnemy.id,
+          undefined,
+          defaultNarrativeProvider
+        );
+        playCue(res.ok ? "guqin_pluck" : "alert");
+        if (res.ok) {
+          setActionMode("move");
+        }
+        setActionHint(res.message);
+        return { notice: res.ok ? res.message : null };
+      });
     }
   };
 
@@ -1064,17 +1129,23 @@ export const BattleView: React.FC<BattleViewProps> = ({
       cameraRef.current
     );
     if (!cell) return;
-    if (!hasDismissedOpeningToastRef.current && typeof document !== "undefined") {
+    if (!hasDismissedOpeningToastRef.current) {
       hasDismissedOpeningToastRef.current = true;
-      document
-        .querySelectorAll<HTMLButtonElement>(".ir-toast-stack--combat .ir-toast-close")
-        .forEach((btn) => btn.click());
+      onDismissOpeningBattleToast?.();
     }
     setConfirmEndTurn(false);
     setConfirmRetreat(false);
     setSelectedCell(cell);
 
-    if (battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) return;
+    if (
+      battle.outcome !== "ongoing" ||
+      battle.awaitingDuelCutIn ||
+      battle.pendingAiDuelChallenge ||
+      battle.pendingParley ||
+      state.pendingDebate
+    ) {
+      return;
+    }
     if (isAiAnimating) {
       setActionHint(t("battleView.hints.aiTurnReplay"));
       return;
@@ -1241,6 +1312,101 @@ export const BattleView: React.FC<BattleViewProps> = ({
         notice: res?.summary ?? null,
         outcome: draft.pendingEvent || draft.endgameResult ? null : res,
       };
+    });
+  };
+
+  const playerCmdId = battle
+    ? battle.playerTeam === "attacker"
+      ? battle.attackerCommanderId
+      : battle.defenderCommanderId
+    : undefined;
+  const playerCmd = playerCmdId ? state.characters[playerCmdId] : undefined;
+  const unlockedFormations = getUnlockedFormations(state, playerCmd);
+  const currentFormation: BattleFormationId = battle
+    ? (battle.playerTeam === "attacker" ? battle.attackerFormation : battle.defenderFormation) ??
+      "square"
+    : "square";
+  const enemyFormation: BattleFormationId = battle
+    ? (battle.playerTeam === "attacker" ? battle.defenderFormation : battle.attackerFormation) ??
+      "square"
+    : "square";
+  const formationCounterTag = getFormationCounterTag(currentFormation, enemyFormation);
+
+  const parleyStatus = (() => {
+    if (
+      !battle ||
+      !activeUnit ||
+      battle.outcome !== "ongoing" ||
+      battle.activeTeam !== battle.playerTeam ||
+      battle.awaitingDuelCutIn ||
+      battle.pendingParley ||
+      battle.pendingAiDuelChallenge ||
+      isAiAnimating
+    ) {
+      return { canParley: false, reason: undefined as string | undefined };
+    }
+    if (battle.parleyUsed) {
+      return { canParley: false, reason: t("sim:parley.reason_used") };
+    }
+    if (playerSp < PARLEY_SP_COST) {
+      return { canParley: false, reason: t("sim:parley.reason_no_sp", { cost: PARLEY_SP_COST }) };
+    }
+    if (activeUnit.acted) {
+      return {
+        canParley: false,
+        reason: t("combat:battleSim.unitAlreadyActed", { name: activeUnit.name }),
+      };
+    }
+    let firstInRangeReason: string | undefined;
+    for (const enemy of enemyUnits) {
+      if (enemy.hidden) continue;
+      if (manhattan(activeUnit.x, activeUnit.y, enemy.x, enemy.y) <= PARLEY_MAX_RANGE) {
+        const check = canTriggerBattleParley(state, activeUnit.id, enemy.id);
+        if (check.ok) {
+          return { canParley: true, reason: undefined };
+        }
+        if (!firstInRangeReason && check.reason) {
+          firstInRangeReason = check.reason;
+        }
+      }
+    }
+    return {
+      canParley: false,
+      reason: firstInRangeReason ?? t("sim:parley.reason_range"),
+    };
+  })();
+
+  const handleSwitchFormation = (formation: BattleFormationId) => {
+    if (!battle || isAiAnimating) return;
+    onMutateState((draft) => {
+      const activeBattle = getActiveBattle(draft);
+      if (!activeBattle) return {};
+      const res = switchBattleFormation(draft, activeBattle.playerTeam, formation);
+      playCue(res.ok ? "war_drum" : "alert");
+      setActionHint(res.message);
+      return {};
+    });
+  };
+
+  const handleToggleParleyMode = () => {
+    if (!battle || !activeUnit || isAiAnimating) return;
+    if (actionMode === "parley") {
+      setActionMode("move");
+      setTouchPreviewCell(null);
+      return;
+    }
+    setActionMode("parley");
+    setTouchPreviewCell(null);
+    setActionHint(t("sim:parley.modal_banner"));
+  };
+
+  const handleRespondAiDuelChallenge = (accept: boolean) => {
+    if (!battle?.pendingAiDuelChallenge) return;
+    onMutateState((draft) => {
+      const res = respondToAiDuelChallenge(draft, accept, undefined, defaultNarrativeProvider);
+      playCue(accept ? "blade_clash" : "wood_clack");
+      setActionHint(res.message);
+      return { notice: res.message || null };
     });
   };
 
@@ -1484,6 +1650,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 onRetreatBattle={handleRetreatBattle}
                 onCycleNextUnit={() => cycleReadyUnit(1)}
                 onEndTurn={handleEndTurn}
+                unlockedFormations={unlockedFormations}
+                currentFormation={currentFormation}
+                enemyFormation={enemyFormation}
+                formationCounterTag={formationCounterTag}
+                formationSwitchedThisTurn={Boolean(battle.formationSwitchedThisTurn)}
+                onSwitchFormation={handleSwitchFormation}
+                canParleyNow={parleyStatus.canParley}
+                parleyDisabledReason={parleyStatus.reason}
+                onParleyCutIn={handleToggleParleyMode}
               />
 
               {/* 14x10 Battlefield Canvas */}
@@ -1614,6 +1789,18 @@ export const BattleView: React.FC<BattleViewProps> = ({
         {battle && showGuide && (
           <BattleGuideModal onCloseGuide={() => setShowGuide(false)} />
         )}
+
+        {battle &&
+          battle.outcome === "ongoing" &&
+          battle.pendingAiDuelChallenge &&
+          !state.pendingDuel && (
+            <BattleAiDuelChallengeModal
+              state={state}
+              battle={battle}
+              challenge={battle.pendingAiDuelChallenge}
+              onRespond={handleRespondAiDuelChallenge}
+            />
+          )}
       </div>
     </div>
   );

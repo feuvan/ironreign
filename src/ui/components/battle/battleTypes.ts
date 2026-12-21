@@ -1,7 +1,7 @@
 import type { BattleOutcome } from "../../../sim/battle";
 import type { WorldState } from "../../../sim/types";
 
-export type BattleActionMode = "move" | "attack" | "ram" | "ladder" | "fire";
+export type BattleActionMode = "move" | "attack" | "ram" | "ladder" | "fire" | "parley";
 
 /** QA-030: exact Stratagem Point (SP) costs surfaced on the command buttons. */
 export const FIRE_ATTACK_SP_COST = 20;

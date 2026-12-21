@@ -3,7 +3,7 @@ import { playCue } from "../../../audio/pentatonicSynth";
 import { useTranslation } from "../../../i18n";
 import { getSceneArtUrl } from "../../../ink/artAssets";
 import type { BattleOutcome, BattleState } from "../../../sim/battle";
-import type { WorldState } from "../../../sim/types";
+import type { AiDuelChallengePrompt, WorldState } from "../../../sim/types";
 import { PortraitCanvas } from "../PortraitCanvas";
 import { SealStampButton } from "../SealStampButton";
 
@@ -366,6 +366,143 @@ export const BattleGuideModal: React.FC<BattleGuideModalProps> = ({ onCloseGuide
         </div>
         <div style={{ fontSize: 11.5, color: "#5b4f41", fontWeight: 600 }}>
           {t("battleView.guide.counters")}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export interface BattleAiDuelChallengeModalProps {
+  state: WorldState;
+  battle: BattleState;
+  challenge: AiDuelChallengePrompt;
+  onRespond: (accept: boolean) => void;
+}
+
+export const BattleAiDuelChallengeModal: React.FC<BattleAiDuelChallengeModalProps> = ({
+  state,
+  battle,
+  challenge,
+  onRespond,
+}) => {
+  const { t } = useTranslation(["combat", "sim"]);
+  const challengerChar = state.characters[challenge.challengerCharId];
+  const targetChar = state.characters[challenge.targetCharId];
+  const targetUnit = battle.units.find((u) => u.id === challenge.targetUnitId);
+  const challengerName = challengerChar?.name ?? t("battleView.fallback.enemyUnit");
+  const targetName = targetChar?.name ?? targetUnit?.name ?? t("battleView.fallback.attacker");
+
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="ai-duel-challenge-title"
+      data-testid="battle-ai-duel-challenge-modal"
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 42,
+        background: "rgba(12, 9, 7, 0.72)",
+        backdropFilter: "blur(3px)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 16,
+      }}
+    >
+      <div
+        style={{
+          width: "min(500px, 94%)",
+          padding: "20px 22px",
+          background:
+            "linear-gradient(180deg, rgba(28, 22, 17, 0.98) 0%, rgba(16, 12, 9, 0.99) 100%)",
+          border: "2px solid #d6b268",
+          boxShadow:
+            "inset 0 0 0 1px rgba(242, 207, 132, 0.28), 0 18px 42px rgba(0, 0, 0, 0.75)",
+          borderRadius: 4,
+          color: "#f6ecd8",
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            borderBottom: "1px solid rgba(214, 178, 104, 0.35)",
+            paddingBottom: 10,
+          }}
+        >
+          <h3
+            id="ai-duel-challenge-title"
+            style={{
+              margin: 0,
+              fontSize: 18,
+              letterSpacing: "0.14em",
+              color: "#f4d48c",
+            }}
+          >
+            {t("sim:ai_challenge.modal_title")}
+          </h3>
+          <span
+            className="ir-badge"
+            style={{
+              color: "#ff9b8a",
+              borderColor: "rgba(217, 75, 61, 0.65)",
+              background: "rgba(143, 34, 29, 0.25)",
+            }}
+          >
+            0 SP
+          </span>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          {challengerChar && (
+            <div style={{ flexShrink: 0, textAlign: "center" }}>
+              <PortraitCanvas character={challengerChar} width={64} height={78} />
+            </div>
+          )}
+          <p
+            style={{
+              margin: 0,
+              fontSize: 14,
+              lineHeight: 1.7,
+              color: "#efe2c8",
+              flex: 1,
+            }}
+          >
+            {t("sim:ai_challenge.modal_prompt", {
+              challenger: challengerName,
+              target: targetName,
+            })}
+          </p>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: 10,
+            flexWrap: "wrap",
+            paddingTop: 6,
+            borderTop: "1px solid rgba(214, 178, 104, 0.22)",
+          }}
+        >
+          <button
+            type="button"
+            className="ir-ink-btn"
+            onClick={() => onRespond(false)}
+            data-testid="ai-challenge-decline-btn"
+          >
+            {t("sim:ai_challenge.btn_decline")}
+          </button>
+          <SealStampButton
+            label={t("sim:ai_challenge.btn_accept")}
+            onClick={() => onRespond(true)}
+            testId="ai-challenge-accept-btn"
+          />
         </div>
       </div>
     </div>

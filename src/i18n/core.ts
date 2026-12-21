@@ -232,7 +232,7 @@ export function t(key: string, options?: TOptions): string {
 // (`setLocale` / `i18nResources[locale]`) work without changing test callers.
 // Vite folds `!import.meta.env.PROD` to `false` in production builds,
 // tree-shaking this branch so non-zh-CN chunks remain strictly lazy.
-if (!import.meta.env.PROD && import.meta.env.VITEST) {
+if (import.meta.env && !import.meta.env.PROD && import.meta.env.VITEST) {
   await preloadAllLocales();
 }
 

@@ -4,13 +4,17 @@ import {
   BATTLE_GRID_HEIGHT,
   BATTLE_GRID_WIDTH,
   getBattleTile,
+  getEnemyZocCells,
   previewBattleAttack,
+  previewFireSpreadCells,
   type BattleState,
-  type BattleTile,
   type BattleUnit,
-  type WindDirection,
 } from "../../../sim/battle";
-import { getEffectiveStats } from "../../../sim/characterStats";
+import {
+  canTriggerBattleParley,
+  PARLEY_MAX_RANGE,
+  PARLEY_SP_COST,
+} from "../../../sim/battleTactics";
 import type { WorldState } from "../../../sim/types";
 import {
   DUEL_CUTIN_SP_COST,
@@ -28,28 +32,6 @@ function inBattleBounds(x: number, y: number): boolean {
   return x >= 0 && x < BATTLE_GRID_WIDTH && y >= 0 && y < BATTLE_GRID_HEIGHT;
 }
 
-// Mirrors battle.ts computeWindOffset (Wave-2: delegate directly to battle.ts export).
-function computeWindOffset(windDir: WindDirection): { dx: number; dy: number } {
-  switch (windDir) {
-    case "N":
-      return { dx: 0, dy: -1 };
-    case "E":
-      return { dx: 1, dy: 0 };
-    case "S":
-      return { dx: 0, dy: 1 };
-    case "W":
-      return { dx: -1, dy: 0 };
-  }
-}
-
-// Mirrors battle.ts isTileIgnitable (Wave-2: delegate directly to battle.ts export).
-function isTileIgnitable(tile: BattleTile | null): boolean {
-  if (!tile) return false;
-  if (tile.scorched || tile.terrain === "scorched") return false;
-  if (tile.terrain === "river" || tile.terrain === "ford") return false;
-  return true;
-}
-
 const ORTHO_DIRS: ReadonlyArray<{ dx: number; dy: number }> = [
   { dx: 1, dy: 0 },
   { dx: -1, dy: 0 },
@@ -58,75 +40,18 @@ const ORTHO_DIRS: ReadonlyArray<{ dx: number; dy: number }> = [
 ];
 
 /**
- * Computes enemy Zone of Control (ZoC) cells for the active unit.
- * Mirrors battle.ts `entersEnemyZoC` and `isHalberdBlockingDeadSquad` rules:
- * - Standard units are halted by orthogonal adjacency to any visible alive enemy.
- * - `dead_squad` is completely exempt from ZoC on non-wall tiles; it is only blocked
- *   on `wall` tiles (`lethal: true`) when a visible non-confused enemy `halberd` is
- *   within Manhattan distance <= 1 of that wall tile OR within <= 1 of `activeUnit`.
- * TODO(Wave-2): delegate directly to battle.ts `getEnemyZocCells`.
+ * Computes enemy Zone of Control (ZoC) cells for the active unit by delegating
+ * directly to the single-source-of-truth `getEnemyZocCells` export in `src/sim/battle.ts`.
  */
 export function computeEnemyZocCells(
-  _state: WorldState,
+  state: WorldState,
   battle: BattleState | null,
   activeUnit: BattleUnit | null
-): Array<{ x: number; y: number; lethal?: boolean }> {
+): Array<{ x: number; y: number; lethal?: boolean; countered?: boolean; burning?: boolean }> {
   if (!battle || !activeUnit || battle.outcome !== "ongoing" || battle.awaitingDuelCutIn) {
     return [];
   }
-  const visibleEnemies = battle.units.filter(
-    (u) => u.alive && u.team !== activeUnit.team && !u.hidden
-  );
-  if (visibleEnemies.length === 0) return [];
-
-  const isDeadSquad = activeUnit.troopType === "dead_squad";
-  const enemyOccupied = new Set(visibleEnemies.map((e) => `${e.x},${e.y}`));
-
-  if (isDeadSquad) {
-    const activeHalberds = visibleEnemies.filter(
-      (e) => e.troopType === "halberd" && e.confusedTurns <= 0
-    );
-    if (activeHalberds.length === 0) return [];
-
-    const unitPinnedByHalberd = activeHalberds.some(
-      (h) => manhattan(h.x, h.y, activeUnit.x, activeUnit.y) <= 1
-    );
-    const blockedWalls: Array<{ x: number; y: number; lethal: true }> = [];
-    for (let y = 0; y < BATTLE_GRID_HEIGHT; y++) {
-      for (let x = 0; x < BATTLE_GRID_WIDTH; x++) {
-        const tile = getBattleTile(battle, x, y);
-        if (!tile || tile.terrain !== "wall") continue;
-        if (enemyOccupied.has(`${x},${y}`)) continue;
-        if (
-          unitPinnedByHalberd ||
-          activeHalberds.some((h) => manhattan(h.x, h.y, x, y) <= 1)
-        ) {
-          blockedWalls.push({ x, y, lethal: true });
-        }
-      }
-    }
-    return blockedWalls;
-  }
-
-  const cellMap = new Map<string, { x: number; y: number; lethal?: boolean }>();
-  for (const enemy of visibleEnemies) {
-    for (const d of ORTHO_DIRS) {
-      const nx = enemy.x + d.dx;
-      const ny = enemy.y + d.dy;
-      if (!inBattleBounds(nx, ny)) continue;
-      const key = `${nx},${ny}`;
-      if (enemyOccupied.has(key)) continue;
-      const tile = getBattleTile(battle, nx, ny);
-      if (!tile || tile.terrain === "river") continue;
-      if (tile.terrain === "gate" && !battle.gateOpen && !tile.gateOpen) continue;
-
-      if (!cellMap.has(key)) {
-        cellMap.set(key, { x: nx, y: ny });
-      }
-    }
-  }
-
-  return Array.from(cellMap.values());
+  return getEnemyZocCells(state, battle, activeUnit);
 }
 
 /**
@@ -231,31 +156,18 @@ export function computeHoveredEnemyThreatCells(
 }
 
 /**
- * Computes downwind splash cells for a fire attack aimed at `targetCell`.
- * Mirrors battle.ts `fireAttack` (`target + 1*wind`, `target + 2*wind`, filtered by `isTileIgnitable`).
- * TODO(Wave-2): delegate directly to battle.ts `previewFireSpreadCells`.
+ * Computes downwind splash cells for a fire attack aimed at `targetCell` by delegating
+ * directly to the single-source-of-truth `previewFireSpreadCells` export in `src/sim/battle.ts`.
  */
 export function computeFireWindSplashCells(
   battle: BattleState | null,
   targetCell: { x: number; y: number } | null
 ): Array<{ x: number; y: number }> {
   if (!battle || battle.outcome !== "ongoing" || !targetCell) return [];
-  if (!inBattleBounds(targetCell.x, targetCell.y)) return [];
-  const primaryTile = getBattleTile(battle, targetCell.x, targetCell.y);
-  if (!isTileIgnitable(primaryTile)) return [];
-
-  const { dx, dy } = computeWindOffset(battle.windDir);
-  const splash: Array<{ x: number; y: number }> = [];
-  for (const step of [1, 2]) {
-    const nx = targetCell.x + dx * step;
-    const ny = targetCell.y + dy * step;
-    if (!inBattleBounds(nx, ny)) continue;
-    const tile = getBattleTile(battle, nx, ny);
-    if (isTileIgnitable(tile)) {
-      splash.push({ x: nx, y: ny });
-    }
-  }
-  return splash;
+  const spread = previewFireSpreadCells(battle, targetCell.x, targetCell.y);
+  const hasPrimary = spread.some((c) => c.x === targetCell.x && c.y === targetCell.y);
+  if (!hasPrimary) return [];
+  return spread.filter((c) => c.x !== targetCell.x || c.y !== targetCell.y);
 }
 
 /**
@@ -372,6 +284,26 @@ export function computeValidTargetCells(
     return cells;
   }
 
+  if (actionMode === "parley") {
+    if (
+      activeUnit.acted ||
+      battle.parleyUsed ||
+      battle.pendingParley ||
+      (battle.stratagemPoints?.[battle.playerTeam] ?? 0) < PARLEY_SP_COST
+    ) {
+      return [];
+    }
+    for (const e of enemyUnits) {
+      if (e.hidden) continue;
+      if (manhattan(activeUnit.x, activeUnit.y, e.x, e.y) <= PARLEY_MAX_RANGE) {
+        if (canTriggerBattleParley(state, activeUnit.id, e.id).ok) {
+          cells.push({ x: e.x, y: e.y });
+        }
+      }
+    }
+    return cells;
+  }
+
   return cells;
 }
 
@@ -446,6 +378,11 @@ export function computeTouchPreviewAction(params: {
     validTargetCells.some((c) => c.x === cx && c.y === cy)
   ) {
     return { tone: "gold", label: t("combat:battleView.touchConfirm.ladder") };
+  } else if (
+    actionMode === "parley" &&
+    validTargetCells.some((c) => c.x === cx && c.y === cy)
+  ) {
+    return { tone: "gold", label: t("sim:parley.btn_label") };
   }
   return null;
 }
@@ -490,26 +427,22 @@ export function computeBattleForecast(params: {
   if (preview.hasChargeBonus) tags.push({ text: t("combat:battleView.forecast.plainChargeTag"), tone: "good" });
   if (preview.hasRiverBonus) tags.push({ text: t("combat:battleView.forecast.halfCrossingTag"), tone: "good" });
   if (preview.hasConfusionBonus) tags.push({ text: t("combat:battleView.forecast.confusedTag"), tone: "good" });
-  const previewExt = preview as typeof preview & { commanderAuraApplied?: boolean };
-  const hasCommanderAura =
-    typeof previewExt.commanderAuraApplied === "boolean"
-      ? previewExt.commanderAuraApplied
-      : (() => {
-          const cmdStatus =
-            activeUnit.team === "attacker"
-              ? battle.attackerCommanderStatus
-              : battle.defenderCommanderStatus;
-          if (cmdStatus !== "active") return false;
-          const cmdId =
-            activeUnit.team === "attacker"
-              ? battle.attackerCommanderId
-              : battle.defenderCommanderId;
-          const cmd = cmdId ? state.characters[cmdId] : undefined;
-          if (!cmd || !cmd.alive) return false;
-          return getEffectiveStats(state, cmd).command > 50;
-        })();
-  if (hasCommanderAura) {
+  if (preview.commanderAuraApplied) {
     tags.push({ text: t("combat:battleView.forecast.commanderAuraTag"), tone: "good" });
+  }
+  if (preview.formationTag === "advantage") {
+    tags.push({
+      text: t("sim:formation.counter_badge", { tag: t("sim:formation.counter_advantage") }),
+      tone: "good",
+    });
+  } else if (preview.formationTag === "disadvantage") {
+    tags.push({
+      text: t("sim:formation.counter_badge", { tag: t("sim:formation.counter_disadvantage") }),
+      tone: "bad",
+    });
+  }
+  if (preview.bondKind) {
+    tags.push({ text: t(`sim:bond_combat.${preview.bondKind}`), tone: "good" });
   }
   if (preview.hasHighGroundCover) tags.push({ text: t("combat:battleView.forecast.highGroundTag"), tone: "bad" });
   if (preview.counterDamage > 0) {
