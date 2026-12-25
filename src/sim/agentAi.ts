@@ -1554,7 +1554,7 @@ function runFactionMilitaryAndTradeAi(
         if (recruitAmt > 0) {
           loc.garrisonTroops[tType] = (loc.garrisonTroops[tType] ?? 0) + recruitAmt;
           loc.totalGarrison += recruitAmt;
-          loc.treasury = Math.max(0, loc.treasury - Math.round(recruitAmt * 0.4));
+          loc.treasury = Math.max(0, loc.treasury - Math.round(recruitAmt * 0.55));
         }
       }
     }
@@ -1744,6 +1744,13 @@ function runFactionMilitaryAndTradeAi(
             .map(([type, count]) => ({ type, count, morale: 86 }));
 
           if (totalSent > 0 && sentStacks.length > 0) {
+            const marchLogisticsCost = Math.round(totalSent * 0.12);
+            if (marchLogisticsCost > 0 && org.treasury > 2_400) {
+              org.treasury = Math.max(
+                2_200,
+                org.treasury - Math.min(marchLogisticsCost, org.treasury - 2_200)
+              );
+            }
             const officers = Object.values(state.characters).filter(
               (c) => c.alive && c.orgId === org.id && c.id !== state.playerCharId
             );

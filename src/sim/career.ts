@@ -4,7 +4,9 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { getBalanceConfig } from "./balanceConfig";
 import { awardCharacterArtXp, getEffectiveStats, hasRankAuthority } from "./characterStats";
+import { softCap } from "./formulas";
 import { hasVerticalKinOrMentorBond, isSwornSiblingPair, splitChineseName } from "./honorifics";
 import { generateBiographyScroll, recordMemoryEdge } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
@@ -43,7 +45,7 @@ import type {
 
 export type { CouncilMission, CouncilMissionCategory, CouncilSession };
 
-const MERIT_THRESHOLDS = [100, 250, 500, 900] as const;
+const MERIT_THRESHOLDS = getBalanceConfig().career.meritThresholds;
 export const MAX_CONCURRENT_TITLES = 2;
 
 export interface PromotionCheckResult {
@@ -153,10 +155,66 @@ export function addCharacterMerit(
   return next;
 }
 
-export function getPromotionThreshold(currentRank: number): number {
-  if (currentRank < 0) return MERIT_THRESHOLDS[0];
+export type SideMeritCategory = "trade" | "domestic" | "bounty";
+
+/**
+ * Awards repeatable non-council side-activity merit subject to a per-month trade cap
+ * and a unified monthly side-merit soft-cap with diminishing post-cap slope.
+ * Returns the actual merit delta granted.
+ */
+export function addSideCharacterMerit(
+  state: WorldState,
+  charId: string,
+  category: SideMeritCategory,
+  rawDelta: number
+): number {
+  const ch = state.characters[charId];
+  if (!ch || !ch.alive || !Number.isFinite(rawDelta) || rawDelta <= 0) return 0;
+
+  const cfg = getBalanceConfig(state);
+  const monthKey = state.year * 12 + state.month;
+  if (!ch.monthlySideMerit || ch.monthlySideMerit.monthKey !== monthKey) {
+    ch.monthlySideMerit = { monthKey, trade: 0, domestic: 0, bounty: 0 };
+  }
+
+  let candidate = Math.max(0, Math.round(rawDelta));
+  if (category === "trade") {
+    const tradeRemaining = Math.max(
+      0,
+      cfg.economy.caravan.monthlyMeritCap - ch.monthlySideMerit.trade
+    );
+    candidate = Math.min(candidate, tradeRemaining);
+  }
+  if (candidate <= 0) return 0;
+
+  const usedBefore =
+    ch.monthlySideMerit.trade +
+    ch.monthlySideMerit.domestic +
+    ch.monthlySideMerit.bounty;
+  const cap = cfg.career.sideMeritMonthlySoftCap;
+  const slope = cfg.career.sideMeritPostCapSlope;
+  const effBefore = softCap(usedBefore, cap, slope);
+  const effAfter = softCap(usedBefore + candidate, cap, slope);
+  let actualGain = Math.max(0, Math.round(effAfter - effBefore));
+  if (category === "trade") {
+    const tradeRemaining = Math.max(
+      0,
+      cfg.economy.caravan.monthlyMeritCap - ch.monthlySideMerit.trade
+    );
+    actualGain = Math.min(actualGain, tradeRemaining);
+  }
+  if (actualGain <= 0) return 0;
+
+  ch.monthlySideMerit[category] += actualGain;
+  addCharacterMerit(state, charId, actualGain);
+  return actualGain;
+}
+
+export function getPromotionThreshold(currentRank: number, state?: WorldState): number {
+  const thresholds = state ? getBalanceConfig(state).career.meritThresholds : MERIT_THRESHOLDS;
+  if (currentRank < 0) return thresholds[0];
   if (currentRank >= 4) return 999_999;
-  return MERIT_THRESHOLDS[currentRank] ?? 900;
+  return thresholds[currentRank] ?? 900;
 }
 
 export function getRankTitle(
@@ -1946,6 +2004,15 @@ export function completeCouncilMission(
 
   active.status = "completed";
   addCharacterMerit(state, charId, active.rewardMerit);
+  const cfg = getBalanceConfig(state);
+  const missionOrg = ch.orgId ? state.organizations[ch.orgId] : undefined;
+  if (missionOrg && active.rewardSilver > 0) {
+    const orgShare = Math.round(
+      active.rewardSilver * cfg.economy.macro.missionTreasuryDrawShare
+    );
+    const drawn = Math.min(Math.max(0, missionOrg.treasury), orgShare);
+    missionOrg.treasury = Math.max(0, missionOrg.treasury - drawn);
+  }
   ch.wealth = clamp(ch.wealth + active.rewardSilver, 0, 10_000_000);
   ch.fame = clamp(ch.fame + 15, 0, 10_000);
 
@@ -1958,7 +2025,7 @@ export function completeCouncilMission(
       case "domestic":
         targetLoc.prosperity = clamp(targetLoc.prosperity + 4, 0, 100);
         targetLoc.order = clamp(targetLoc.order + 3, 0, 100);
-        targetLoc.treasury = clamp(targetLoc.treasury + 250, 0, 10_000_000);
+        targetLoc.treasury = clamp(targetLoc.treasury + 120, 0, 10_000_000);
         break;
       case "bandit_hunt":
         targetLoc.order = clamp(targetLoc.order + 7, 0, 100);
@@ -2095,9 +2162,37 @@ function applyDelegationPolicyToLocation(
 
   switch (policy) {
     case "develop_economy": {
+      const cfg = getBalanceConfig(state);
+      const macro = cfg.economy.macro;
       loc.prosperity = clamp(loc.prosperity + 2, 0, 100);
-      const silverGain = Math.round(80 + loc.prosperity * 2.2);
-      const grainGain = Math.round(140 + loc.population * 0.005);
+      const rawSilver =
+        macro.delegationEconomyBaseGain +
+        (loc.prosperity / 100) *
+          (macro.delegationEconomyMaxGain - macro.delegationEconomyBaseGain);
+      const treasuryRatio = loc.treasury / Math.max(1, macro.softLocationTreasuryCap);
+      const treasuryAttenuation =
+        treasuryRatio <= macro.delegationEconomySoftCapRatio
+          ? 1.0
+          : Math.max(
+              macro.delegationEconomyPostCapSlope,
+              1.0 -
+                ((treasuryRatio - macro.delegationEconomySoftCapRatio) /
+                  Math.max(0.05, 1.0 - macro.delegationEconomySoftCapRatio)) *
+                  (1.0 - macro.delegationEconomyPostCapSlope)
+            );
+      const silverGain = Math.max(
+        15,
+        Math.round(
+          softCap(rawSilver * treasuryAttenuation, macro.delegationEconomyMaxGain, 0.2)
+        )
+      );
+      const rawGrain = Math.round(90 + loc.population * 0.0025);
+      const granaryRatio = loc.granary / Math.max(1, macro.softLocationGranaryCap);
+      const grainAttenuation =
+        granaryRatio <= macro.delegationEconomySoftCapRatio
+          ? 1.0
+          : macro.delegationEconomyPostCapSlope;
+      const grainGain = Math.max(25, Math.round(rawGrain * grainAttenuation));
       loc.treasury = clamp(loc.treasury + silverGain, 0, 10_000_000);
       loc.granary = clamp(loc.granary + grainGain, 0, 5_000_000);
       return t("sim:career.delegationReportEconomy", {
@@ -3268,16 +3363,29 @@ export function refreshMonthlyBountyContracts(
     return;
   }
 
+  const cfg = getBalanceConfig(state);
+  const bountyCdDays = cfg.economy.macro.bountySameTargetCooldownDays;
   const targetedSet = new Set(existing.map((b) => b.targetCharId));
   const candidates = Object.values(state.characters)
-    .filter(
-      (c) =>
-        c.alive &&
-        c.id !== state.playerCharId &&
-        !targetedSet.has(c.id) &&
-        c.track !== "outlaw" &&
-        (c.wealth >= 1200 || c.rank >= 2 || c.infamy >= 30)
-    )
+    .filter((c) => {
+      if (
+        !c.alive ||
+        c.id === state.playerCharId ||
+        targetedSet.has(c.id) ||
+        c.track === "outlaw"
+      ) {
+        return false;
+      }
+      if (!(c.wealth >= 1200 || c.rank >= 2 || c.infamy >= 30)) return false;
+      const lastBountyDay = getActionDay(state, `bounty_target_cd_${c.id}`);
+      if (
+        typeof lastBountyDay === "number" &&
+        state.totalDays - lastBountyDay < bountyCdDays
+      ) {
+        return false;
+      }
+      return true;
+    })
     .sort((a, b) => b.wealth - a.wealth || a.id.localeCompare(b.id));
 
   while (existing.length < 3 && candidates.length > 0) {
@@ -3288,9 +3396,9 @@ export function refreshMonthlyBountyContracts(
     if (idx >= 0) candidates.splice(idx, 1);
     const issuer = activeRng.pick(outlawOrgs) ?? outlawOrgs[0]!;
     const rewardSilver = clamp(
-      Math.round(360 + picked.rank * 95 + Math.min(320, picked.wealth * 0.04)),
-      360,
-      880
+      Math.round(300 + picked.rank * 80 + Math.min(260, picked.wealth * 0.035)),
+      300,
+      720
     );
     existing.push({
       id: `bounty_${state.totalDays}_${picked.id}`,
@@ -3298,7 +3406,7 @@ export function refreshMonthlyBountyContracts(
       targetCharId: picked.id,
       targetLocationId: picked.locationId,
       rewardSilver,
-      rewardMerit: 55,
+      rewardMerit: 45,
       expiresDay: state.totalDays + 60,
       accepted: false,
       completed: false,
@@ -3365,25 +3473,67 @@ export function settleBountyContractsForDefeatedTarget(
   let totalMerit = 0;
   const messages: string[] = [];
 
+  const cfg = getBalanceConfig(state);
+  const victorOrg = victor.orgId ? state.organizations[victor.orgId] : undefined;
+
   for (const b of state.bountyContracts) {
     if (b.completed || b.expiresDay < state.totalDays) continue;
     if (!defeatedCharIds.includes(b.targetCharId)) continue;
     if (!b.accepted && !canClaim) continue;
     b.completed = true;
+    setActionDay(state, `bounty_target_cd_${b.targetCharId}`, state.totalDays);
     settledCount += 1;
     totalSilver += b.rewardSilver;
-    totalMerit += b.rewardMerit;
+
+    // 1. Honor 100% of contracted bounty silver to victor, drawing issuer org's 65% share from treasury
+    const issuerOrg = state.organizations[b.issuerOrgId];
+    if (issuerOrg && b.rewardSilver > 0) {
+      const orgShare = Math.round(
+        b.rewardSilver * cfg.economy.macro.missionTreasuryDrawShare
+      );
+      const drawn = Math.min(Math.max(0, issuerOrg.treasury), orgShare);
+      issuerOrg.treasury = Math.max(0, issuerOrg.treasury - drawn);
+    }
+
+    // 2. Confiscate 30% of defeated target's wealth into victor's/issuer's org treasury (solves outlaw treasury depletion)
+    //    and recover the remaining 35% of bounty payout from target spoils where available for strict silver conservation
+    const target = state.characters[b.targetCharId];
+    const beneficiaryOrg = victorOrg ?? issuerOrg;
+    if (target && target.wealth > 0) {
+      const orgConfiscation = Math.round(
+        target.wealth * cfg.economy.macro.bountyOrgCutRate
+      );
+      const takenForOrg = Math.min(target.wealth, orgConfiscation);
+      if (takenForOrg > 0) {
+        target.wealth = Math.max(0, target.wealth - takenForOrg);
+        if (beneficiaryOrg) {
+          beneficiaryOrg.treasury = clamp(
+            beneficiaryOrg.treasury + takenForOrg,
+            0,
+            10_000_000
+          );
+        }
+      }
+      const spoilOffset = Math.round(
+        b.rewardSilver * (1 - cfg.economy.macro.missionTreasuryDrawShare)
+      );
+      if (spoilOffset > 0 && target.wealth > 0) {
+        target.wealth = Math.max(0, target.wealth - Math.min(target.wealth, spoilOffset));
+      }
+    }
+
     victor.wealth = clamp(victor.wealth + b.rewardSilver, 0, 10_000_000);
     victor.infamy = clamp(victor.infamy + 15, 0, 10_000);
-    if (victor.orgId) {
-      addCharacterMerit(state, victor.id, b.rewardMerit);
-    }
+    const actualMerit = victor.orgId
+      ? addSideCharacterMerit(state, victor.id, "bounty", b.rewardMerit)
+      : 0;
+    totalMerit += actualMerit;
     awardCharacterArtXp(state, victor, "stealth", 30);
-    const targetName = state.characters[b.targetCharId]?.name ?? b.targetCharId;
+    const targetName = target?.name ?? b.targetCharId;
     const msg = t("sim:career.bountyClaimed", {
       target: targetName,
       silver: b.rewardSilver,
-      merit: b.rewardMerit,
+      merit: actualMerit,
     });
     messages.push(msg);
     state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });

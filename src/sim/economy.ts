@@ -4,8 +4,10 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { getBalanceConfig } from "./balanceConfig";
 import {
   addCharacterMerit,
+  addSideCharacterMerit,
   getActiveCouncilMission,
   getRankTitle,
   hasTradePermit,
@@ -16,7 +18,9 @@ import {
   getEffectiveArts,
   getEffectiveStats,
   hasRankAuthority,
+  resolveEquipmentPrimaryStat,
 } from "./characterStats";
+import { clamp, diminishingReturns, softCap } from "./formulas";
 import { evaluateEligibleEvents, pickWeightedEventCandidate, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -70,6 +74,10 @@ export interface TradeProfitEstimate {
   netProfit: number;
   routeExists: boolean;
   distance: number;
+  escortFee?: number;
+  marketTax?: number;
+  guildTithe?: number;
+  slippageMultiplier?: number;
 }
 
 export interface CaravanDispatchResult {
@@ -105,11 +113,6 @@ export interface MonthlyEconomySummary {
   totalTroopGrainUpkeep: number;
   totalOfficialStipends: number;
   totalDecaySunk: number;
-}
-
-function clamp(v: number, min: number, max: number): number {
-  if (!Number.isFinite(v)) return min;
-  return Math.max(min, Math.min(max, v));
 }
 
 function safeInt(v: number, min: number, max: number): number {
@@ -313,6 +316,9 @@ export function getVisibleMarketLocationIds(
   for (const [regId, exp] of Object.entries(state.knownMarketRegions ?? {})) {
     if (typeof exp === "number" && exp >= state.totalDays) knownRegions.add(regId);
   }
+  for (const [regId, exp] of Object.entries(state.regionalIntelUntilByRegion ?? {})) {
+    if (typeof exp === "number" && exp >= state.totalDays) knownRegions.add(regId);
+  }
   for (const [regId, exp] of Object.entries(org?.monopolies ?? {})) {
     if (typeof exp === "number" && exp >= state.totalDays) knownRegions.add(regId);
   }
@@ -335,6 +341,27 @@ export function getVisibleMarketLocationIds(
   return Array.from(visible);
 }
 
+/**
+ * Returns the maximum number of concurrent in-transit caravans allowed for a character's rank.
+ */
+export function getMaxActiveCaravans(
+  state: WorldState,
+  charId: string = state.playerCharId
+): number {
+  const cfg = getBalanceConfig(state);
+  const ch = state.characters[charId];
+  const rankIdx = Math.round(clamp(ch?.rank ?? 0, 0, 4));
+  return cfg.economy.caravan.maxConcurrentByRank[rankIdx] ?? 1;
+}
+
+function computeCaravanSlippageMultiplier(state: WorldState, qty: number): number {
+  const cfg = getBalanceConfig(state);
+  const pivot = cfg.economy.caravan.bulkSlippagePivotQty;
+  if (qty <= pivot || qty <= 0) return 1.0;
+  const effectiveQty = pivot + diminishingReturns(qty - pivot, pivot, pivot);
+  return clamp(effectiveQty / qty, 0.25, 1.0);
+}
+
 function computeCaravanSellUnitPrice(
   state: WorldState,
   fromLoc: Location | undefined,
@@ -342,8 +369,10 @@ function computeCaravanSellUnitPrice(
   item: ItemDef | undefined,
   itemId: string,
   trader: Character | undefined,
-  orgIdOverride?: string | null
+  orgIdOverride?: string | null,
+  qty = 1
 ): number {
+  const cfg = getBalanceConfig(state);
   const effectiveOrgId = orgIdOverride ?? trader?.orgId ?? null;
   const traderOrg = effectiveOrgId ? state.organizations[effectiveOrgId] : undefined;
   const hasDestMonopoly = Boolean(
@@ -368,7 +397,7 @@ function computeCaravanSellUnitPrice(
   const embargoTariffMult = isOrgEmbargoedByLocal(state, effectiveOrgId, toLoc.ownerOrgId)
     ? 0.72
     : 1.0;
-  const sellMultiplier =
+  const rawSellMultiplier =
     (1 + Math.max(0, commerceLvl - 1) * 0.055) *
     permitBonus *
     (hasDestMonopoly ? 1.08 : 1.0) *
@@ -376,8 +405,36 @@ function computeCaravanSellUnitPrice(
     longHaulMult *
     embargoTariffMult;
 
+  const sellMultiplier = softCap(
+    rawSellMultiplier,
+    cfg.economy.caravan.sellMultiplierSoftCapKnee,
+    cfg.economy.caravan.sellMultiplierPostKneeSlope,
+    cfg.economy.caravan.maxSellMultiplierCap
+  );
+  const slippageMult = computeCaravanSlippageMultiplier(state, qty);
+
   const baseDestPrice = toLoc.marketPrices[itemId] ?? item?.basePrice ?? 50;
-  return Math.max(5, Math.round(baseDestPrice * 0.96 * sellMultiplier));
+  return Math.max(5, Math.round(baseDestPrice * 0.96 * sellMultiplier * slippageMult));
+}
+
+function computeCaravanTaxAndPayout(
+  state: WorldState,
+  grossPreTax: number,
+  purchaseCost: number,
+  totalQty: number,
+  applyGuildTithe: boolean
+): { marketTax: number; guildTithe: number; grossRevenue: number; netProfit: number } {
+  const cfg = getBalanceConfig(state);
+  const safeGross = Math.max(0, Math.round(grossPreTax));
+  const marketTax = Math.round(safeGross * cfg.economy.caravan.marketTaxRate);
+  const afterTaxGross = Math.max(totalQty, safeGross - marketTax);
+  const preTitheMargin = Math.max(0, afterTaxGross - purchaseCost);
+  const guildTithe = applyGuildTithe
+    ? Math.round(preTitheMargin * cfg.economy.caravan.guildTitheRate)
+    : 0;
+  const grossRevenue = Math.max(totalQty, afterTaxGross - guildTithe);
+  const netProfit = grossRevenue - purchaseCost;
+  return { marketTax, guildTithe, grossRevenue, netProfit };
 }
 
 export function calculateTradeProfit(
@@ -404,9 +461,14 @@ export function calculateTradeProfit(
       netProfit: 0,
       routeExists: false,
       distance: 0,
+      escortFee: 0,
+      marketTax: 0,
+      guildTithe: 0,
+      slippageMultiplier: 1,
     };
   }
 
+  const cfg = getBalanceConfig(state);
   const trader = traderCharId ? state.characters[traderCharId] : undefined;
   const traderOrg = trader?.orgId ? state.organizations[trader.orgId] : undefined;
   const hasOriginMonopoly = Boolean(
@@ -415,23 +477,6 @@ export function calculateTradeProfit(
   );
   const hasOriginBranch = Boolean(traderOrg?.branches?.includes(fromLoc.id));
   const buyDiscount = (hasOriginMonopoly ? 0.9 : 1.0) * (hasOriginBranch ? 0.96 : 1.0);
-
-  const buyUnitPrice = Math.max(
-    5,
-    Math.round((fromLoc.marketPrices[itemId] ?? item.basePrice) * buyDiscount)
-  );
-  const sellUnitPrice = computeCaravanSellUnitPrice(
-    state,
-    fromLoc,
-    toLoc,
-    item,
-    itemId,
-    trader,
-    trader?.orgId
-  );
-  const totalCost = buyUnitPrice * qty;
-  const grossRevenue = sellUnitPrice * qty;
-  const netProfit = grossRevenue - totalCost;
 
   const pathRes = pathfind(
     state,
@@ -442,6 +487,39 @@ export function calculateTradeProfit(
     trader?.orgId,
     getCharacterPassAccessOrgIds(state, trader?.id)
   );
+  const hops = pathRes ? Math.max(1, pathRes.path.length - 1) : 1;
+
+  const buyUnitPrice = Math.max(
+    5,
+    Math.round((fromLoc.marketPrices[itemId] ?? item.basePrice) * buyDiscount)
+  );
+  const goodsCost = buyUnitPrice * qty;
+  const escortFee = Math.round(
+    goodsCost * cfg.economy.caravan.escortFeeRate +
+      hops * cfg.economy.caravan.distanceFeePerHop
+  );
+  const totalCost = goodsCost + escortFee;
+
+  const preTaxUnitPrice = computeCaravanSellUnitPrice(
+    state,
+    fromLoc,
+    toLoc,
+    item,
+    itemId,
+    trader,
+    trader?.orgId,
+    qty
+  );
+  const grossPreTax = preTaxUnitPrice * qty;
+  const payout = computeCaravanTaxAndPayout(
+    state,
+    grossPreTax,
+    totalCost,
+    qty,
+    Boolean(traderOrg)
+  );
+  const sellUnitPrice = Math.max(1, Math.round(payout.grossRevenue / qty));
+  const slippageMultiplier = Number(computeCaravanSlippageMultiplier(state, qty).toFixed(3));
 
   return {
     itemId,
@@ -449,10 +527,14 @@ export function calculateTradeProfit(
     buyUnitPrice,
     sellUnitPrice,
     totalCost,
-    grossRevenue,
-    netProfit,
+    grossRevenue: payout.grossRevenue,
+    netProfit: payout.netProfit,
     routeExists: pathRes !== null,
     distance: pathRes?.totalDistance ?? 0,
+    escortFee,
+    marketTax: payout.marketTax,
+    guildTithe: payout.guildTithe,
+    slippageMultiplier,
   };
 }
 
@@ -473,6 +555,25 @@ export function dispatchCaravanSquad(
   }
   if (isCharacterImprisoned(state, owner.id)) {
     return { ok: false, expectedProfit: 0, message: t("sim:time.imprisonActionLocked") };
+  }
+
+  const activeOwnedCaravans = Object.values(state.squads).filter(
+    (sq) =>
+      sq.id !== state.playerSquadId &&
+      sq.kind === "caravan" &&
+      sq.ownerCharId === owner.id &&
+      !sq.loopPatrol
+  ).length;
+  const maxActiveCaravans = getMaxActiveCaravans(state, owner.id);
+  if (activeOwnedCaravans >= maxActiveCaravans) {
+    return {
+      ok: false,
+      expectedProfit: 0,
+      message: t("sim:economy.caravanLimitReached", {
+        active: activeOwnedCaravans,
+        max: maxActiveCaravans,
+      }),
+    };
   }
 
   if (isOrgEmbargoedByLocal(state, owner.orgId, toLoc.ownerOrgId)) {
@@ -504,27 +605,48 @@ export function dispatchCaravanSquad(
     };
   }
 
-  let totalCost = 0;
-  let expectedProfit = 0;
+  const cfg = getBalanceConfig(state);
+  const usePlayerWealth =
+    options.usePlayerWealth ?? ownerCharId === state.playerCharId;
+  const org = owner.orgId ? state.organizations[owner.orgId] : undefined;
+  const hasOriginMonopoly = Boolean(
+    org?.monopolies?.[fromLoc.regionId] &&
+      org.monopolies[fromLoc.regionId]! >= state.totalDays
+  );
+  const hasOriginBranch = Boolean(org?.branches?.includes(fromLoc.id));
+  const buyDiscount = (hasOriginMonopoly ? 0.9 : 1.0) * (hasOriginBranch ? 0.96 : 1.0);
+
+  let totalGoodsCost = 0;
+  let totalGrossPreTax = 0;
+  let totalQty = 0;
   const cleanGoods: Record<string, number> = {};
 
   for (const [itemId, rawQty] of Object.entries(goods)) {
     const qty = Math.max(0, Math.floor(rawQty));
     if (qty <= 0) continue;
+    const item = state.items[itemId];
+    if (!item) continue;
     const avail = fromLoc.marketStock[itemId] ?? 0;
     const actualQty = Math.min(qty, avail);
     if (actualQty <= 0) continue;
 
-    const est = calculateTradeProfit(
-      state,
-      fromLocId,
-      toLocId,
-      itemId,
-      actualQty,
-      ownerCharId
+    const buyUnitPrice = Math.max(
+      5,
+      Math.round((fromLoc.marketPrices[itemId] ?? item.basePrice) * buyDiscount)
     );
-    totalCost += est.totalCost;
-    expectedProfit += est.netProfit;
+    const preTaxUnitPrice = computeCaravanSellUnitPrice(
+      state,
+      fromLoc,
+      toLoc,
+      item,
+      itemId,
+      owner,
+      owner.orgId,
+      actualQty
+    );
+    totalGoodsCost += buyUnitPrice * actualQty;
+    totalGrossPreTax += preTaxUnitPrice * actualQty;
+    totalQty += actualQty;
     cleanGoods[itemId] = actualQty;
   }
 
@@ -537,13 +659,25 @@ export function dispatchCaravanSquad(
     };
   }
 
+  const hops = Math.max(1, pathRes.path.length - 1);
+  const escortFee = Math.round(
+    totalGoodsCost * cfg.economy.caravan.escortFeeRate +
+      hops * cfg.economy.caravan.distanceFeePerHop
+  );
+  const totalCost = totalGoodsCost + escortFee;
+  const payout = computeCaravanTaxAndPayout(
+    state,
+    totalGrossPreTax,
+    totalCost,
+    totalQty,
+    Boolean(org && usePlayerWealth)
+  );
+  const expectedProfit = payout.netProfit;
+
   const raidSilverLoot = Math.max(
     0,
     Math.round(options.silverReserve ?? Math.min(60, Math.round(totalCost * 0.25)))
   );
-  const usePlayerWealth =
-    options.usePlayerWealth ?? ownerCharId === state.playerCharId;
-  const org = owner.orgId ? state.organizations[owner.orgId] : undefined;
 
   if (usePlayerWealth) {
     if (owner.wealth < totalCost) {
@@ -565,6 +699,12 @@ export function dispatchCaravanSquad(
       };
     }
     org.treasury = clamp(org.treasury - totalCost, 0, MAX_TREASURY_CAP);
+  }
+
+  // 50% of escort & road toll fee flows into origin city treasury; 50% is consumed as logistics sink
+  const originEscortTax = Math.round(escortFee * 0.5);
+  if (originEscortTax > 0) {
+    fromLoc.treasury = clamp(fromLoc.treasury + originEscortTax, 0, MAX_TREASURY_CAP);
   }
 
   for (const [itemId, qty] of Object.entries(cleanGoods)) {
@@ -660,8 +800,9 @@ export function settleCaravan(
   const originLocId = squad.cargo?.originLocationId ?? squad.path[0];
   const originLoc = originLocId ? state.locations[originLocId] : undefined;
 
-  let goodsRevenue = 0;
+  let goodsGrossPreTax = 0;
   let baseCost = 0;
+  let totalQty = 0;
   const goods = squad.cargo?.goods ?? {};
   for (const [itemId, qty] of Object.entries(goods)) {
     if (qty <= 0) continue;
@@ -673,10 +814,12 @@ export function settleCaravan(
       item,
       itemId,
       owner,
-      squad.orgId
+      squad.orgId,
+      qty
     );
-    goodsRevenue += unitSell * qty;
+    goodsGrossPreTax += unitSell * qty;
     baseCost += (item?.basePrice ?? 50) * qty;
+    totalQty += qty;
     destLoc.marketStock[itemId] = clamp(
       (destLoc.marketStock[itemId] ?? 0) + qty,
       0,
@@ -686,12 +829,22 @@ export function settleCaravan(
   }
 
   const purchaseCost = squad.cargo?.purchaseCost ?? baseCost;
-  const grossRevenue = goodsRevenue;
-  const netProfit = goodsRevenue - purchaseCost;
   const fundedByOrg = Boolean(squad.cargo?.fundedByOrg);
   const org = squad.orgId ? state.organizations[squad.orgId] : undefined;
-
   const ownerAlive = Boolean(owner && owner.alive);
+  const applyGuildTithe = Boolean(!fundedByOrg && ownerAlive && org);
+
+  // Strict source-sink conservation: marketTax & guildTithe are withheld from grossPreTax
+  // so grossRevenue === preview.grossRevenue AND total payouts === goodsGrossPreTax.
+  const payout = computeCaravanTaxAndPayout(
+    state,
+    goodsGrossPreTax,
+    purchaseCost,
+    totalQty,
+    applyGuildTithe
+  );
+  const grossRevenue = payout.grossRevenue;
+  const netProfit = payout.netProfit;
 
   if (fundedByOrg && org) {
     const traderCommission = ownerAlive ? Math.round(Math.max(0, netProfit) * 0.2) : 0;
@@ -703,12 +856,8 @@ export function settleCaravan(
   } else {
     if (owner && ownerAlive) {
       owner.wealth = clamp(owner.wealth + grossRevenue, 0, MAX_TREASURY_CAP);
-      if (org && netProfit > 0) {
-        org.treasury = clamp(
-          org.treasury + Math.round(netProfit * 0.1),
-          0,
-          MAX_TREASURY_CAP
-        );
+      if (org && payout.guildTithe > 0) {
+        org.treasury = clamp(org.treasury + payout.guildTithe, 0, MAX_TREASURY_CAP);
       }
     } else if (org) {
       org.treasury = clamp(org.treasury + grossRevenue, 0, MAX_TREASURY_CAP);
@@ -719,21 +868,23 @@ export function settleCaravan(
 
   if (owner && ownerAlive) {
     awardCharacterArtXp(state, owner, "commerce", 25);
-    addCharacterMerit(state, owner.id, Math.max(18, Math.round(Math.max(0, netProfit) / 24)));
+    const rawTradeMerit = Math.max(12, Math.min(24, Math.round(Math.max(0, netProfit) / 28)));
+    addSideCharacterMerit(state, owner.id, "trade", rawTradeMerit);
     if (owner.id === state.playerCharId) {
       recordCouncilMissionProgress(state, owner.id, "trade", destLoc.id);
     }
   }
 
-  // Destination gains commercial tax & prosperity
-  const marketTax = Math.round(goodsRevenue * 0.08);
-  destLoc.treasury = clamp(destLoc.treasury + marketTax, 0, MAX_TREASURY_CAP);
+  // Destination receives the real withheld market tax & +1 prosperity (zero conjured silver)
+  if (payout.marketTax > 0) {
+    destLoc.treasury = clamp(destLoc.treasury + payout.marketTax, 0, MAX_TREASURY_CAP);
+  }
   destLoc.prosperity = clamp(destLoc.prosperity + 1, 0, 100);
   if (options.countStat !== false) {
     state.statsCounters.caravansCompleted += 1;
   }
 
-  if (goodsRevenue >= 250) {
+  if (grossRevenue >= 250) {
     const text = narrative.renderRumor(
       "rumor.caravan_arrived",
       { location: destLoc.name },
@@ -1014,7 +1165,7 @@ export function executeDomesticAction(
     }
   }
 
-  addCharacterMerit(state, actor.id, 24);
+  addSideCharacterMerit(state, actor.id, "domestic", 20);
   awardCharacterArtXp(state, actor, "governance", 25);
   if (actor.id === state.playerCharId) {
     recordCouncilMissionProgress(state, actor.id, "domestic", loc.id);
@@ -1089,6 +1240,8 @@ function computeLocationTroopSilverUpkeep(
   loc: Location,
   upkeepMult: number
 ): number {
+  const cfg = getBalanceConfig(state);
+  const perTroopRate = cfg.economy.macro.garrisonSilverUpkeepPerTroop;
   let raw = 0;
   let sumTroops = 0;
   for (const [troopKey, rawCount] of Object.entries(loc.garrisonTroops)) {
@@ -1097,10 +1250,10 @@ function computeLocationTroopSilverUpkeep(
     sumTroops += count;
     const def = state.troopTypes[troopKey as TroopType];
     const unitUpkeep = def?.upkeep ?? 2;
-    raw += count * unitUpkeep * 0.012;
+    raw += count * unitUpkeep * perTroopRate;
   }
   if (sumTroops === 0 && loc.totalGarrison > 0) {
-    raw = loc.totalGarrison * 2 * 0.012;
+    raw = loc.totalGarrison * 2 * perTroopRate;
   }
   return Math.round(raw * upkeepMult);
 }
@@ -1109,6 +1262,9 @@ export function applyMonthlyEconomyAndUpkeep(
   state: WorldState,
   _rng?: DeterministicRNG
 ): MonthlyEconomySummary {
+  const cfg = getBalanceConfig(state);
+  const macro = cfg.economy.macro;
+  const sinks = cfg.economy.sinks;
   const upkeepMult = getArmyUpkeepMultiplier(state);
   let totalTaxCollected = 0;
   let totalGrainHarvested = 0;
@@ -1185,19 +1341,29 @@ export function applyMonthlyEconomyAndUpkeep(
         state.seasonalParams.autumn.harvestMultiplier * regMod;
       grainIncome = Math.round(
         loc.population *
-          0.085 *
+          macro.autumnHarvestFactor *
           (0.6 + loc.prosperity / 150) *
           harvestMult
       );
     }
 
-    // Garrison upkeep (2x in winter via getArmyUpkeepMultiplier)
+    // Garrison upkeep (2x in winter via getArmyUpkeepMultiplier) + fortification maintenance
     const troopSilverCost = computeLocationTroopSilverUpkeep(
       state,
       loc,
       upkeepMult
     );
-    const troopGrainCost = Math.round(loc.totalGarrison * 0.12 * upkeepMult);
+    const troopGrainCost = Math.round(
+      loc.totalGarrison * macro.garrisonGrainUpkeepPerTroop * upkeepMult
+    );
+    const fortMaintenance = Math.round(
+      (loc.type === "pass" ? 35 : loc.type === "stronghold" ? 28 : 18) *
+        macro.fortMaintenanceRate
+    );
+
+    const civicWorksCost = Math.round(
+      taxIncome * 0.06 + Math.max(0, loc.treasury - 5_000) * 0.018
+    );
 
     // Deduct an explicit tribute slice of monthly tax & autumn grain harvest to the owning org
     let tribute = 0;
@@ -1214,7 +1380,12 @@ export function applyMonthlyEconomyAndUpkeep(
       }
     }
 
-    const nextLocTreasury = loc.treasury + (taxIncome - tribute) - troopSilverCost;
+    const nextLocTreasury =
+      loc.treasury +
+      (taxIncome - tribute) -
+      troopSilverCost -
+      fortMaintenance -
+      civicWorksCost;
     const nextLocGranary = loc.granary + (grainIncome - grainTribute) - troopGrainCost;
 
     // Automated organizational logistics relief for frontier passes, strongholds, and deficit garrisons
@@ -1223,8 +1394,11 @@ export function applyMonthlyEconomyAndUpkeep(
     const ownerOrgForRelief = loc.ownerOrgId ? state.organizations[loc.ownerOrgId] : undefined;
     if (ownerOrgForRelief) {
       // Transfer hinterland surplus grain (>75% soft cap) into central org granary before it rots
-      const surplusThreshold = Math.round(SOFT_LOCATION_GRANARY_CAP * 0.75);
-      if (resolvedGranary > surplusThreshold && resolvedGranary <= SOFT_LOCATION_GRANARY_CAP * 1.5) {
+      const surplusThreshold = Math.round(macro.softLocationGranaryCap * 0.75);
+      if (
+        resolvedGranary > surplusThreshold &&
+        resolvedGranary <= macro.softLocationGranaryCap * 1.5
+      ) {
         const centralTransfer = Math.round((resolvedGranary - surplusThreshold) * 0.45);
         resolvedGranary -= centralTransfer;
         ownerOrgForRelief.granary = clamp(
@@ -1247,11 +1421,11 @@ export function applyMonthlyEconomyAndUpkeep(
         }
       }
 
-      if (resolvedTreasury < 0 && ownerOrgForRelief.treasury > 800) {
+      if (resolvedTreasury < 0 && ownerOrgForRelief.treasury > 2_000) {
         const neededSilver = Math.abs(resolvedTreasury) + 120;
         const grantedSilver = Math.min(
           neededSilver,
-          Math.max(0, ownerOrgForRelief.treasury - 600)
+          Math.max(0, ownerOrgForRelief.treasury - 1_800)
         );
         if (grantedSilver > 0) {
           ownerOrgForRelief.treasury -= grantedSilver;
@@ -1280,12 +1454,12 @@ export function applyMonthlyEconomyAndUpkeep(
     // Progressive decay above soft caps so resources never runaway
     const trDecay = applyProgressiveCapDecay(
       loc.treasury,
-      SOFT_LOCATION_TREASURY_CAP,
+      macro.softLocationTreasuryCap,
       MAX_TREASURY_CAP
     );
     const grDecay = applyProgressiveCapDecay(
       loc.granary,
-      SOFT_LOCATION_GRANARY_CAP,
+      macro.softLocationGranaryCap,
       MAX_GRANARY_CAP
     );
     loc.treasury = trDecay.next;
@@ -1334,7 +1508,7 @@ export function applyMonthlyEconomyAndUpkeep(
       );
     } else if (org.track === "outlaw") {
       nativeIncome = Math.round(
-        420 + members.length * 32 + ownedCount * 135 + branchCount * 110
+        560 + members.length * 36 + ownedCount * 145 + branchCount * 120
       );
     } else if (ownedCount > 0) {
       // Court imperial/provincial salt-and-customs surtax
@@ -1342,6 +1516,18 @@ export function applyMonthlyEconomyAndUpkeep(
     }
     if (nativeIncome > 0) {
       org.treasury = clamp(org.treasury + nativeIncome, 0, MAX_TREASURY_CAP);
+    }
+
+    // Real organizational bureaucracy & logistics upkeep for sprawling or wealthy factions
+    const adminBase = ownedCount * 55 + branchCount * 45;
+    const midExcess =
+      org.treasury > 16_000 ? Math.round((org.treasury - 16_000) * 0.022) : 0;
+    const imperialExcess =
+      org.treasury > 32_000 ? Math.round((org.treasury - 32_000) * 0.032) : 0;
+    const orgUpkeep = adminBase + midExcess + imperialExcess;
+    if (orgUpkeep > 0 && org.treasury > 3_800) {
+      const payable = Math.min(orgUpkeep, Math.max(0, org.treasury - 3_500));
+      org.treasury = Math.max(0, org.treasury - payable);
     }
   }
 
@@ -1381,7 +1567,14 @@ export function applyMonthlyEconomyAndUpkeep(
       0
     );
     if (totalNpcDemand > 0 && org.treasury > 0) {
-      const payrollBudget = Math.floor(org.treasury * 0.42);
+      const safeReserve = 3_500;
+      const payrollBudget =
+        org.treasury > safeReserve
+          ? Math.min(
+              Math.floor(org.treasury * 0.42),
+              Math.floor((org.treasury - safeReserve) * 0.5)
+            )
+          : Math.floor(org.treasury * 0.1);
       const payScale = Math.min(1, payrollBudget / totalNpcDemand);
       for (const npc of npcMembers) {
         const demand = getPrimaryStipend(npc);
@@ -1424,12 +1617,59 @@ export function applyMonthlyEconomyAndUpkeep(
     }
   }
 
-  for (const ch of Object.values(state.characters)) {
+  // 3. Rank >= 2 personal retainer/gear upkeep + NPC excess-savings lifestyle consumption + progressive soft-cap decay
+  for (const ch of Object.values(state.characters).sort((a, b) => a.id.localeCompare(b.id))) {
     if (!ch.alive) continue;
+
+    const rankIdx = Math.round(clamp(ch.rank, 0, 4));
+    const retainerCost = sinks.personalRetainerUpkeepByRank[rankIdx] ?? 0;
+    if (retainerCost > 0) {
+      if (ch.wealth >= retainerCost) {
+        ch.wealth = Math.max(0, ch.wealth - retainerCost);
+        const taxReturn = Math.round(retainerCost * macro.npcLifestyleTaxReturnShare);
+        const chLoc = state.locations[ch.locationId];
+        if (chLoc && taxReturn > 0) {
+          chLoc.treasury = clamp(chLoc.treasury + taxReturn, 0, MAX_TREASURY_CAP);
+        }
+        if (ch.id === state.playerCharId) {
+          ch.health = clamp(ch.health + 8, 1, ch.maxHealth);
+          if (ch.orgId) {
+            addCharacterMerit(state, ch.id, 4);
+          }
+          pushSimNotice(
+            state,
+            t("sim:economy.retainerUpkeepPaid", { cost: retainerCost }),
+            "abacus"
+          );
+        }
+      } else if (ch.id === state.playerCharId) {
+        pushSimNotice(
+          state,
+          t("sim:economy.retainerUpkeepSkipped", { cost: retainerCost }),
+          "wood_clack"
+        );
+      }
+    }
+
+    // Deterministic NPC excess-savings consumption (35% flows back to local city commerce tax, 65% hard sink; zero RNG)
+    if (ch.id !== state.playerCharId && ch.wealth > macro.npcLifestyleThreshold) {
+      const excess = ch.wealth - macro.npcLifestyleThreshold;
+      const spend = Math.min(
+        ch.wealth,
+        Math.max(1, Math.round(excess * macro.npcLifestyleMonthlyRate))
+      );
+      ch.wealth = Math.max(0, ch.wealth - spend);
+      const taxReturn = Math.round(spend * macro.npcLifestyleTaxReturnShare);
+      const chLoc = state.locations[ch.locationId];
+      if (chLoc && taxReturn > 0) {
+        chLoc.treasury = clamp(chLoc.treasury + taxReturn, 0, MAX_TREASURY_CAP);
+      }
+    }
+
     // Personal wealth soft-cap luxury/retainer upkeep sink
     const personalDecay = applyProgressiveCapDecay(
       ch.wealth,
-      120_000,
+      macro.softPersonalWealthCap,
       MAX_TREASURY_CAP
     );
     ch.wealth = personalDecay.next;
@@ -1440,12 +1680,12 @@ export function applyMonthlyEconomyAndUpkeep(
     const org = state.organizations[orgId]!;
     const orgTrDecay = applyProgressiveCapDecay(
       org.treasury,
-      SOFT_ORG_TREASURY_CAP,
+      macro.softOrgTreasuryCap,
       MAX_TREASURY_CAP
     );
     const orgGrDecay = applyProgressiveCapDecay(
       org.granary,
-      SOFT_ORG_GRANARY_CAP,
+      macro.softOrgGranaryCap,
       MAX_GRANARY_CAP
     );
     org.treasury = orgTrDecay.next;
@@ -1461,4 +1701,450 @@ export function applyMonthlyEconomyAndUpkeep(
     totalOfficialStipends,
     totalDecaySunk,
   };
+}
+
+// --- v0.41.0 Four Aspirational High-Tier Silver Sinks ---
+
+function hashDeterministicSeed(seed: number, monthKey: number, key: string): number {
+  let h = (seed ^ (monthKey * 2654435761)) >>> 0;
+  for (let i = 0; i < key.length; i += 1) {
+    h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;
+  }
+  return h || 1;
+}
+
+/**
+ * 1. Temper equipped weapon / armor / steed slot to +1/+2/+3 mastery star.
+ * Deducts temperCostByStar [850, 2200, 4400], routing 30% to current city treasury and 70% hard sink.
+ */
+export function temperEquipmentSlot(
+  state: WorldState,
+  charId: string,
+  slot: "weapon" | "armor" | "steed"
+): { ok: boolean; reasonKey?: string; newStar?: 1 | 2 | 3; cost?: number; message?: string } {
+  if (slot !== "weapon" && slot !== "armor" && slot !== "steed") {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.temperInvalidSlot",
+      message: t("sim:economy.temperInvalidSlot"),
+    };
+  }
+  const char = state.characters[charId];
+  if (!char || !char.alive) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.temperInvalidSlot",
+      message: t("sim:economy.temperInvalidSlot"),
+    };
+  }
+  if (isCharacterImprisoned(state, char.id)) {
+    return {
+      ok: false,
+      reasonKey: "sim:time.imprisonActionLocked",
+      message: t("sim:time.imprisonActionLocked"),
+    };
+  }
+
+  const equippedId =
+    slot === "weapon"
+      ? char.equippedWeaponId
+      : slot === "armor"
+        ? char.equippedArmorId
+        : char.equippedSteedId;
+  const item = equippedId ? state.items[equippedId] : undefined;
+  if (!item) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.temperNoEquippedItem",
+      message: t("sim:economy.temperNoEquippedItem"),
+    };
+  }
+
+  const curStar = Math.round(clamp(char.equipmentMastery?.[slot] ?? 0, 0, 3));
+  if (curStar >= 3) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.temperMaxStarReached",
+      message: t("sim:economy.temperMaxStarReached"),
+    };
+  }
+
+  const cfg = getBalanceConfig(state);
+  const nextStar = (curStar + 1) as 1 | 2 | 3;
+  const cost = cfg.economy.sinks.temperCostByStar[nextStar - 1] ?? 850;
+  if (char.wealth < cost) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.temperInsufficientSilver",
+      cost,
+      message: t("sim:economy.temperInsufficientSilver", { cost }),
+    };
+  }
+
+  char.wealth = clamp(char.wealth - cost, 0, MAX_TREASURY_CAP);
+  const loc = state.locations[char.locationId];
+  if (loc) {
+    loc.treasury = clamp(loc.treasury + Math.round(cost * 0.3), 0, MAX_TREASURY_CAP);
+  }
+  char.equipmentMastery = {
+    ...(char.equipmentMastery ?? {}),
+    [slot]: nextStar,
+  };
+
+  const primaryStat = resolveEquipmentPrimaryStat(item);
+  const bonus = cfg.economy.sinks.temperAttrBonusByStar[nextStar - 1] ?? 2;
+  const msg = t("sim:economy.temperSuccess", {
+    cost,
+    item: item.name,
+    star: nextStar,
+    stat: t(`common:stats.full.${primaryStat}`),
+    bonus,
+  });
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: msg,
+  });
+  if (char.id === state.playerCharId) {
+    pushSimNotice(state, msg, "blade_clash");
+  }
+
+  return { ok: true, newStar: nextStar, cost, message: msg };
+}
+
+/**
+ * Returns the marked-up silver price for a Rare Pavilion manual or treasure item.
+ */
+export function getRareCatalogItemPrice(state: WorldState, itemId: string): number {
+  const item = state.items[itemId];
+  if (!item) return 0;
+  const cfg = getBalanceConfig(state);
+  const markups = cfg.economy.sinks.rareCatalogMarkupByTier;
+  const tierIdx = Math.round(clamp(item.tier, 0, markups.length - 1));
+  const markup = markups[tierIdx] ?? 1.65;
+  return Math.max(100, Math.round(item.basePrice * markup));
+}
+
+/**
+ * 2a. Deterministically rotates 2-3 unowned T2/T3 manuals or treasures for a location each month
+ * without mutating state.rngState.
+ */
+export function getMonthlyRareCatalog(state: WorldState, locationId: string): string[] {
+  const loc = state.locations[locationId];
+  if (!loc) return [];
+
+  const player = state.characters[state.playerCharId];
+  const candidates = Object.values(state.items)
+    .filter((item) => {
+      if (item.kind !== "manual" && item.kind !== "treasure") return false;
+      if (item.tier < 2) return false;
+      if (player?.treasures.includes(item.id)) return false;
+      if (item.kind === "manual" && player) {
+        const hasCard = !item.grantsCardId || player.martialCards.includes(item.grantsCardId);
+        const hasInner =
+          !item.grantsInnerArtId || player.innerArts.includes(item.grantsInnerArtId);
+        if (hasCard && hasInner) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  if (candidates.length === 0) return [];
+
+  const monthKey = state.year * 12 + state.month;
+  const localRng = new DeterministicRNG(
+    hashDeterministicSeed(state.seed, monthKey, locationId)
+  );
+  const isMajorHub =
+    loc.type === "city" || loc.type === "sect" || loc.prosperity >= 65;
+  const desiredCount = Math.min(candidates.length, isMajorHub ? 3 : 2);
+
+  const treasures = localRng.shuffle(candidates.filter((c) => c.kind === "treasure"));
+  const manuals = localRng.shuffle(candidates.filter((c) => c.kind === "manual"));
+  const picked: string[] = [];
+
+  if (treasures.length > 0 && picked.length < desiredCount) {
+    picked.push(treasures.shift()!.id);
+  }
+  while (manuals.length > 0 && picked.length < desiredCount) {
+    picked.push(manuals.shift()!.id);
+  }
+  while (treasures.length > 0 && picked.length < desiredCount) {
+    picked.push(treasures.shift()!.id);
+  }
+  return picked;
+}
+
+/**
+ * 2b. Purchases a rotated rare manual or treasure from the location's monthly Rare Pavilion.
+ * Routes 50% of cost to local city/sect treasury and 50% hard sink.
+ */
+export function purchaseRareCatalogItem(
+  state: WorldState,
+  charId: string,
+  locationId: string,
+  itemId: string
+): { ok: boolean; reasonKey?: string; cost?: number; message?: string } {
+  const char = state.characters[charId];
+  const loc = state.locations[locationId];
+  const item = state.items[itemId];
+  if (!char || !char.alive || !loc || !item || (item.kind !== "manual" && item.kind !== "treasure")) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.rareCatalogUnavailable",
+      message: t("sim:economy.rareCatalogUnavailable"),
+    };
+  }
+  if (isCharacterImprisoned(state, char.id)) {
+    return {
+      ok: false,
+      reasonKey: "sim:time.imprisonActionLocked",
+      message: t("sim:time.imprisonActionLocked"),
+    };
+  }
+  if (char.treasures.includes(itemId)) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.rareCatalogAlreadyOwned",
+      message: t("sim:economy.rareCatalogAlreadyOwned", { item: item.name }),
+    };
+  }
+
+  const catalog = getMonthlyRareCatalog(state, locationId);
+  if (!catalog.includes(itemId)) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.rareCatalogUnavailable",
+      message: t("sim:economy.rareCatalogUnavailable"),
+    };
+  }
+
+  const cost = getRareCatalogItemPrice(state, itemId);
+  if (char.wealth < cost) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.rareCatalogInsufficientSilver",
+      cost,
+      message: t("sim:economy.rareCatalogInsufficientSilver", { cost }),
+    };
+  }
+
+  char.wealth = clamp(char.wealth - cost, 0, MAX_TREASURY_CAP);
+  char.treasures.push(itemId);
+
+  const localShare = Math.round(cost * 0.5);
+  if (loc.type === "sect" && loc.ownerOrgId && state.organizations[loc.ownerOrgId]) {
+    const sectOrg = state.organizations[loc.ownerOrgId]!;
+    sectOrg.treasury = clamp(sectOrg.treasury + localShare, 0, MAX_TREASURY_CAP);
+  } else {
+    loc.treasury = clamp(loc.treasury + localShare, 0, MAX_TREASURY_CAP);
+  }
+
+  const msg = t("sim:economy.rareCatalogPurchased", { cost, item: item.name });
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: msg,
+  });
+  if (char.id === state.playerCharId) {
+    pushSimNotice(state, msg, "seal_stamp");
+  }
+
+  return { ok: true, cost, message: msg };
+}
+
+/**
+ * 3. Sponsor public disaster relief or army feast at a location (once per season per city).
+ * Costs [450, 950, 1800] silver; boosts order, prosperity, resident affinity, fame, and merit.
+ */
+export function sponsorPublicReliefOrFeast(
+  state: WorldState,
+  charId: string,
+  locationId: string,
+  tier: 1 | 2 | 3
+): {
+  ok: boolean;
+  reasonKey?: string;
+  cost?: number;
+  meritGain?: number;
+  prestigeGain?: number;
+  message?: string;
+} {
+  const char = state.characters[charId];
+  const loc = state.locations[locationId];
+  if (!char || !char.alive || !loc || (tier !== 1 && tier !== 2 && tier !== 3)) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.reliefInvalidLoc",
+      message: t("sim:economy.reliefInvalidLoc"),
+    };
+  }
+  if (isCharacterImprisoned(state, char.id)) {
+    return {
+      ok: false,
+      reasonKey: "sim:time.imprisonActionLocked",
+      message: t("sim:time.imprisonActionLocked"),
+    };
+  }
+
+  const seasonKey = state.year * 4 + Math.floor((state.month - 1) / 3);
+  if (state.lastPublicReliefSeasonByLoc?.[locationId] === seasonKey) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.reliefAlreadyThisSeason",
+      message: t("sim:economy.reliefAlreadyThisSeason"),
+    };
+  }
+
+  const cfg = getBalanceConfig(state);
+  const tierIdx = tier - 1;
+  const cost = cfg.economy.sinks.disasterReliefCostTiers[tierIdx] ?? 450;
+  if (char.wealth < cost) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.reliefInsufficientSilver",
+      cost,
+      message: t("sim:economy.reliefInsufficientSilver", { cost }),
+    };
+  }
+
+  char.wealth = clamp(char.wealth - cost, 0, MAX_TREASURY_CAP);
+  // 35% replenishes city coffers for relief supplies; 65% distributed to populace (hard sink)
+  loc.treasury = clamp(loc.treasury + Math.round(cost * 0.35), 0, MAX_TREASURY_CAP);
+
+  const orderDelta = [5, 10, 16][tierIdx] ?? 5;
+  const prosperityDelta = [2, 4, 7][tierIdx] ?? 2;
+  const prestigeGain = [30, 65, 120][tierIdx] ?? 30;
+  const rawMerit = [20, 36, 55][tierIdx] ?? 20;
+  const affinityDelta = [4, 7, 12][tierIdx] ?? 4;
+
+  loc.order = clamp(loc.order + orderDelta, 0, 100);
+  loc.prosperity = clamp(loc.prosperity + prosperityDelta, 0, 100);
+  char.fame = clamp(char.fame + prestigeGain, 0, 10_000);
+
+  const meritGain = char.orgId
+    ? addSideCharacterMerit(state, char.id, "domestic", rawMerit)
+    : 0;
+
+  for (const resident of Object.values(state.characters)) {
+    if (resident.alive && resident.id !== char.id && resident.locationId === loc.id) {
+      resident.affinityToPlayer = clamp(resident.affinityToPlayer + affinityDelta, -100, 100);
+    }
+  }
+  if (char.orgId && loc.ownerOrgId && char.orgId !== loc.ownerOrgId) {
+    const actorOrg = state.organizations[char.orgId];
+    const locOrg = state.organizations[loc.ownerOrgId];
+    if (actorOrg && locOrg) {
+      const relDelta = [3, 5, 8][tierIdx] ?? 3;
+      actorOrg.relations[locOrg.id] = clamp((actorOrg.relations[locOrg.id] ?? 0) + relDelta, -100, 100);
+      locOrg.relations[actorOrg.id] = clamp((locOrg.relations[actorOrg.id] ?? 0) + relDelta, -100, 100);
+    }
+  }
+
+  state.lastPublicReliefSeasonByLoc = {
+    ...(state.lastPublicReliefSeasonByLoc ?? {}),
+    [locationId]: seasonKey,
+  };
+
+  const msg = t("sim:economy.reliefSuccess", {
+    loc: loc.name,
+    cost,
+    merit: meritGain,
+    fame: prestigeGain,
+  });
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: msg,
+  });
+  if (char.id === state.playerCharId) {
+    pushSimNotice(state, msg, "seal_stamp");
+  }
+
+  return { ok: true, cost, meritGain, prestigeGain, message: msg };
+}
+
+/**
+ * 4. Establish a 60-day regional intelligence network (480 silver) illuminating all cities
+ * in the target location's region for trade fog-of-war via getVisibleMarketLocationIds.
+ */
+export function establishRegionalIntelNetwork(
+  state: WorldState,
+  charId: string,
+  locationId: string
+): { ok: boolean; reasonKey?: string; cost?: number; expiresDay?: number; message?: string } {
+  const char = state.characters[charId];
+  const loc = state.locations[locationId];
+  if (!char || !char.alive || !loc) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.intelInvalidLoc",
+      message: t("sim:economy.intelInvalidLoc"),
+    };
+  }
+  if (isCharacterImprisoned(state, char.id)) {
+    return {
+      ok: false,
+      reasonKey: "sim:time.imprisonActionLocked",
+      message: t("sim:time.imprisonActionLocked"),
+    };
+  }
+
+  const regionId = loc.regionId;
+  const regionName = state.regions[regionId]?.name ?? regionId;
+  const existingExp = state.regionalIntelUntilByRegion?.[regionId];
+  if (typeof existingExp === "number" && existingExp >= state.totalDays) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.intelAlreadyActive",
+      expiresDay: existingExp,
+      message: t("sim:economy.intelAlreadyActive", {
+        region: regionName,
+        days: existingExp - state.totalDays,
+      }),
+    };
+  }
+
+  const cfg = getBalanceConfig(state);
+  const cost = cfg.economy.sinks.regionalIntelNetworkCost;
+  const duration = cfg.economy.sinks.regionalIntelDurationDays;
+  if (char.wealth < cost) {
+    return {
+      ok: false,
+      reasonKey: "sim:economy.intelInsufficientSilver",
+      cost,
+      message: t("sim:economy.intelInsufficientSilver", { cost }),
+    };
+  }
+
+  char.wealth = clamp(char.wealth - cost, 0, MAX_TREASURY_CAP);
+  // 30% circulates to local inns/informants; 70% hard operational sink
+  loc.treasury = clamp(loc.treasury + Math.round(cost * 0.3), 0, MAX_TREASURY_CAP);
+
+  const expiresDay = state.totalDays + duration;
+  state.regionalIntelUntilByRegion = {
+    ...(state.regionalIntelUntilByRegion ?? {}),
+    [regionId]: expiresDay,
+  };
+  awardCharacterArtXp(state, char, "stealth", 20);
+
+  const msg = t("sim:economy.intelEstablished", {
+    cost,
+    region: regionName,
+    days: duration,
+  });
+  state.chronicleLog.push({
+    year: state.year,
+    month: state.month,
+    day: state.day,
+    text: msg,
+  });
+  if (char.id === state.playerCharId) {
+    pushSimNotice(state, msg, "wood_clack");
+  }
+
+  return { ok: true, cost, expiresDay, message: msg };
 }
