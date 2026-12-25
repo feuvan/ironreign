@@ -3,13 +3,19 @@
 // Zero imports from React, DOM, Canvas, WebGL, Audio, or MyGo IPC.
 
 import { t } from "../i18n/core";
-import { addCharacterMerit, openCouncil, recordCouncilMissionProgress } from "./career";
+import {
+  addSideCharacterMerit,
+  openCouncil,
+  recordCouncilMissionProgress,
+} from "./career";
+import { getBalanceConfig } from "./balanceConfig";
 import {
   appendChronicle,
   awardCharacterArtXp,
   getActiveCompanions,
   getEffectiveArts,
   getEffectiveStats,
+  getTrainingStatGainChance,
   getTravelSpeedMultiplier,
   hasRankAuthority,
 } from "./characterStats";
@@ -530,9 +536,11 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
   for (const id of squadIds) {
     const sq = state.squads[id]!;
     const ownerForSpeed = state.characters[sq.ownerCharId];
+    const isStalePlayerDuplicate =
+      sq.ownerCharId === state.playerCharId && sq.kind !== "caravan";
     if (
       id !== state.playerSquadId &&
-      (!ownerForSpeed || !ownerForSpeed.alive || sq.ownerCharId === state.playerCharId)
+      (!ownerForSpeed || !ownerForSpeed.alive || isStalePlayerDuplicate)
     ) {
       delete state.squads[id];
       continue;
@@ -562,7 +570,7 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
         sq.edgeProgress = 0;
         sq.pos = { x: lb.x, y: lb.y };
         const owner = state.characters[sq.ownerCharId];
-        if (owner) {
+        if (owner && (sq.kind !== "caravan" || sq.id === state.playerSquadId)) {
           owner.locationId = lb.id;
           if (owner.id === state.playerCharId) {
             recordCouncilMissionProgress(state, owner.id, "travel", lb.id);
@@ -586,7 +594,9 @@ function advanceSquadMovement(state: WorldState, rng: DeterministicRNG): void {
       if (destLoc) {
         sq.pos = { x: destLoc.x, y: destLoc.y };
         const owner = state.characters[sq.ownerCharId];
-        if (owner) owner.locationId = destLoc.id;
+        if (owner && (sq.kind !== "caravan" || sq.id === state.playerSquadId)) {
+          owner.locationId = destLoc.id;
+        }
       }
       if (sq.id === state.playerSquadId) {
         sq.path = [sq.destinationId];
@@ -638,8 +648,14 @@ export function checkSquadProximity(
     if (id === pSquad.id) continue;
     const target = state.squads[id]!;
     const targetOwner = state.characters[target.ownerCharId];
-    if (!targetOwner || !targetOwner.alive || target.ownerCharId === state.playerCharId) {
+    if (!targetOwner || !targetOwner.alive) {
       delete state.squads[id];
+      continue;
+    }
+    if (target.ownerCharId === state.playerCharId) {
+      if (target.kind !== "caravan") {
+        delete state.squads[id];
+      }
       continue;
     }
     if (target.path.length < 2) continue;
@@ -1514,7 +1530,7 @@ export function trainCharacterArt(
   const trainRng = new DeterministicRNG(
     state.rngState ^ (state.totalDays * 7919 + curStat * 31)
   );
-  const gainChance = curStat < 82 ? 1.0 : curStat < 90 ? 0.35 : 0.12;
+  const gainChance = curStat < 82 ? 1.0 : getTrainingStatGainChance(curStat, state);
   let statBoosted: keyof CharacterStats | undefined;
   if (trainRng.next() < gainChance && curStat < 100) {
     player.stats[targetStat] = clamp(curStat + 1, 1, 100);
@@ -2113,10 +2129,16 @@ export function getConscriptQuote(
     25,
     Math.round(effectiveCount * baseCostPerMan * specialtyMult * tacticsMult)
   );
+  const cfg = getBalanceConfig(state);
   const seasonUpkeepMult =
     state.season === "winter" ? state.seasonalParams.winter.upkeepMultiplier : 1.0;
   const monthlySilverUpkeepDelta = Number(
-    (effectiveCount * upkeepTier * 0.012 * seasonUpkeepMult).toFixed(1)
+    (
+      effectiveCount *
+      upkeepTier *
+      cfg.economy.macro.garrisonSilverUpkeepPerTroop *
+      seasonUpkeepMult
+    ).toFixed(1)
   );
   const paidFromTreasury = loc.treasury >= silverCost;
   const canAfford = paidFromTreasury || (player?.wealth ?? 0) >= silverCost;
@@ -2256,7 +2278,7 @@ export function playerConscriptTroops(
   }
   player.health = clamp(player.health - 12, 1, player.maxHealth);
   setDailyFlag(state, `conscript_day_${loc.id}`);
-  addCharacterMerit(state, player.id, 18);
+  addSideCharacterMerit(state, player.id, "domestic", 18);
   awardCharacterArtXp(state, player, "tactics", 18);
   const springWarning = state.season === "spring";
   return {
