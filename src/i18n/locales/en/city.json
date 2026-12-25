@@ -585,7 +585,14 @@
     "fogIntelBanner": "Market Intel: {{visible}}/{{total}} distant markets scouted (unlock remote prices via Commerce Lv.4, Guild Branches, allied cities, or Tavern rumors).",
     "destOptionFogged": "[{{region}}] {{name}} (Intel Fogged)",
     "foggedProfitBadge": "Intel Fogged",
-    "unknownPrice": "?"
+    "unknownPrice": "?",
+    "rareCatalogTitle": "Rare Pavilion (Monthly)",
+    "rareCatalogDesc": "Curated manuals and rare relics rotate at major towns each month.",
+    "rareCatalogBuyBtn": "Acquire ({{cost}})",
+    "rareCatalogEmpty": "No unowned rarities remain here this month. Check back next month.",
+    "rareCatalogOwnedBadge": "Owned",
+    "slippageNotice": "Active {{active}}/{{max}} · Escort {{fee}} · Tax {{tax}}%",
+    "caravanCapNotice": "Active caravan cap reached for your rank ({{active}}/{{max}})"
   },
   "rhetoric": {
     "leverageBadge": "Leverage · {{label}}",
@@ -907,5 +914,27 @@
     "evalBloodFeud": "Blood Feud Veto",
     "evalCourtOutlaw": "Court-Outlaw Rift",
     "embargoActiveBadge": "Embargoed ({{days}}d left)"
+  },
+  "blacksmith": {
+    "temperTitle": "Masterwork Tempering (Permanent Primary Stat Bonus)",
+    "temperBtn": "Temper (+{{star}}★ · {{cost}})",
+    "temperMaxBadge": "Max Tempered (★★★)",
+    "temperCostHint": "Next: {{cost}} silver · {{stat}} +{{delta}}",
+    "temperStarBadge": "Tempered {{star}}★ (+{{bonus}} {{stat}})",
+    "temperPreviewDelta": "After Temper: {{stat}} +{{bonus}}",
+    "temperEmptySlot": "Equip an item in this slot before tempering",
+    "temperShortSilver": "Insufficient silver (requires {{cost}})"
+  },
+  "hall": {
+    "reliefTitle": "Personal Patronage · Relief & Troop Bonus (Once/Season)",
+    "reliefBtn": "Fund Relief & Bonus ({{cost}})",
+    "reliefTier1": "Local Relief (450)",
+    "reliefTier2": "Garrison Feast (950)",
+    "reliefTier3": "Grand Patronage (1800)",
+    "reliefCooldown": "You have already sponsored relief here this season.",
+    "intelTitle": "Regional Informant Network (60 Days)",
+    "intelBtn": "Deploy Intel Network ({{cost}})",
+    "intelActiveBadge": "Regional Intel Active ({{days}}d left)",
+    "intelDesc": "Fund informants across this region to reveal nearby market spreads and bounty targets."
   }
 }

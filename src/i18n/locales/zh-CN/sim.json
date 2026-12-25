@@ -277,7 +277,27 @@
     "domesticNoAuthority": "你无权干涉他方势力据点「{{loc}}」之内政。",
     "domesticAlreadyToday": "今日已在{{loc}}施行过此项政务，请待明日再议。",
     "domesticRankTooLow": "阶位未至一阶以上且非城主，无权在{{loc}}兴办官署政务。",
-    "caravanEmbargoBlocked": "{{org}} 已对本帮实施商道禁运，商队无法入港交割。"
+    "caravanEmbargoBlocked": "{{org}} 已对本帮实施商道禁运，商队无法入港交割。",
+    "caravanLimitReached": "在途商队已达当前阶位上限（{{active}}/{{max}} 队），请待现有商队抵埠结账后再发新队。",
+    "temperInvalidSlot": "无效的兵甲百炼部位。",
+    "temperNoEquippedItem": "该部位尚未装佩兵甲，无法进行百炼精研。",
+    "temperMaxStarReached": "该部位兵甲已臻三炼圆满，无可再进。",
+    "temperInsufficientSilver": "私财不足，本次百炼精研需纹银 {{cost}} 两。",
+    "temperSuccess": "耗银 {{cost}} 两百炼精研「{{item}}」至 {{star}} 星（{{stat}} 累计 +{{bonus}}）！",
+    "rareCatalogUnavailable": "本月此地秘阁并无该件奇珍在售。",
+    "rareCatalogAlreadyOwned": "你早已收藏「{{item}}」，无需重复求购。",
+    "rareCatalogInsufficientSilver": "私财不足，求购此奇珍需纹银 {{cost}} 两。",
+    "rareCatalogPurchased": "斥资 {{cost}} 两自秘阁购得稀世奇珍「{{item}}」！",
+    "reliefInvalidLoc": "无效的赈济据点。",
+    "reliefAlreadyThisSeason": "本季已在此地行过捐资赈济，请待下季再举。",
+    "reliefInsufficientSilver": "私财不足，此档赈济犒军需纹银 {{cost}} 两。",
+    "reliefSuccess": "于{{loc}}慷慨捐银 {{cost}} 两赈济犒军，民心大振（功勋 +{{merit}} · 声望 +{{fame}}）！",
+    "intelInvalidLoc": "无效的暗桩布设据点。",
+    "intelAlreadyActive": "{{region}}暗桩耳目网仍在运转（尚余 {{days}} 日），无需重复布设。",
+    "intelInsufficientSilver": "私财不足，布设区域耳目暗桩网需纹银 {{cost}} 两。",
+    "intelEstablished": "耗银 {{cost}} 两在{{region}}布设耳目暗桩网，有效期 {{days}} 日！",
+    "retainerUpkeepPaid": "月朔结算随扈兵甲养护费 {{cost}} 两，行军体力与功勋历练状态饱满。",
+    "retainerUpkeepSkipped": "私财不足以支付月度随扈养护费（需 {{cost}} 两），本月随扈仪仗暂歇。"
   },
   "rhetoric": {
     "card": {

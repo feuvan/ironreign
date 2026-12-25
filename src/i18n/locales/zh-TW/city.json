@@ -585,7 +585,14 @@
     "fogIntelBanner": "商情網路：已探明 {{visible}}/{{total}} 處遠方市鎮行情（遠埠收購價需商算 4 階、設立分號、己方轄境或酒樓風聞解鎖）。",
     "destOptionFogged": "[{{region}}] {{name}}（商情未明）",
     "foggedProfitBadge": "行情未明",
-    "unknownPrice": "?"
+    "unknownPrice": "?",
+    "rareCatalogTitle": "秘閣奇珍（本月輪換）",
+    "rareCatalogDesc": "各地名坊每月暗拍稀世秘籍與重寶，先到先得。",
+    "rareCatalogBuyBtn": "求購 ({{cost}}兩)",
+    "rareCatalogEmpty": "本月本埠秘閣已無未藏奇珍，待下月朔日輪換。",
+    "rareCatalogOwnedBadge": "已收入囊中",
+    "slippageNotice": "在途 {{active}}/{{max}} 隊 · 護鏢 {{fee}}銀 · 稅抽 {{tax}}%",
+    "caravanCapNotice": "在途商隊已達當前階位上限 ({{active}}/{{max}})"
   },
   "rhetoric": {
     "leverageBadge": "破綻 · {{label}}",
@@ -907,5 +914,27 @@
     "evalBloodFeud": "血仇否決",
     "evalCourtOutlaw": "官匪殊途",
     "embargoActiveBadge": "商路禁運中（餘 {{days}} 日）"
+  },
+  "blacksmith": {
+    "temperTitle": "兵甲百煉精研（永久提升該部位主屬性）",
+    "temperBtn": "百煉精研 (+{{star}}星 · {{cost}}銀)",
+    "temperMaxBadge": "三煉圓滿 (★★★)",
+    "temperCostHint": "下階需銀 {{cost}} 兩 · {{stat}} +{{delta}}",
+    "temperStarBadge": "百煉 {{star}}星 (+{{bonus}} {{stat}})",
+    "temperPreviewDelta": "精研後：{{stat}} +{{bonus}}",
+    "temperEmptySlot": "請先裝佩此部位兵甲後再行百煉",
+    "temperShortSilver": "私財不足，百煉需 {{cost}} 兩"
+  },
+  "hall": {
+    "reliefTitle": "個人義舉 · 捐資賑濟與犒軍（每季限 1 次）",
+    "reliefBtn": "捐資賑濟犒軍 ({{cost}}銀)",
+    "reliefTier1": "施粥安民 (450銀)",
+    "reliefTier2": "犒賞三軍 (950銀)",
+    "reliefTier3": "傾囊大賑 (1800銀)",
+    "reliefCooldown": "本季已在此地行過賑濟義舉，請待下季。",
+    "intelTitle": "區域耳目暗樁網（持續 60 日）",
+    "intelBtn": "布設暗樁網 ({{cost}}銀)",
+    "intelActiveBadge": "本州耳目運轉中（餘 {{days}} 日）",
+    "intelDesc": "耗銀在全州鋪設暗樁耳目，透視周邊商埠價差與懸賞目標行蹤。"
   }
 }

@@ -279,7 +279,7 @@ function resolveBuildMetadata(): { version: string; gitSha: string; buildTime: s
 const buildMeta = resolveBuildMetadata();
 
 const SIM_CORE_CHUNK_PATTERN =
-  /\/src\/sim\/(types|rng|stateStore|characterStats|honorifics|narrative|packLoader|saveLoad|interpreter\/(schema|trigger|scope))\.ts$/;
+  /\/src\/sim\/(types|formulas|balanceConfig|economyLedger|rng|stateStore|characterStats|honorifics|narrative|packLoader|saveLoad|interpreter\/(schema|trigger|scope))\.ts$/;
 
 function resolveManualChunk(id: string): string | undefined {
   const normalized = id.split(path.sep).join("/");

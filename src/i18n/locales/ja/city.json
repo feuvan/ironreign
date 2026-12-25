@@ -585,7 +585,14 @@
     "fogIntelBanner": "商情網：遠方市場 {{visible}}/{{total}} 箇所の相場を把握（遠隔地の買取価格は商算4階・分店設置・自領または酒楼の噂で判明）。",
     "destOptionFogged": "[{{region}}] {{name}}（相場未探知）",
     "foggedProfitBadge": "相場不明",
-    "unknownPrice": "?"
+    "unknownPrice": "?",
+    "rareCatalogTitle": "秘閣奇珍（今月入荷）",
+    "rareCatalogDesc": "各地の名坊に月替わりで秘伝書や重宝が入荷します。",
+    "rareCatalogBuyBtn": "購入 ({{cost}}銀)",
+    "rareCatalogEmpty": "今月の未所持奇珍は売り切れました。来月朔日をお待ちください。",
+    "rareCatalogOwnedBadge": "所持済み",
+    "slippageNotice": "輸送中 {{active}}/{{max}} 隊・護衛 {{fee}}銀・税率 {{tax}}%",
+    "caravanCapNotice": "運行中の隊商が現在階位の上限に達しています ({{active}}/{{max}})"
   },
   "rhetoric": {
     "leverageBadge": "弱点 · {{label}}",
@@ -907,5 +914,27 @@
     "evalBloodFeud": "血讐拒絶",
     "evalCourtOutlaw": "官賊不倶",
     "embargoActiveBadge": "禁輸措置中（残 {{days}} 日）"
+  },
+  "blacksmith": {
+    "temperTitle": "兵甲百錬精研（装備部位の主能力を永続強化）",
+    "temperBtn": "百錬精研 (+{{star}}星・{{cost}}銀)",
+    "temperMaxBadge": "三錬極み (★★★)",
+    "temperCostHint": "次段階 {{cost}} 銀・{{stat}} +{{delta}}",
+    "temperStarBadge": "百錬 {{star}}星 (+{{bonus}} {{stat}})",
+    "temperPreviewDelta": "鍛錬後：{{stat}} +{{bonus}}",
+    "temperEmptySlot": "先にこの部位へ武具を装備してください",
+    "temperShortSilver": "銀両不足（百錬には {{cost}} 銀必要）"
+  },
+  "hall": {
+    "reliefTitle": "私財義挙・賑恤と犒軍（季節ごとに1回）",
+    "reliefBtn": "私財賑恤・犒軍 ({{cost}}銀)",
+    "reliefTier1": "施粥安民 (450銀)",
+    "reliefTier2": "三軍犒賞 (950銀)",
+    "reliefTier3": "大賑恤 (1800銀)",
+    "reliefCooldown": "今季はすでにこの拠点で賑恤を行いました。",
+    "intelTitle": "区域密偵網の敷設（60日間有効）",
+    "intelBtn": "密偵網を敷設 ({{cost}}銀)",
+    "intelActiveBadge": "当州の密偵網稼働中（残り {{days}} 日）",
+    "intelDesc": "銀両を投じて州内の情報網を張り、近隣相場と賞金首の動向を把握します。"
   }
 }

@@ -87,6 +87,8 @@ export interface Character {
   equippedWeaponId?: string;
   equippedArmorId?: string;
   equippedSteedId?: string;
+  equipmentMastery?: Partial<Record<"weapon" | "armor" | "steed", 1 | 2 | 3>>;
+  monthlySideMerit?: { monthKey: number; trade: number; domestic: number; bounty: number };
   innerArts: string[];
   equippedInnerArts?: string[];
   martialCards: string[];
@@ -1434,6 +1436,10 @@ export interface WorldState {
   }>;
   /** Active spy/trade intel regions discovered by player */
   knownMarketRegions?: Record<string, number>;
+  /** Active regional intel networks established via outlaw/house informants: regionId -> expiry totalDays */
+  regionalIntelUntilByRegion?: Record<string, number>;
+  /** Last season index when player sponsored public relief / feast at a location: locationId -> seasonKey */
+  lastPublicReliefSeasonByLoc?: Record<string, number>;
   delegationPolicies: Record<string, DelegationPolicy>;
   springConscriptionByRegion: Record<string, number>;
   autumnHarvestModByRegion: Record<string, number>;

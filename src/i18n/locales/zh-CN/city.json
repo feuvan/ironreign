@@ -585,7 +585,14 @@
     "fogIntelBanner": "商情网络：已探明 {{visible}}/{{total}} 处远方市镇行情（远埠收购价需商算 4 阶、设立分号、己方辖境或酒楼风闻解锁）。",
     "destOptionFogged": "[{{region}}] {{name}}（商情未明）",
     "foggedProfitBadge": "行情未明",
-    "unknownPrice": "?"
+    "unknownPrice": "?",
+    "rareCatalogTitle": "秘阁奇珍（本月轮换）",
+    "rareCatalogDesc": "各地名坊每月暗拍稀世秘籍与重宝，先到先得。",
+    "rareCatalogBuyBtn": "求购 ({{cost}}两)",
+    "rareCatalogEmpty": "本月本埠秘阁已无未藏奇珍，待下月朔日轮换。",
+    "rareCatalogOwnedBadge": "已收入囊中",
+    "slippageNotice": "在途 {{active}}/{{max}} 队 · 护镖 {{fee}}银 · 税抽 {{tax}}%",
+    "caravanCapNotice": "在途商队已达当前阶位上限 ({{active}}/{{max}})"
   },
   "rhetoric": {
     "leverageBadge": "破绽 · {{label}}",
@@ -907,5 +914,27 @@
     "evalBloodFeud": "血仇否决",
     "evalCourtOutlaw": "官匪殊途",
     "embargoActiveBadge": "商路禁运中（余 {{days}} 日）"
+  },
+  "blacksmith": {
+    "temperTitle": "兵甲百炼精研（永久提升该部位主属性）",
+    "temperBtn": "百炼精研 (+{{star}}星 · {{cost}}银)",
+    "temperMaxBadge": "三炼圆满 (★★★)",
+    "temperCostHint": "下阶需银 {{cost}} 两 · {{stat}} +{{delta}}",
+    "temperStarBadge": "百炼 {{star}}星 (+{{bonus}} {{stat}})",
+    "temperPreviewDelta": "精研后：{{stat}} +{{bonus}}",
+    "temperEmptySlot": "请先装佩此部位兵甲后再行百炼",
+    "temperShortSilver": "私财不足，百炼需 {{cost}} 两"
+  },
+  "hall": {
+    "reliefTitle": "个人义举 · 捐资赈济与犒军（每季限 1 次）",
+    "reliefBtn": "捐资赈济犒军 ({{cost}}银)",
+    "reliefTier1": "施粥安民 (450银)",
+    "reliefTier2": "犒赏三军 (950银)",
+    "reliefTier3": "倾囊大赈 (1800银)",
+    "reliefCooldown": "本季已在此地行过赈济义举，请待下季。",
+    "intelTitle": "区域耳目暗桩网（持续 60 日）",
+    "intelBtn": "布设暗桩网 ({{cost}}银)",
+    "intelActiveBadge": "本州耳目运转中（余 {{days}} 日）",
+    "intelDesc": "耗银在全州铺设暗桩耳目，透视周边商埠价差与悬赏目标行踪。"
   }
 }

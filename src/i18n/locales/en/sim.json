@@ -277,7 +277,27 @@
     "domesticNoAuthority": "You lack authority to govern foreign stronghold {{loc}}.",
     "domesticAlreadyToday": "This domestic edict has already been executed in {{loc}} today.",
     "domesticRankTooLow": "Requires Rank 1+ or city governor status to issue domestic edicts in {{loc}}.",
-    "caravanEmbargoBlocked": "{{org}} has imposed a trade embargo on your faction; caravans cannot settle here."
+    "caravanEmbargoBlocked": "{{org}} has imposed a trade embargo on your faction; caravans cannot settle here.",
+    "caravanLimitReached": "Active caravan limit reached ({{active}}/{{max}}). Wait for an in-transit caravan to settle first.",
+    "temperInvalidSlot": "Invalid equipment slot for tempering.",
+    "temperNoEquippedItem": "Equip an item in that slot before tempering.",
+    "temperMaxStarReached": "This equipment slot is already tempered to 3 stars.",
+    "temperInsufficientSilver": "Insufficient personal silver (tempering requires {{cost}}).",
+    "temperSuccess": "Tempered \"{{item}}\" to {{star}}★ for {{cost}} silver ({{stat}} +{{bonus}} total)!",
+    "rareCatalogUnavailable": "That item is not in this town's monthly Rare Pavilion catalog.",
+    "rareCatalogAlreadyOwned": "You already own \"{{item}}\".",
+    "rareCatalogInsufficientSilver": "Insufficient personal silver (requires {{cost}}).",
+    "rareCatalogPurchased": "Acquired rare treasure \"{{item}}\" from the Rare Pavilion for {{cost}} silver!",
+    "reliefInvalidLoc": "Invalid settlement for relief patronage.",
+    "reliefAlreadyThisSeason": "You have already sponsored public relief here this season.",
+    "reliefInsufficientSilver": "Insufficient personal silver (requires {{cost}}).",
+    "reliefSuccess": "Funded {{cost}} silver for relief & garrison bonuses in {{loc}} (Merit +{{merit}}, Fame +{{fame}})!",
+    "intelInvalidLoc": "Invalid location for informant network.",
+    "intelAlreadyActive": "Your informant network in {{region}} is already active ({{days}} days remaining).",
+    "intelInsufficientSilver": "Insufficient personal silver (requires {{cost}}).",
+    "intelEstablished": "Deployed a regional informant network across {{region}} for {{cost}} silver ({{days}} days)!",
+    "retainerUpkeepPaid": "Paid {{cost}} silver in monthly retainer & gear upkeep; march readiness and merit gain stay sharp.",
+    "retainerUpkeepSkipped": "Insufficient silver for monthly retainer upkeep ({{cost}} required); retainer perks paused this month."
   },
   "rhetoric": {
     "card": {

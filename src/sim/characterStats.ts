@@ -2,6 +2,8 @@
 // rank-authority, and living-chronicle helpers.
 // Zero imports from React, DOM, Canvas, Audio, or platform bridges.
 
+import { evaluateItemEffectiveBudget, getBalanceConfig } from "./balanceConfig";
+import { clamp, piecewiseLinear } from "./formulas";
 import type {
   Character,
   CharacterArts,
@@ -9,6 +11,9 @@ import type {
   ItemDef,
   WorldState,
 } from "./types";
+
+export const EQUIPMENT_MASTERY_SLOTS = ["weapon", "armor", "steed"] as const;
+export type EquipmentMasterySlot = (typeof EQUIPMENT_MASTERY_SLOTS)[number];
 
 const STAT_KEYS: ReadonlyArray<keyof CharacterStats> = [
   "martial",
@@ -27,12 +32,65 @@ const ART_KEYS: ReadonlyArray<keyof CharacterArts> = [
   "stealth",
 ];
 
-function clamp(v: number, min: number, max: number): number {
-  if (!Number.isFinite(v)) return min;
-  return Math.max(min, Math.min(max, v));
+/**
+ * Resolves the highest primary 5-axis stat on an equipment item, breaking ties
+ * deterministically in order: martial > command > intellect > politics > charm.
+ */
+export function resolveEquipmentPrimaryStat(item: Pick<ItemDef, "statBonus">): keyof CharacterStats {
+  let bestKey: keyof CharacterStats = "martial";
+  let bestVal = -Infinity;
+  const bonus = item.statBonus;
+  if (bonus) {
+    for (const k of STAT_KEYS) {
+      const v = bonus[k];
+      if (typeof v === "number" && Number.isFinite(v) && v > bestVal) {
+        bestVal = v;
+        bestKey = k;
+      }
+    }
+  }
+  return bestVal > -Infinity ? bestKey : "martial";
+}
+
+/**
+ * Computes total attribute bonuses granted by equipment mastery stars (+1/+2/+3)
+ * on currently equipped weapon, armor, and steed slots.
+ */
+export function getEquipmentMasteryBonus(
+  state: WorldState,
+  char: Character
+): Partial<CharacterStats> {
+  const mastery = char.equipmentMastery;
+  if (!mastery) return {};
+  const cfg = getBalanceConfig(state);
+  const starBonuses = cfg.economy.sinks.temperAttrBonusByStar;
+  const out: Partial<CharacterStats> = {};
+
+  const slotItemIds: Record<EquipmentMasterySlot, string | undefined> = {
+    weapon: char.equippedWeaponId,
+    armor: char.equippedArmorId,
+    steed: char.equippedSteedId,
+  };
+
+  for (const slot of EQUIPMENT_MASTERY_SLOTS) {
+    const rawStar = mastery[slot];
+    if (typeof rawStar !== "number" || rawStar < 1) continue;
+    const itemId = slotItemIds[slot];
+    if (!itemId) continue;
+    const item = state.items[itemId];
+    if (!item) continue;
+    const starIdx = Math.round(clamp(rawStar, 1, 3)) - 1;
+    const attrBonus = starBonuses[starIdx] ?? 0;
+    if (attrBonus <= 0) continue;
+    const primaryStat = resolveEquipmentPrimaryStat(item);
+    out[primaryStat] = (out[primaryStat] ?? 0) + attrBonus;
+  }
+
+  return out;
 }
 
 function collectActiveBonusItems(state: WorldState, char: Character): ItemDef[] {
+  const cfg = getBalanceConfig(state);
   const result: ItemDef[] = [];
   const seenIds = new Set<string>();
 
@@ -46,7 +104,8 @@ function collectActiveBonusItems(state: WorldState, char: Character): ItemDef[] 
     }
   }
 
-  // Passive treasures carried in inventory (capped to top 2 highest-tier/value relics to prevent late-game stat overflow)
+  // Passive treasures carried in inventory: rank by standardized EP10 effective budget first
+  // so high-price zero-art relics never displace stronger Six-Arts relics.
   const passiveRelics: ItemDef[] = [];
   for (const id of char.treasures ?? []) {
     if (!id || seenIds.has(id)) continue;
@@ -56,8 +115,14 @@ function collectActiveBonusItems(state: WorldState, char: Character): ItemDef[] 
       passiveRelics.push(def);
     }
   }
-  passiveRelics.sort((a, b) => b.tier - a.tier || b.basePrice - a.basePrice || a.id.localeCompare(b.id));
-  for (const relic of passiveRelics.slice(0, 2)) {
+  passiveRelics.sort(
+    (a, b) =>
+      b.tier - a.tier ||
+      evaluateItemEffectiveBudget(b, cfg) - evaluateItemEffectiveBudget(a, cfg) ||
+      b.basePrice - a.basePrice ||
+      a.id.localeCompare(b.id)
+  );
+  for (const relic of passiveRelics.slice(0, cfg.progression.maxActivePassiveRelics)) {
     result.push(relic);
   }
 
@@ -66,9 +131,10 @@ function collectActiveBonusItems(state: WorldState, char: Character): ItemDef[] 
 
 /**
  * Computes effective 5-axis stats including equipped weapon/armor/steed,
- * carried passive treasures, and all active traits/scars/blessings.
+ * equipment mastery stars, carried passive treasures, and all active traits/scars/blessings.
  */
 export function getEffectiveStats(state: WorldState, char: Character): CharacterStats {
+  const cfg = getBalanceConfig(state);
   const out: CharacterStats = {
     martial: char.stats.martial,
     command: char.stats.command,
@@ -87,6 +153,14 @@ export function getEffectiveStats(state: WorldState, char: Character): Character
     }
   }
 
+  const masteryBonus = getEquipmentMasteryBonus(state, char);
+  for (const k of STAT_KEYS) {
+    const bonus = masteryBonus[k];
+    if (typeof bonus === "number") {
+      out[k] += bonus;
+    }
+  }
+
   for (const traitId of char.traits ?? []) {
     const trait = state.traits[traitId];
     if (!trait?.statMods) continue;
@@ -99,7 +173,11 @@ export function getEffectiveStats(state: WorldState, char: Character): Character
   }
 
   for (const k of STAT_KEYS) {
-    out[k] = clamp(Math.round(out[k]), 1, 120);
+    out[k] = clamp(
+      Math.round(out[k]),
+      cfg.progression.statMin,
+      cfg.progression.statEffectiveCap
+    );
   }
   return out;
 }
@@ -109,6 +187,7 @@ export function getEffectiveStats(state: WorldState, char: Character): Character
  * and active traits/scars/blessings.
  */
 export function getEffectiveArts(state: WorldState, char: Character): CharacterArts {
+  const cfg = getBalanceConfig(state);
   const out: CharacterArts = {
     combat: char.arts.combat,
     tactics: char.arts.tactics,
@@ -140,7 +219,11 @@ export function getEffectiveArts(state: WorldState, char: Character): CharacterA
   }
 
   for (const k of ART_KEYS) {
-    out[k] = clamp(Math.round(out[k]), 1, 6);
+    out[k] = clamp(
+      Math.round(out[k]),
+      cfg.progression.artMin,
+      cfg.progression.artEffectiveCap
+    );
   }
   return out;
 }
@@ -174,13 +257,20 @@ export function getCharacterBonusDelta(
 }
 
 /**
- * Steed-driven map travel speed multiplier (Tier 1: 1.12x, Tier 2: 1.20x, Tier 3: 1.28x).
+ * Steed-driven map travel speed multiplier from unified BalanceConfig
+ * (default Tier 1: 1.12x, Tier 2: 1.20x, Tier 3: 1.28x).
  */
 export function getTravelSpeedMultiplier(state: WorldState, char: Character | undefined): number {
   if (!char?.equippedSteedId) return 1;
   const steed = state.items[char.equippedSteedId];
   if (!steed || steed.kind !== "steed") return 1;
-  return Number((1 + 0.04 + clamp(steed.tier, 1, 4) * 0.08).toFixed(2));
+  const cfg = getBalanceConfig(state);
+  return Number(
+    (
+      cfg.progression.steedSpeedBase +
+      clamp(steed.tier, 1, 4) * cfg.progression.steedSpeedPerTier
+    ).toFixed(2)
+  );
 }
 
 /**
@@ -302,11 +392,30 @@ export function getActiveCompanions(state: WorldState): Character[] {
   return out;
 }
 
-export const SIX_ARTS_XP_THRESHOLDS = [100, 150, 220, 300] as const;
+export const SIX_ARTS_XP_THRESHOLDS = getBalanceConfig().progression.sixArtsXpThresholds;
 
-export function getArtNextLevelXp(currentLevel: number): number {
-  if (currentLevel >= 5) return 300;
-  return SIX_ARTS_XP_THRESHOLDS[clamp(Math.round(currentLevel) - 1, 0, 3)] ?? 100;
+export function getArtNextLevelXp(
+  currentLevel: number,
+  stateOrDays?: Pick<WorldState, "totalDays"> | number
+): number {
+  const cfg = getBalanceConfig(stateOrDays);
+  const thresholds = cfg.progression.sixArtsXpThresholds;
+  if (currentLevel >= cfg.progression.artBaseCap) {
+    return thresholds[thresholds.length - 1] ?? 300;
+  }
+  return thresholds[clamp(Math.round(currentLevel) - 1, 0, thresholds.length - 1)] ?? 100;
+}
+
+/**
+ * Evaluates the smooth piecewise-linear stat-gain probability curve for Six Arts training
+ * (used by trainCharacterArt and the in-game Balance Codex curve preview).
+ */
+export function getTrainingStatGainChance(
+  statValue: number,
+  stateOrDays?: Pick<WorldState, "totalDays"> | number
+): number {
+  const cfg = getBalanceConfig(stateOrDays);
+  return clamp(piecewiseLinear(statValue, cfg.progression.trainingGainCurveKnots), 0, 1);
 }
 
 /**
@@ -314,28 +423,39 @@ export function getArtNextLevelXp(currentLevel: number): number {
  * Eliminates the flat-100 threshold skip exploit across combat, trade, governance, rhetoric, tactics, and stealth.
  */
 export function awardCharacterArtXp(
-  _state: WorldState,
+  state: WorldState,
   char: Character | undefined,
   art: keyof CharacterArts,
   xpDelta: number
 ): { leveledUp: boolean; levelsGained: number; newLevel: number; currentXp: number; nextReqXp: number } {
+  const cfg = getBalanceConfig(state);
+  const artMin = cfg.progression.artMin;
+  const artMax = cfg.progression.artBaseCap;
+  const thresholds = cfg.progression.sixArtsXpThresholds;
+  const maxPool = thresholds[thresholds.length - 1] ?? 300;
   if (!char) {
-    return { leveledUp: false, levelsGained: 0, newLevel: 1, currentXp: 0, nextReqXp: 100 };
+    return {
+      leveledUp: false,
+      levelsGained: 0,
+      newLevel: artMin,
+      currentXp: 0,
+      nextReqXp: thresholds[0] ?? 100,
+    };
   }
   char.artXp = char.artXp ?? {};
-  let curLv = clamp(Math.round(char.arts[art] ?? 1), 1, 5);
+  let curLv = clamp(Math.round(char.arts[art] ?? artMin), artMin, artMax);
   let pool = Math.max(0, Math.round((char.artXp[art] ?? 0) + xpDelta));
   let levelsGained = 0;
 
-  while (curLv < 5) {
-    const req = getArtNextLevelXp(curLv);
+  while (curLv < artMax) {
+    const req = getArtNextLevelXp(curLv, state);
     if (pool < req) break;
     pool -= req;
-    curLv = clamp(curLv + 1, 1, 5);
+    curLv = clamp(curLv + 1, artMin, artMax);
     levelsGained += 1;
   }
-  if (curLv >= 5) {
-    pool = Math.min(pool, 300);
+  if (curLv >= artMax) {
+    pool = Math.min(pool, maxPool);
   }
   char.arts[art] = curLv;
   char.artXp[art] = pool;
@@ -344,7 +464,7 @@ export function awardCharacterArtXp(
     levelsGained,
     newLevel: curLv,
     currentXp: pool,
-    nextReqXp: getArtNextLevelXp(curLv),
+    nextReqXp: getArtNextLevelXp(curLv, state),
   };
 }
 

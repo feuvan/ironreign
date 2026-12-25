@@ -277,7 +277,27 @@
     "domesticNoAuthority": "他勢力の拠点「{{loc}}」の内政には干渉できぬ。",
     "domesticAlreadyToday": "本日はすでに{{loc}}でこの内政を執行した。明日改めて議せよ。",
     "domesticRankTooLow": "階位1未満かつ城主でもないため、{{loc}}の官署政務を執り行う権限がない。",
-    "caravanEmbargoBlocked": "{{org}}が当勢力に通商禁輸を敷いており、商隊は入港決済できません。"
+    "caravanEmbargoBlocked": "{{org}}が当勢力に通商禁輸を敷いており、商隊は入港決済できません。",
+    "caravanLimitReached": "運行中の隊商が現在階位の上限（{{active}}/{{max}} 隊）に達しています。到着精算をお待ちください。",
+    "temperInvalidSlot": "無効な百錬部位です。",
+    "temperNoEquippedItem": "この部位に武具が装備されていないため百錬できません。",
+    "temperMaxStarReached": "この部位の武具はすでに三錬の極みに達しています。",
+    "temperInsufficientSilver": "私財が不足しています（百錬には {{cost}} 銀必要）。",
+    "temperSuccess": "{{cost}} 銀を投じて「{{item}}」を {{star}} 星へ百錬精研しました（{{stat}} 累計 +{{bonus}}）！",
+    "rareCatalogUnavailable": "今月はこの拠点の秘閣に該当の奇珍が入荷していません。",
+    "rareCatalogAlreadyOwned": "「{{item}}」はすでに所持しています。",
+    "rareCatalogInsufficientSilver": "私財が不足しています（購入には {{cost}} 銀必要）。",
+    "rareCatalogPurchased": "{{cost}} 銀を投じて秘閣より奇珍「{{item}}」を入手しました！",
+    "reliefInvalidLoc": "無効な賑恤拠点です。",
+    "reliefAlreadyThisSeason": "今季はすでにこの拠点で賑恤を行っています。",
+    "reliefInsufficientSilver": "私財が不足しています（賑恤には {{cost}} 銀必要）。",
+    "reliefSuccess": "{{loc}}にて {{cost}} 銀を投じ賑恤・犒軍を行いました（功績 +{{merit}}・名声 +{{fame}}）！",
+    "intelInvalidLoc": "無効な密偵網拠点です。",
+    "intelAlreadyActive": "{{region}}の密偵網は稼働中です（残り {{days}} 日）。",
+    "intelInsufficientSilver": "私財が不足しています（密偵網の敷設には {{cost}} 銀必要）。",
+    "intelEstablished": "{{cost}} 銀を投じ{{region}}に密偵網を敷設しました（有効 {{days}} 日）！",
+    "retainerUpkeepPaid": "月初の従者・武具維持費 {{cost}} 銀を支払い、士気と行軍態勢を整えました。",
+    "retainerUpkeepSkipped": "月間従者維持費（{{cost}} 銀）が不足したため、今月の従者加護は見送られました。"
   },
   "rhetoric": {
     "card": {
