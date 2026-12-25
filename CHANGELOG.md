@@ -2,6 +2,32 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，记录《Iron Reign（铁血之治）》每个版本的核心特性、体验优化与工程演进。
 
+## [0.41.0] - 2026-12-25
+
+<!-- theme: 天工算略 · 解耦数值公式引擎、全装备流派零帕累托重平衡、四轨源汇闭环与无头仿真 CI/CD -->
+<!-- summary: 全系统数值体系解耦与商业级自动化平衡治理里程碑：新建零依赖确定性数学算子库 `formulas.ts`、全系统参数锚点表 `balanceConfig.ts` 与实时收支/战力账本 `economyLedger.ts`（并入无环 `sim-core` 分包）；完成 52 件兵甲雅礼与 16 件送礼池零帕累托重平衡（被支配数 `0`、同阶 `银/FEP` 离散度 `≤ 11.2%`、跨阶 `T3 > T2 > T1` 严格单调）；重构一骑讨、14×10 合战与三合舌战公式（纯镜像胜率 `67.2% → 47.6%` / 平均 TTK `4.58` 合、4 流派 `46.4%~56.8%`、9 内功 `T1 37.5% < T2 51.1% < T3 52.1%`、21 招式 0 死卡最低触发 `5.5%`、五兵种野战 `39.1%~62.5%`、拆队膨胀 `+31.6% → +5.6%`、舌战盲打 `96.8% → 52.5%`）；根治玩家在途商队次日蒸发与坐标瞬移 P0 缺陷，建立四轨源汇守恒与四大追求型高阶银两回收（铁匠百炼精研、市集秘阁奇珍、官署捐资赈济、区域耳目网），将 60 个月全图货币膨胀由 `4.07×` 收敛至 `1.547×`（势力 Gini `0.375` / 0 破产、贪婪商帮首年私财 `63,498 → 10,387` 银）；上线 `React.lazy` 局内「天工算略·武经典籍」四页签内联水墨 SVG 面板（`32.82 kB` / gzip `7.56 kB`，首屏 0 B 增量）与 `1.5s` 级无头数值平衡仿真引擎及 CI/CD 22 门禁体系。 -->
+
+### 新增
+- **解耦数学公式引擎、统一参数锚点与实时算略账本底座（`src/sim/formulas.ts` / `balanceConfig.ts` / `economyLedger.ts` / `types.ts` / `vite.config.ts`）**：新建零外部导入、全 `NaN/Infinity` 安全防护的确定性算子库（`clamp / lerp / linearScale / softCap / piecewiseLinear / diminishingReturns / mitigationFactor / powerScale / lanchesterPower / exponentialTier / stepThreshold / logisticWinProb`）；统一全系统参数锚点表与早/中/晚三阶段覆盖（`STAGE_BALANCE_OVERRIDES` / `getBalanceConfig` / `withBalanceOverride` / `evaluateItemEffectiveBudget`）；新建单向无环账本模块 `economyLedger.ts`（`computeMonthlyEconomyLedger` / `computeLoadoutPowerAudit`）并纳入 `sim-core` 分包（`129.89 kB` / gzip `37.34 kB`，**0 Circular chunk**），在 `Character` / `WorldState` 扩展可选字段保持 `v034_golden_save.json` 旧档零破坏。
+- **四大追求型高阶银两回收体系（`src/sim/economy.ts` / `characterStats.ts` / `CityBlacksmithPanel.tsx` / `MarketModal.tsx` / `CityHallPanel.tsx`）**：
+  - **百炼精研（`temperEquipmentSlot`）**：在铁匠铺为已穿戴武器/甲胄/坐骑升至 `+1 / +2 / +3` 星（耗银 `850 / 2,200 / 4,400`，30% 入城库 / 70% 硬回收），赋予对应主属性 `+2 / +5 / +9` 永久加成；
+  - **秘阁奇珍（`getMonthlyRareCatalog` / `purchaseRareCatalogItem`）**：在市集每月确定性轮换 2~3 件未拥有 T2/T3 秘籍或重宝（不污染 `rngState`，50% 入城/门派府库 / 50% 硬回收）；
+  - **捐资赈济犒军（`sponsorPublicReliefOrFeast`）**：在官署分三档（`450 / 950 / 1,800` 银，同城每季限一次）提升城池治安、繁荣度、声望、功勋与驻城人物好感；
+  - **区域耳目网（`establishRegionalIntelNetwork`）**：耗银 `480` 布设 60 日全州商情耳目网，联动 `getVisibleMarketLocationIds` 实时点亮同州全部据点行市价格。
+- **局内「天工算略·武经典籍」四页签透明化面板（`src/ui/components/BalanceCodexModal.tsx` / `App.tsx` / `MapHUD.tsx` / 四语 `{map,city,sim}.json`）**：以 `React.lazy` 独立异步分包（`32.82 kB` / gzip `7.56 kB`，首屏入口 0 B 增量）提供「收支算略 / 边际曲线 / 兵甲品阶 / 武经克制」四页签与零第三方库的响应式水墨 `viewBox` SVG 矢量图（实时用朱砂圆点标出玩家当前属性坐标与软上限拐点）；接入顶栏银两紧凑月结余入口、`B` 键全局呼出、势胜录切换按钮及铁匠铺/市集/官署 `[?]` 直达跳转，**零改动底栏 `.ir-hud-dock`**，适配 `390×844 / 768×1024 / 1440×900` 四语零横向溢出。
+- **无头数值平衡仿真引擎、离线 SVG 曲线报告器与 CI/CD 22 门禁（`scripts/balance/*` / `package.json` / `.github/workflows/{ci,release}.yml` / `tests/sim/v041_*.test.ts`）**：新增零新增 npm 依赖的 `npm run balance:check`（全量 22 项量化门禁实测引擎 **`1.50s ~ 1.52s`** / 含进程启动 **`1.72s`**，远低于 `12s` 红线）与 `npm run balance:report`（生成 4 张通过 `xmllint` 严检的离线矢量 `.svg` 曲线图、`balance_report.md` 与 `balance_metrics.json`）；集成至 `ci.yml`（`actions/upload-artifact@v7` 自动归档平衡报告构件）与 `release.yml`（发版前硬门禁拦截）；新增 4 组 `v041_*` 确定性与负向参数污染回归单测。
+
+### 优化
+- **52 件物品零帕累托与战斗/单挑/合战/舌战全链路平衡（`packs/dayin-core/martial_war.json` / `src/sim/{duel,battle,battleTactics,rhetoric,characterStats}.ts`）**：
+  - 全库 52 件兵甲秘籍特产与 16 件 `gift + specialty` 联合送礼池被支配物品数降至 **`0`**，同槽位同阶 `银/FEP` 离散度收敛至 **`≤ 11.2%`**，跨阶 `T3 > T2 > T1` 严格单调；零改动物品 ID 与四语名称/描述；修复被动重宝择优排序防止高价无六艺重宝挤占有效重宝；
+  - 一骑讨接入对称 `30` 开局斗志、解除 AI 低斗志出招锁死、根除 `feint` 复读死循环与品阶差异化冷却 `[2, 2, 3, 4]` + 态势效用选牌：纯镜像玩家胜率由 `67.2%` 收敛至 **`47.6%`**，平均 TTK **`4.58` 合**，4 流派换边胜率 **`46.4% ~ 56.8%`**（单对局 `≤ 60.9%`），9 门内功品阶严格单调 **`T1 37.5% < T2 51.1% < T3 52.1%`**（T2/T3 全落 `46.2% ~ 56.7%`），21 张招式卡最低同架势实战触发占比 **`5.5%`**（**0 死卡**）；
+  - 14×10 合战解除弩兵与死士双向互克、赋予枪兵结阵免疫重骑平原冲锋、接入 `troops^0.85 × 0.84` 多分队协调衰减与兰彻斯特代战公式：五兵种野战综合胜率由 `19.2% ~ 86.7%` 收敛至 **`39.1% ~ 62.5%`**，枪克重骑胜率 **`100.0%`**，1200 兵拆 `3×400` / `6×200` 首轮伤害膨胀由 `+31.6% / +56.5%` 压降至 **`+5.6% / -5.9%`**，四军阵相克增益 **`57.3%`**；
+  - 三合舌战接入双方对称心防（`95..155`）与双曲智谋减伤：同属性盲打胜率由 `96.8%` 压回 **`52.5%`**，侦察弱点出牌胜率保持 **`100.0%`**。
+- **四轨源汇守恒、并发跑商限额与 60 个月宏观通胀治理（`src/sim/{economy,career,agentAi}.ts`）**：统一护镖费、大宗货量双曲滑点（`qty > 10`）、`softCap(≤ 1.48×)` 与商税/堂口抽成至预览与结算同源计算（预览与实收零误差且 100% 银两守恒）；新增按阶位并发商队上限 `[1, 1, 2, 2, 3]` 与副业月功勋软顶（`45/月`，跑商 `≤ 32/月`）；议事厅使命与悬赏 100% 按合同报价兑付并实扣势力公库份额，绿林悬赏增设击败目标 `30%` 罚没充库；接入 `rank ≥ 2` 随扈养护费、驻军银粮军饷与 NPC 超额储蓄消费回流，使四轨真实节奏晋升 4 阶收敛至 **`M16 ~ M25`**（`court:M18 / sect:M25 / merchant:M16 / outlaw:M17`），贪婪商帮首年（M12）私财由 `63,498` 银收敛至 **`10,387` 银**，60 个月全图货币膨胀由 `4.07×` 降至 **`1.547×`**，势力府库 Gini **`0.375`**（最低 `3,739` 银、**0 破产**），角色财富 Gini **`0.254`**。
+
+### 修复
+- **根治玩家在途商队次日蒸发与驻城主角坐标瞬移 P0 缺陷（`src/sim/timeEngine.ts` / `economy.ts`）**：在 `advanceSquadMovement` 与 `checkSquadProximity` 清理非主队陈旧编队时补齐 `sq.kind !== "caravan"` 守卫，并在队伍移动同步主角坐标时补齐 `sq.kind !== "caravan" || sq.id === state.playerSquadId` 守卫，彻底消除商队次日蒸发本金黑洞与在途商队带偏驻城玩家位置问题（60 个月全 Bot 推演在途商队丢失数 **`0`**）；主模拟包 `sim` 稳定控制在 **`402.96 kB`**（gzip `112.48 kB`，`≤ 450 kB` 红线），全库 **45 个 Vitest 测试文件共 270 项单测 + 22 项无头数值平衡门禁 + 7 项 Go 宿主单测 + 3 套共 6 项多视口四语 Playwright E2E + macOS 原生二进制冒烟** 100% 全绿。
+
 ## [0.40.0] - 2026-12-21
 
 <!-- theme: 纵横兵法 · 军阵同袍攻心战棋、九州合纵宿敌谱、21幕宿命行旅与无环懒加载架构 -->

@@ -43,9 +43,9 @@ git tag -a v0.6.0 -m "Iron Reign v0.6.0" && git push origin v0.6.0
 
 ## CI/CD 流水线
 
-- **[CI (`.github/workflows/ci.yml`)](.github/workflows/ci.yml)**：`main` 推送及 PR 自动运行版本校验、TypeScript 类型检查、Vitest（含零硬编码与四语一致性守卫）、Go 宿主 `go vet` / `go test` 与 Playwright 全流程及四语 UI 布局 E2E 测试。
+- **[CI (`.github/workflows/ci.yml`)](.github/workflows/ci.yml)**：`main` 推送及 PR 自动运行版本校验、TypeScript 类型检查、Vitest（含零硬编码与四语一致性守卫）、无头数值平衡报告与 22 项门禁（`npm run balance:report` 并归档 4 张离线 SVG 曲线构件）、Go 宿主 `go vet` / `go test` 与 Playwright 全流程及四语 UI 布局 E2E 测试。
 - **[Deploy Pages (`.github/workflows/deploy-pages.yml`)](.github/workflows/deploy-pages.yml)**：`main` 推送通过质量门禁后自动构建并部署在线试玩版。
-- **[Release (`.github/workflows/release.yml`)](.github/workflows/release.yml)**：推送 `v*.*.*` 标签自动校对版本号、提取 `CHANGELOG.md` 说明、构建 Web 静态包与 macOS arm64 原生 `IronReign.app` 并发布 GitHub Release。
+- **[Release (`.github/workflows/release.yml`)](.github/workflows/release.yml)**：推送 `v*.*.*` 标签自动校对版本号、运行 `npm run balance:check` 数值硬门禁、提取 `CHANGELOG.md` 说明、构建 Web 静态包与 macOS arm64 原生 `IronReign.app` 并发布 GitHub Release。
 
 ## 常用命令 / Build & Test Commands
 
@@ -54,10 +54,12 @@ git tag -a v0.6.0 -m "Iron Reign v0.6.0" && git push origin v0.6.0
 npm install
 go tool mygo generate
 
-# 2. 版本校验、类型检查、仿真与零硬编码测试、前端构建
+# 2. 版本校验、类型检查、仿真与零硬编码测试、数值平衡门禁与报告、前端构建
 npm run version:check
 npm run typecheck                  # tsc --noEmit
 npm test                           # vitest run
+npm run balance:check              # 22 项无头数值平衡门禁 (<2s)
+npm run balance:report             # 生成 4 张离线 SVG 曲线与诊断报告 -> test-results/balance/
 npm run build:web                  # tsc --noEmit && vite build -> dist/
 
 # 3. Go 宿主静态检查与单元测试
