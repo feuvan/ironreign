@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "balance:check": "node scripts/balance/run_balance_suite.mjs --mode=check",
+    "balance:report": "node scripts/balance/run_balance_suite.mjs --mode=report",
     "version:check": "node scripts/version.mjs --check",
     "release:patch": "node scripts/version.mjs --bump patch",
     "release:minor": "node scripts/version.mjs --bump minor",

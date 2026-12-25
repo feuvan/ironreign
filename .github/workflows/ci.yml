@@ -37,6 +37,17 @@ jobs:
       - name: Run Vitest simulation & architecture suite
         run: npm test
 
+      - name: Run headless numerical balance CI gate & SVG report
+        run: npm run balance:report
+
+      - name: Upload numerical balance SVG curves & report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: balance-report-artifacts
+          path: test-results/balance/
+          retention-days: 14
+
       - name: Build production web bundle
         env:
           VITE_GIT_SHA: ${{ github.sha }}
