@@ -54,6 +54,7 @@ jobs:
           npm run version:check
           npm run typecheck
           npm test
+          npm run balance:check
 
       - name: Build web release bundle
         env:
