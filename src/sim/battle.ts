@@ -7,6 +7,7 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { DEFAULT_BALANCE_CONFIG, getBalanceConfig } from "./balanceConfig";
 import {
   BOND_RALLY_TURN_CAP,
   chooseInitialFormation,
@@ -36,6 +37,7 @@ import {
   type DuelOutcome,
   type DuelState,
 } from "./duel";
+import { clamp, lanchesterPower, logisticWinProb, powerScale } from "./formulas";
 import { resumeContinuation } from "./interpreter/vm";
 import {
   applyBattleRecognition,
@@ -119,7 +121,7 @@ export {
 export const BATTLE_GRID_WIDTH = 14;
 export const BATTLE_GRID_HEIGHT = 10;
 export const BATTLE_DEFAULT_GATE_HP = 300;
-export const BATTLE_MAX_TURNS = 20;
+export const BATTLE_MAX_TURNS = DEFAULT_BALANCE_CONFIG.battle.maxTurns;
 export const BATTLE_MAX_FIRE_TURNS = 3;
 export const BATTLE_SUMMER_FIRE_TURNS = 1;
 export const BATTLE_SUMMER_IGNITE_CHANCE = 0.25;
@@ -272,11 +274,6 @@ export interface DuelCutInSyncResult {
 
 const WIND_CYCLE: readonly WindDirection[] = ["N", "E", "S", "W"];
 
-function clamp(v: number, min: number, max: number): number {
-  if (!Number.isFinite(v)) return min;
-  return Math.max(min, Math.min(max, v));
-}
-
 function inBounds(x: number, y: number): boolean {
   return x >= 0 && x < BATTLE_GRID_WIDTH && y >= 0 && y < BATTLE_GRID_HEIGHT;
 }
@@ -361,10 +358,15 @@ function getInitialGateHpForLocation(
   state: WorldState,
   locationId: string
 ): number {
+  const bCfg = getBalanceConfig(state).battle;
   const loc = state.locations[locationId];
-  if (loc?.type === "pass") return 480;
-  if (loc?.type === "stronghold") return 340;
-  return BATTLE_DEFAULT_GATE_HP;
+  const baseHp =
+    loc?.type === "pass"
+      ? 480
+      : loc?.type === "stronghold"
+      ? 340
+      : BATTLE_DEFAULT_GATE_HP;
+  return Math.round(baseHp * bCfg.siegeGateStageMult);
 }
 
 function buildDefaultGrid(
@@ -1091,17 +1093,39 @@ function computeUnitDamageWithMeta(
       ? 1 + Math.max(0, atkEffStats.martial - 55) * 0.0028
       : 1;
 
-  // Calibrated power-law troop scaling (curbing split-stack exploit while keeping 800-troop lethality)
-  const troopFactor = Math.pow(Math.max(1, attacker.troops), 0.75) * 1.62;
+  const bCfg = getBalanceConfig(state).battle;
+
+  // Calibrated power-law troop scaling + multi-division coordination decay
+  const troopFactor = powerScale(
+    Math.max(1, attacker.troops),
+    bCfg.troopPowerExponent,
+    bCfg.troopPowerCoeff,
+    1
+  );
+  const aliveTeamDivisions = battle.units.filter(
+    (u) => u.alive && u.troops > 0 && u.team === attacker.team
+  ).length;
+  const subStackPenalty =
+    Math.min(
+      Math.max(0, aliveTeamDivisions - 1),
+      Math.max(0, bCfg.divisionOverstackThreshold - 1)
+    ) *
+    (bCfg.divisionOverstackPenaltyPerExtra * 0.85);
+  const overStackPenalty =
+    Math.max(0, aliveTeamDivisions - bCfg.divisionOverstackThreshold) *
+    bCfg.divisionOverstackPenaltyPerExtra;
+  const coordinationMult = clamp(1 - subStackPenalty - overStackPenalty, 0.72, 1.0);
+
   let dmg =
     troopFactor *
-    (baseAtk / Math.max(10, baseDef * 0.72 + 12)) *
+    coordinationMult *
+    (baseAtk / Math.max(10, baseDef * bCfg.defenseArmorScale + bCfg.defenseArmorOffset)) *
     (0.75 + atkMorale / 250) *
     officerMult *
     martialAssaultMult *
     clamp(tacticsMult, 0.8, 1.25);
 
-  // v0.35.0 Formation counter cycle + Bonded pincer/guard (unified between preview & execution, capped <= 1.30x)
+  // v0.35.0 Formation counter cycle + Bonded pincer/guard (unified between preview & execution, capped <= combinedTacticalCap)
   const atkFormation =
     (attacker.team === "attacker" ? battle.attackerFormation : battle.defenderFormation) ??
     "square";
@@ -1112,12 +1136,14 @@ function computeUnitDamageWithMeta(
     atkFormation,
     defFormation,
     attacker.troopType,
-    defender.troopType
+    defender.troopType,
+    state
   );
   const bondSupport = evaluateUnitBondSupport(state, battle, attacker, defender);
   const tacticalAtkMult = computeCombinedTacticalAttackMultiplier(
     formationMod.atkMult,
-    bondSupport.pincerAtkMult
+    bondSupport.pincerAtkMult,
+    state
   );
   dmg *= tacticalAtkMult * formationMod.defMult * bondSupport.defenderGuardMult;
 
@@ -1127,9 +1153,9 @@ function computeUnitDamageWithMeta(
 
   // Troop type counter triangle
   if (atkDef?.strongAgainst.includes(defender.troopType)) {
-    dmg *= 1.3;
+    dmg *= bCfg.counterStrongMult;
   } else if (atkDef?.weakAgainst.includes(defender.troopType)) {
-    dmg *= 0.75;
+    dmg *= bCfg.counterWeakMult;
   }
 
   // Terrain & troop-specific tactical rules
@@ -1140,6 +1166,9 @@ function computeUnitDamageWithMeta(
     dmg *= 1.25;
   }
 
+  // Anti-cavalry polearm formations neutralize plain cavalry charge bonus when unconfused
+  const defenderCountersCavalry =
+    Boolean(defDef?.strongAgainst.includes("heavy_cavalry")) && defender.confusedTurns <= 0;
   if (attacker.troopType === "heavy_cavalry") {
     const defOpenTerrain =
       !defenderTile ||
@@ -1147,7 +1176,9 @@ function computeUnitDamageWithMeta(
       defenderTile.terrain === "camp" ||
       defenderTile.terrain === "scorched";
     if (attackerTile?.terrain === "plain" && defOpenTerrain) {
-      dmg *= didChargeMove ? 1.35 : 1.2;
+      if (!defenderCountersCavalry) {
+        dmg *= didChargeMove ? bCfg.cavalryPlainChargeMult : bCfg.cavalryPlainBaseMult;
+      }
     } else if (
       attackerTile?.terrain === "forest" ||
       attackerTile?.terrain === "river" ||
@@ -1166,8 +1197,15 @@ function computeUnitDamageWithMeta(
     dmg *= 1.25;
   }
 
+  if (
+    attacker.troopType === "dead_squad" &&
+    (attackerTile?.terrain === "forest" || attackerTile?.terrain === "wall")
+  ) {
+    dmg *= bCfg.deadSquadCoverStrikeMult;
+  }
+
   if (defender.troopType === "dead_squad" && defenderTile?.terrain === "plain" && !defender.hidden) {
-    dmg *= 1.2;
+    dmg *= bCfg.deadSquadPlainExposedMult;
   }
 
   // River / ford (半渡而击): +35% incoming damage
@@ -1361,6 +1399,10 @@ export function previewBattleAttack(
     defTile.terrain === "camp" ||
     defTile.terrain === "scorched";
 
+  const defDefPreview = state.troopTypes[defender.troopType];
+  const defenderCountersCavalryPreview =
+    Boolean(defDefPreview?.strongAgainst.includes("heavy_cavalry")) && defender.confusedTurns <= 0;
+
   return {
     attackerId: attacker.id,
     attackerName: attacker.name,
@@ -1372,7 +1414,12 @@ export function previewBattleAttack(
     willWipe: minLoss >= defender.troops,
     counterDamage,
     isRanged: range > 1,
-    hasChargeBonus: Boolean(didChargeMove && atkTile?.terrain === "plain" && defOpenTerrain),
+    hasChargeBonus: Boolean(
+      didChargeMove &&
+        atkTile?.terrain === "plain" &&
+        defOpenTerrain &&
+        !defenderCountersCavalryPreview
+    ),
     hasRiverBonus: defTile?.terrain === "river" || defTile?.terrain === "ford",
     hasConfusionBonus: defender.confusedTurns > 0 || defender.scalingWall,
     hasHighGroundCover:
@@ -3266,26 +3313,90 @@ function evaluateSideCombatScore(
   isSiegeDefender: boolean,
   gateOpen: boolean,
   locationType?: LocationType,
-  enemyUnits?: BattleUnit[]
+  enemyUnits?: BattleUnit[],
+  ownFormation?: BattleState["attackerFormation"],
+  enemyFormation?: BattleState["defenderFormation"]
 ): number {
+  const bCfg = getBalanceConfig(state).battle;
+  const arCfg = bCfg.autoResolve;
+  const aliveOwn = units.filter((u) => u.alive && u.troops > 0);
+  const aliveEnemy = (enemyUnits ?? []).filter((e) => e.alive && e.troops > 0);
+  const totalEnemyTroops = Math.max(
+    1,
+    aliveEnemy.reduce((sum, e) => sum + e.troops, 0)
+  );
+  const enemyHasRanged = aliveEnemy.some((e) => (state.troopTypes[e.troopType]?.range ?? 1) >= 2);
+  const enemyFastTroopRatio =
+    aliveEnemy
+      .filter((e) => (state.troopTypes[e.troopType]?.speed ?? 2) >= 3)
+      .reduce((sum, e) => sum + e.troops, 0) / totalEnemyTroops;
+  const enemyAntiCavRatio =
+    aliveEnemy
+      .filter((e) => Boolean(state.troopTypes[e.troopType]?.strongAgainst.includes("heavy_cavalry")))
+      .reduce((sum, e) => sum + e.troops, 0) / totalEnemyTroops;
+
+  const aliveCount = aliveOwn.length;
+  const subStackPenalty =
+    Math.min(Math.max(0, aliveCount - 1), Math.max(0, bCfg.divisionOverstackThreshold - 1)) *
+    (bCfg.divisionOverstackPenaltyPerExtra * 0.85);
+  const overStackPenalty =
+    Math.max(0, aliveCount - bCfg.divisionOverstackThreshold) *
+    bCfg.divisionOverstackPenaltyPerExtra;
+  const coordinationMult = clamp(1 - subStackPenalty - overStackPenalty, 0.72, 1.0);
+
   let score = 0;
-  for (const u of units) {
-    if (!u.alive || u.troops <= 0) continue;
+  for (const u of aliveOwn) {
     const def = state.troopTypes[u.troopType];
-    const statWeight = def ? (def.attack + def.defense * 0.9) / 45 : 1.0;
+    const baseAtk = def?.attack ?? 25;
+    const baseDef = (def?.defense ?? 20) * bCfg.defenseArmorScale + bCfg.defenseArmorOffset;
     const officer = u.charId ? state.characters[u.charId] : undefined;
     const offEff = officer ? getEffectiveStats(state, officer) : null;
     const officerWeight = offEff
-      ? 1 + (offEff.command - 50) * 0.0018 + Math.max(0, offEff.martial - 60) * 0.0012
+      ? 1 + (offEff.command - 50) * 0.002 + Math.max(0, offEff.martial - 60) * 0.0014
       : 1.0;
+
+    let strongTroops = 0;
+    let weakTroops = 0;
+    if (def && aliveEnemy.length > 0) {
+      for (const e of aliveEnemy) {
+        if (def.strongAgainst.includes(e.troopType)) strongTroops += e.troops;
+        else if (def.weakAgainst.includes(e.troopType)) weakTroops += e.troops;
+      }
+    }
+    const netCounterRatio = (strongTroops - weakTroops) / totalEnemyTroops;
     const counterWeight =
-      enemyUnits &&
-      def &&
-      enemyUnits.some((e) => e.alive && def.strongAgainst.includes(e.troopType))
-        ? 1.06
+      1 + clamp(netCounterRatio * arCfg.counterMaxSwing, -arCfg.counterMaxSwing, arCfg.counterMaxSwing);
+
+    const rangedWeight =
+      (def?.range ?? 1) >= 2 && !enemyHasRanged
+        ? 1 + (arCfg.rangedAdvantageMult - 1) * (1 - enemyFastTroopRatio * 0.65)
         : 1.0;
-    score += u.troops * statWeight * officerWeight * counterWeight;
+    const rangedKiteDefMult =
+      (def?.range ?? 1) >= 2 && !enemyHasRanged && enemyFastTroopRatio < 0.35
+        ? arCfg.rangedAdvantageMult
+        : 1.0;
+    const mobilityWeight =
+      !isSiegeDefender && (def?.speed ?? 2) >= 3
+        ? 1 +
+          (arCfg.mobilityFieldMult - 1) *
+            (u.troopType === "heavy_cavalry" ? Math.max(0, 1 - enemyAntiCavRatio) : 0.5)
+        : 1.0;
+
+    const formMod =
+      ownFormation && enemyFormation
+        ? computeFormationModifiers(ownFormation, enemyFormation, u.troopType, undefined, state)
+        : null;
+    const formOffMult = formMod ? formMod.atkMult : 1.0;
+    const formDefMult = formMod && formMod.defMult < 1 ? 1 / formMod.defMult : 1.0;
+
+    const unitOffense =
+      baseAtk * officerWeight * counterWeight * rangedWeight * mobilityWeight * formOffMult;
+    const unitDefense = baseDef * formDefMult * rangedKiteDefMult;
+    score +=
+      lanchesterPower(u.troops, unitOffense, unitDefense, arCfg.lanchesterExponent) *
+      coordinationMult;
   }
+
   score *= 0.65 + morale / 200;
   const cmdStats = commander ? getEffectiveStats(state, commander) : null;
   const cmdArts = commander ? getEffectiveArts(state, commander) : null;
@@ -3388,6 +3499,8 @@ export function predictBattleOutcome(
     : undefined;
   const predLocType = predLocId ? state.locations[predLocId]?.type : undefined;
 
+  const atkFormation = activeBattle?.attackerFormation;
+  const defFormation = activeBattle?.defenderFormation;
   const attackerPower = Math.round(
     evaluateSideCombatScore(
       state,
@@ -3397,7 +3510,9 @@ export function predictBattleOutcome(
       false,
       gateOpen,
       predLocType,
-      defUnits
+      defUnits,
+      atkFormation,
+      defFormation
     )
   );
   const defenderPower = Math.round(
@@ -3409,12 +3524,15 @@ export function predictBattleOutcome(
       isSiege,
       gateOpen,
       predLocType,
-      atkUnits
+      atkUnits,
+      defFormation,
+      atkFormation
     )
   );
 
-  const ratio = attackerPower / Math.max(1, attackerPower + defenderPower);
-  const winProbability = clamp(Math.round(ratio * 1000) / 1000, 0.02, 0.98);
+  const arCfg = getBalanceConfig(state).battle.autoResolve;
+  const rawProb = logisticWinProb(attackerPower, defenderPower, arCfg.sharpness, 0.02, 0.98);
+  const winProbability = clamp(Math.round(rawProb * 1000) / 1000, 0.02, 0.98);
   const predictedWinner: "attacker" | "defender" =
     winProbability >= 0.5 ? "attacker" : "defender";
 

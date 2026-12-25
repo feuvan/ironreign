@@ -3,7 +3,7 @@
     {
       "id": "ia_jiuyang",
       "name": "九阳神功",
-      "qiRegen": 3,
+      "qiRegen": 2,
       "maxQiBonus": 4,
       "passive": "bati",
       "description": "至阳至刚内功心法，周身真气如烈日护体，免疫晕眩并减免外伤、大幅提升斗志上限。",
@@ -30,7 +30,7 @@
     {
       "id": "ia_yijin",
       "name": "易筋洗髓",
-      "qiRegen": 3,
+      "qiRegen": 2,
       "maxQiBonus": 3,
       "passive": "regen_hp",
       "description": "禅武合一之至高内功，吐纳间自愈外创内伤，每回合稳固回气回血。",
@@ -39,7 +39,7 @@
     {
       "id": "ia_zixia",
       "name": "紫霞心法",
-      "qiRegen": 2,
+      "qiRegen": 3,
       "maxQiBonus": 3,
       "passive": "stance_master",
       "description": "名门正宗养气剑诀，架势相克时真气贯注倍增其威。",
@@ -66,7 +66,7 @@
     {
       "id": "ia_duanbi_jue",
       "name": "独臂残阳功",
-      "qiRegen": 3,
+      "qiRegen": 2,
       "maxQiBonus": 3,
       "passive": "crippled_surge",
       "description": "断臂绝境中悟出的孤注一掷心法，单手运劲刚猛无匹。",
@@ -103,7 +103,7 @@
       "qiCost": 1,
       "stance": "pojun",
       "range": 2,
-      "damage": 22,
+      "damage": 20,
       "knockback": 0,
       "effect": "dash",
       "description": "疾步抢攻直取中门，枪锋如电破开敌手招架。",
@@ -116,8 +116,8 @@
       "qiCost": 1,
       "stance": "pojun",
       "range": 1,
-      "damage": 20,
-      "knockback": 1,
+      "damage": 26,
+      "knockback": 2,
       "effect": "knockback",
       "description": "浑厚掌力震退敌手，强力挫动对方气势并夺回主动。",
       "tier": 2
@@ -142,7 +142,7 @@
       "qiCost": 2,
       "stance": "pojun",
       "range": 1,
-      "damage": 32,
+      "damage": 27,
       "knockback": 1,
       "effect": "stun",
       "description": "刚猛无匹之重击，震荡敌手脏腑令其下合失神无法发招。",
@@ -220,7 +220,7 @@
       "qiCost": 0,
       "stance": "lingshe",
       "range": 2,
-      "damage": 12,
+      "damage": 14,
       "knockback": 0,
       "effect": "gain_qi_2",
       "description": "游走缠丝身法，轻灵掠击并回聚斗志以待后招。",
@@ -233,7 +233,7 @@
       "qiCost": 2,
       "stance": "lingshe",
       "range": 3,
-      "damage": 18,
+      "damage": 23,
       "knockback": 0,
       "effect": "poison_bleed",
       "description": "药王幽谷秘制暗器，中者经脉受蚀持续损血。",
@@ -259,7 +259,7 @@
       "qiCost": 3,
       "stance": "lingshe",
       "range": 2,
-      "damage": 38,
+      "damage": 41,
       "knockback": 0,
       "effect": "backstab_bleed",
       "description": "烟雨暗影阁死士绝杀技，悄无声息直刺要害。",
@@ -324,7 +324,7 @@
       "qiCost": 2,
       "stance": "xuanwu",
       "range": 1,
-      "damage": 30,
+      "damage": 33,
       "knockback": 1,
       "effect": "guard_20",
       "description": "儒侠浩然正气所聚，一剑挥出如泰山屹立。",
@@ -337,7 +337,7 @@
       "qiCost": 3,
       "stance": "xuanwu",
       "range": 1,
-      "damage": 34,
+      "damage": 35,
       "knockback": 2,
       "effect": "stun_guard",
       "description": "泰岳正宗镇派绝学，重印落下震慑心神令敌失神并大幅压制气势。",
@@ -350,7 +350,7 @@
       "qiCost": 0,
       "stance": "xuanwu",
       "range": 1,
-      "damage": 14,
+      "damage": 13,
       "knockback": 1,
       "effect": "flip_prop",
       "description": "借势拆招的江湖巧劲，削去敌手护体真气并顺势立盾自保。",
@@ -361,8 +361,8 @@
     {
       "id": "sword_shield",
       "name": "刀盾步兵",
-      "attack": 24,
-      "defense": 36,
+      "attack": 27,
+      "defense": 37,
       "speed": 2,
       "range": 1,
       "upkeep": 2,
@@ -400,14 +400,13 @@
     {
       "id": "crossbow",
       "name": "劲弩营",
-      "attack": 32,
-      "defense": 14,
+      "attack": 33,
+      "defense": 16,
       "speed": 2,
       "range": 3,
       "upkeep": 3,
       "strongAgainst": [
-        "halberd",
-        "dead_squad"
+        "halberd"
       ],
       "weakAgainst": [
         "sword_shield",
@@ -421,8 +420,8 @@
     {
       "id": "heavy_cavalry",
       "name": "朔方重骑",
-      "attack": 40,
-      "defense": 26,
+      "attack": 26,
+      "defense": 15,
       "speed": 4,
       "range": 1,
       "upkeep": 5,
@@ -441,8 +440,8 @@
     {
       "id": "dead_squad",
       "name": "江湖死士营",
-      "attack": 34,
-      "defense": 16,
+      "attack": 40,
+      "defense": 27,
       "speed": 3,
       "range": 1,
       "upkeep": 4,
@@ -450,8 +449,7 @@
         "crossbow"
       ],
       "weakAgainst": [
-        "halberd",
-        "sword_shield"
+        "halberd"
       ],
       "canScaleWalls": true,
       "canOperateRam": false,
@@ -522,11 +520,11 @@
       "id": "item_dao_hanxue",
       "name": "寒铁狂刀",
       "kind": "weapon",
-      "basePrice": 680,
+      "basePrice": 640,
       "tier": 3,
       "statBonus": {
-        "martial": 9,
-        "command": 2
+        "martial": 13,
+        "command": 5
       },
       "artBonus": {
         "combat": 1
@@ -537,10 +535,10 @@
       "id": "item_qiang_pojun",
       "name": "银龙破军枪",
       "kind": "weapon",
-      "basePrice": 620,
+      "basePrice": 720,
       "tier": 3,
       "statBonus": {
-        "martial": 8,
+        "martial": 9,
         "command": 5
       },
       "artBonus": {
@@ -557,10 +555,11 @@
       "tier": 3,
       "statBonus": {
         "martial": 10,
-        "charm": 4
+        "charm": 5
       },
       "artBonus": {
-        "combat": 1
+        "combat": 1,
+        "rhetoric": 1
       },
       "description": "太湖剑庐镇派传世名剑，霜刃含光，剑气纵横。"
     },
@@ -568,15 +567,14 @@
       "id": "item_bishou_yanyu",
       "name": "烟雨淬影匕",
       "kind": "weapon",
-      "basePrice": 390,
+      "basePrice": 350,
       "tier": 2,
       "statBonus": {
         "martial": 6,
-        "intellect": 2
+        "intellect": 3
       },
       "artBonus": {
-        "stealth": 1,
-        "combat": 1
+        "stealth": 1
       },
       "description": "暗影阁制式短匕，刃面乌黑不反光，极利于夜袭。"
     },
@@ -584,11 +582,11 @@
       "id": "item_dao_yanling",
       "name": "百炼雁翎刀",
       "kind": "weapon",
-      "basePrice": 360,
+      "basePrice": 370,
       "tier": 2,
       "statBonus": {
-        "martial": 6,
-        "command": 2
+        "martial": 7,
+        "command": 3
       },
       "artBonus": {
         "combat": 1
@@ -599,11 +597,11 @@
       "id": "item_shan_yuheng",
       "name": "玉衡羽扇",
       "kind": "weapon",
-      "basePrice": 380,
+      "basePrice": 390,
       "tier": 2,
       "statBonus": {
-        "intellect": 6,
-        "politics": 3
+        "intellect": 7,
+        "politics": 4
       },
       "artBonus": {
         "rhetoric": 1
@@ -617,7 +615,7 @@
       "basePrice": 165,
       "tier": 1,
       "statBonus": {
-        "command": 2,
+        "command": 3,
         "martial": 2
       },
       "description": "熟牛犀皮硝制而成的轻便战袄，不碍行伍步战，能挡寻常流矢。"
@@ -626,11 +624,11 @@
       "id": "item_jia_suozi",
       "name": "步人锁子甲",
       "kind": "armor",
-      "basePrice": 350,
+      "basePrice": 335,
       "tier": 2,
       "statBonus": {
-        "command": 4,
-        "martial": 3
+        "command": 6,
+        "martial": 6
       },
       "description": "精钢细环密扣而成的军旅重甲，刀剑难伤，沙场宿将常披之冲阵。"
     },
@@ -638,11 +636,14 @@
       "id": "item_jia_mingguang",
       "name": "明光重铠",
       "kind": "armor",
-      "basePrice": 550,
+      "basePrice": 640,
       "tier": 3,
       "statBonus": {
-        "command": 6,
-        "martial": 3
+        "command": 7,
+        "martial": 5
+      },
+      "artBonus": {
+        "tactics": 1
       },
       "description": "大胤军器监上等鱼鳞铁甲，胸前护心镜耀若日光。"
     },
@@ -650,11 +651,12 @@
       "id": "item_pao_yunjin",
       "name": "青城云锦道袍",
       "kind": "armor",
-      "basePrice": 320,
+      "basePrice": 310,
       "tier": 2,
       "statBonus": {
-        "charm": 4,
-        "intellect": 3
+        "charm": 5,
+        "intellect": 4,
+        "politics": 2
       },
       "description": "内衬天蚕金丝的蜀锦道袍，水火难侵且尽显名士风度。"
     },
@@ -662,8 +664,11 @@
       "id": "item_yi_yexing",
       "name": "玄绸夜行衣",
       "kind": "armor",
-      "basePrice": 280,
+      "basePrice": 360,
       "tier": 2,
+      "statBonus": {
+        "martial": 3
+      },
       "artBonus": {
         "stealth": 1
       },
@@ -673,11 +678,11 @@
       "id": "item_ma_huangbiao",
       "name": "中州黄骠马",
       "kind": "steed",
-      "basePrice": 190,
+      "basePrice": 180,
       "tier": 1,
       "statBonus": {
-        "command": 2,
-        "martial": 1
+        "command": 3,
+        "martial": 2
       },
       "description": "中州官牧监驯养的健壮战马，脚力绵长，适宜长途行旅。"
     },
@@ -685,11 +690,11 @@
       "id": "item_ma_shuofang",
       "name": "朔方追风马",
       "kind": "steed",
-      "basePrice": 420,
+      "basePrice": 380,
       "tier": 2,
       "statBonus": {
-        "command": 4,
-        "martial": 3
+        "command": 5,
+        "martial": 4
       },
       "description": "北境良驹，日行五百里而不喘，冲阵极稳。"
     },
@@ -697,11 +702,12 @@
       "id": "item_ma_zhaoyebai",
       "name": "照夜玉狮子",
       "kind": "steed",
-      "basePrice": 820,
+      "basePrice": 680,
       "tier": 3,
       "statBonus": {
         "command": 6,
-        "charm": 5
+        "charm": 5,
+        "martial": 4
       },
       "description": "通体雪白的神骏名驹，纵跃山涧如履平地。"
     },
@@ -709,7 +715,7 @@
       "id": "item_shu_liutao",
       "name": "太公六韬古卷",
       "kind": "treasure",
-      "basePrice": 540,
+      "basePrice": 480,
       "tier": 2,
       "statBonus": {
         "intellect": 5,
@@ -724,11 +730,14 @@
       "id": "item_yin_hufu",
       "name": "大胤调兵虎符",
       "kind": "treasure",
-      "basePrice": 900,
+      "basePrice": 860,
       "tier": 3,
       "statBonus": {
-        "command": 8,
+        "command": 9,
         "politics": 5
+      },
+      "artBonus": {
+        "tactics": 1
       },
       "description": "朝廷重器，持之可令诸道兵马肃然听令。"
     },
@@ -736,10 +745,10 @@
       "id": "item_pai_yandao",
       "name": "江南盐道金令",
       "kind": "treasure",
-      "basePrice": 650,
+      "basePrice": 680,
       "tier": 3,
       "statBonus": {
-        "charm": 5,
+        "charm": 6,
         "politics": 4
       },
       "artBonus": {
@@ -751,11 +760,14 @@
       "id": "item_yu_ding",
       "name": "传国残玉玺",
       "kind": "treasure",
-      "basePrice": 1200,
+      "basePrice": 980,
       "tier": 3,
       "statBonus": {
         "charm": 10,
         "politics": 8
+      },
+      "artBonus": {
+        "governance": 1
       },
       "description": "乱世散落的一角螭纽古玉玺，受命于天之象征。"
     },
@@ -763,7 +775,7 @@
       "id": "item_pu_jiuyang",
       "name": "九阳真经残卷",
       "kind": "manual",
-      "basePrice": 800,
+      "basePrice": 680,
       "tier": 3,
       "grantsInnerArtId": "ia_jiuyang",
       "description": "泰岳古刹秘藏神功秘籍，研读可悟九阳至刚真气。"
@@ -772,7 +784,7 @@
       "id": "item_pu_xuanming",
       "name": "玄冥毒谱",
       "kind": "manual",
-      "basePrice": 720,
+      "basePrice": 680,
       "tier": 3,
       "grantsInnerArtId": "ia_xuanming",
       "description": "药王幽谷密藏寒毒真解，可修玄冥寒诀。"
@@ -781,7 +793,7 @@
       "id": "item_pu_beiming",
       "name": "北冥秘录",
       "kind": "manual",
-      "basePrice": 780,
+      "basePrice": 680,
       "tier": 3,
       "grantsInnerArtId": "ia_beiming",
       "description": "吸纳他人内力的神秘帛书。"
@@ -790,7 +802,7 @@
       "id": "item_pu_yijin",
       "name": "洗髓古经",
       "kind": "manual",
-      "basePrice": 760,
+      "basePrice": 680,
       "tier": 3,
       "grantsInnerArtId": "ia_yijin",
       "description": "易筋洗髓无上法门，练成后百病不侵。"
@@ -799,7 +811,7 @@
       "id": "item_pu_qingcheng",
       "name": "青城剑诀",
       "kind": "manual",
-      "basePrice": 400,
+      "basePrice": 520,
       "tier": 2,
       "grantsCardId": "mc_qingcheng_huajian",
       "description": "载有青城云水剑精要的线装剑谱。"
@@ -808,8 +820,8 @@
       "id": "item_pu_kuangdao",
       "name": "狂刀八斩谱",
       "kind": "manual",
-      "basePrice": 520,
-      "tier": 2,
+      "basePrice": 1480,
+      "tier": 3,
       "grantsCardId": "mc_kuangdao_liuduan",
       "grantsInnerArtId": "ia_kuangdao_xin",
       "description": "塞外狂刀门秘传刀谱，招式大开大合。"
@@ -818,7 +830,7 @@
       "id": "item_pu_taihu",
       "name": "太湖游龙剑谱",
       "kind": "manual",
-      "basePrice": 620,
+      "basePrice": 780,
       "tier": 3,
       "grantsCardId": "mc_yuyin_jian",
       "description": "太湖剑庐秘藏镇派剑谱，详录烟波浩渺中快剑掠影之绝技。"
@@ -827,7 +839,7 @@
       "id": "item_pu_songyang",
       "name": "嵩阳浩然剑谱",
       "kind": "manual",
-      "basePrice": 600,
+      "basePrice": 780,
       "tier": 3,
       "grantsCardId": "mc_songyang_haoran",
       "description": "嵩阳书院历代大儒增补之剑道典籍，以浩然正气御剑立威。"
@@ -836,7 +848,7 @@
       "id": "item_pu_taiyue",
       "name": "泰岳镇山印谱",
       "kind": "manual",
-      "basePrice": 650,
+      "basePrice": 780,
       "tier": 3,
       "grantsCardId": "mc_taiyue_zhenshan",
       "description": "泰岳正宗镇派掌印总纲，掌势沉凝若五岳压顶。"
@@ -845,7 +857,7 @@
       "id": "item_pu_bawang",
       "name": "破阵霸王枪谱",
       "kind": "manual",
-      "basePrice": 680,
+      "basePrice": 780,
       "tier": 3,
       "grantsCardId": "mc_potian_qiang",
       "description": "北境将门不传之沙场枪谱，专破重甲坚盾，霸烈无匹。"
@@ -854,27 +866,27 @@
       "id": "item_gift_guqin",
       "name": "焦尾琴谱",
       "kind": "gift",
-      "basePrice": 95,
+      "basePrice": 100,
       "tier": 1,
-      "affinityValue": 16,
+      "affinityValue": 21,
       "description": "抄录古曲的素雅琴谱，赠予清流雅士最易博得欢心。"
     },
     {
       "id": "item_gift_yubi",
       "name": "前朝苍玉璧",
       "kind": "gift",
-      "basePrice": 180,
+      "basePrice": 165,
       "tier": 2,
-      "affinityValue": 25,
+      "affinityValue": 32,
       "description": "温润通透的古雕苍璧，乃士林公卿结交馈赠之重礼。"
     },
     {
       "id": "item_gift_minghua",
       "name": "烟江叠嶂真迹",
       "kind": "gift",
-      "basePrice": 320,
+      "basePrice": 280,
       "tier": 3,
-      "affinityValue": 36,
+      "affinityValue": 46,
       "description": "名家手绘山水长卷，水墨淋漓气韵生动，千金难求之雅礼。"
     },
     {
@@ -883,7 +895,7 @@
       "kind": "specialty",
       "basePrice": 45,
       "tier": 1,
-      "affinityValue": 12,
+      "affinityValue": 10,
       "description": "太湖春前新茶，清香幽远，士大夫最爱。"
     },
     {
@@ -892,7 +904,7 @@
       "kind": "specialty",
       "basePrice": 80,
       "tier": 2,
-      "affinityValue": 18,
+      "affinityValue": 16,
       "description": "西蜀织造的上品云纹锦缎，寸锦寸金。"
     },
     {
@@ -901,7 +913,7 @@
       "kind": "specialty",
       "basePrice": 35,
       "tier": 1,
-      "affinityValue": 10,
+      "affinityValue": 8,
       "description": "中州陈酿烈酒，江湖豪客对饮结交之佳品。"
     },
     {
@@ -910,7 +922,7 @@
       "kind": "specialty",
       "basePrice": 70,
       "tier": 2,
-      "affinityValue": 16,
+      "affinityValue": 14,
       "description": "宋刻孤本经史典籍，文臣名士珍若拱璧。"
     },
     {
@@ -919,7 +931,7 @@
       "kind": "specialty",
       "basePrice": 40,
       "tier": 1,
-      "affinityValue": 8,
+      "affinityValue": 9,
       "description": "九州民生军需之命脉，战时奇货可居。"
     },
     {
@@ -928,7 +940,7 @@
       "kind": "specialty",
       "basePrice": 95,
       "tier": 2,
-      "affinityValue": 14,
+      "affinityValue": 19,
       "description": "北境开采的高纯铁矿，铸造甲胄兵刃之良材。"
     },
     {
@@ -937,7 +949,7 @@
       "kind": "specialty",
       "basePrice": 120,
       "tier": 2,
-      "affinityValue": 22,
+      "affinityValue": 24,
       "description": "耐寒善奔的塞外战马，诸侯军镇竞相求购。"
     },
     {
@@ -946,7 +958,7 @@
       "kind": "specialty",
       "basePrice": 110,
       "tier": 2,
-      "affinityValue": 25,
+      "affinityValue": 22,
       "description": "药王幽谷秘制伤药，江湖人视若第二条性命。"
     },
     {
@@ -955,7 +967,7 @@
       "kind": "specialty",
       "basePrice": 65,
       "tier": 1,
-      "affinityValue": 15,
+      "affinityValue": 13,
       "description": "轻柔莹润的江南丝绸，行销海内。"
     },
     {
@@ -964,7 +976,7 @@
       "kind": "specialty",
       "basePrice": 90,
       "tier": 2,
-      "affinityValue": 14,
+      "affinityValue": 18,
       "description": "东海冶铁炉百炼而成的精钢。"
     },
     {
@@ -982,14 +994,14 @@
       "kind": "specialty",
       "basePrice": 85,
       "tier": 2,
-      "affinityValue": 18,
+      "affinityValue": 17,
       "description": "极寒之地猎得的厚实皮裘，冬日御寒至宝。"
     },
     {
       "id": "item_shan_tianji",
       "name": "天机白玉扇",
       "kind": "weapon",
-      "basePrice": 720,
+      "basePrice": 770,
       "tier": 3,
       "statBonus": {
         "intellect": 9,
@@ -1006,7 +1018,7 @@
       "id": "item_bishou_hanyu",
       "name": "寒玉分水刺",
       "kind": "weapon",
-      "basePrice": 700,
+      "basePrice": 690,
       "tier": 3,
       "statBonus": {
         "martial": 8,
@@ -1025,9 +1037,9 @@
       "basePrice": 680,
       "tier": 3,
       "statBonus": {
-        "martial": 5,
+        "martial": 6,
         "charm": 4,
-        "intellect": 3
+        "intellect": 4
       },
       "artBonus": {
         "stealth": 1
@@ -1038,11 +1050,11 @@
       "id": "item_yin_yingge",
       "name": "烟雨玄铁令",
       "kind": "treasure",
-      "basePrice": 820,
+      "basePrice": 760,
       "tier": 3,
       "statBonus": {
         "intellect": 6,
-        "martial": 5
+        "martial": 6
       },
       "artBonus": {
         "stealth": 1
@@ -1053,7 +1065,7 @@
       "id": "item_pu_zixia",
       "name": "紫霞养气篇",
       "kind": "manual",
-      "basePrice": 460,
+      "basePrice": 440,
       "tier": 2,
       "grantsInnerArtId": "ia_zixia",
       "description": "名门正宗秘传内功手抄善本，详载紫霞心法调息导气之要诀，研读可通其道。"
@@ -1062,7 +1074,7 @@
       "id": "item_pu_jinzhong",
       "name": "金刚护体诀",
       "kind": "manual",
-      "basePrice": 480,
+      "basePrice": 440,
       "tier": 2,
       "grantsInnerArtId": "ia_jinzhong",
       "description": "古刹石刻拓印而成的护体法门总纲，详录金刚护体功运劲凝盾之玄机。"
@@ -1071,7 +1083,7 @@
       "id": "item_pu_yingge",
       "name": "无影刺杀录",
       "kind": "manual",
-      "basePrice": 660,
+      "basePrice": 780,
       "tier": 3,
       "grantsCardId": "mc_yingge_cisha",
       "description": "暗影阁历代魁首批注之绝密杀谱，研读可悟绝杀奇招『影阁无影刺』。"
@@ -1080,9 +1092,9 @@
       "id": "item_gift_ruyao",
       "name": "汝窑天青奉华瓶",
       "kind": "gift",
-      "basePrice": 360,
+      "basePrice": 330,
       "tier": 3,
-      "affinityValue": 40,
+      "affinityValue": 52,
       "description": "御窑精烧天青釉瓷瓶，雨过天青云破处，莹润如玉，乃公卿雅士梦寐以求之重礼。"
     }
   ],

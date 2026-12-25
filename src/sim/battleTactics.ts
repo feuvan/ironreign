@@ -5,8 +5,10 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { DEFAULT_BALANCE_CONFIG, getBalanceConfig } from "./balanceConfig";
 import { getEffectiveArts, getEffectiveStats } from "./characterStats";
 import { getActiveDuel, startDuel, type DuelState } from "./duel";
+import { clamp } from "./formulas";
 import { defaultNarrativeProvider } from "./narrative";
 import { startDebate, type DebateOutcomeResult } from "./rhetoric";
 import { DeterministicRNG } from "./rng";
@@ -34,7 +36,7 @@ export const PARLEY_DEFECT_TROOP_CAP = 900;
 export const AI_DUEL_CHALLENGE_MIN_MARTIAL = 78;
 export const AI_DUEL_DECLINE_MORALE_FLOOR = 10;
 export const BOND_RALLY_TURN_CAP = 6;
-export const NEW_SYSTEM_ATTACK_MULTIPLIER_CAP = 1.3;
+export const NEW_SYSTEM_ATTACK_MULTIPLIER_CAP = DEFAULT_BALANCE_CONFIG.battle.combinedTacticalCap;
 
 export const ALL_BATTLE_FORMATIONS: readonly BattleFormationId[] = [
   "spearhead",
@@ -128,11 +130,6 @@ export interface AiDuelChallengeResponseResult {
   message: string;
 }
 
-function clamp(v: number, min: number, max: number): number {
-  if (!Number.isFinite(v)) return min;
-  return Math.max(min, Math.min(max, v));
-}
-
 function manhattan(ax: number, ay: number, bx: number, by: number): number {
   return Math.abs(ax - bx) + Math.abs(ay - by);
 }
@@ -190,13 +187,19 @@ export function computeFormationModifiers(
   attackerFormation: BattleFormationId,
   defenderFormation: BattleFormationId,
   attackerTroopType?: TroopType,
-  _defenderTroopType?: TroopType
+  _defenderTroopType?: TroopType,
+  state?: WorldState
 ): FormationModifiers {
+  const bCfg = getBalanceConfig(state).battle;
   const counterTag = getFormationCounterTag(attackerFormation, defenderFormation);
   let atkMult =
-    counterTag === "advantage" ? 1.12 : counterTag === "disadvantage" ? 0.92 : 1.0;
+    counterTag === "advantage"
+      ? bCfg.formationAdvMult
+      : counterTag === "disadvantage"
+      ? bCfg.formationDisadvMult
+      : 1.0;
 
-  // Modest troop-type synergy when troop type is supplied (total combined attack mult still capped <= 1.30)
+  // Modest troop-type synergy when troop type is supplied (total combined attack mult still capped <= combinedTacticalCap)
   if (attackerTroopType) {
     if (
       attackerFormation === "spearhead" &&
@@ -218,7 +221,7 @@ export function computeFormationModifiers(
 
   // Square phalanx offers defensive poise unless broken by its counter (crane_wing)
   const defMult =
-    defenderFormation === "square" && counterTag !== "advantage" ? 0.94 : 1.0;
+    defenderFormation === "square" && counterTag !== "advantage" ? bCfg.squareDefMult : 1.0;
 
   return {
     atkMult: Number(atkMult.toFixed(4)),
@@ -231,13 +234,15 @@ export function computeFormationModifiers(
 
 /**
  * Enforces the v0.35.0 numerical balance ceiling:
- * combined attack multiplier from Formation (x1.12) and Bond Pincer (1.10..1.22) never exceeds 1.30.
+ * combined attack multiplier from Formation (x1.12) and Bond Pincer (1.10..1.22) never exceeds combinedTacticalCap (1.30).
  */
 export function computeCombinedTacticalAttackMultiplier(
   formationAtkMult: number,
-  bondAtkMult: number
+  bondAtkMult: number,
+  state?: WorldState
 ): number {
-  return Math.min(NEW_SYSTEM_ATTACK_MULTIPLIER_CAP, formationAtkMult * bondAtkMult);
+  const cap = getBalanceConfig(state).battle.combinedTacticalCap;
+  return Math.min(cap, formationAtkMult * bondAtkMult);
 }
 
 /**
@@ -404,16 +409,6 @@ export function evaluateAiFormationSwitch(
 
 // --- Bonded Unit Combat Support ---
 
-const BOND_CONFIG: Record<
-  BattleBondSupportKind,
-  { pincerMult: number; rallyMorale: number; priority: number }
-> = {
-  sworn: { pincerMult: 1.22, rallyMorale: 4, priority: 4 },
-  mentor: { pincerMult: 1.15, rallyMorale: 3, priority: 3 },
-  savior: { pincerMult: 1.1, rallyMorale: 3, priority: 2 },
-  companion: { pincerMult: 1.1, rallyMorale: 2, priority: 1 },
-};
-
 export function resolveCharacterBondKind(
   state: WorldState,
   charAId: string | null,
@@ -494,10 +489,11 @@ function findBestBondedPartnerAdjacentTo(
     if (manhattan(ally.x, ally.y, anchorX, anchorY) !== 1) continue;
     const kind = resolveCharacterBondKind(state, actor.charId, ally.charId);
     if (!kind) continue;
+    const bondMults = getBalanceConfig(state).battle.bondMultipliers;
     if (
       !best ||
-      BOND_CONFIG[kind].priority > BOND_CONFIG[best.kind].priority ||
-      (BOND_CONFIG[kind].priority === BOND_CONFIG[best.kind].priority &&
+      bondMults[kind].priority > bondMults[best.kind].priority ||
+      (bondMults[kind].priority === bondMults[best.kind].priority &&
         ally.id.localeCompare(best.partner.id) < 0)
     ) {
       best = { partner: ally, kind };
@@ -528,10 +524,11 @@ export function evaluateUnitBondSupport(
     defender.y
   );
 
-  const pincerCfg = pincer ? BOND_CONFIG[pincer.kind] : null;
+  const bondMults = getBalanceConfig(state).battle.bondMultipliers;
+  const pincerCfg = pincer ? bondMults[pincer.kind] : null;
   return {
     bondKind: pincer?.kind ?? null,
-    pincerAtkMult: pincerCfg ? pincerCfg.pincerMult : 1.0,
+    pincerAtkMult: pincerCfg ? pincerCfg.pincer : 1.0,
     pincerPartnerUnitId: pincer?.partner.id ?? null,
     pincerPartnerName: pincer?.partner.name ?? null,
     counterGuardMult: counterGuard ? 0.85 : 1.0,
@@ -542,7 +539,7 @@ export function evaluateUnitBondSupport(
     defenderGuardPartnerUnitId: defenderGuard?.partner.id ?? null,
     defenderGuardPartnerName: defenderGuard?.partner.name ?? null,
     defenderGuardBondKind: defenderGuard?.kind ?? null,
-    killRallyMorale: pincerCfg ? pincerCfg.rallyMorale : 0,
+    killRallyMorale: pincerCfg ? pincerCfg.rally : 0,
   };
 }
 

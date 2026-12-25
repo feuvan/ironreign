@@ -3,6 +3,7 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { getBalanceConfig } from "./balanceConfig";
 import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
 import {
   awardCharacterArtXp,
@@ -10,6 +11,7 @@ import {
   getEffectiveStats,
 } from "./characterStats";
 import { canExecuteDiplomacy, evaluateDiplomacyAcceptance } from "./diplomacy";
+import { clamp, mitigationFactor } from "./formulas";
 import { resumeContinuation } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -90,6 +92,47 @@ export interface DebateCardPreview {
   maxClashDamage: number;
 }
 
+function computeActorMaxComposure(
+  state: WorldState,
+  actor: Character | undefined
+): number {
+  const anchor = getBalanceConfig(state).rhetoric.composureAnchor;
+  const effStats = actor ? getEffectiveStats(state, actor) : null;
+  const effArts = actor ? getEffectiveArts(state, actor) : null;
+  const raw =
+    anchor.base +
+    (effStats?.intellect ?? 55) * anchor.intellectScale +
+    (effStats?.politics ?? 55) * anchor.politicsScale +
+    (effArts?.rhetoric ?? 2) * anchor.rhetoricScale;
+  return Math.round(clamp(raw, anchor.min, anchor.max));
+}
+
+function computeDebateCardFlavorBonus(
+  actor: Character,
+  opponent: Character,
+  card: DebateCardType,
+  effActorStats: ReturnType<typeof getEffectiveStats>,
+  isPlayerActor: boolean
+): number {
+  if (card === "righteous") {
+    return Math.min(
+      6,
+      Math.floor(actor.fame / 180) + Math.max(0, effActorStats.politics - 60) * 0.08
+    );
+  }
+  if (card === "intimidate") {
+    return Math.min(
+      6,
+      Math.floor(actor.infamy / 50) + Math.max(0, effActorStats.martial - 65) * 0.07
+    );
+  }
+  if (card === "favor") {
+    const rel = isPlayerActor ? opponent.affinityToPlayer : actor.affinityToPlayer;
+    return clamp(Math.round(rel * 0.06), -3, 5);
+  }
+  return 0;
+}
+
 function computeDebateCardMetrics(
   state: WorldState,
   player: Character,
@@ -98,6 +141,7 @@ function computeDebateCardMetrics(
   discovered: readonly DebateLeverage[],
   inHand = true
 ): DebateCardPreview {
+  const cp = getBalanceConfig(state).rhetoric.cardPower;
   const matched = doesCardMatchTarget(card, discovered, target);
   const matchedLeverage = discovered.find((lev) => {
     if (card === "bribe") return lev === "greed" || lev === "manual_lust";
@@ -106,7 +150,7 @@ function computeDebateCardMetrics(
     return false;
   });
 
-  let multiplier = matched ? 1.45 : 0.85;
+  let multiplier = matched ? cp.matchedMult : cp.mismatchedMult;
   let hasScarFearBoost = false;
   if (card === "intimidate") {
     const scarIntim = getCharacterIntimidationBonus(state, player.id);
@@ -116,7 +160,7 @@ function computeDebateCardMetrics(
     const feared = doesCharacterFear(state, target.id, player.id);
     if (scarIntim > 0 || hasScarTrait || feared) {
       hasScarFearBoost = true;
-      multiplier = Number((multiplier * (feared ? 1.35 : 1.2)).toFixed(2));
+      multiplier = Number((multiplier * (feared ? cp.fearedMult : 1.2)).toFixed(2));
     }
   }
 
@@ -125,47 +169,37 @@ function computeDebateCardMetrics(
   const effTargetStats = getEffectiveStats(state, target);
 
   let basePower =
-    18 +
-    effPlayerStats.intellect * 0.14 +
-    effPlayerStats.charm * 0.12 +
-    effPlayerArts.rhetoric * 4.5;
+    cp.base +
+    effPlayerStats.intellect * cp.intellectScale +
+    effPlayerStats.charm * cp.charmScale +
+    effPlayerArts.rhetoric * cp.rhetoricScale;
 
   let effectiveMatched = matched;
   let silverCost = 0;
   let shortSilverPenalty = false;
-  if (card === "righteous") {
-    basePower += Math.min(
-      9,
-      Math.floor(player.fame / 120) + Math.max(0, effPlayerStats.politics - 60) * 0.12
-    );
-  } else if (card === "intimidate") {
-    basePower += Math.min(
-      10,
-      Math.floor(player.infamy / 35) + Math.max(0, effPlayerStats.martial - 65) * 0.1
-    );
-  } else if (card === "favor") {
-    basePower += clamp(Math.round(target.affinityToPlayer * 0.08), -4, 8);
-  } else if (card === "bribe") {
+  if (card === "bribe") {
     silverCost = Math.max(15, 45 - effPlayerArts.commerce * 6);
     shortSilverPenalty = player.wealth < silverCost;
     if (shortSilverPenalty) {
       effectiveMatched = false;
-      multiplier = 0.85;
+      multiplier = cp.mismatchedMult;
       const fundingRatio = clamp(player.wealth / Math.max(1, silverCost), 0, 1);
       basePower *= 0.48 + 0.35 * fundingRatio;
     }
+  } else {
+    basePower += computeDebateCardFlavorBonus(player, target, card, effPlayerStats, true);
   }
 
-  const defResist = 1 - Math.min(0.35, effTargetStats.intellect / 320);
-  const repetitionScale = inHand ? 1.0 : 0.72;
+  const defResist = mitigationFactor(effTargetStats.intellect, cp.intellectArmorConst, 0.55);
+  const repetitionScale = inHand ? 1.0 : cp.repetitionMult;
   const estDamage = Math.max(
     4,
     Math.round(basePower * multiplier * defResist * repetitionScale)
   );
-  const minClashDamage = Math.max(4, Math.round(estDamage * 0.72));
+  const minClashDamage = Math.max(4, Math.round(estDamage * cp.clashLoseMult));
   const maxClashDamage = Math.max(
     4,
-    Math.round(estDamage * (shortSilverPenalty && card === "bribe" ? 1.0 : 1.35))
+    Math.round(estDamage * (shortSilverPenalty && card === "bribe" ? 1.0 : cp.clashWinMult))
   );
 
   return {
@@ -240,10 +274,6 @@ function getStakeKeywords(key: string): string[] {
         .filter(Boolean)
     )
   );
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
 }
 
 function scoutCacheKey(targetCharId: string): string {
@@ -696,7 +726,6 @@ export function startDebate(
     "intimidate",
     "righteous",
   ];
-  const effPlayerStats = player ? getEffectiveStats(state, player) : null;
   const effPlayerArts = player ? getEffectiveArts(state, player) : null;
   const rhetoricRank = effPlayerArts?.rhetoric ?? 2;
   if (rhetoricRank >= 2 && discoveredLeverage[0]) {
@@ -723,13 +752,8 @@ export function startDebate(
     { state, speaker: player, listener: target }
   );
 
-  const maxPlayerComposure = clamp(
-    Math.round(
-      70 + (effPlayerStats?.intellect ?? 55) * 0.25 + (effPlayerArts?.rhetoric ?? 2) * 5
-    ),
-    75,
-    115
-  );
+  const maxPlayerComposure = computeActorMaxComposure(state, player);
+  const maxTargetComposure = computeActorMaxComposure(state, target);
 
   const inferredStakeKind: DebateStakeKind | undefined =
     spec.stakeKind ??
@@ -746,8 +770,8 @@ export function startDebate(
     ...(inferredStakeKind ? { stakeKind: inferredStakeKind } : {}),
     round: 1,
     maxRounds: 3,
-    composure: 100,
-    maxComposure: 100,
+    composure: maxTargetComposure,
+    maxComposure: maxTargetComposure,
     playerMomentum: 0,
     discoveredLeverage: discoveredLeverage.slice(),
     hand: baseHand,
@@ -870,8 +894,6 @@ export function resolveDebateOutcome(
       : getStakeKeywords("sim:rhetoric.allianceStakeKeywords").some((kw) =>
           stakesLower.includes(kw)
         );
-  const isHighStakes = wantsRecruit || wantsAlliance;
-
   const playerBroken =
     typeof debate.playerComposure === "number" &&
     debate.playerComposure <= 0 &&
@@ -881,10 +903,8 @@ export function resolveDebateOutcome(
   const won =
     !playerBroken &&
     (debate.composure <= 0 ||
-      (isHighStakes
-        ? debate.playerMomentum >= 8
-        : debate.playerMomentum > 0 ||
-          (debate.playerMomentum === 0 && playerEffRhetoric >= targetEffRhetoric)));
+      debate.playerMomentum > 0 ||
+      (debate.playerMomentum === 0 && playerEffRhetoric >= targetEffRhetoric));
 
   const affinityDelta = won ? 18 : -6;
 
@@ -1135,39 +1155,42 @@ export function playDebateCard(
     const oppPaid = Math.min(Math.max(0, target.wealth), oppBribeCost);
     target.wealth = Math.max(0, target.wealth - oppPaid);
   }
+  const cp = getBalanceConfig(state).rhetoric.cardPower;
   const clash = evaluateDebateCardClash(cardType, opponentCard);
   const playerClashMult =
     clash === "player"
       ? metrics.shortSilverPenalty && cardType === "bribe"
         ? 1.0
-        : 1.35
+        : cp.clashWinMult
       : clash === "opponent"
       ? opponentBribeUnderfunded
         ? 1.0
-        : 0.72
+        : cp.clashLoseMult
       : 1.0;
   const composureDamage = Math.max(
     4,
     Math.round(metrics.estDamage * playerClashMult)
   );
-  const clashMult =
+  const oppClashMult =
     clash === "player"
-      ? 0.75
+      ? cp.clashLoseMult
       : clash === "opponent"
       ? opponentBribeUnderfunded
         ? 1.0
-        : 1.25
+        : Math.min(1.22, cp.clashWinMult)
       : 1.0;
-  const playerDefResist = 1 - Math.min(0.32, pEffStats.intellect / 340);
+  const playerDefResist = mitigationFactor(pEffStats.intellect, cp.intellectArmorConst, 0.55);
   const oppBaseRaw =
-    11 +
-    Math.round(tEffStats.intellect * 0.09 + tEffStats.charm * 0.08) +
-    tEffArts.rhetoric * 3.5;
+    (cp.base +
+      tEffStats.intellect * cp.intellectScale +
+      tEffStats.charm * cp.charmScale +
+      tEffArts.rhetoric * cp.rhetoricScale) *
+    0.84;
   const oppBase = opponentBribeUnderfunded ? oppBaseRaw * 0.55 : oppBaseRaw;
-  const baseCounterMult = matched ? 0.78 : 1.1;
+  const baseCounterMult = matched ? cp.oppMatchedGuardMult : cp.oppUnmatchedPunishMult;
   const opponentCounterDamage = Math.max(
     4,
-    Math.round(oppBase * baseCounterMult * clashMult * playerDefResist)
+    Math.round(oppBase * baseCounterMult * oppClashMult * playerDefResist)
   );
 
   // Mid-debate probing: if opponent wasn't pre-scouted, Round 1 reveals 1 leverage organically
