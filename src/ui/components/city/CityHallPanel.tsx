@@ -10,7 +10,13 @@ import {
   hasExecutedRankZeroDutyToday,
   infiltrateCityUnrest,
 } from "../../../sim/career";
-import { executeDomesticAction, hasExecutedDomesticToday } from "../../../sim/economy";
+import { getBalanceConfig } from "../../../sim/balanceConfig";
+import {
+  establishRegionalIntelNetwork,
+  executeDomesticAction,
+  hasExecutedDomesticToday,
+  sponsorPublicReliefOrFeast,
+} from "../../../sim/economy";
 import { defaultNarrativeProvider } from "../../../sim/narrative";
 import {
   getConscriptQuote,
@@ -59,7 +65,8 @@ export const CityHallPanel: React.FC<CityHallPanelProps> = ({
   onOpenMarketModal,
   onLaunchBattle,
 }) => {
-  const { t } = useTranslation(["city", "common", "sim", "combat"]);
+  const { t } = useTranslation(["city", "common", "sim", "combat", "map"]);
+  const cfg = useMemo(() => getBalanceConfig(state), [state]);
   const [battleTargetLocId, setBattleTargetLocId] = useState<string>("");
   const [confirmOutnumberedLaunch, setConfirmOutnumberedLaunch] = useState<boolean>(false);
   const [confirmCrossTrackJoin, setConfirmCrossTrackJoin] = useState<boolean>(false);
@@ -115,9 +122,27 @@ export const CityHallPanel: React.FC<CityHallPanelProps> = ({
           gap: 8,
         }}
       >
-        <h3 style={{ margin: 0, fontSize: 16 }}>
-          {t("cityScroll.gov.heading", { label: govHeadingLabel })}
-        </h3>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>
+            {t("cityScroll.gov.heading", { label: govHeadingLabel })}
+          </h3>
+          <button
+            type="button"
+            className="ir-ink-btn"
+            style={{ padding: "1px 7px", fontSize: 11.5, fontWeight: 700 }}
+            title={t("map:codex.tabs.economy")}
+            aria-label={t("map:codex.tabs.economy")}
+            onClick={() => {
+              playCue("paper_unfurl");
+              window.dispatchEvent(
+                new CustomEvent("ironreign:open-codex", { detail: { tab: "economy" } })
+              );
+            }}
+            data-testid="hall-codex-btn"
+          >
+            [?]
+          </button>
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button
             type="button"
@@ -524,6 +549,145 @@ export const CityHallPanel: React.FC<CityHallPanelProps> = ({
           );
         })}
       </div>
+
+      {player && (() => {
+        const currentSeasonKey = state.year * 4 + Math.floor((state.month - 1) / 3);
+        const reliefDoneThisSeason =
+          state.lastPublicReliefSeasonByLoc?.[location.id] === currentSeasonKey;
+        const reliefCosts = cfg.economy.sinks.disasterReliefCostTiers;
+        const intelExp = state.regionalIntelUntilByRegion?.[location.regionId];
+        const intelActiveDays =
+          typeof intelExp === "number" && intelExp >= state.totalDays
+            ? intelExp - state.totalDays
+            : 0;
+        const intelCost = cfg.economy.sinks.regionalIntelNetworkCost;
+        return (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))",
+              gap: 10,
+            }}
+          >
+            {/* Personal Relief & Garrison Feast Sponsorship */}
+            <div
+              className="ir-aged-card"
+              style={{
+                padding: "10px 12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+                borderColor: "rgba(45, 106, 79, 0.36)",
+              }}
+              data-testid="hall-relief-section"
+            >
+              <strong style={{ fontSize: 13, color: "#2D4C3E" }}>
+                {t("hall.reliefTitle")}
+              </strong>
+              {reliefDoneThisSeason ? (
+                <span style={{ fontSize: 12, color: "#6A5F52" }}>
+                  {t("hall.reliefCooldown")}
+                </span>
+              ) : (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {([1, 2, 3] as const).map((tier) => {
+                    const cost = reliefCosts[tier - 1] ?? 450;
+                    const canAfford = player.wealth >= cost;
+                    return (
+                      <button
+                        key={tier}
+                        type="button"
+                        className="ir-plaque-btn"
+                        style={{ padding: "4px 9px", fontSize: 11.5 }}
+                        disabled={!canAfford}
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const res = sponsorPublicReliefOrFeast(
+                              draft,
+                              draft.playerCharId,
+                              location.id,
+                              tier
+                            );
+                            playCue(res.ok ? "seal_stamp" : "alert");
+                            onSetFeedbackMsg(res.message ?? null);
+                            return res.ok ? (res.message ?? null) : null;
+                          });
+                        }}
+                        data-testid={`hall-relief-tier-${tier}`}
+                      >
+                        {t(`hall.reliefTier${tier}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Regional Informant Network */}
+            <div
+              className="ir-aged-card"
+              style={{
+                padding: "10px 12px",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                gap: 8,
+                borderColor: "rgba(184, 49, 42, 0.32)",
+              }}
+              data-testid="hall-intel-section"
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 6,
+                  }}
+                >
+                  <strong style={{ fontSize: 13, color: "#8F221D" }}>
+                    {t("hall.intelTitle")}
+                  </strong>
+                  {intelActiveDays > 0 && (
+                    <span
+                      className="ir-badge"
+                      style={{ color: "#2D6A4F", borderColor: "#4B6D5B", fontSize: 11 }}
+                      data-testid="hall-intel-active-badge"
+                    >
+                      {t("hall.intelActiveBadge", { days: intelActiveDays })}
+                    </span>
+                  )}
+                </div>
+                <span style={{ fontSize: 11.5, color: "#5B5146", lineHeight: 1.45 }}>
+                  {t("hall.intelDesc")}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="ir-plaque-btn"
+                style={{ alignSelf: "flex-start", padding: "4px 10px", fontSize: 11.5 }}
+                disabled={intelActiveDays > 0 || player.wealth < intelCost}
+                onClick={() => {
+                  onMutateState((draft) => {
+                    const res = establishRegionalIntelNetwork(
+                      draft,
+                      draft.playerCharId,
+                      location.id
+                    );
+                    playCue(res.ok ? "seal_stamp" : "alert");
+                    onSetFeedbackMsg(res.message ?? null);
+                    return res.ok ? (res.message ?? null) : null;
+                  });
+                }}
+                data-testid="hall-intel-btn"
+              >
+                {t("hall.intelBtn", { cost: intelCost })}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {onLaunchBattle &&
         hostileLocationTargets.length > 0 &&

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pentatonicSynth, playCue } from "../audio/pentatonicSynth";
 import { normalizeLocale, useTranslation } from "../i18n";
 import { preloadCoreArtwork } from "../ink/artAssets";
@@ -125,7 +125,10 @@ import { MusicPlayerModal } from "./components/MusicPlayerModal";
 import { RhetoricModal } from "./components/RhetoricModal";
 import { SaveLoadModal } from "./components/SaveLoadModal";
 import { TitleWorkshop } from "./components/TitleWorkshop";
+import type { BalanceCodexTab } from "./components/BalanceCodexModal";
 import { isInteractiveKeyTarget } from "./hooks/useModalFocusTrap";
+
+const BalanceCodexModal = lazy(() => import("./components/BalanceCodexModal"));
 
 const cloneWorld = cloneWorldState;
 
@@ -184,6 +187,7 @@ export const App: React.FC = () => {
   const [showMusicPlayer, setShowMusicPlayer] = useState<boolean>(false);
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
   const [showWorldLedger, setShowWorldLedger] = useState<boolean>(false);
+  const [balanceCodexTab, setBalanceCodexTab] = useState<BalanceCodexTab | null>(null);
   const [showDiplomacyModal, setShowDiplomacyModal] = useState<boolean>(false);
   const [openingCurtain, setOpeningCurtain] = useState<{
     id: number;
@@ -791,6 +795,7 @@ export const App: React.FC = () => {
       setShowEndgameModal(false);
       setShowRosterModal(false);
       setShowWorldLedger(false);
+      setBalanceCodexTab(null);
       setMemoryGraphCharId(undefined);
       setScreenMode("map");
       viewportRef.current = null;
@@ -868,6 +873,7 @@ export const App: React.FC = () => {
       setShowEndgameModal(Boolean(restored.endgameResult && !restored.endgameAcknowledged));
       setShowRosterModal(false);
       setShowWorldLedger(false);
+      setBalanceCodexTab(null);
       setMemoryGraphCharId(undefined);
       setScreenMode("map");
       setShowSaveLoad(false);
@@ -1016,6 +1022,7 @@ export const App: React.FC = () => {
     setSelectedSquadId(null);
     setShowRosterModal(false);
     setShowWorldLedger(false);
+    setBalanceCodexTab(null);
     setShowDiplomacyModal(false);
     setShowGazette(false);
     setManualCouncilOpen(false);
@@ -1079,6 +1086,7 @@ export const App: React.FC = () => {
       showMusicPlayer ||
       showRosterModal ||
       showWorldLedger ||
+      balanceCodexTab !== null ||
       showDiplomacyModal ||
       manualCouncilOpen ||
       marketModalTab !== null ||
@@ -1156,6 +1164,7 @@ export const App: React.FC = () => {
     showEndgameModal,
     showRosterModal,
     showWorldLedger,
+    balanceCodexTab,
     showDiplomacyModal,
     showGazette,
     showSaveLoad,
@@ -1255,6 +1264,10 @@ export const App: React.FC = () => {
           setShowRosterModal(false);
           return;
         }
+        if (balanceCodexTab !== null) {
+          setBalanceCodexTab(null);
+          return;
+        }
         if (showWorldLedger) {
           setShowWorldLedger(false);
           return;
@@ -1315,6 +1328,40 @@ export const App: React.FC = () => {
         return;
       }
 
+      // Global 'B' hotkey toggles Balance Codex across Map & City screens (when no mandatory/blocking modal is active)
+      if ((e.key === "b" || e.key === "B") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (
+          !showGazette &&
+          !showSaveLoad &&
+          !showChangelog &&
+          !showCredits &&
+          !showMusicPlayer &&
+          !showRosterModal &&
+          !showWorldLedger &&
+          !showDiplomacyModal &&
+          !manualCouncilOpen &&
+          marketModalTab === null &&
+          debateSummary === null &&
+          duelSummary === null &&
+          battleSummary === null &&
+          !showEndgameModal &&
+          memoryGraphCharId === undefined &&
+          !curWorld.pendingCouncil &&
+          !curWorld.pendingDebate &&
+          !curWorld.pendingDuel &&
+          !curWorld.pendingBattle &&
+          !curWorld.pendingDefenseBattle &&
+          !curWorld.pendingInheritance &&
+          !curWorld.pendingEvent &&
+          !curWorld.pendingInterception
+        ) {
+          e.preventDefault();
+          playCue(balanceCodexTab !== null ? "wood_clack" : "paper_unfurl");
+          setBalanceCodexTab((cur) => (cur !== null ? null : "economy"));
+          return;
+        }
+      }
+
       if (screenMode !== "map" && screenMode !== "city") return;
       if (
         showGazette ||
@@ -1324,6 +1371,7 @@ export const App: React.FC = () => {
         showMusicPlayer ||
         showRosterModal ||
         showWorldLedger ||
+        balanceCodexTab !== null ||
         showDiplomacyModal ||
         manualCouncilOpen ||
         marketModalTab !== null ||
@@ -1502,6 +1550,8 @@ export const App: React.FC = () => {
     showCredits,
     showMusicPlayer,
     showRosterModal,
+    showWorldLedger,
+    balanceCodexTab,
     showDiplomacyModal,
     manualCouncilOpen,
     marketModalTab,
@@ -2222,6 +2272,7 @@ export const App: React.FC = () => {
       setShowGazette(false);
       setShowDiplomacyModal(false);
       setShowRosterModal(false);
+      setBalanceCodexTab(null);
       setManualCouncilOpen(false);
       setMemoryGraphCharId(undefined);
       if (worldStateRef.current?.pendingCouncil) {
@@ -2319,6 +2370,18 @@ export const App: React.FC = () => {
     }
     setShowEndgameModal(true);
   }, [commitWorldState]);
+
+  // Allow city sub-panels (Blacksmith / CityHall) to open BalanceCodexModal on a specific tab
+  // without altering CityScrollView props.
+  useEffect(() => {
+    const onOpenCodexEvent = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ tab?: BalanceCodexTab }>).detail;
+      playCue("paper_unfurl");
+      setBalanceCodexTab(detail?.tab ?? "economy");
+    };
+    window.addEventListener("ironreign:open-codex", onOpenCodexEvent);
+    return () => window.removeEventListener("ironreign:open-codex", onOpenCodexEvent);
+  }, []);
 
   const activeCityLocation =
     worldState && activeCityId ? worldState.locations[activeCityId] : undefined;
@@ -2502,6 +2565,10 @@ export const App: React.FC = () => {
             onSetShowRosterModal={setShowRosterModal}
             showWorldLedger={showWorldLedger}
             onSetShowWorldLedger={setShowWorldLedger}
+            onOpenCodex={(tab = "economy") => {
+              setShowWorldLedger(false);
+              setBalanceCodexTab(tab);
+            }}
             onCloseLocationInspector={() => setSelectedLocationId(null)}
             onCloseSquadInspector={() => setSelectedSquadId(null)}
             onFocusLocation={handleFocusLocation}
@@ -2628,8 +2695,22 @@ export const App: React.FC = () => {
             commitWorldState(next);
             if (msg ?? simNotice) setTravelNotice(msg ?? simNotice);
           }}
+          onOpenCodex={(tab = "curves") => {
+            setMarketModalTab(null);
+            setBalanceCodexTab(tab);
+          }}
           onClose={() => setMarketModalTab(null)}
         />
+      )}
+
+      {worldState && balanceCodexTab !== null && (
+        <Suspense fallback={null}>
+          <BalanceCodexModal
+            state={worldState}
+            initialTab={balanceCodexTab}
+            onClose={() => setBalanceCodexTab(null)}
+          />
+        </Suspense>
       )}
 
       {worldState && (worldState.pendingDebate || debateSummary) && (

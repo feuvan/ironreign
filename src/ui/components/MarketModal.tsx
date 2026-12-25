@@ -1,14 +1,20 @@
 import React, { useMemo, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
+import { getBalanceConfig } from "../../sim/balanceConfig";
 import { hasTradePermit } from "../../sim/career";
 import {
   calculateTradeProfit,
   dispatchCaravanSquad,
   executeDomesticAction,
+  getMaxActiveCaravans,
+  getMonthlyRareCatalog,
+  getRareCatalogItemPrice,
   getVisibleMarketLocationIds,
+  purchaseRareCatalogItem,
   type DomesticActionKind,
 } from "../../sim/economy";
+import type { BalanceCodexTab } from "./BalanceCodexModal";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
   buyMarketItem,
@@ -26,6 +32,7 @@ export interface MarketModalProps {
   initialTab?: "trade" | "domestic";
   initialLocationId?: string;
   onMutateState: (updater: (draft: WorldState) => string | null) => void;
+  onOpenCodex?: (tab?: BalanceCodexTab) => void;
   onClose: () => void;
 }
 
@@ -45,9 +52,11 @@ export const MarketModal: React.FC<MarketModalProps> = ({
   initialTab = "trade",
   initialLocationId,
   onMutateState,
+  onOpenCodex,
   onClose,
 }) => {
-  const { t } = useTranslation("city");
+  const { t } = useTranslation(["city", "map"]);
+  const cfg = useMemo(() => getBalanceConfig(state), [state]);
   const player = state.characters[state.playerCharId];
   const originLocId = initialLocationId ?? player?.locationId ?? "";
   const originLoc = state.locations[originLocId];
@@ -141,11 +150,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
     let totalCost = 0;
     let totalProfit = 0;
     let totalUnits = 0;
+    let totalEscortFee = 0;
     let routeExists = true;
     let distance = 0;
 
     if (!player || !originLoc) {
-      return { totalCost, totalProfit, totalUnits, routeExists: false, distance: 0 };
+      return { totalCost, totalProfit, totalUnits, totalEscortFee, routeExists: false, distance: 0 };
     }
 
     for (const [itemId, qty] of Object.entries(caravanQtys)) {
@@ -154,11 +164,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
       totalCost += est.totalCost;
       totalProfit += est.netProfit;
       totalUnits += qty;
+      totalEscortFee += est.escortFee ?? 0;
       routeExists = routeExists && est.routeExists;
       distance = est.distance;
     }
 
-    return { totalCost, totalProfit, totalUnits, routeExists, distance };
+    return { totalCost, totalProfit, totalUnits, totalEscortFee, routeExists, distance };
   }, [caravanQtys, state, originLoc, destLocId, player]);
 
   if (!player || !originLoc) return null;
@@ -204,8 +215,40 @@ export const MarketModal: React.FC<MarketModalProps> = ({
   const activeCaravans = Object.values(state.squads).filter(
     (s) =>
       s.kind === "caravan" &&
+      s.id !== state.playerSquadId &&
+      !s.loopPatrol &&
       (s.ownerCharId === player.id || (player.orgId && s.orgId === player.orgId))
   );
+
+  // Exact #101 player active caravan count (excludes merchant hero's main squad & loop patrols)
+  const playerActiveCaravansCount = Object.values(state.squads).filter(
+    (sq) =>
+      sq.ownerCharId === player.id &&
+      sq.id !== state.playerSquadId &&
+      sq.kind === "caravan" &&
+      !sq.loopPatrol
+  ).length;
+  const maxConcurrentCaravans = getMaxActiveCaravans(state, player.id);
+  const atCaravanCap = playerActiveCaravansCount >= maxConcurrentCaravans;
+  const displayEscortFee =
+    caravanSummary.totalUnits > 0
+      ? caravanSummary.totalEscortFee
+      : marketRows[0]?.estimate?.escortFee ?? cfg.economy.caravan.distanceFeePerHop;
+  const marketTaxPct = Math.round(cfg.economy.caravan.marketTaxRate * 100);
+
+  const rareCatalogItems = useMemo(() => {
+    return getMonthlyRareCatalog(state, originLoc.id)
+      .map((itemId) => {
+        const def = state.items[itemId];
+        if (!def) return null;
+        return {
+          def,
+          price: getRareCatalogItemPrice(state, itemId),
+          owned: player.treasures.includes(itemId),
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  }, [state, originLoc.id, player.treasures]);
 
   const domesticLoc: Location = state.locations[domesticLocId] ?? originLoc;
 
@@ -240,17 +283,39 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               </span>
             )}
           </div>
-          <button
-            type="button"
-            className="ir-ink-btn"
-            onClick={() => {
-              playCue("wood_clack");
-              onClose();
-            }}
-            data-testid="market-close-btn"
-          >
-            {t("market.closeBtn")}
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <button
+              type="button"
+              className="ir-ink-btn"
+              style={{ padding: "3px 8px", fontSize: 12, fontWeight: 700 }}
+              title={t("map:codex.tabs.curves")}
+              aria-label={t("map:codex.tabs.curves")}
+              onClick={() => {
+                playCue("paper_unfurl");
+                if (onOpenCodex) {
+                  onOpenCodex("curves");
+                } else {
+                  window.dispatchEvent(
+                    new CustomEvent("ironreign:open-codex", { detail: { tab: "curves" } })
+                  );
+                }
+              }}
+              data-testid="market-codex-btn"
+            >
+              [?]
+            </button>
+            <button
+              type="button"
+              className="ir-ink-btn"
+              onClick={() => {
+                playCue("wood_clack");
+                onClose();
+              }}
+              data-testid="market-close-btn"
+            >
+              {t("market.closeBtn")}
+            </button>
+          </div>
         </div>
 
         {feedback && (
@@ -303,6 +368,176 @@ export const MarketModal: React.FC<MarketModalProps> = ({
 
           {activeTab === "trade" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingBottom: 24 }}>
+              {/* Caravan Cap, Escort Fee & Tax Slippage Notice */}
+              <div
+                className="ir-aged-card"
+                style={{
+                  padding: "8px 12px",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                  borderColor: atCaravanCap ? "#B8312A" : "rgba(110,88,58,0.42)",
+                }}
+                data-testid="market-slippage-notice"
+              >
+                <span style={{ fontSize: 12.5, color: "#3B3229", fontWeight: 600 }}>
+                  {t("market.slippageNotice", {
+                    active: playerActiveCaravansCount,
+                    max: maxConcurrentCaravans,
+                    fee: displayEscortFee,
+                    tax: marketTaxPct,
+                  })}
+                </span>
+                {atCaravanCap && (
+                  <span
+                    className="ir-badge"
+                    style={{ color: "#8F221D", borderColor: "#B8312A", fontWeight: 700 }}
+                    data-testid="market-caravan-cap-badge"
+                  >
+                    {t("market.caravanCapNotice", {
+                      active: playerActiveCaravansCount,
+                      max: maxConcurrentCaravans,
+                    })}
+                  </span>
+                )}
+              </div>
+
+              {/* Monthly Rare Pavilion (Rotating Manuals & Relics) */}
+              <div
+                className="ir-aged-card"
+                style={{
+                  padding: "10px 12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                  borderColor: "rgba(184, 49, 42, 0.35)",
+                }}
+                data-testid="market-rare-catalog"
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 6,
+                  }}
+                >
+                  <strong style={{ fontSize: 13.5, color: "#8F221D" }}>
+                    {t("market.rareCatalogTitle")}
+                  </strong>
+                  <span style={{ fontSize: 11.5, color: "#5B5146" }}>
+                    {t("market.rareCatalogDesc")}
+                  </span>
+                </div>
+                {rareCatalogItems.length === 0 ? (
+                  <div style={{ fontSize: 12, color: "#6A5F52" }}>
+                    {t("market.rareCatalogEmpty")}
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns:
+                        "repeat(auto-fit, minmax(min(230px, 100%), 1fr))",
+                      gap: 8,
+                    }}
+                  >
+                    {rareCatalogItems.map(({ def, price, owned }) => {
+                      const canAffordRare = player.wealth >= price;
+                      return (
+                        <div
+                          key={def.id}
+                          style={{
+                            padding: "8px 10px",
+                            borderRadius: 5,
+                            background: "rgba(250, 243, 230, 0.78)",
+                            border: "1px solid rgba(110, 88, 58, 0.32)",
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "space-between",
+                            gap: 6,
+                          }}
+                          data-testid={`rare-catalog-card-${def.id}`}
+                        >
+                          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: 6,
+                              }}
+                            >
+                              <strong style={{ fontSize: 13, color: "#1d1813" }}>
+                                {def.name}
+                              </strong>
+                              <span className="ir-badge">
+                                {t("cityScroll.blacksmith.tierValue", { tier: def.tier })}
+                              </span>
+                            </div>
+                            <div
+                              style={{
+                                fontSize: 11.5,
+                                color: "#5B5146",
+                                lineHeight: 1.45,
+                              }}
+                            >
+                              {def.description}
+                            </div>
+                          </div>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "flex-end",
+                              alignItems: "center",
+                              gap: 6,
+                              paddingTop: 5,
+                              borderTop: "1px dashed rgba(43,37,31,0.16)",
+                            }}
+                          >
+                            {owned ? (
+                              <span
+                                className="ir-badge"
+                                style={{ color: "#2D6A4F", borderColor: "#4B6D5B" }}
+                              >
+                                {t("market.rareCatalogOwnedBadge")}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="ir-plaque-btn"
+                                style={{ padding: "3px 9px", fontSize: 11.5 }}
+                                disabled={!canAffordRare}
+                                onClick={() => {
+                                  onMutateState((draft) => {
+                                    const res = purchaseRareCatalogItem(
+                                      draft,
+                                      draft.playerCharId,
+                                      originLoc.id,
+                                      def.id
+                                    );
+                                    playCue(res.ok ? "abacus" : "alert");
+                                    setFeedbackError(!res.ok);
+                                    setFeedback(res.message ?? null);
+                                    return res.ok ? (res.message ?? null) : null;
+                                  });
+                                }}
+                                data-testid={`rare-catalog-buy-${def.id}`}
+                              >
+                                {t("market.rareCatalogBuyBtn", { cost: price })}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Top 3 Profitable Arbitrage Trade Routes Finder */}
               {topArbitrageRoutes.length > 0 && (
                 <div
@@ -1011,6 +1246,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
             <SealStampButton
               label={t("market.dispatchBtn")}
               disabled={
+                atCaravanCap ||
                 caravanSummary.totalUnits <= 0 ||
                 caravanSummary.totalCost > player.wealth ||
                 !caravanSummary.routeExists

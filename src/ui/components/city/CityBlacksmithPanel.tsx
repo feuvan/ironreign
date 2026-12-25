@@ -1,7 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { playCue } from "../../../audio/pentatonicSynth";
 import { useTranslation } from "../../../i18n";
-import { getEquipmentPreviewDelta } from "../../../sim/characterStats";
+import { getBalanceConfig } from "../../../sim/balanceConfig";
+import {
+  EQUIPMENT_MASTERY_SLOTS,
+  getEquipmentPreviewDelta,
+  resolveEquipmentPrimaryStat,
+} from "../../../sim/characterStats";
+import { temperEquipmentSlot } from "../../../sim/economy";
+import { clamp } from "../../../sim/formulas";
 import { getBlacksmithItemPrice, visitBlacksmith } from "../../../sim/timeEngine";
 import type { Character, Location, WorldState } from "../../../sim/types";
 import type { CityMutateStateFn } from "./cityTypes";
@@ -21,8 +28,9 @@ export const CityBlacksmithPanel: React.FC<CityBlacksmithPanelProps> = ({
   onSetFeedbackMsg,
   onMutateState,
 }) => {
-  const { t } = useTranslation(["city", "common", "sim", "combat"]);
+  const { t } = useTranslation(["city", "common", "sim", "combat", "map"]);
   const [smithFilter, setSmithFilter] = useState<"all" | "weapon" | "armor" | "steed">("all");
+  const cfg = useMemo(() => getBalanceConfig(state), [state]);
 
   const smithItems = useMemo(() => {
     return Object.values(state.items)
@@ -44,7 +52,25 @@ export const CityBlacksmithPanel: React.FC<CityBlacksmithPanelProps> = ({
           gap: 6,
         }}
       >
-        <h3 style={{ margin: 0, fontSize: 16 }}>{t("cityScroll.blacksmith.heading")}</h3>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>{t("cityScroll.blacksmith.heading")}</h3>
+          <button
+            type="button"
+            className="ir-ink-btn"
+            style={{ padding: "1px 7px", fontSize: 11.5, fontWeight: 700 }}
+            title={t("map:codex.tabs.equipment")}
+            aria-label={t("map:codex.tabs.equipment")}
+            onClick={() => {
+              playCue("paper_unfurl");
+              window.dispatchEvent(
+                new CustomEvent("ironreign:open-codex", { detail: { tab: "equipment" } })
+              );
+            }}
+            data-testid="blacksmith-codex-btn"
+          >
+            [?]
+          </button>
+        </div>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
           {(
             [
@@ -70,6 +96,177 @@ export const CityBlacksmithPanel: React.FC<CityBlacksmithPanelProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Masterwork Tempering (Equipped Weapon / Armor / Steed) */}
+      {player && (
+        <div
+          className="ir-aged-card"
+          style={{
+            padding: "10px 12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+            borderColor: "rgba(184, 49, 42, 0.35)",
+          }}
+          data-testid="blacksmith-temper-section"
+        >
+          <strong style={{ fontSize: 13, color: "#8F221D" }}>
+            {t("blacksmith.temperTitle")}
+          </strong>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))",
+              gap: 8,
+            }}
+          >
+            {EQUIPMENT_MASTERY_SLOTS.map((slot) => {
+              const equippedId =
+                slot === "weapon"
+                  ? player.equippedWeaponId
+                  : slot === "armor"
+                  ? player.equippedArmorId
+                  : player.equippedSteedId;
+              const item = equippedId ? state.items[equippedId] : undefined;
+              const curStar = Math.round(
+                clamp(player.equipmentMastery?.[slot] ?? 0, 0, 3)
+              ) as 0 | 1 | 2 | 3;
+              const nextStar = curStar < 3 ? ((curStar + 1) as 1 | 2 | 3) : null;
+              const nextCost =
+                nextStar !== null
+                  ? (cfg.economy.sinks.temperCostByStar[nextStar - 1] ?? null)
+                  : null;
+              const curBonus =
+                curStar >= 1
+                  ? (cfg.economy.sinks.temperAttrBonusByStar[curStar - 1] ?? 0)
+                  : 0;
+              const nextBonus =
+                nextStar !== null
+                  ? (cfg.economy.sinks.temperAttrBonusByStar[nextStar - 1] ?? curBonus)
+                  : null;
+              const deltaBonus =
+                nextBonus !== null ? Math.max(0, nextBonus - curBonus) : 0;
+              const primaryStat = item ? resolveEquipmentPrimaryStat(item) : "martial";
+              const statName = t(`common:stats.full.${primaryStat}`);
+              const slotName =
+                slot === "weapon"
+                  ? t("cityScroll.blacksmith.filterWeapon")
+                  : slot === "armor"
+                  ? t("cityScroll.blacksmith.filterArmor")
+                  : t("cityScroll.blacksmith.filterSteed");
+              const canAffordTemper =
+                nextCost !== null && player.wealth >= nextCost;
+
+              return (
+                <div
+                  key={slot}
+                  style={{
+                    padding: "8px 10px",
+                    borderRadius: 5,
+                    background: "rgba(250, 243, 230, 0.72)",
+                    border: "1px solid rgba(110, 88, 58, 0.3)",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    gap: 6,
+                  }}
+                  data-testid={`blacksmith-temper-card-${slot}`}
+                >
+                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <strong style={{ fontSize: 12.5, color: "#1d1813" }}>
+                        {slotName}: {item ? item.name : "—"}
+                      </strong>
+                      {item && curStar > 0 && (
+                        <span
+                          className="ir-badge"
+                          style={{
+                            color: "#8F221D",
+                            borderColor: "#B8312A",
+                            fontSize: 11,
+                          }}
+                        >
+                          {t("blacksmith.temperStarBadge", {
+                            star: curStar,
+                            bonus: curBonus,
+                            stat: statName,
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    {!item ? (
+                      <span style={{ fontSize: 11.5, color: "#7A7066" }}>
+                        {t("blacksmith.temperEmptySlot")}
+                      </span>
+                    ) : nextStar !== null && nextCost !== null ? (
+                      <span style={{ fontSize: 11.5, color: "#5B5146" }}>
+                        {t("blacksmith.temperCostHint", {
+                          cost: nextCost,
+                          stat: statName,
+                          delta: deltaBonus,
+                        })}
+                      </span>
+                    ) : (
+                      <span
+                        className="ir-badge"
+                        style={{
+                          alignSelf: "flex-start",
+                          color: "#2D6A4F",
+                          borderColor: "#4B6D5B",
+                        }}
+                      >
+                        {t("blacksmith.temperMaxBadge")}
+                      </span>
+                    )}
+                  </div>
+
+                  {item && nextStar !== null && nextCost !== null && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <button
+                        type="button"
+                        className="ir-plaque-btn"
+                        style={{ padding: "4px 8px", fontSize: 11.5 }}
+                        disabled={!canAffordTemper}
+                        onClick={() => {
+                          onMutateState((draft) => {
+                            const res = temperEquipmentSlot(
+                              draft,
+                              draft.playerCharId,
+                              slot
+                            );
+                            playCue(res.ok ? "blade_clash" : "alert");
+                            onSetFeedbackMsg(res.message ?? null);
+                            return res.ok ? (res.message ?? null) : null;
+                          });
+                        }}
+                        data-testid={`blacksmith-temper-${slot}`}
+                      >
+                        {t("blacksmith.temperBtn", {
+                          star: nextStar,
+                          cost: nextCost,
+                        })}
+                      </button>
+                      {!canAffordTemper && (
+                        <span style={{ fontSize: 11, color: "#B8312A", fontWeight: 600 }}>
+                          {t("blacksmith.temperShortSilver", { cost: nextCost })}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div
         style={{
           display: "grid",

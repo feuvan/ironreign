@@ -254,4 +254,152 @@ test.describe("i18n 4-Locale Auto-Detection, Persistence & Layout Audit", () => 
       }
     }
   });
+
+  test("BalanceCodexModal 4-tab SVG rendering, 4 silver sinks UI, and 390x844 mobile zero-overflow audit (zh-CN, en, ja)", async ({
+    browser,
+  }) => {
+    ensureDir();
+
+    // 1. Desktop 1440x900 (zh-CN): verify all 4 Codex tabs + SVGs + entry triggers + 4 aspirational silver sinks
+    {
+      const ctx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        locale: "zh-CN",
+      });
+      const page = await ctx.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text());
+      });
+
+      await page.goto("/");
+      await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
+      await page.locator('[data-testid="title-new-campaign-btn"]').click();
+      await page.locator('[data-testid="start-campaign-btn"]').click();
+      await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+      await assertHudBarFitsCleanly(page, "desktop zh-CN map with codex trigger");
+
+      // Open Codex via top HUD silver pill trigger
+      await page.locator('[data-testid="hud-open-codex-btn"]').click();
+      await expect(page.locator('[data-testid="balance-codex-modal"]')).toBeVisible();
+      await expect(page.locator('[data-testid="codex-svg-stockflow"]')).toBeVisible();
+      const stockBox = await page.locator('[data-testid="codex-svg-stockflow"]').boundingBox();
+      expect(stockBox && stockBox.width > 120 && stockBox.height > 60).toBe(true);
+      await assertNoViewportOverflow(page, "desktop codex economy tab");
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, "codex_02_economy_ledger.png") });
+
+      // Curves tab: verify all 3 live formula SVGs render with polylines & crimson markers
+      await page.locator('[data-testid="codex-tab-curves"]').click();
+      for (const svgId of ["codex-svg-training", "codex-svg-mitigation", "codex-svg-slippage"]) {
+        const svg = page.locator(`[data-testid="${svgId}"]`);
+        await expect(svg).toBeVisible();
+        const box = await svg.boundingBox();
+        expect(box && box.width > 120 && box.height > 60, `${svgId} non-empty SVG`).toBe(true);
+        await expect(svg.locator("polyline").first()).toBeVisible();
+        await expect(svg.locator("circle").first()).toBeVisible();
+      }
+      await assertNoViewportOverflow(page, "desktop codex curves tab");
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, "codex_01_curves_svg.png") });
+
+      // Equipment & Tactics tabs
+      await page.locator('[data-testid="codex-tab-equipment"]').click();
+      await expect(page.locator('[data-testid="codex-panel-equipment"]')).toBeVisible();
+      await assertNoViewportOverflow(page, "desktop codex equipment tab");
+
+      await page.locator('[data-testid="codex-tab-tactics"]').click();
+      await expect(page.locator('[data-testid="codex-panel-tactics"]')).toBeVisible();
+      await assertNoViewportOverflow(page, "desktop codex tactics tab");
+
+      // Close via Escape and verify global 'B' hotkey toggle
+      await page.keyboard.press("Escape");
+      await expect(page.locator('[data-testid="balance-codex-modal"]')).toHaveCount(0);
+      await page.keyboard.press("b");
+      await expect(page.locator('[data-testid="balance-codex-modal"]')).toBeVisible();
+      await page.keyboard.press("b");
+      await expect(page.locator('[data-testid="balance-codex-modal"]')).toHaveCount(0);
+
+      // Enter City: verify CityHall relief & intel sinks + [?] shortcut
+      await page.locator('[data-testid="enter-current-location-btn"]').click();
+      await expect(page.locator('[data-testid="city-scroll-view"]')).toBeVisible();
+      await expect(page.locator('[data-testid="hall-relief-section"]')).toBeVisible();
+      await expect(page.locator('[data-testid="hall-intel-section"]')).toBeVisible();
+      await page.locator('[data-testid="hall-codex-btn"]').click();
+      await expect(page.locator('[data-testid="codex-panel-economy"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator('[data-testid="balance-codex-modal"]')).toHaveCount(0);
+
+      // Blacksmith: verify Masterwork Tempering section + [?] shortcut -> equipment tab
+      await page.locator('[data-testid="hotspot-btn-blacksmith"]').click();
+      await expect(page.locator('[data-testid="blacksmith-temper-section"]')).toBeVisible();
+      await assertNoViewportOverflow(page, "desktop blacksmith temper panel");
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, "codex_03_blacksmith_temper.png") });
+      await page.locator('[data-testid="blacksmith-codex-btn"]').click();
+      await expect(page.locator('[data-testid="codex-panel-equipment"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      // Market Modal (via hotkey T): verify Rare Pavilion + Slippage/Caravan Cap Notice + [?] shortcut -> curves tab
+      await page.keyboard.press("t");
+      await expect(page.locator('[data-testid="market-modal"]')).toBeVisible();
+      await expect(page.locator('[data-testid="market-slippage-notice"]')).toBeVisible();
+      await expect(page.locator('[data-testid="market-rare-catalog"]')).toBeVisible();
+      await assertNoViewportOverflow(page, "desktop market rare pavilion");
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, "codex_04_market_rare_pavilion.png") });
+      await page.locator('[data-testid="market-codex-btn"]').click();
+      await expect(page.locator('[data-testid="codex-panel-curves"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      expect(errors, `Desktop Codex/Sinks runtime errors: ${errors.join(" | ")}`).toEqual([]);
+      await ctx.close();
+    }
+
+    // 2. Mobile 390x844 (en & ja): verify all 4 Codex tabs + SVGs + zero horizontal overflow
+    for (const loc of [
+      { code: "en" as const, browserLocale: "en-US" },
+      { code: "ja" as const, browserLocale: "ja-JP" },
+    ]) {
+      const ctx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        locale: loc.browserLocale,
+      });
+      const page = await ctx.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text());
+      });
+
+      await page.goto("/");
+      await expect(page.locator('.ir-app-shell[data-ready="true"]')).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", loc.code);
+      await page.locator('[data-testid="title-new-campaign-btn"]').click();
+      await page.locator('[data-testid="start-campaign-btn"]').click();
+      await expect(page.locator('[data-testid="world-map-canvas"]')).toBeVisible();
+
+      await page.locator('[data-testid="hud-open-codex-btn"]').click();
+      await expect(page.locator('[data-testid="balance-codex-modal"]')).toBeVisible();
+
+      for (const tab of ["economy", "curves", "equipment", "tactics"] as const) {
+        const tabBtn = page.locator(`[data-testid="codex-tab-${tab}"]`);
+        await tabBtn.scrollIntoViewIfNeeded();
+        await tabBtn.click();
+        await expect(page.locator(`[data-testid="codex-panel-${tab}"]`)).toBeVisible();
+        if (tab === "curves") {
+          for (const svgId of ["codex-svg-training", "codex-svg-mitigation", "codex-svg-slippage"]) {
+            const box = await page.locator(`[data-testid="${svgId}"]`).boundingBox();
+            expect(box && box.width > 120 && box.height > 60).toBe(true);
+          }
+        }
+        await assertNoViewportOverflow(page, `mobile-390x844 ${loc.code} codex ${tab}`);
+      }
+
+      expect(
+        errors,
+        `Mobile 390x844 (${loc.code}) Codex runtime errors: ${errors.join(" | ")}`
+      ).toEqual([]);
+      await ctx.close();
+    }
+  });
 });

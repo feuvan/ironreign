@@ -29,6 +29,8 @@ import {
   getEffectiveStats,
   getTravelSpeedMultiplier,
 } from "../../sim/characterStats";
+import { computeMonthlyEconomyLedger } from "../../sim/economyLedger";
+import type { BalanceCodexTab } from "./BalanceCodexModal";
 import {
   getCharacterPassAccessOrgIds,
   getPlayerDailyTravelSpeed,
@@ -69,6 +71,7 @@ export interface MapHUDProps {
   onSetShowRosterModal: (open: boolean) => void;
   showWorldLedger?: boolean;
   onSetShowWorldLedger?: (open: boolean) => void;
+  onOpenCodex?: (tab?: BalanceCodexTab) => void;
   onCloseLocationInspector: () => void;
   onCloseSquadInspector?: () => void;
   onFocusLocation?: (locationId: string, zoomLevel?: number) => void;
@@ -108,6 +111,7 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   onSetShowRosterModal,
   showWorldLedger: externalShowWorldLedger,
   onSetShowWorldLedger,
+  onOpenCodex,
   onCloseLocationInspector,
   onCloseSquadInspector,
   onFocusLocation,
@@ -329,6 +333,15 @@ export const MapHUD: React.FC<MapHUDProps> = ({
     [state]
   );
 
+  const economyLedger = useMemo(
+    () => computeMonthlyEconomyLedger(state, state.playerCharId),
+    [state]
+  );
+  const hudNetText =
+    economyLedger.netMonthly >= 0
+      ? `+${economyLedger.netMonthly}`
+      : `${economyLedger.netMonthly}`;
+
   // Compute live floating hover tooltip content (location ETA via real pathfind or squad info)
   const hoverTooltipData = useMemo(() => {
     if (!hoveredMapInfo?.hit || !player) return null;
@@ -472,9 +485,46 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.8)" }}>
               {t("map:hud.locationLabel")}
               <strong style={{ color: "#f2cf84" }}>{currentLoc?.name ?? t("map:hud.inTransit")}</strong> ·{" "}
-              {t("map:hud.wealthLabel")}
-              <strong style={{ color: "#f2cf84" }}>{player?.wealth ?? 0}</strong> ·{" "}
-              {t("map:hud.healthLabel")}
+              <button
+                type="button"
+                onClick={() => {
+                  playCue("paper_unfurl");
+                  onOpenCodex?.("economy");
+                }}
+                title={t("map:codex.openHint", { net: hudNetText })}
+                aria-label={t("map:codex.openBtn")}
+                data-testid="hud-open-codex-btn"
+                style={{
+                  background: "rgba(214, 178, 104, 0.14)",
+                  border: "1px solid rgba(214, 178, 104, 0.45)",
+                  borderRadius: 4,
+                  padding: "0 5px",
+                  margin: "0 1px",
+                  color: "#f2cf84",
+                  font: "inherit",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 3,
+                  lineHeight: 1.3,
+                  verticalAlign: "baseline",
+                }}
+              >
+                <span>
+                  {t("map:hud.wealthLabel")}
+                  {player?.wealth ?? 0}
+                </span>
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    color: economyLedger.netMonthly >= 0 ? "#8ad8aa" : "#ff9a88",
+                  }}
+                >
+                  ({hudNetText})
+                </span>
+              </button>{" "}
+              · {t("map:hud.healthLabel")}
               {player?.health ?? 0}/{player?.maxHealth ?? 100}
             </div>
           </div>
@@ -780,6 +830,22 @@ export const MapHUD: React.FC<MapHUDProps> = ({
 
           {/* Utility Links */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingTop: 6, borderTop: "1px solid rgba(214,178,104,0.22)" }}>
+            {onOpenCodex && (
+              <button
+                type="button"
+                className="ir-ink-btn"
+                style={{ width: "100%", justifyContent: "space-between" }}
+                onClick={() => {
+                  playCue("paper_unfurl");
+                  setShowSettingsDrawer(false);
+                  onOpenCodex("economy");
+                }}
+                data-testid="settings-open-codex-btn"
+              >
+                <span>{t("map:codex.openBtn")}</span>
+                <span style={{ fontSize: 10.5, opacity: 0.78 }}>{t("map:codex.hotkeyHint")}</span>
+              </button>
+            )}
             <button
               type="button"
               className="ir-ink-btn"
@@ -2025,18 +2091,35 @@ export const MapHUD: React.FC<MapHUDProps> = ({
           }}
         >
           <div className="ir-woodblock-panel ir-modal-card" style={{ maxWidth: 760 }}>
-            <div className="ir-modal-header">
+            <div className="ir-modal-header" style={{ gap: 8, flexWrap: "wrap" }}>
               <h2 className="ir-modal-title">{t("map:ledgerModal.title")}</h2>
-              <button
-                type="button"
-                className="ir-ink-btn"
-                onClick={() => {
-                  playCue("wood_clack");
-                  setShowWorldLedger(false);
-                }}
-              >
-                {t("common:actions.close")}
-              </button>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                {onOpenCodex && (
+                  <button
+                    type="button"
+                    className="ir-plaque-btn"
+                    style={{ fontSize: 12, padding: "4px 10px" }}
+                    onClick={() => {
+                      playCue("paper_unfurl");
+                      setShowWorldLedger(false);
+                      onOpenCodex("economy");
+                    }}
+                    data-testid="ledger-switch-codex-btn"
+                  >
+                    {t("map:codex.openBtn")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="ir-ink-btn"
+                  onClick={() => {
+                    playCue("wood_clack");
+                    setShowWorldLedger(false);
+                  }}
+                >
+                  {t("common:actions.close")}
+                </button>
+              </div>
             </div>
             <div style={{ display: "flex", gap: 8, padding: "0 16px 10px" }}>
               <button
