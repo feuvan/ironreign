@@ -406,8 +406,11 @@
   },
   "missionChip": {
     "prefix": "主命：",
+    "sovereignPrefix": "親督：",
     "ready": "報告可",
+    "sovereignReady": "結案可",
     "reportBtn": "報告して受領",
+    "sovereignReportBtn": "評定で結案",
     "daysLeft": "残{{days}}日"
   },
   "defenseAlert": {

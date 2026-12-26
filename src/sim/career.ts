@@ -7,7 +7,12 @@ import { t } from "../i18n/core";
 import { getBalanceConfig } from "./balanceConfig";
 import { awardCharacterArtXp, getEffectiveStats, hasRankAuthority } from "./characterStats";
 import { softCap } from "./formulas";
-import { hasVerticalKinOrMentorBond, isSwornSiblingPair, splitChineseName } from "./honorifics";
+import {
+  hasVerticalKinOrMentorBond,
+  isCharacterOrgSovereign,
+  isSwornSiblingPair,
+  splitChineseName,
+} from "./honorifics";
 import { generateBiographyScroll, recordMemoryEdge } from "./memoryGraph";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -43,6 +48,7 @@ import type {
   WorldState,
 } from "./types";
 
+export { isCharacterOrgSovereign };
 export type { CouncilMission, CouncilMissionCategory, CouncilSession };
 
 const MERIT_THRESHOLDS = getBalanceConfig().career.meritThresholds;
@@ -1688,17 +1694,27 @@ export function acceptCouncilMission(
   saveCouncilSession(state, session);
   setActiveCouncilMission(state, charId, { ...mission });
 
+  const sovereign = isCharacterOrgSovereign(state, charId);
+
   state.chronicleLog.push({
     year: state.year,
     month: state.month,
     day: state.day,
-    text: t("sim:career.missionAcceptedChronicle", { name: ch.name, title: mission.title }),
+    text: t(
+      sovereign
+        ? "sim:career.sovereignMissionAcceptedChronicle"
+        : "sim:career.missionAcceptedChronicle",
+      { name: ch.name, title: mission.title }
+    ),
   });
 
   return {
     ok: true,
     mission,
-    message: t("sim:career.missionAccepted", { title: mission.title }),
+    message: t(
+      sovereign ? "sim:career.sovereignMissionAccepted" : "sim:career.missionAccepted",
+      { title: mission.title }
+    ),
   };
 }
 
@@ -1916,12 +1932,23 @@ export function abandonCouncilMission(
     }
   }
 
+  const sovereign = isCharacterOrgSovereign(state, charId);
   const msg = impossible
-    ? t("sim:career.missionAbandonedNoPenalty", { title: active.title })
-    : t("sim:career.missionAbandonedPenalty", {
-        title: active.title,
-        penalty: meritPenalty,
-      });
+    ? t(
+        sovereign
+          ? "sim:career.sovereignMissionAbandonedNoPenalty"
+          : "sim:career.missionAbandonedNoPenalty",
+        { title: active.title }
+      )
+    : t(
+        sovereign
+          ? "sim:career.sovereignMissionAbandonedPenalty"
+          : "sim:career.missionAbandonedPenalty",
+        {
+          title: active.title,
+          penalty: meritPenalty,
+        }
+      );
 
   state.chronicleLog.push({
     year: state.year,
@@ -1977,6 +2004,7 @@ export function completeCouncilMission(
     };
   }
 
+  const sovereign = isCharacterOrgSovereign(state, charId);
   const statusCheck = checkCouncilMissionStatus(state, charId);
   if (statusCheck.expired && !options.force) {
     active.status = "failed";
@@ -1986,7 +2014,10 @@ export function completeCouncilMission(
       meritGained: 0,
       silverGained: 0,
       promoted: false,
-      message: t("sim:career.missionExpired", { title: active.title }),
+      message: t(
+        sovereign ? "sim:career.sovereignMissionExpired" : "sim:career.missionExpired",
+        { title: active.title }
+      ),
     };
   }
   if (!statusCheck.ready && !options.force) {
@@ -1995,10 +2026,13 @@ export function completeCouncilMission(
       meritGained: 0,
       silverGained: 0,
       promoted: false,
-      message: t("sim:career.missionNotReady", {
-        title: active.title,
-        days: statusCheck.daysRemaining,
-      }),
+      message: t(
+        sovereign ? "sim:career.sovereignMissionNotReady" : "sim:career.missionNotReady",
+        {
+          title: active.title,
+          days: statusCheck.daysRemaining,
+        }
+      ),
     };
   }
 
@@ -2073,12 +2107,15 @@ export function completeCouncilMission(
     promoted = promo.ok;
   }
 
-  const msg = t("sim:career.missionCompleted", {
-    name: ch.name,
-    title: active.title,
-    merit: active.rewardMerit,
-    silver: active.rewardSilver,
-  });
+  const msg = t(
+    sovereign ? "sim:career.sovereignMissionCompleted" : "sim:career.missionCompleted",
+    {
+      name: ch.name,
+      title: active.title,
+      merit: active.rewardMerit,
+      silver: active.rewardSilver,
+    }
+  );
   state.chronicleLog.push({
     year: state.year,
     month: state.month,

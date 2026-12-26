@@ -35,6 +35,12 @@ import {
 } from "../../sim/career";
 import { getAdjacentLocationIds } from "../../sim/battle";
 import { getEffectiveStats } from "../../sim/characterStats";
+import { getPortraitCollisionTint, sharesPortraitArt } from "../../ink/artAssets";
+import {
+  isCharacterOrgSovereign,
+  resolveCouncilDecreeContext,
+  selectCouncilPresidingCharacter,
+} from "../../sim/honorifics";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import type { DelegationPolicy, Location, TrackId, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
@@ -262,6 +268,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
   const rankTitle = getRankTitle(state, player.track, player.rank);
   const stipend = getTotalStipend(state, player.id);
   const activeMission = getActiveCouncilMission(state, player.id);
+  const isSovereign = isCharacterOrgSovereign(state, player.id);
 
   const transitionMode: TrackTransitionMode = (() => {
     if (player.track === "outlaw" && targetTrack === "court") return "zhaoan";
@@ -420,18 +427,36 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
           {/* Presiding Leader / Advisor Opening Decree Header */}
           {(() => {
             const presidingChar =
-              (playerOrg?.leaderId && playerOrg.leaderId !== player.id
-                ? state.characters[playerOrg.leaderId]
-                : Object.values(state.characters)
-                    .filter((c) => c.alive && c.orgId === player.orgId && c.id !== player.id)
-                    .sort((a, b) => b.rank - a.rank || b.stats.intellect - a.stats.intellect)[0]) ??
-              player;
+              selectCouncilPresidingCharacter(state, player.id) ?? player;
+            const decreeCtx = resolveCouncilDecreeContext(state, presidingChar, player);
+            const orgName = playerOrg?.name ?? t("council.wandererFallback");
             const presidingRole =
-              presidingChar.id === playerOrg?.leaderId
+              decreeCtx.roleKind === "leader"
                 ? t("council.presidingLeader")
-                : presidingChar.id === player.id
+                : decreeCtx.roleKind === "self"
                 ? t("council.presidingSelf")
-                : t("council.presidingAdvisor");
+                : t(`council.presidingAdvisorTrack.${decreeCtx.track}`);
+            const decreeLine =
+              decreeCtx.mode === "memorial"
+                ? t(`council.decreeMemorial.${decreeCtx.track}`, {
+                    org: orgName,
+                    honorific: decreeCtx.honorific,
+                  })
+                : decreeCtx.mode === "self"
+                ? t(`council.decreeSelf.${decreeCtx.track}`, { org: orgName })
+                : decreeCtx.mode === "leader_senior"
+                ? t(`council.decreeSenior.${decreeCtx.track}`, {
+                    org: orgName,
+                    player: decreeCtx.playerAddress,
+                  })
+                : t(`council.decree.${decreeCtx.track}`, {
+                    org: orgName,
+                    player: decreeCtx.playerAddress,
+                  });
+            const presidingTint =
+              presidingChar.id !== player.id && sharesPortraitArt(player, presidingChar)
+                ? getPortraitCollisionTint(presidingChar.id)
+                : null;
             return (
               <div
                 style={{
@@ -445,16 +470,18 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                   color: "#f2e6cf",
                 }}
               >
-                <PortraitCanvas character={presidingChar} width={52} height={64} />
+                <PortraitCanvas
+                  character={presidingChar}
+                  width={52}
+                  height={64}
+                  accentTint={presidingTint}
+                />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, color: "#e5cb94", fontWeight: 700, marginBottom: 3 }}>
                     {presidingChar.name} · {presidingRole}
                   </div>
                   <div style={{ fontSize: 13, lineHeight: 1.55, color: "#efe4cf" }}>
-                    「{t(`council.decree.${player.track}`, {
-                      org: playerOrg?.name ?? t("council.wandererFallback"),
-                      player: player.name,
-                    })}」
+                    「{decreeLine}」
                   </div>
                 </div>
               </div>
@@ -474,7 +501,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <PortraitCanvas character={player} width={62} height={74} />
+              <PortraitCanvas character={player} width={64} height={76} />
               <div style={{ fontSize: 13, lineHeight: 1.6 }}>
                 <div style={{ fontWeight: 700, fontSize: 16 }}>
                   {player.name}
@@ -605,7 +632,9 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                       <>
                         <div style={{ flex: 1, minWidth: 220 }}>
                           <div style={{ fontWeight: 700, color: "#8F221D", fontSize: 14 }}>
-                            {t("council.activeMissionTag", { title: activeMission.title })}
+                            {isSovereign
+                              ? t("council.sovereignActiveMissionTag", { title: activeMission.title })
+                              : t("council.activeMissionTag", { title: activeMission.title })}
                           </div>
                           <div style={{ fontSize: 13, marginTop: 3 }}>{activeMission.description}</div>
                           <div style={{ fontSize: 12, color: "#4E463D", marginTop: 4 }}>
@@ -616,10 +645,15 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                           </div>
                           <div style={{ fontSize: 12, color: "#5B5146", marginTop: 3, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                             <span>
-                              {t("council.activeMissionReward", {
-                                merit: activeMission.rewardMerit,
-                                silver: activeMission.rewardSilver,
-                              })}
+                              {isSovereign
+                                ? t("council.sovereignActiveMissionReward", {
+                                    merit: activeMission.rewardMerit,
+                                    silver: activeMission.rewardSilver,
+                                  })
+                                : t("council.activeMissionReward", {
+                                    merit: activeMission.rewardMerit,
+                                    silver: activeMission.rewardSilver,
+                                  })}
                             </span>
                             <span style={{ color: isImpossible ? "#B8312A" : "#2D4C3E", fontWeight: 600 }}>
                               {travelText}
@@ -665,9 +699,21 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             data-testid="council-mission-status"
                           >
                             {mStatus.ready
-                              ? t("cityScroll.phase1.councilStatusReady")
+                              ? isSovereign
+                                ? t("council.sovereignStatusReady")
+                                : t("cityScroll.phase1.councilStatusReady")
                               : isImpossible
-                              ? t("council.brief.unreachableWarn", { days: mStatus.daysRemaining })
+                              ? isSovereign
+                                ? t("council.brief.sovereignUnreachableWarn", {
+                                    days: mStatus.daysRemaining,
+                                  })
+                                : t("council.brief.unreachableWarn", {
+                                    days: mStatus.daysRemaining,
+                                  })
+                              : isSovereign
+                              ? t("council.sovereignStatusPending", {
+                                  days: mStatus.daysRemaining,
+                                })
                               : t("cityScroll.phase1.councilStatusPending", {
                                   days: mStatus.daysRemaining,
                                 })}
@@ -675,7 +721,11 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
                           <SealStampButton
-                            label={t("council.completeMissionBtn")}
+                            label={
+                              isSovereign
+                                ? t("council.sovereignCompleteMissionBtn")
+                                : t("council.completeMissionBtn")
+                            }
                             disabled={!mStatus.ready && !mStatus.expired}
                             onClick={() => {
                               setConfirmAbandon(false);
@@ -701,7 +751,11 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                               data-testid="council-abandon-mission-btn"
                             >
                               {isImpossible
-                                ? t("council.abandonBtnFree")
+                                ? isSovereign
+                                  ? t("council.sovereignAbandonBtnFree")
+                                  : t("council.abandonBtnFree")
+                                : isSovereign
+                                ? t("council.sovereignAbandonBtn")
                                 : t("council.abandonBtn")}
                             </button>
                           ) : (
@@ -723,7 +777,11 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                                 data-testid="council-confirm-abandon-btn"
                               >
                                 {isImpossible
-                                  ? t("council.confirmAbandonFree")
+                                  ? isSovereign
+                                    ? t("council.sovereignConfirmAbandonFree")
+                                    : t("council.confirmAbandonFree")
+                                  : isSovereign
+                                  ? t("council.sovereignConfirmAbandonPenalty")
                                   : t("council.confirmAbandonPenalty")}
                               </button>
                               <button
@@ -746,7 +804,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
               {/* Candidate Monthly Missions */}
               <div>
                 <h3 style={{ margin: "0 0 8px 0", fontSize: 15 }}>
-                  {t("council.missionsHeading")}
+                  {isSovereign ? t("council.sovereignMissionsHeading") : t("council.missionsHeading")}
                 </h3>
                 {!playerOrg || (player.rank < 1 && !isLeader) ? (
                   <div className="ir-aged-card" style={{ padding: 12, fontSize: 13, color: "#5B5146" }}>
@@ -883,10 +941,15 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                             }}
                           >
                             <span style={{ fontSize: 12, color: "#5B5146" }}>
-                              {t("council.missionRewardShort", {
-                                merit: m.rewardMerit,
-                                silver: m.rewardSilver,
-                              })}
+                              {isSovereign
+                                ? t("council.sovereignMissionRewardShort", {
+                                    merit: m.rewardMerit,
+                                    silver: m.rewardSilver,
+                                  })
+                                : t("council.missionRewardShort", {
+                                    merit: m.rewardMerit,
+                                    silver: m.rewardSilver,
+                                  })}
                             </span>
                             <button
                               type="button"
@@ -914,13 +977,21 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({
                               data-testid={`accept-mission-${m.category}`}
                             >
                               {isCompleted
-                                ? t("council.missionCompleted")
+                                ? isSovereign
+                                  ? t("council.sovereignMissionCompleted")
+                                  : t("council.missionCompleted")
                                 : isFailed
                                 ? t("council.missionAbandonedTag")
                                 : isAccepted
-                                ? t("council.missionAccepted")
+                                ? isSovereign
+                                  ? t("council.sovereignMissionAccepted")
+                                  : t("council.missionAccepted")
                                 : activeMission
-                                ? t("council.missionHasActive")
+                                ? isSovereign
+                                  ? t("council.sovereignMissionHasActive")
+                                  : t("council.missionHasActive")
+                                : isSovereign
+                                ? t("council.sovereignMissionAcceptBtn")
                                 : t("council.missionAcceptBtn")}
                             </button>
                           </div>

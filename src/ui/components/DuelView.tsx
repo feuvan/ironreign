@@ -36,6 +36,7 @@ import {
   type DuelOutcome,
   type DuelPolicy,
 } from "../../sim/duel";
+import { isCharacterOrgSovereign } from "../../sim/honorifics";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import type { Character, SimHooks, WorldState } from "../../sim/types";
 import { PortraitCanvas } from "./PortraitCanvas";
@@ -1466,20 +1467,25 @@ export const DuelView: React.FC<DuelViewProps> = ({
                       !duel.units.some(
                         (u) => u.team === "enemy" && Boolean(u.charId && state.characters[u.charId])
                       );
+                    const isSovereign = isCharacterOrgSovereign(state, state.playerCharId);
                     return (
                       <>
                         <h3 style={{ margin: "0 0 6px", color: "#8F221D", fontSize: 19 }}>
                           {isSpar
                             ? t("duelView.fateOverlay.sparTitle")
                             : isNamelessFieldOp
-                            ? t("duelView.fateOverlay.fieldOpTitle")
+                            ? isSovereign
+                              ? t("duelView.fateOverlay.sovereignFieldOpTitle")
+                              : t("duelView.fateOverlay.fieldOpTitle")
                             : t("duelView.fateOverlay.title")}
                         </h3>
                         <p style={{ margin: "0 0 14px", fontSize: 13, color: "#4E463D" }}>
                           {isSpar
                             ? t("duelView.fateOverlay.sparSubtitle")
                             : isNamelessFieldOp
-                            ? t("duelView.fateOverlay.fieldOpSubtitle")
+                            ? isSovereign
+                              ? t("duelView.fateOverlay.sovereignFieldOpSubtitle")
+                              : t("duelView.fateOverlay.fieldOpSubtitle")
                             : t("duelView.fateOverlay.subtitle")}
                         </p>
                         {isSpar || isNamelessFieldOp ? (

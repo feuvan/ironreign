@@ -459,6 +459,8 @@
       "sparConclude": "Bow & Conclude Spar",
       "fieldOpTitle": "Field Operation · Objective Secured",
       "fieldOpSubtitle": "The hostiles are routed! Claim your field spoils and conclude the mission.",
+      "sovereignFieldOpTitle": "Sovereign Field Oversight · Victory Secured",
+      "sovereignFieldOpSubtitle": "The hostiles are routed and your agenda is fulfilled! Claim the field spoils and return in triumph.",
       "fieldOpConclude": "Claim Spoils & Withdraw"
     },
     "lossOverlay": {

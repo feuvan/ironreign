@@ -1920,6 +1920,13 @@ export function canApprenticeToMaster(
   if (isSwornSiblingPair(player, master)) {
     return { ok: false, reason: t("sim:time.bondMasterIsSworn", { target: master.name }) };
   }
+  if (
+    player.orgId &&
+    player.orgId === master.orgId &&
+    state.organizations[player.orgId]?.leaderId === player.id
+  ) {
+    return { ok: false, reason: t("sim:time.bondMasterIsSubordinate", { target: master.name }) };
+  }
   const lastApprenticeDay = getActionDay(state, "last_apprentice_day");
   if (
     typeof lastApprenticeDay === "number" &&

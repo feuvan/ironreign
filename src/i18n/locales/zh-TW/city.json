@@ -72,6 +72,7 @@
     },
     "badges": {
       "reportMission": "可覆命",
+      "sovereignReportMission": "可結案",
       "canPromote": "可晉升",
       "canDrink": "沽酒",
       "canTrain": "修習",
@@ -104,11 +105,16 @@
     },
     "mission": {
       "bannerTag": "【在身評定主命】",
+      "sovereignBannerTag": "【在身親督要務】",
       "reward": "（功勳 +{{merit}} · 賞銀 +{{silver}}兩）",
+      "sovereignReward": "（政績 +{{merit}} · 進項 +{{silver}}兩）",
       "reportBtn": "前往評定覆命",
+      "sovereignReportBtn": "開啟評定議事",
       "readyBadge": "已達成 · 可覆命",
+      "sovereignReadyBadge": "已達成 · 可結案",
       "pendingBadge": "餘 {{days}} 日",
       "claimNowBtn": "繳令領賞",
+      "sovereignClaimNowBtn": "核驗畢功",
       "fieldOpBtn": {
         "bandit_hunt": "巡緝除惡 (-{{cost}}體)",
         "caravan_raid": "截道劫鏢 (-{{cost}}體)",
@@ -381,15 +387,25 @@
     "tabMissions": "月朔議題與委任方略",
     "tabCareer": "兼銜授職與跨軌轉途",
     "activeMissionTag": "【當前主命】{{title}}",
+    "sovereignActiveMissionTag": "【親督要務】{{title}}",
     "activeMissionReward": "賞格：功勳 +{{merit}} · 紋銀 {{silver}} 兩",
+    "sovereignActiveMissionReward": "實效：政績 +{{merit}}（聲望提升） · 進項 {{silver}} 兩",
+    "sovereignStatusReady": "已達成 · 可核驗結案",
+    "sovereignStatusPending": "親督進行中 · 餘 {{days}} 日（赴目標地督辦畢功後結案）",
     "completeMissionBtn": "繳令交差",
+    "sovereignCompleteMissionBtn": "督辦畢功",
     "missionsHeading": "本月評定備選任務",
+    "sovereignMissionsHeading": "本月親督方略議題",
     "missionsLocked": "需入仕勢力且晉至一階以上（或為首領），方可在月朔評定中領受正堂主命。可前往「兼銜授職與跨軌轉途」或積累功勳晉升。",
     "missionsLoading": "正在擬定本月評定文書…",
     "missionRewardShort": "功勳 +{{merit}} · 銀 +{{silver}}",
+    "sovereignMissionRewardShort": "政績 +{{merit}} · 銀 +{{silver}}",
     "missionCompleted": "已交差",
+    "sovereignMissionCompleted": "已畢功",
     "missionAccepted": "已領命",
+    "sovereignMissionAccepted": "親督中",
     "missionAcceptBtn": "領命承辦",
+    "sovereignMissionAcceptBtn": "裁定親督",
     "delegationHeading": "轄境方針委任（二階以上 · 一鍵遙領）",
     "delegationLocked": "需晉至二階以上（太守 / 真傳 / 掌櫃 / 分舵主）或為首領，方可向轄下城池分舵下達月度委任方針。",
     "delegationEmpty": "當前所屬勢力名下暫無直轄據點可供委任。",
@@ -409,12 +425,36 @@
     "transitionBtn": "行「{{label}}」轉軌",
     "presidingLeader": "主政坐堂",
     "presidingAdvisor": "幕僚軍師",
+    "presidingAdvisorTrack": {
+      "court": "輔政長史",
+      "sect": "護法長老",
+      "merchant": "總號大掌櫃",
+      "outlaw": "聚義軍師"
+    },
     "presidingSelf": "親自主政",
     "decree": {
       "court": "{{org}}朔日升帳！{{player}}，今九州板蕩、邊塞多事，當擇令領命、勤修軍政，以安社稷。",
       "sect": "{{org}}月朔聚義！{{player}}，江湖風波暗湧，門下弟子當勤練武學、廣結善緣，揚我宗門聲威。",
       "merchant": "{{org}}月朔核帳！{{player}}，九州商道日新月異，當察時價、通有無，以貨殖之力縱橫天下。",
       "outlaw": "{{org}}聚義廳點卯！{{player}}，官軍勢大而民怨沸騰，正是我輩仗義行險、劫富濟貧之時。"
+    },
+    "decreeMemorial": {
+      "court": "{{org}}朔日升帳！謹稟{{honorific}}，今九州板蕩、邊塞多事，本月軍政方略俱已擬妥呈案，恭請鈞裁定奪。",
+      "sect": "{{org}}月朔議事！謹稟{{honorific}}，近來江湖風波暗湧，山門諸般要務均已備妥，恭請定奪示下。",
+      "merchant": "{{org}}月朔核帳！謹稟{{honorific}}，九州各埠行市與商路要務俱已核算清訖，恭請裁奪定盤。",
+      "outlaw": "{{org}}聚義議事！謹稟{{honorific}}，眼下官軍勢大而四方豪傑景從，各路機密要務俱已探明，恭請發令定奪。"
+    },
+    "decreeSelf": {
+      "court": "{{org}}朔日升帳！今九州板蕩、庶務待興，本帥當親攬軍政、督辦要務，以靖社稷。",
+      "sect": "{{org}}月朔開堂！江湖風波暗湧，本座當親督山門要務、砥礪武學，以振宗門聲威。",
+      "merchant": "{{org}}月朔核帳！九州商道瞬息萬變，本座當親掌總號算略、調度貨殖，以縱橫天下。",
+      "outlaw": "{{org}}聚義升堂！官軍勢大而民怨沸騰，某當親率弟兄仗義行險、籌餉破局。"
+    },
+    "decreeSenior": {
+      "court": "{{org}}朔日升帳！{{player}}乃朝中柱石，今九州板蕩、邊塞多事，還望分憂督辦、共安社稷。",
+      "sect": "{{org}}月朔聚義！{{player}}，今江湖風波暗湧，還望督率門人、廣結善緣，共揚宗門聲威。",
+      "merchant": "{{org}}月朔核帳！{{player}}，九州商道日新月異，總號大局還仗老成籌謀、通達有無。",
+      "outlaw": "{{org}}聚義議事！{{player}}，眼下官軍勢大而民怨沸騰，山寨大計還仗賢助仗義行險、共圖大事。"
     },
     "ladderStipend": "月俸 {{stipend}} 兩",
     "authorities": {
@@ -454,9 +494,13 @@
       "topple_court": "問鼎顛覆"
     },
     "abandonBtn": "放棄主命",
+    "sovereignAbandonBtn": "罷議撤案",
     "abandonBtnFree": "免罰銷令",
+    "sovereignAbandonBtnFree": "銷案擱置",
     "confirmAbandonFree": "確認放棄（免罰）",
+    "sovereignConfirmAbandonFree": "確認銷案（無損）",
     "confirmAbandonPenalty": "確認放棄（功勳 -15）",
+    "sovereignConfirmAbandonPenalty": "確認撤案（政績 -15）",
     "cancelAbandon": "取消",
     "missionAbandonedTag": "已放棄",
     "brief": {
@@ -471,11 +515,12 @@
       "costNone": "無硬性耗銀",
       "howToLabel": "達成途徑：",
       "unreachableWarn": "路程超出剩餘時限（餘 {{days}} 日），可免罰銷令放棄",
+      "sovereignUnreachableWarn": "路程超出剩餘時限（餘 {{days}} 日），可無損銷案擱置",
       "locateTargetBtn": "定位{{location}}",
       "departNowBtn": "一鍵啟程 (約{{days}}日)"
     },
     "missionHowTo": {
-      "domestic": "在目標城池官署執行任意內政（墾荒/興商/修城/巡防，奉令督辦可直支府庫）。",
+      "domestic": "在目標城池官署執行任意內政（墾荒/興商/修城/巡防，評定督辦可直支府庫）。",
       "bandit_hunt": "赴目標州境執行「巡緝除惡/截道劫鏢」，或在該州贏下一場實戰一騎討 / 沙盤戰陣。",
       "sect_trial": "赴目標地執行「護鏢破圍」（商幫亦可於目標市集交易），或在武館贏下同階演武大比。",
       "expedition": "對目標據點點將出師贏下 14×10 戰陣，或赴邊境執行「陣前搦戰」擊退敵軍驍將。",
@@ -484,6 +529,7 @@
       "espionage": "赴目標據點執行「夜探刺情」、「潛入煽動」或對城中人物「打探破綻 / 舌戰」。"
     },
     "missionHasActive": "已有在身主命",
+    "sovereignMissionHasActive": "已有親督要務",
     "trackCommandTitle": "高階權柄與自立大策",
     "openBranchBtn": "設商幫分號／宗門道場",
     "bidMonopolyBtn": "競標本州專賣引票 (900兩)",

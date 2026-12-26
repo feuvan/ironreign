@@ -3,7 +3,7 @@
 
 import type { DuelBoutExchange, DuelMode, DuelPolicy } from "../sim/duel";
 import type { Character } from "../sim/types";
-import { getSceneArt, resolvePortraitArtKey } from "./artAssets";
+import { getPortraitCollisionTint, getSceneArt, sharesPortraitArt } from "./artAssets";
 import { canvasFont } from "./canvasFonts";
 import { drawFeiBaiStroke } from "./paperShader";
 
@@ -356,22 +356,15 @@ export function sharesDuelPortrait(
   a: Character | null | undefined,
   b: Character | null | undefined
 ): boolean {
-  if (!a || !b || a.id === b.id) return false;
-  return resolvePortraitArtKey(a) === resolvePortraitArtKey(b);
+  return sharesPortraitArt(a, b);
 }
 
 /**
- * QA-031: deterministic, character-specific accent tint (CSS rgba string) used to
+ * QA-031: deterministic, character-specific accent tint (CSS hsla string) used to
  * visually differentiate two combatants that share the same portrait preset.
  */
 export function getDuelPortraitAccent(charId: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < charId.length; i += 1) {
-    h ^= charId.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  const hue = (h >>> 0) % 360;
-  return `hsla(${hue}, 62%, 46%, 0.26)`;
+  return getPortraitCollisionTint(charId);
 }
 
 const POLICY_AURA: Record<DuelPolicy, string> = {

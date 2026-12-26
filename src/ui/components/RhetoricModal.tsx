@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { playCue } from "../../audio/pentatonicSynth";
 import { useTranslation } from "../../i18n";
+import { getPortraitCollisionTint, sharesPortraitArt } from "../../ink/artAssets";
 import { triggerHaptic } from "../../platform/tactile";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
@@ -440,7 +441,16 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
 
             {target && (
               <div className="ir-rhetoric-portrait ir-rhetoric-portrait--target">
-                <PortraitCanvas character={target} width={76} height={92} />
+                <PortraitCanvas
+                  character={target}
+                  width={76}
+                  height={92}
+                  accentTint={
+                    sharesPortraitArt(player, target)
+                      ? getPortraitCollisionTint(target.id)
+                      : null
+                  }
+                />
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: "#8F221D" }}>
                   {target.name}
                 </span>

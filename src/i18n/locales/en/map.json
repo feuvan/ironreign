@@ -406,8 +406,11 @@
   },
   "missionChip": {
     "prefix": "Mission:",
+    "sovereignPrefix": "Agenda:",
     "ready": "Ready",
+    "sovereignReady": "Ready",
     "reportBtn": "Turn In",
+    "sovereignReportBtn": "Conclude",
     "daysLeft": "{{days}}d left"
   },
   "defenseAlert": {

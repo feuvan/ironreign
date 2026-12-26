@@ -459,6 +459,8 @@
       "sparConclude": "一礼して剣を収める",
       "fieldOpTitle": "評定外勤・任務完遂",
       "fieldOpSubtitle": "敵勢を撃破し任務を果たしました。戦利品を回収して凱旋しましょう。",
+      "sovereignFieldOpTitle": "親督巡討・破敵凱旋",
+      "sovereignFieldOpSubtitle": "敵勢を撃破し要務を完遂した！戦利品を回収して凱旋結案せよ。",
       "fieldOpConclude": "戦利品を収めて帰還"
     },
     "lossOverlay": {

@@ -406,8 +406,11 @@
   },
   "missionChip": {
     "prefix": "主命：",
+    "sovereignPrefix": "親督：",
     "ready": "可覆命",
+    "sovereignReady": "可結案",
     "reportBtn": "前往覆命",
+    "sovereignReportBtn": "評定結案",
     "daysLeft": "餘{{days}}日"
   },
   "defenseAlert": {

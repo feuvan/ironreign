@@ -72,6 +72,7 @@
     },
     "badges": {
       "reportMission": "Turn In",
+      "sovereignReportMission": "Conclude",
       "canPromote": "Promote",
       "canDrink": "Drink",
       "canTrain": "Train",
@@ -104,11 +105,16 @@
     },
     "mission": {
       "bannerTag": "[Active Council Mandate]",
+      "sovereignBannerTag": "[Active Sovereign Agenda]",
       "reward": "(Merit +{{merit}} · Silver +{{silver}} taels)",
+      "sovereignReward": "(Standing +{{merit}} · Revenue +{{silver}} taels)",
       "reportBtn": "Report to Council",
+      "sovereignReportBtn": "Open Council",
       "readyBadge": "Completed · Ready",
+      "sovereignReadyBadge": "Fulfilled · Conclude",
       "pendingBadge": "{{days}}d left",
       "claimNowBtn": "Claim Mandate Reward",
+      "sovereignClaimNowBtn": "Conclude Agenda",
       "fieldOpBtn": {
         "bandit_hunt": "Hunt Outlaws (-{{cost}} Stam)",
         "caravan_raid": "Intercept Convoy (-{{cost}} Stam)",
@@ -381,15 +387,25 @@
     "tabMissions": "Monthly Mandates & Delegation",
     "tabCareer": "Concurrent Titles & Path Transitions",
     "activeMissionTag": "[Active Mandate] {{title}}",
+    "sovereignActiveMissionTag": "[Personal Agenda] {{title}}",
     "activeMissionReward": "Reward: Merit +{{merit}} · Silver {{silver}} taels",
+    "sovereignActiveMissionReward": "Impact: Standing +{{merit}} (Fame Gain) · Revenue {{silver}} taels",
+    "sovereignStatusReady": "Fulfilled · Ready to Conclude",
+    "sovereignStatusPending": "Overseeing · {{days}}d left (resolve at target to conclude)",
     "completeMissionBtn": "Report Completion",
+    "sovereignCompleteMissionBtn": "Conclude Agenda",
     "missionsHeading": "Monthly Council Assignments",
+    "sovereignMissionsHeading": "Monthly Sovereign Agenda",
     "missionsLocked": "Join a faction and reach Rank 1 or higher (or serve as Leader) to accept official monthly mandates. Visit \"Concurrent Titles & Path Transitions\" or earn merit for promotion.",
     "missionsLoading": "Drafting this month's council dispatches…",
     "missionRewardShort": "Merit +{{merit}} · Silver +{{silver}}",
+    "sovereignMissionRewardShort": "Standing +{{merit}} · Silver +{{silver}}",
     "missionCompleted": "Completed",
+    "sovereignMissionCompleted": "Concluded",
     "missionAccepted": "Accepted",
+    "sovereignMissionAccepted": "Overseeing",
     "missionAcceptBtn": "Accept Mandate",
+    "sovereignMissionAcceptBtn": "Decree Oversight",
     "delegationHeading": "Territorial Policy Delegation (Rank 2+ · Remote Command)",
     "delegationLocked": "Reach Rank 2 or higher (Prefect / True Disciple / Guild Master / Branch Chief) or become Leader to issue monthly delegation policies to controlled holdings.",
     "delegationEmpty": "Your faction currently holds no direct strongholds available for delegation.",
@@ -409,12 +425,36 @@
     "transitionBtn": "Execute \"{{label}}\"",
     "presidingLeader": "Presiding Lord",
     "presidingAdvisor": "Chief Advisor",
+    "presidingAdvisorTrack": {
+      "court": "Chief Chamberlain",
+      "sect": "Guardian Elder",
+      "merchant": "Chief Steward",
+      "outlaw": "Stronghold Strategist"
+    },
     "presidingSelf": "Presiding in Person",
     "decree": {
       "court": "{{org}} monthly court is in session! {{player}}, choose your orders wisely and steady the realm.",
       "sect": "{{org}} gathers on the new moon! {{player}}, hone your martial arts and uphold our sect honor.",
       "merchant": "{{org}} opens the monthly ledger! {{player}}, read the regional tides and turn silk and salt into power.",
       "outlaw": "{{org}} convenes in the hall of brotherhood! {{player}}, fortune favors the bold in troubled times."
+    },
+    "decreeMemorial": {
+      "court": "{{org}} monthly court convenes! Respectfully reporting to {{honorific}}: with turmoil across the Nine Provinces, this month's civic and military briefs are laid before you for your ruling.",
+      "sect": "{{org}} gathers on the new moon! Respectfully reporting to {{honorific}}: as unrest stirs across the Jianghu, the sect's key affairs are prepared for your decision.",
+      "merchant": "{{org}} opens the monthly ledger! Respectfully reporting to {{honorific}}: market reports and trade priorities across the provinces are tallied and await your decree.",
+      "outlaw": "{{org}} convenes in the hall of brotherhood! Respectfully reporting to {{honorific}}: our scouts have laid out this month's targets and schemes—awaiting your command."
+    },
+    "decreeSelf": {
+      "court": "{{org}} monthly court opens! With the realm unsettled and affairs pressing, I shall personally oversee our military and civic agenda to steady the state.",
+      "sect": "{{org}} opens its new-moon hall! With storms gathering across the Jianghu, I shall personally lead our sect's trials and uphold its renown.",
+      "merchant": "{{org}} opens the monthly ledger! As trade winds shift across the provinces, I shall personally steer our ventures and command the markets.",
+      "outlaw": "{{org}} convenes in the hall of brotherhood! With officials tightening their grip, I shall personally lead our boldest stroke to break the deadlock."
+    },
+    "decreeSenior": {
+      "court": "{{org}} monthly court is in session! {{player}}, as a pillar of our domain in these turbulent times, we rely on your counsel and oversight to steady the realm.",
+      "sect": "{{org}} gathers on the new moon! {{player}}, as unrest rises across the Jianghu, we count on you to guide our fellows and uphold our sect's honor.",
+      "merchant": "{{org}} opens the monthly ledger! {{player}}, with provincial markets shifting daily, our guild relies on your seasoned judgment to steer the trade routes.",
+      "outlaw": "{{org}} convenes in the hall of brotherhood! {{player}}, with the court pressing hard, our stronghold depends on your bold resolve to carry our cause."
     },
     "ladderStipend": "{{stipend}} silver/mo",
     "authorities": {
@@ -454,9 +494,13 @@
       "topple_court": "Topple Court"
     },
     "abandonBtn": "Abandon",
+    "sovereignAbandonBtn": "Rescind",
     "abandonBtnFree": "Cancel (No Penalty)",
+    "sovereignAbandonBtnFree": "Table (No Penalty)",
     "confirmAbandonFree": "Confirm Cancel (Free)",
+    "sovereignConfirmAbandonFree": "Confirm Table (Free)",
     "confirmAbandonPenalty": "Confirm Abandon (-15 Merit)",
+    "sovereignConfirmAbandonPenalty": "Confirm Rescind (-15 Standing)",
     "cancelAbandon": "Keep",
     "missionAbandonedTag": "Abandoned",
     "brief": {
@@ -471,11 +515,12 @@
       "costNone": "No fixed silver cost",
       "howToLabel": "Objective: ",
       "unreachableWarn": "Travel exceeds remaining time ({{days}}d left) — cancel penalty-free",
+      "sovereignUnreachableWarn": "Travel exceeds remaining time ({{days}}d left) — table penalty-free",
       "locateTargetBtn": "Locate {{location}}",
       "departNowBtn": "Depart Now (~{{days}}d)"
     },
     "missionHowTo": {
-      "domestic": "Execute any civic project at the target stronghold (commissioned officers may draw city treasury).",
+      "domestic": "Execute any civic project at the target stronghold (council oversight may draw city treasury).",
       "bandit_hunt": "Run \"Hunt Outlaws / Intercept Convoy\" in the target province, or win a real combat duel / battle there.",
       "sect_trial": "Run \"Escort Breakout\" at the target (merchants may also trade at its market), or win a peer dojo trial.",
       "expedition": "Win a 14×10 campaign against the target, or run \"Vanguard Challenge\" on the frontier.",
@@ -484,6 +529,7 @@
       "espionage": "At the target stronghold, run \"Night Recon\", \"Infiltrate & Incite\", or scout/debate a local figure."
     },
     "missionHasActive": "Mission Active",
+    "sovereignMissionHasActive": "Agenda Active",
     "trackCommandTitle": "High-Rank Decrees & Independence",
     "openBranchBtn": "Establish Branch / Dojo",
     "bidMonopolyBtn": "Bid Regional Monopoly (900 taels)",

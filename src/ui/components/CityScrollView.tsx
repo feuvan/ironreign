@@ -32,7 +32,10 @@ import {
   canExecuteCouncilFieldOperation,
   executeCouncilFieldOperation,
 } from "../../sim/duel";
-import { getPlayerRelationBadgeKind } from "../../sim/honorifics";
+import {
+  getPlayerRelationBadgeKind,
+  isCharacterOrgSovereign,
+} from "../../sim/honorifics";
 import { getRelationshipScore } from "../../sim/memoryGraph";
 import { defaultNarrativeProvider } from "../../sim/narrative";
 import {
@@ -157,10 +160,17 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
     [state, player]
   );
 
+  const isSovereign = player ? isCharacterOrgSovereign(state, player.id) : false;
+
   const hotspotBadges = useMemo<Partial<Record<CityHotspotId, CityHotspotBadge>>>(() => {
     const badges: Partial<Record<CityHotspotId, CityHotspotBadge>> = {};
     if (activeMissionStatus?.ready) {
-      badges.gov = { text: t("cityScroll.badges.reportMission"), tone: "jade" };
+      badges.gov = {
+        text: isSovereign
+          ? t("cityScroll.badges.sovereignReportMission")
+          : t("cityScroll.badges.reportMission"),
+        tone: "jade",
+      };
     } else if (promoCheck?.eligible) {
       badges.gov = { text: t("cityScroll.badges.canPromote"), tone: "gold" };
     }
@@ -174,7 +184,7 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
       badges.home = { text: t("cityScroll.badges.restAdvised"), tone: "crimson" };
     }
     return badges;
-  }, [activeMissionStatus?.ready, promoCheck?.eligible, state, player?.health, t]);
+  }, [activeMissionStatus?.ready, isSovereign, promoCheck?.eligible, state, player?.health, t]);
 
   const cityRenderRef = useRef({
     location,
@@ -774,7 +784,9 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     <div style={{ fontSize: 12.5, flex: "1 1 240px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                         <strong style={{ color: mStatus.ready ? "#2D6A4F" : "#8F221D" }}>
-                          {t("cityScroll.mission.bannerTag")}
+                          {isSovereign
+                            ? t("cityScroll.mission.sovereignBannerTag")
+                            : t("cityScroll.mission.bannerTag")}
                         </strong>
                         <strong>{activeMission.title}</strong>
                         <span
@@ -786,14 +798,21 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           }}
                         >
                           {mStatus.ready
-                            ? t("cityScroll.mission.readyBadge")
+                            ? isSovereign
+                              ? t("cityScroll.mission.sovereignReadyBadge")
+                              : t("cityScroll.mission.readyBadge")
                             : t("cityScroll.mission.pendingBadge", { days: mStatus.daysRemaining })}
                         </span>
                         <span style={{ color: "#4E463D" }}>
-                          {t("cityScroll.mission.reward", {
-                            merit: activeMission.rewardMerit,
-                            silver: activeMission.rewardSilver,
-                          })}
+                          {isSovereign
+                            ? t("cityScroll.mission.sovereignReward", {
+                                merit: activeMission.rewardMerit,
+                                silver: activeMission.rewardSilver,
+                              })
+                            : t("cityScroll.mission.reward", {
+                                merit: activeMission.rewardMerit,
+                                silver: activeMission.rewardSilver,
+                              })}
                         </span>
                       </div>
                       {!mStatus.ready && (
@@ -812,7 +831,11 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                     <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                       {mStatus.ready ? (
                         <SealStampButton
-                          label={t("cityScroll.mission.claimNowBtn")}
+                          label={
+                            isSovereign
+                              ? t("cityScroll.mission.sovereignClaimNowBtn")
+                              : t("cityScroll.mission.claimNowBtn")
+                          }
                           onClick={() => {
                             onMutateState((draft) => {
                               const res = completeCouncilMission(draft, draft.playerCharId);
@@ -899,7 +922,9 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                           onOpenCouncil();
                         }}
                       >
-                        {t("cityScroll.mission.reportBtn")}
+                        {isSovereign
+                          ? t("cityScroll.mission.sovereignReportBtn")
+                          : t("cityScroll.mission.reportBtn")}
                       </button>
                     </div>
                   </div>

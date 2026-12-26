@@ -30,6 +30,7 @@ import {
   getTravelSpeedMultiplier,
 } from "../../sim/characterStats";
 import { computeMonthlyEconomyLedger } from "../../sim/economyLedger";
+import { isCharacterOrgSovereign } from "../../sim/honorifics";
 import type { BalanceCodexTab } from "./BalanceCodexModal";
 import {
   getCharacterPassAccessOrgIds,
@@ -1193,7 +1194,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
       )}
 
       {/* Persistent Compact Active Mission Chip (1-click jump to target or turn in at council) */}
-      {activeMission && activeMission.status === "accepted" && !interception && (
+      {activeMission && activeMission.status === "accepted" && !interception && (() => {
+        const isSovereign = isCharacterOrgSovereign(state, state.playerCharId);
+        return (
         <div
           className="ir-mission-chip"
           style={
@@ -1222,7 +1225,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             }}
           >
             <span style={{ color: "#f2cf84", fontWeight: 800 }}>
-              {t("map:missionChip.prefix")}
+              {isSovereign
+                ? t("map:missionChip.sovereignPrefix")
+                : t("map:missionChip.prefix")}
             </span>
             <span style={{ color: "#fbf3e3", fontWeight: 600 }}>{activeMission.title}</span>
           </button>
@@ -1234,7 +1239,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               }}
             >
               {activeMissionStatus.ready
-                ? t("map:missionChip.ready")
+                ? isSovereign
+                  ? t("map:missionChip.sovereignReady")
+                  : t("map:missionChip.ready")
                 : t("map:missionChip.daysLeft", { days: activeMissionStatus.daysRemaining })}
             </span>
           )}
@@ -1255,7 +1262,9 @@ export const MapHUD: React.FC<MapHUDProps> = ({
               }}
               data-testid="hud-mission-report-btn"
             >
-              {t("map:missionChip.reportBtn")}
+              {isSovereign
+                ? t("map:missionChip.sovereignReportBtn")
+                : t("map:missionChip.reportBtn")}
             </button>
           )}
           {!activeMissionStatus?.ready && activeMission.targetLocationId && onFocusLocation && (
@@ -1273,7 +1282,8 @@ export const MapHUD: React.FC<MapHUDProps> = ({
             </button>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* Selected Location Inspector Card (painted panorama header + dark lacquer; 2-stage peek/expand sheet on mobile) */}
       {selectedLoc && (

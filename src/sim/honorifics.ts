@@ -768,3 +768,170 @@ export function renderInterpersonalGreeting(
     { state, speaker, listener, location }
   );
 }
+
+export type CouncilDecreeMode = "self" | "memorial" | "leader_senior" | "leader_junior";
+export type CouncilPresidingRoleKind = "leader" | "advisor" | "self";
+
+export type CouncilDecreeContext =
+  | {
+      mode: "self";
+      track: TrackId;
+      roleKind: "self";
+    }
+  | {
+      mode: "memorial";
+      track: TrackId;
+      roleKind: "advisor";
+      honorific: string;
+    }
+  | {
+      mode: "leader_senior";
+      track: TrackId;
+      roleKind: "leader" | "advisor";
+      playerAddress: string;
+    }
+  | {
+      mode: "leader_junior";
+      track: TrackId;
+      roleKind: "leader" | "advisor";
+      playerAddress: string;
+    };
+
+/**
+ * Returns true when the character is the sovereign head of their organization
+ * (official `leaderId`) or holds top-tier apex standing (`rank >= 4`).
+ */
+export function isCharacterOrgSovereign(state: WorldState, charId: string): boolean {
+  const ch = state.characters[charId];
+  if (!ch) return false;
+  const org = ch.orgId ? state.organizations[ch.orgId] : undefined;
+  if (org && org.leaderId === ch.id) return true;
+  return ch.rank >= 4;
+}
+
+/**
+ * Selects the presiding character shown in the Monthly Council header:
+ * - Living same-org leader if distinct from the player;
+ * - Otherwise the highest-ranking (tie-broken by intellect, then ID) living same-org officer;
+ * - Otherwise the player themselves (solo sovereign).
+ */
+export function selectCouncilPresidingCharacter(
+  state: WorldState,
+  playerCharId: string
+): Character | null {
+  const player = state.characters[playerCharId];
+  if (!player) return null;
+  const org = player.orgId ? state.organizations[player.orgId] : undefined;
+  const rawLeader = org?.leaderId ? state.characters[org.leaderId] : undefined;
+  const validOrgLeader =
+    rawLeader && rawLeader.alive && org && rawLeader.orgId === org.id
+      ? rawLeader
+      : undefined;
+
+  if (validOrgLeader && validOrgLeader.id !== player.id) {
+    return validOrgLeader;
+  }
+
+  if (org) {
+    const topAdvisor = Object.values(state.characters)
+      .filter((c) => c.alive && c.orgId === org.id && c.id !== player.id)
+      .sort(
+        (a, b) =>
+          b.rank - a.rank ||
+          b.stats.intellect - a.stats.intellect ||
+          a.id.localeCompare(b.id)
+      )[0];
+    if (topAdvisor) return topAdvisor;
+  }
+
+  return player;
+}
+
+function formatSurnameRankAddress(
+  state: WorldState,
+  target: Character,
+  locale: AppLocale
+): string {
+  const parts = splitNameParts(state, target, locale);
+  if (parts.religiousTitle === "embedded") {
+    return parts.givenOrFull;
+  }
+  const rankDef = state.tracks[target.track]?.ranks.find((r) => r.rank === target.rank);
+  if (rankDef?.title) {
+    return t("sim:honorific.addrSurnameTitle", {
+      name: parts.religiousTitle ? parts.givenOrFull : parts.surname,
+      title: rankDef.title,
+    });
+  }
+  if (parts.religiousTitle) {
+    return renderReligiousPeerAddress(parts.givenOrFull, parts.religiousTitle);
+  }
+  return target.courtesyName?.trim() || parts.givenOrFull;
+}
+
+/**
+ * Resolves the etiquette mode, presiding role kind, and address/honorific for the
+ * Monthly Council opening header so sovereigns are memorialized by advisors rather than
+ * ordered around by bare name, solo sovereigns speak in first-person monologue, and
+ * senior Rank 3-4 pillars receive courteous rank-title address.
+ */
+export function resolveCouncilDecreeContext(
+  state: WorldState,
+  presidingChar: Character,
+  player: Character,
+  options: { locale?: string | AppLocale } = {}
+): CouncilDecreeContext {
+  const locale = normalizeLocale(options.locale ?? getLocale());
+  const org = player.orgId ? state.organizations[player.orgId] : undefined;
+  const track: TrackId = org?.track ?? player.track;
+  const rawLeader = org?.leaderId ? state.characters[org.leaderId] : undefined;
+  const validOrgLeader =
+    rawLeader && rawLeader.alive && org && rawLeader.orgId === org.id
+      ? rawLeader
+      : undefined;
+
+  if (presidingChar.id === player.id) {
+    return { mode: "self", track, roleKind: "self" };
+  }
+
+  if (
+    presidingChar.id !== validOrgLeader?.id &&
+    (org?.leaderId === player.id ||
+      player.rank >= 4 ||
+      presidingChar.rank <= player.rank)
+  ) {
+    const honorific =
+      org?.leaderId === player.id
+        ? renderLeaderTitle(track)
+        : formatSurnameRankAddress(state, player, locale);
+    return {
+      mode: "memorial",
+      track,
+      roleKind: "advisor",
+      honorific,
+    };
+  }
+
+  const roleKind: "leader" | "advisor" =
+    validOrgLeader?.id === presidingChar.id ? "leader" : "advisor";
+
+  if (player.rank >= 3) {
+    return {
+      mode: "leader_senior",
+      track,
+      roleKind,
+      playerAddress: formatSurnameRankAddress(state, player, locale),
+    };
+  }
+
+  const resolved = resolveInterpersonalAddress(state, presidingChar, player, {
+    mood: "friendly",
+    locale,
+  });
+  return {
+    mode: "leader_junior",
+    track,
+    roleKind,
+    playerAddress: resolved.address,
+  };
+}

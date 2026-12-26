@@ -72,6 +72,7 @@
     },
     "badges": {
       "reportMission": "報告可",
+      "sovereignReportMission": "結案可",
       "canPromote": "昇進可",
       "canDrink": "一献",
       "canTrain": "稽古",
@@ -104,11 +105,16 @@
     },
     "mission": {
       "bannerTag": "【拝命中の主命】",
+      "sovereignBannerTag": "【親督中の要務】",
       "reward": "（功績 +{{merit}}・恩賞 +{{silver}}両）",
+      "sovereignReward": "（政績 +{{merit}}・歳入 +{{silver}}両）",
       "reportBtn": "評定へ復命",
+      "sovereignReportBtn": "評定会議を開く",
       "readyBadge": "達成済・復命可",
+      "sovereignReadyBadge": "達成済・結案可",
       "pendingBadge": "残り {{days}} 日",
       "claimNowBtn": "復命して恩賞受領",
+      "sovereignClaimNowBtn": "完遂を裁可",
       "fieldOpBtn": {
         "bandit_hunt": "賊徒討伐 (-{{cost}}体)",
         "caravan_raid": "輸送隊襲撃 (-{{cost}}体)",
@@ -381,15 +387,25 @@
     "tabMissions": "評定主命・委任方針",
     "tabCareer": "兼職・転籍",
     "activeMissionTag": "【拝命中の主命】{{title}}",
+    "sovereignActiveMissionTag": "【親督要務】{{title}}",
     "activeMissionReward": "恩賞：功績 +{{merit}} · 銀両 {{silver}} 両",
+    "sovereignActiveMissionReward": "成果：政績 +{{merit}}（名声上昇） · 歳入 {{silver}} 両",
+    "sovereignStatusReady": "達成済・結案裁可可",
+    "sovereignStatusPending": "親督遂行中・残 {{days}} 日（現地で督弁後に結案）",
     "completeMissionBtn": "復命・達成",
+    "sovereignCompleteMissionBtn": "完遂裁可",
     "missionsHeading": "今月の評定主命候補",
+    "sovereignMissionsHeading": "今月の親督方略議題",
     "missionsLocked": "勢力に仕官し1階以上（または首領）に昇進すると、月初の評定で主命を受けられる。「兼職・転籍」から仕官するか、功績を積み昇進せよ。",
     "missionsLoading": "今月の評定文書を作成中…",
     "missionRewardShort": "功績 +{{merit}} · 銀 +{{silver}}",
+    "sovereignMissionRewardShort": "政績 +{{merit}} · 銀 +{{silver}}",
     "missionCompleted": "達成済",
+    "sovereignMissionCompleted": "完遂済",
     "missionAccepted": "拝命済",
+    "sovereignMissionAccepted": "親督中",
     "missionAcceptBtn": "拝命",
+    "sovereignMissionAcceptBtn": "親督を裁定",
     "delegationHeading": "領地委任方針（2階以上・遠隔指令）",
     "delegationLocked": "2階以上（太守・真伝・番頭・分舵主）または首領に昇進すると、支配下の拠点へ毎月の委任方針を指示できる。",
     "delegationEmpty": "現在、所属勢力が直轄する委任可能な拠点はない。",
@@ -409,12 +425,36 @@
     "transitionBtn": "「{{label}}」を実行",
     "presidingLeader": "主君・評定主宰",
     "presidingAdvisor": "軍師・補佐",
+    "presidingAdvisorTrack": {
+      "court": "輔政長史",
+      "sect": "護法長老",
+      "merchant": "総番頭",
+      "outlaw": "聚義軍師"
+    },
     "presidingSelf": "自ら評定を主宰",
     "decree": {
       "court": "{{org}}の月次評定を開く！{{player}}よ、乱世の折、軍命を選び内政と武備を整えよ。",
       "sect": "{{org}}の門下評定ぞ！{{player}}、江湖の風雲急を告ぐ。武を磨き宗門の威名を示せ。",
       "merchant": "{{org}}の月次帳合なり！{{player}}、九州の相場を見極め、商路を制して富を築け。",
       "outlaw": "{{org}}の聚義堂に集え！{{player}}、乱世に義を掲げ、機を見て一旗挙げる時ぞ。"
+    },
+    "decreeMemorial": {
+      "court": "{{org}}の月次評定を開きます。{{honorific}}に申し上げます。九州は風雲急を告げており、今月の軍政方略を取りまとめました。ご裁断を仰ぎます。",
+      "sect": "{{org}}の月朔評定でございます。{{honorific}}にご報告申し上げます。江湖に暗雲立ち込める折、山門の諸要務を整えましたゆえ、ご指示を賜りたく存じます。",
+      "merchant": "{{org}}の月次帳合でございます。{{honorific}}に申し上げます。九州各港の相場と商路要務を精算いたしました。ご決断をお願いいたします。",
+      "outlaw": "{{org}}の聚義評定でございます。{{honorific}}に申し上げます。官軍の勢い強まる中、各路の機密要務を調べ上げました。ご号令をお待ちいたします。"
+    },
+    "decreeSelf": {
+      "court": "{{org}}の月次評定を開く！乱世の折、わが身自ら軍政を統べ、要務を親督して社稷を安んぜん。",
+      "sect": "{{org}}の月朔開堂なり！江湖の風波急を告ぐ今こそ、この身自ら山門の要務を督し、宗門の威名を振るわん。",
+      "merchant": "{{org}}の月次帳合なり！移ろいゆく九州の商道を自ら見極め、総号の算略を執って天下を制せん。",
+      "outlaw": "{{org}}の聚義開堂なり！官軍の圧政に民怨満つる今こそ、自ら先頭に立って義を掲げ、活路を拓かん。"
+    },
+    "decreeSenior": {
+      "court": "{{org}}の月次評定を開く！{{player}}はわが軍政の柱石なり。乱世の折、要務の督弁を託し、ともに社稷を安んじたい。",
+      "sect": "{{org}}の月朔評定なり！{{player}}よ、江湖の風波急を告ぐ今、門下を率いてともに宗門の威名を高めてもらいたい。",
+      "merchant": "{{org}}の月次帳合なり！{{player}}、移ろいゆく九州の商道にて、総号の大計は貴殿の老練な算略に託しておる。",
+      "outlaw": "{{org}}の聚義評定なり！{{player}}、官軍の圧政に抗う今こそ、山寨の大計は貴殿の助力を頼りにしておる。"
     },
     "ladderStipend": "月俸 {{stipend}} 両",
     "authorities": {
@@ -454,9 +494,13 @@
       "topple_court": "倒幕問鼎"
     },
     "abandonBtn": "主命を辞退",
+    "sovereignAbandonBtn": "議案取下",
     "abandonBtnFree": "無罰で返上",
+    "sovereignAbandonBtnFree": "無罰棚上げ",
     "confirmAbandonFree": "返上を確定（無罰）",
+    "sovereignConfirmAbandonFree": "棚上げ確定（無罰）",
     "confirmAbandonPenalty": "辞退を確定（功績 -15）",
+    "sovereignConfirmAbandonPenalty": "取下確定（政績 -15）",
     "cancelAbandon": "戻る",
     "missionAbandonedTag": "辞退済",
     "brief": {
@@ -471,11 +515,12 @@
       "costNone": "銀消費なし",
       "howToLabel": "達成条件：",
       "unreachableWarn": "残り期限（{{days}}日）では到達困難です。無罰で返上できます",
+      "sovereignUnreachableWarn": "残り期限（{{days}}日）では到達困難です。無罰で棚上げできます",
       "locateTargetBtn": "{{location}}を表示",
       "departNowBtn": "直ちに出発 (約{{days}}日)"
     },
     "missionHowTo": {
-      "domestic": "対象拠点の政庁で任意の内政（開墾・商業・築城・巡察、主命時は府庫使用可）を実行する。",
+      "domestic": "対象拠点の政庁で任意の内政（開墾・商業・築城・巡察、評定督弁時は府庫使用可）を実行する。",
       "bandit_hunt": "対象州で「賊徒討伐／輸送隊襲撃」を遂行するか、実戦一騎討ち・合戦に勝利する。",
       "sect_trial": "対象地で「護送突破」（商団は市場交易でも可）を遂行するか、道場で同格以上の演武に勝利する。",
       "expedition": "対象拠点へ出陣して 14×10 合戦に勝つか、国境で「陣前挑戦」を行い敵猛将を破る。",
@@ -484,6 +529,7 @@
       "espionage": "対象拠点で「夜間潜入」「治安攪乱」または滞在人物への「弱点調査／舌戦」を行う。"
     },
     "missionHasActive": "主命を進行中",
+    "sovereignMissionHasActive": "親督要務あり",
     "trackCommandTitle": "高階権柄・独立大策",
     "openBranchBtn": "支店・道場を開設",
     "bidMonopolyBtn": "本州専売引票を落札 (900両)",

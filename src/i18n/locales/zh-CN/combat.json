@@ -459,6 +459,8 @@
       "sparConclude": "抱拳收剑 · 结束切磋",
       "fieldOpTitle": "主命外勤 · 破敌凯旋",
       "fieldOpSubtitle": "贼众伏诛、主命已成！打扫战场缴获资财即可收兵复命。",
+      "sovereignFieldOpTitle": "亲督巡剿 · 破敌凯旋",
+      "sovereignFieldOpSubtitle": "贼众伏诛、要务已成！打扫战场缴获资财即可凯旋结案。",
       "fieldOpConclude": "清点缴获 · 凯旋收兵"
     },
     "lossOverlay": {

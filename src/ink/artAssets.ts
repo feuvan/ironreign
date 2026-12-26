@@ -311,6 +311,14 @@ const DIRECT_PORTRAIT_MAP: Record<string, PortraitArtKey> = {
   char_tuoba_xiong: "tuoba_xiong",
   char_shen_wanjin: "shen_wanjin",
   char_gu_yunxi: "gu_yunxi",
+  // Leader / top-advisor portrait distinctness overrides across the 18 orgs
+  char_lin_shuwen: "shen_wanjin",
+  char_xie_qingyan: "xiao_jingxuan",
+  char_wenren_ji: "shen_qingqiu",
+  char_han_juba: "zhou_jin",
+  char_tie_li: "han_tieyi",
+  char_npc_028: "gu_yunxi",
+  char_npc_048: "lu_canghai",
 };
 
 function hashStr(s: string): number {
@@ -452,6 +460,26 @@ export function getPortraitArtUrl(char: Character): string {
 export function getPortraitArtImage(char: Character): HTMLImageElement | null {
   const key = resolvePortraitArtKey(char);
   return getCachedArtImage(`portraits/${key}.jpg`);
+}
+
+/**
+ * Returns true when two distinct characters resolve to the exact same painted portrait asset.
+ */
+export function sharesPortraitArt(
+  a: Character | null | undefined,
+  b: Character | null | undefined
+): boolean {
+  if (!a || !b || a.id === b.id) return false;
+  return resolvePortraitArtKey(a) === resolvePortraitArtKey(b);
+}
+
+/**
+ * Deterministic, character-specific subtle accent tint (CSS hsla string) used to
+ * visually differentiate two characters when they share the same painted portrait key.
+ */
+export function getPortraitCollisionTint(charId: string): string {
+  const hue = hashStr(charId) % 360;
+  return `hsla(${hue}, 62%, 46%, 0.26)`;
 }
 
 let corePreloadStarted = false;
