@@ -2,6 +2,18 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，记录《Iron Reign（铁血之治）》每个版本的核心特性、体验优化与工程演进。
 
+## [0.41.2] - 2026-12-26
+
+<!-- theme: 天工算略（礼法精修版）· 四脉君臣评定呈禀礼法、主公亲督要务闭环与全 18 势力主佐立绘去重 -->
+<!-- summary: 针对月朔评定君臣尊卑礼法与同屏立绘体验的沉浸感精修补丁：重构四脉评定开场四态礼法分流（辅佐呈禀主上 `memorial` / 独掌大局 `self` / 礼敬三阶柱石 `leader_senior` / 训勉下属 `leader_junior`），当主角居势力之主或四阶极品时由四脉专属佐贰（辅政长史 / 护法长老 / 总号大掌柜 / 聚义军师）恭称尊号（明公 / 掌门 / 会首 / 大当家）呈案请裁，彻底根除下属对诸侯直呼名讳、发令「择令领命」及主公销令弹出「已禀明主上」的礼法倒置；同步将主公全链路议事、城卷、大地图追踪签与剿匪捷报统一为「亲督要务」上位者语境，拦截势力首领向本脉下属拜师逆伦操作，并拆分全库 18 势力全部 7 组首领与首席辅佐同图撞脸（达成 18/18 主佐立绘互异 + 朱砂姓氏印激活）。 -->
+
+### 优化
+- **四脉月朔评定四态君臣礼法分流与主公「亲督要务」全链路语境（`src/sim/honorifics.ts` / `career.ts` / `CouncilModal.tsx` / `CityScrollView.tsx` / `MapHUD.tsx` / `DuelView.tsx` / 四语 `{city,combat,map,sim}.json`）**：在 `sim-core` 无环边界内新增 `resolveCouncilDecreeContext`、`selectCouncilPresidingCharacter` 与 `isCharacterOrgSovereign`（完整兼容复姓与道号/法号），将月朔评定重构为辅佐呈禀主上（`memorial`）、独掌大局（`self`）、礼敬三阶柱石（`leader_senior`）与训勉下属（`leader_junior`）四态礼法分流；当主角为势力之主或四阶极品时，由四脉专属佐贰（**辅政长史 / 护法长老 / 总号大掌柜 / 聚义军师**）恭称尊号（明公 / 掌门 / 会首 / 大当家）呈案请裁，并将议事大厅、城市长卷、大地图目标追踪签与剿匪捷报中的行动文案统一为上位者语境（**亲督要务 / 裁定亲督 / 督办毕功 / 罢议撤案 / 销案搁置**），同步完整覆盖 `zh-CN / zh-TW / ja / en` 四语本地化。
+- **全库 18 势力主佐立绘 100% 去重、自定义角色同图色偏与朱砂姓氏印激活（`src/ink/artAssets.ts` / `duelArenaCanvas.ts` / `CouncilModal.tsx` / `RhetoricModal.tsx`）**：调整 `DIRECT_PORTRAIT_MAP` 拆分全库 18 势力全部 7 组首领与首席辅佐同图撞脸，达成 **18/18** 主佐同屏立绘互异；为自定义角色同图兜底接入 `sharesPortraitArt` + `getPortraitCollisionTint` 阵营色相区分，并将议事大厅主角立绘容器提升至 `64×76` 以激活朱砂姓氏印呈现。
+
+### 修复
+- **势力首领向本脉下属拜师逆伦拦截与礼法回归测试体系（`src/sim/timeEngine.ts` / `tests/sim/council_etiquette_and_portraits.test.ts`）**：在 `canApprenticeToMaster` 新增同势力尊卑守卫，拦截势力首领或高位长官向本脉下属拜师的逆伦操作，消除下属向主公下令「择令领命」及主公销令弹出「已禀明主上」等礼法倒置；新增 `tests/sim/council_etiquette_and_portraits.test.ts` 自动化回归覆盖全部 18 势力主佐立绘互斥、四态礼法称谓与拜师守卫（全库 **46 个 Vitest 测试文件共 276 项单测 + 22 项无头数值平衡门禁 + 多语种 Playwright 布局 E2E** 100% 全绿）。
+
 ## [0.41.1] - 2026-12-26
 
 <!-- theme: 天工算略（补丁版）· 蒙特卡洛单测 38.7 倍提速与云端双核 CI/CD 稳定性加固 -->
