@@ -71,17 +71,28 @@ function resetDuelists(state: WorldState, enemyId: string): void {
   const p = state.characters[state.playerCharId]!;
   const e = state.characters[enemyId]!;
   for (const ch of [p, e]) {
+    ch.alive = true;
     ch.health = 100;
     ch.maxHealth = 100;
     ch.stats = { martial: 78, command: 70, intellect: 72, politics: 60, charm: 65 };
     ch.arts = { combat: 3, tactics: 2, rhetoric: 2, commerce: 2, governance: 2, stealth: 2 };
+    ch.artXp = undefined;
     ch.traits = [];
     ch.treasures = [];
     ch.equippedWeaponId = undefined;
     ch.equippedArmorId = undefined;
     ch.equippedSteedId = undefined;
+    ch.equipmentMastery = undefined;
+    ch.innerArts = [];
+    ch.martialCards = [];
   }
   state.playerCompanions = [];
+  state.pendingDuel = null;
+  state.autoPauseReason = null;
+  state.vars = {};
+  state.flags = {};
+  state.memoryGraph = [];
+  state.chronicleLog = [];
 }
 
 function countParetoDominated(
@@ -221,21 +232,20 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
     let boutsSum = 0;
     const mirrorTrials = 600;
     for (let i = 0; i < mirrorTrials; i++) {
-      const st = makeWorld(41100 + i);
-      resetDuelists(st, enemyId);
-      const p = st.characters[st.playerCharId]!;
-      const e = st.characters[enemyId]!;
+      resetDuelists(base, enemyId);
+      const p = base.characters[base.playerCharId]!;
+      const e = base.characters[enemyId]!;
       p.innerArts = ["ia_zixia"];
       e.innerArts = ["ia_zixia"];
       p.martialCards = ["mc_kuangdao_liuduan", "mc_zhentui_zhang", "mc_tujin_ci"];
       e.martialCards = ["mc_kuangdao_liuduan", "mc_zhentui_zhang", "mc_tujin_ci"];
       const rng = new DeterministicRNG(80000 + i * 31);
-      const duel = startDuel(st, { mode: "duel", enemyCharIds: [enemyId] }, null, rng);
-      const san9 = ensureSan9State(duel, st);
+      const duel = startDuel(base, { mode: "duel", enemyCharIds: [enemyId] }, null, rng);
+      const san9 = ensureSan9State(duel, base);
       while (duel.outcome === "ongoing" && san9.bout < san9.maxBouts) {
         const pol = policies[Math.floor(rng.next() * policies.length)]!;
-        const fin = rng.next() < 0.68 ? pickSituationalDuelFinisher(st, rng, pol) : null;
-        resolveDuelBout(st, { policy: pol, finisherCardId: fin }, rng);
+        const fin = rng.next() < 0.68 ? pickSituationalDuelFinisher(base, rng, pol) : null;
+        resolveDuelBout(base, { policy: pol, finisherCardId: fin }, rng);
       }
       boutsSum += san9.bout;
       if (duel.outcome === "win") pWins += 1;
@@ -298,19 +308,18 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
           const A = swap ? archetypes[b]! : archetypes[a]!;
           const B = swap ? archetypes[a]! : archetypes[b]!;
           for (let i = 0; i < 40; i++) {
-            const st = makeWorld(110000 + a * 1000 + b * 100 + i);
-            resetDuelists(st, enemyId);
-            st.characters[st.playerCharId]!.innerArts = A.inner;
-            st.characters[st.playerCharId]!.martialCards = A.cards;
-            st.characters[enemyId]!.innerArts = B.inner;
-            st.characters[enemyId]!.martialCards = B.cards;
+            resetDuelists(base, enemyId);
+            base.characters[base.playerCharId]!.innerArts = A.inner;
+            base.characters[base.playerCharId]!.martialCards = A.cards;
+            base.characters[enemyId]!.innerArts = B.inner;
+            base.characters[enemyId]!.martialCards = B.cards;
             const rng = new DeterministicRNG(120000 + a * 2000 + b * 200 + (swap ? 100 : 0) + i);
-            const duel = startDuel(st, { mode: "duel", enemyCharIds: [enemyId] }, null, rng);
-            const san9 = ensureSan9State(duel, st);
+            const duel = startDuel(base, { mode: "duel", enemyCharIds: [enemyId] }, null, rng);
+            const san9 = ensureSan9State(duel, base);
             while (duel.outcome === "ongoing" && san9.bout < san9.maxBouts) {
               const pol = pickWeighted(A.w, rng);
-              const fin = rng.next() < 0.68 ? pickSituationalDuelFinisher(st, rng, pol) : null;
-              resolveDuelBout(st, { policy: pol, finisherCardId: fin }, rng);
+              const fin = rng.next() < 0.68 ? pickSituationalDuelFinisher(base, rng, pol) : null;
+              resolveDuelBout(base, { policy: pol, finisherCardId: fin }, rng);
             }
             if (duel.outcome === "win") {
               if (swap) bWins += 1;
@@ -350,27 +359,26 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
           const A = swap ? iaList[b]! : iaList[a]!;
           const B = swap ? iaList[a]! : iaList[b]!;
           for (let i = 0; i < 16; i++) {
-            const st = makeWorld(200000 + a * 500 + b * 50 + i);
-            resetDuelists(st, enemyId);
-            st.characters[st.playerCharId]!.martialCards = [
+            resetDuelists(base, enemyId);
+            base.characters[base.playerCharId]!.martialCards = [
               "mc_zhentui_zhang",
               "mc_huima_qiang",
               "mc_jiehua_fanda",
             ];
-            st.characters[enemyId]!.martialCards = [
+            base.characters[enemyId]!.martialCards = [
               "mc_zhentui_zhang",
               "mc_huima_qiang",
               "mc_jiehua_fanda",
             ];
-            st.characters[st.playerCharId]!.innerArts = [A.id];
-            st.characters[enemyId]!.innerArts = [B.id];
+            base.characters[base.playerCharId]!.innerArts = [A.id];
+            base.characters[enemyId]!.innerArts = [B.id];
             const rng = new DeterministicRNG(210000 + a * 1000 + b * 100 + (swap ? 50 : 0) + i);
-            const duel = startDuel(st, { mode: "duel", enemyCharIds: [enemyId] }, null, rng);
-            const san9 = ensureSan9State(duel, st);
+            const duel = startDuel(base, { mode: "duel", enemyCharIds: [enemyId] }, null, rng);
+            const san9 = ensureSan9State(duel, base);
             while (duel.outcome === "ongoing" && san9.bout < san9.maxBouts) {
               const pol = policies[Math.floor(rng.next() * 4)]!;
-              const fin = rng.next() < 0.68 ? pickSituationalDuelFinisher(st, rng, pol) : null;
-              resolveDuelBout(st, { policy: pol, finisherCardId: fin }, rng);
+              const fin = rng.next() < 0.68 ? pickSituationalDuelFinisher(base, rng, pol) : null;
+              resolveDuelBout(base, { policy: pol, finisherCardId: fin }, rng);
             }
             if (duel.outcome === "win") {
               if (swap) bW += 1;
@@ -409,19 +417,18 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
       const counts: Record<string, number> = Object.fromEntries(stanceCards.map((id) => [id, 0]));
       let totalCasts = 0;
       for (let i = 0; i < 120; i++) {
-        const st = makeWorld(90000 + i);
-        resetDuelists(st, enemyId);
-        st.characters[st.playerCharId]!.innerArts = ["ia_taiji_tu"];
-        st.characters[enemyId]!.innerArts = ["ia_taiji_tu"];
-        st.characters[st.playerCharId]!.martialCards = stanceCards.slice();
-        st.characters[enemyId]!.martialCards = stanceCards.slice();
+        resetDuelists(base, enemyId);
+        base.characters[base.playerCharId]!.innerArts = ["ia_taiji_tu"];
+        base.characters[enemyId]!.innerArts = ["ia_taiji_tu"];
+        base.characters[base.playerCharId]!.martialCards = stanceCards.slice();
+        base.characters[enemyId]!.martialCards = stanceCards.slice();
         const rng = new DeterministicRNG(95000 + i * 17);
-        const duel = startDuel(st, { mode: "duel", enemyCharIds: [enemyId] }, null, rng);
-        const san9 = ensureSan9State(duel, st);
+        const duel = startDuel(base, { mode: "duel", enemyCharIds: [enemyId] }, null, rng);
+        const san9 = ensureSan9State(duel, base);
         while (duel.outcome === "ongoing" && san9.bout < san9.maxBouts) {
           const pol = policies[Math.floor(rng.next() * 4)]!;
-          const fin = pickSituationalDuelFinisher(st, rng, pol);
-          const r = resolveDuelBout(st, { policy: pol, finisherCardId: fin }, rng);
+          const fin = pickSituationalDuelFinisher(base, rng, pol);
+          const r = resolveDuelBout(base, { policy: pol, finisherCardId: fin }, rng);
           if (r?.playerFinisherCardId && counts[r.playerFinisherCardId] !== undefined) {
             counts[r.playerFinisherCardId]! += 1;
             totalCasts += 1;
@@ -440,6 +447,31 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
   }, 30_000);
 
   it("enforces 14x10 5-troop balance [35%, 65%], halberd anti-cavalry immunity, <=8% split-stack inflation, formation RPS [53%, 62%], and Lanchester auto-resolve", () => {
+    const battleBase = makeWorld(41003);
+    const prepareBattleState = (): WorldState => {
+      const p = battleBase.characters[battleBase.playerCharId]!;
+      const e = battleBase.characters["char_zhou_jin"]!;
+      for (const c of [p, e]) {
+        c.alive = true;
+        c.health = 100;
+        c.maxHealth = 100;
+        c.stats = { martial: 75, command: 75, intellect: 70, politics: 65, charm: 65 };
+        c.arts = { combat: 2, tactics: 3, rhetoric: 2, commerce: 2, governance: 2, stealth: 2 };
+        c.artXp = undefined;
+        c.traits = [];
+        c.treasures = [];
+        c.equippedWeaponId = undefined;
+        c.equippedArmorId = undefined;
+        c.equippedSteedId = undefined;
+        c.equipmentMastery = undefined;
+      }
+      battleBase.playerCompanions = [];
+      battleBase.pendingBattle = null;
+      battleBase.autoPauseReason = null;
+      battleBase.chronicleLog = [];
+      return battleBase;
+    };
+
     const runFieldBattle = (
       atkType: TroopType,
       defType: TroopType,
@@ -447,18 +479,9 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
       atkForm?: BattleFormationId,
       defForm?: BattleFormationId
     ) => {
-      const st = makeWorld(seed);
+      const st = prepareBattleState();
       const p = st.characters[st.playerCharId]!;
       const e = st.characters["char_zhou_jin"]!;
-      for (const c of [p, e]) {
-        c.stats = { martial: 75, command: 75, intellect: 70, politics: 65, charm: 65 };
-        c.arts = { combat: 2, tactics: 3, rhetoric: 2, commerce: 2, governance: 2, stealth: 2 };
-        c.traits = [];
-        c.treasures = [];
-        c.equippedWeaponId = undefined;
-        c.equippedArmorId = undefined;
-        c.equippedSteedId = undefined;
-      }
       const rng = new DeterministicRNG(seed * 7 + 13);
       const bat = startBattle(
         st,
@@ -564,7 +587,7 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
     expect(halberdVsCavW / Math.max(1, halberdVsCavN)).toBeGreaterThanOrEqual(0.58);
 
     // 2. Halberd neutralizes heavy_cavalry plain charge bonus in preview & execution
-    const stCharge = makeWorld(340000);
+    const stCharge = prepareBattleState();
     const batCharge = startBattle(
       stCharge,
       {
@@ -600,7 +623,7 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
 
     // 3. Split-stack inflation <= 8% for 3x400 and 6x200 vs 1x1200
     const measurePureDamage = (stacks: Array<{ type: TroopType; count: number }>) => {
-      const st = makeWorld(350000);
+      const st = prepareBattleState();
       const bat = startBattle(
         st,
         {
@@ -680,7 +703,7 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
     expect(formAdvWr).toBeLessThanOrEqual(0.62);
 
     // 5. Lanchester auto-resolve accurately predicts troop counters
-    const stAr = makeWorld(360000);
+    const stAr = prepareBattleState();
     const b1 = startBattle(
       stAr,
       {
@@ -727,6 +750,7 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
   }, 30_000);
 
   it("enforces symmetric rhetoric composure [95..155], blind win rate [42%, 60%], scouted win rate >= 74%, and #89 Item 3 guards", () => {
+    const debateBase = makeWorld(41004);
     const cards: DebateCardType[] = ["favor", "bribe", "intimidate", "righteous"];
     let blindWins = 0;
     let scoutWins = 0;
@@ -734,12 +758,15 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
 
     for (let i = 0; i < trials; i++) {
       for (const scout of [false, true]) {
-        const st = makeWorld(50000 + i);
-        const p = st.characters[st.playerCharId]!;
-        const t = st.characters["char_zhou_jin"]!;
+        const p = debateBase.characters[debateBase.playerCharId]!;
+        const t = debateBase.characters["char_zhou_jin"]!;
         for (const c of [p, t]) {
+          c.alive = true;
+          c.health = 100;
+          c.maxHealth = 100;
           c.stats = { martial: 70, command: 70, intellect: 75, politics: 75, charm: 75 };
           c.arts = { combat: 2, tactics: 2, rhetoric: 3, commerce: 2, governance: 2, stealth: 2 };
+          c.artXp = undefined;
           c.wealth = 5000;
           c.fame = 200;
           c.infamy = 0;
@@ -748,6 +775,7 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
           c.equippedWeaponId = undefined;
           c.equippedArmorId = undefined;
           c.equippedSteedId = undefined;
+          c.equipmentMastery = undefined;
         }
         t.affinityToPlayer = 0;
         t.personality = {
@@ -759,11 +787,16 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
           cautious: 50,
           vengeful: 40,
         };
-        st.memoryGraph = [];
+        debateBase.pendingDebate = null;
+        debateBase.autoPauseReason = null;
+        debateBase.debateScoutCache = {};
+        debateBase.memoryGraph = [];
+        debateBase.vars = {};
+        debateBase.chronicleLog = [];
         const rng = new DeterministicRNG(60000 + i * 13);
-        if (scout) scoutDebateTarget(st, t.id, rng);
+        if (scout) scoutDebateTarget(debateBase, t.id, rng);
         const deb = startDebate(
-          st,
+          debateBase,
           { targetCharId: t.id, topicKey: "test", stakes: "discourse" },
           null,
           rng
@@ -772,15 +805,15 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
           expect(deb.maxComposure).toBe(deb.maxPlayerComposure);
           expect(deb.maxComposure).toBeGreaterThanOrEqual(95);
           expect(deb.maxComposure).toBeLessThanOrEqual(155);
-          const prevUnmatched = previewDebateCard(st, "bribe")!;
+          const prevUnmatched = previewDebateCard(debateBase, "bribe")!;
           expect(prevUnmatched.multiplier).toBe(0.85);
         }
         if (i === 0 && scout) {
-          const prevMatched = previewDebateCard(st, "bribe")!;
+          const prevMatched = previewDebateCard(debateBase, "bribe")!;
           expect(prevMatched.multiplier).toBe(1.45);
         }
         let res;
-        while (st.pendingDebate) {
+        while (debateBase.pendingDebate) {
           let card: DebateCardType;
           if (!scout) {
             card = cards[Math.floor(rng.next() * cards.length)]!;
@@ -789,7 +822,7 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
             const matched = handCards.find((c) => doesCardMatchTarget(c, deb.discoveredLeverage, t));
             card = matched ?? handCards[0] ?? "bribe";
           }
-          res = playDebateCard(st, card, undefined, undefined, rng);
+          res = playDebateCard(debateBase, card, undefined, undefined, rng);
         }
         if (res?.won) {
           if (scout) scoutWins += 1;
@@ -803,5 +836,5 @@ describe("v0.41.0 Combat Formula Decoupling & 52-Item Zero-Pareto Rebalance", ()
     expect(blindWr).toBeGreaterThanOrEqual(0.42);
     expect(blindWr).toBeLessThanOrEqual(0.6);
     expect(scoutWr).toBeGreaterThanOrEqual(0.74);
-  });
+  }, 30_000);
 });

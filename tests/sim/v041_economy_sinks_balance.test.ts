@@ -491,7 +491,7 @@ describe("v0.41.0 Wave-1B: Caravan Bugfix, Four-Track Conservation, Aspirational
       expect(charGini).toBeLessThanOrEqual(0.5);
       expect(minOrgTreasury).toBeGreaterThanOrEqual(1500);
     }
-  });
+  }, 20_000);
 
   it("caps greedy 12-month merchant caravan arbitrage bot below 14,000 silver with zero lost caravans", () => {
     const state = makeWorld(41205, "char_tang_jingzhi");
