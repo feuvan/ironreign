@@ -762,5 +762,11 @@
       "legendGold": "黄枠：城門・城壁・火計範囲",
       "counters": "兵種相性：刀盾 > 弩兵 > 長槍 > 重騎 > 刀盾 ｜ キー：1 移動・2 攻撃・3 火計・Space ターン終了"
     }
+  },
+  "debateSim": {
+    "courtDebateTopic": "執笏廷弁・議政上奏",
+    "courtDebateOpening": "堂上の執笏廷弁！{{speaker}}は上奏を掲げて進み出で、「{{topic}}」をめぐり{{listener}}と三合の論戦に臨む。",
+    "courtDebateWinSummary": "{{speaker}}の堂々たる弁論が三合にして{{listener}}を論破し、上奏の施行が裁可された！",
+    "courtDebateLoseSummary": "{{listener}}が典章を引いて鋭く論難し、{{speaker}}の上奏は堂議にて却下された。"
   }
 }

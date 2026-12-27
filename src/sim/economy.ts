@@ -20,6 +20,7 @@ import {
   hasRankAuthority,
   resolveEquipmentPrimaryStat,
 } from "./characterStats";
+import { getAccoladeModifiers, getFactionOfficeModifiers } from "./dayinCanon";
 import { clamp, diminishingReturns, softCap } from "./formulas";
 import { evaluateEligibleEvents, pickWeightedEventCandidate, startEvent } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
@@ -39,6 +40,7 @@ import {
 } from "./timeEngine";
 import type {
   Character,
+  FactionOfficeId,
   ItemDef,
   Location,
   NarrativeProvider,
@@ -354,10 +356,100 @@ export function getMaxActiveCaravans(
   return cfg.economy.caravan.maxConcurrentByRank[rankIdx] ?? 1;
 }
 
-function computeCaravanSlippageMultiplier(state: WorldState, qty: number): number {
+export function isSaltOrTeaGood(itemId: string): boolean {
+  return /(?:^|_)salt(?:_|$)/i.test(itemId) || /(?:^|_)tea(?:_|$)/i.test(itemId);
+}
+
+export function hasImperialTariffExemption(
+  state: WorldState,
+  trader: Character | undefined,
+  destLoc: Location | undefined
+): boolean {
+  if (!trader?.honoraryAccolade || !destLoc) return false;
+  if (!getAccoladeModifiers(trader.honoraryAccolade).tariffExemption) return false;
+  const traderOrg = trader.orgId ? state.organizations[trader.orgId] : undefined;
+  const destOrg = destLoc.ownerOrgId ? state.organizations[destLoc.ownerOrgId] : undefined;
+  if (
+    traderOrg &&
+    destOrg &&
+    (traderOrg.atWarWith.includes(destOrg.id) ||
+      destOrg.atWarWith.includes(traderOrg.id) ||
+      isOrgEmbargoedByLocal(state, traderOrg.id, destOrg.id))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function getCaravanBanditHazardRate(
+  state: WorldState,
+  ownerCharId: string,
+  regionId: string | undefined,
+  baseRate = 0.04
+): number {
+  const owner = state.characters[ownerCharId];
+  if (
+    owner &&
+    regionId &&
+    (owner.safeConductUntilByRegion?.[regionId] ?? -1) >= state.totalDays
+  ) {
+    return 0;
+  }
+  const hazardReduction = owner?.honoraryAccolade
+    ? getAccoladeModifiers(owner.honoraryAccolade).caravanHazardReduction
+    : 0;
+  return Math.max(0, baseRate * (1 - hazardReduction));
+}
+
+export function computeCaravanEscortFee(
+  state: WorldState,
+  goodsCost: number,
+  hops: number,
+  escortChar?: Character
+): number {
   const cfg = getBalanceConfig(state);
-  const pivot = cfg.economy.caravan.bulkSlippagePivotQty;
-  if (qty <= pivot || qty <= 0) return 1.0;
+  const mult = escortChar?.honoraryAccolade
+    ? getAccoladeModifiers(escortChar.honoraryAccolade).escortFeeMultiplier
+    : 1;
+  return Math.round(
+    (goodsCost * cfg.economy.caravan.escortFeeRate +
+      hops * cfg.economy.caravan.distanceFeePerHop) *
+      mult
+  );
+}
+
+function getOrgOfficeEconomyModifier(
+  state: WorldState,
+  orgId: string | null | undefined,
+  field: "campaignSupplyBurnReductionPct" | "marketYieldBonusPct" | "reliefLossReductionPct"
+): number {
+  if (!orgId) return 0;
+  const org = state.organizations[orgId];
+  if (!org?.officeHolders) return 0;
+  let best = 0;
+  for (const [officeId, holderId] of Object.entries(org.officeHolders)) {
+    if (!holderId) continue;
+    const holder = state.characters[holderId];
+    if (holder && holder.alive && holder.orgId === org.id) {
+      best = Math.max(best, getFactionOfficeModifiers(officeId as FactionOfficeId)[field]);
+    }
+  }
+  return best;
+}
+
+function computeCaravanSlippageMultiplier(
+  state: WorldState,
+  qty: number,
+  trader?: Character,
+  bypassSlippage = false
+): number {
+  if (bypassSlippage || qty <= 0) return 1.0;
+  const cfg = getBalanceConfig(state);
+  const pivotBonus = trader?.honoraryAccolade
+    ? getAccoladeModifiers(trader.honoraryAccolade).tradeSlippagePivotBonus
+    : 0;
+  const pivot = cfg.economy.caravan.bulkSlippagePivotQty + pivotBonus;
+  if (qty <= pivot) return 1.0;
   const effectiveQty = pivot + diminishingReturns(qty - pivot, pivot, pivot);
   return clamp(effectiveQty / qty, 0.25, 1.0);
 }
@@ -370,7 +462,8 @@ function computeCaravanSellUnitPrice(
   itemId: string,
   trader: Character | undefined,
   orgIdOverride?: string | null,
-  qty = 1
+  qty = 1,
+  useSaltVoucher = false
 ): number {
   const cfg = getBalanceConfig(state);
   const effectiveOrgId = orgIdOverride ?? trader?.orgId ?? null;
@@ -411,10 +504,14 @@ function computeCaravanSellUnitPrice(
     cfg.economy.caravan.sellMultiplierPostKneeSlope,
     cfg.economy.caravan.maxSellMultiplierCap
   );
-  const slippageMult = computeCaravanSlippageMultiplier(state, qty);
+  const slippageMult = computeCaravanSlippageMultiplier(state, qty, trader, useSaltVoucher);
+  const voucherMult = useSaltVoucher ? 1.22 : 1.0;
 
   const baseDestPrice = toLoc.marketPrices[itemId] ?? item?.basePrice ?? 50;
-  return Math.max(5, Math.round(baseDestPrice * 0.96 * sellMultiplier * slippageMult));
+  return Math.max(
+    5,
+    Math.round(baseDestPrice * 0.96 * sellMultiplier * slippageMult * voucherMult)
+  );
 }
 
 function computeCaravanTaxAndPayout(
@@ -422,11 +519,12 @@ function computeCaravanTaxAndPayout(
   grossPreTax: number,
   purchaseCost: number,
   totalQty: number,
-  applyGuildTithe: boolean
+  applyGuildTithe: boolean,
+  tariffExempt = false
 ): { marketTax: number; guildTithe: number; grossRevenue: number; netProfit: number } {
   const cfg = getBalanceConfig(state);
   const safeGross = Math.max(0, Math.round(grossPreTax));
-  const marketTax = Math.round(safeGross * cfg.economy.caravan.marketTaxRate);
+  const marketTax = tariffExempt ? 0 : Math.round(safeGross * cfg.economy.caravan.marketTaxRate);
   const afterTaxGross = Math.max(totalQty, safeGross - marketTax);
   const preTitheMargin = Math.max(0, afterTaxGross - purchaseCost);
   const guildTithe = applyGuildTithe
@@ -500,6 +598,10 @@ export function calculateTradeProfit(
   );
   const totalCost = goodsCost + escortFee;
 
+  const useSaltVoucher = Boolean(
+    trader && (trader.saltVoucherCount ?? 0) > 0 && isSaltOrTeaGood(itemId)
+  );
+  const tariffExempt = hasImperialTariffExemption(state, trader, toLoc);
   const preTaxUnitPrice = computeCaravanSellUnitPrice(
     state,
     fromLoc,
@@ -508,7 +610,8 @@ export function calculateTradeProfit(
     itemId,
     trader,
     trader?.orgId,
-    qty
+    qty,
+    useSaltVoucher
   );
   const grossPreTax = preTaxUnitPrice * qty;
   const payout = computeCaravanTaxAndPayout(
@@ -516,10 +619,13 @@ export function calculateTradeProfit(
     grossPreTax,
     totalCost,
     qty,
-    Boolean(traderOrg)
+    Boolean(traderOrg),
+    tariffExempt
   );
   const sellUnitPrice = Math.max(1, Math.round(payout.grossRevenue / qty));
-  const slippageMultiplier = Number(computeCaravanSlippageMultiplier(state, qty).toFixed(3));
+  const slippageMultiplier = Number(
+    computeCaravanSlippageMultiplier(state, qty, trader, useSaltVoucher).toFixed(3)
+  );
 
   return {
     itemId,
@@ -621,6 +727,7 @@ export function dispatchCaravanSquad(
   let totalQty = 0;
   const cleanGoods: Record<string, number> = {};
 
+  let simulatedVouchers = owner.saltVoucherCount ?? 0;
   for (const [itemId, rawQty] of Object.entries(goods)) {
     const qty = Math.max(0, Math.floor(rawQty));
     if (qty <= 0) continue;
@@ -634,6 +741,10 @@ export function dispatchCaravanSquad(
       5,
       Math.round((fromLoc.marketPrices[itemId] ?? item.basePrice) * buyDiscount)
     );
+    const useVoucherForGood = simulatedVouchers > 0 && isSaltOrTeaGood(itemId);
+    if (useVoucherForGood) {
+      simulatedVouchers -= 1;
+    }
     const preTaxUnitPrice = computeCaravanSellUnitPrice(
       state,
       fromLoc,
@@ -642,7 +753,8 @@ export function dispatchCaravanSquad(
       itemId,
       owner,
       owner.orgId,
-      actualQty
+      actualQty,
+      useVoucherForGood
     );
     totalGoodsCost += buyUnitPrice * actualQty;
     totalGrossPreTax += preTaxUnitPrice * actualQty;
@@ -665,12 +777,14 @@ export function dispatchCaravanSquad(
       hops * cfg.economy.caravan.distanceFeePerHop
   );
   const totalCost = totalGoodsCost + escortFee;
+  const tariffExempt = hasImperialTariffExemption(state, owner, toLoc);
   const payout = computeCaravanTaxAndPayout(
     state,
     totalGrossPreTax,
     totalCost,
     totalQty,
-    Boolean(org && usePlayerWealth)
+    Boolean(org && usePlayerWealth),
+    tariffExempt
   );
   const expectedProfit = payout.netProfit;
 
@@ -701,8 +815,12 @@ export function dispatchCaravanSquad(
     org.treasury = clamp(org.treasury - totalCost, 0, MAX_TREASURY_CAP);
   }
 
-  // 50% of escort & road toll fee flows into origin city treasury; 50% is consumed as logistics sink
-  const originEscortTax = Math.round(escortFee * 0.5);
+  // 50% of escort & road toll fee flows into origin city treasury (boosted by Black Eagle Banner ruler); 50% is consumed as logistics sink
+  const originRuler = fromLoc.rulerCharId ? state.characters[fromLoc.rulerCharId] : undefined;
+  const originEscortMult = originRuler?.honoraryAccolade
+    ? getAccoladeModifiers(originRuler.honoraryAccolade).escortFeeMultiplier
+    : 1;
+  const originEscortTax = Math.round(escortFee * 0.5 * originEscortMult);
   if (originEscortTax > 0) {
     fromLoc.treasury = clamp(fromLoc.treasury + originEscortTax, 0, MAX_TREASURY_CAP);
   }
@@ -807,6 +925,12 @@ export function settleCaravan(
   for (const [itemId, qty] of Object.entries(goods)) {
     if (qty <= 0) continue;
     const item = state.items[itemId];
+    const useSaltVoucher = Boolean(
+      owner && (owner.saltVoucherCount ?? 0) > 0 && isSaltOrTeaGood(itemId)
+    );
+    if (useSaltVoucher && owner) {
+      owner.saltVoucherCount = Math.max(0, (owner.saltVoucherCount ?? 0) - 1);
+    }
     const unitSell = computeCaravanSellUnitPrice(
       state,
       originLoc,
@@ -815,7 +939,8 @@ export function settleCaravan(
       itemId,
       owner,
       squad.orgId,
-      qty
+      qty,
+      useSaltVoucher
     );
     goodsGrossPreTax += unitSell * qty;
     baseCost += (item?.basePrice ?? 50) * qty;
@@ -833,6 +958,7 @@ export function settleCaravan(
   const org = squad.orgId ? state.organizations[squad.orgId] : undefined;
   const ownerAlive = Boolean(owner && owner.alive);
   const applyGuildTithe = Boolean(!fundedByOrg && ownerAlive && org);
+  const tariffExempt = hasImperialTariffExemption(state, owner, destLoc);
 
   // Strict source-sink conservation: marketTax & guildTithe are withheld from grossPreTax
   // so grossRevenue === preview.grossRevenue AND total payouts === goodsGrossPreTax.
@@ -841,10 +967,24 @@ export function settleCaravan(
     goodsGrossPreTax,
     purchaseCost,
     totalQty,
-    applyGuildTithe
+    applyGuildTithe,
+    tariffExempt
   );
   const grossRevenue = payout.grossRevenue;
   const netProfit = payout.netProfit;
+
+  // Pay Black Eagle Banner escort dividend to any escorting officer holding the banner
+  for (const escId of squad.escortCharIds ?? []) {
+    const escort = state.characters[escId];
+    if (!escort || !escort.alive || !escort.honoraryAccolade) continue;
+    const escMult = getAccoladeModifiers(escort.honoraryAccolade).escortFeeMultiplier;
+    if (escMult > 1) {
+      const bonusEscortFee = Math.round(purchaseCost * 0.04 * (escMult - 1));
+      if (bonusEscortFee > 0) {
+        escort.wealth = clamp(escort.wealth + bonusEscortFee, 0, MAX_TREASURY_CAP);
+      }
+    }
+  }
 
   if (fundedByOrg && org) {
     const traderCommission = ownerAlive ? Math.round(Math.max(0, netProfit) * 0.2) : 0;
@@ -1322,6 +1462,11 @@ export function applyMonthlyEconomyAndUpkeep(
     const politicsMult = ruler
       ? clamp(1 + (getEffectiveStats(state, ruler).politics - 50) * 0.004, 0.85, 1.25)
       : 1.0;
+    const officeMarketYieldBonus = getOrgOfficeEconomyModifier(
+      state,
+      loc.ownerOrgId,
+      "marketYieldBonusPct"
+    );
     const taxIncome = Math.round(
       loc.population *
         baseTaxRate *
@@ -1330,7 +1475,8 @@ export function applyMonthlyEconomyAndUpkeep(
         orderFactor *
         seasonTaxMult *
         hubMult *
-        politicsMult
+        politicsMult *
+        (1 + officeMarketYieldBonus)
     );
 
     // Seasonal grain harvest (primary in autumn respecting spring conscription penalty)
@@ -1353,8 +1499,16 @@ export function applyMonthlyEconomyAndUpkeep(
       loc,
       upkeepMult
     );
+    const supplyBurnReduction = getOrgOfficeEconomyModifier(
+      state,
+      loc.ownerOrgId,
+      "campaignSupplyBurnReductionPct"
+    );
     const troopGrainCost = Math.round(
-      loc.totalGarrison * macro.garrisonGrainUpkeepPerTroop * upkeepMult
+      loc.totalGarrison *
+        macro.garrisonGrainUpkeepPerTroop *
+        upkeepMult *
+        (1 - supplyBurnReduction)
     );
     const fortMaintenance = Math.round(
       (loc.type === "pass" ? 35 : loc.type === "stronghold" ? 28 : 18) *
@@ -2110,7 +2264,10 @@ export function establishRegionalIntelNetwork(
 
   const cfg = getBalanceConfig(state);
   const cost = cfg.economy.sinks.regionalIntelNetworkCost;
-  const duration = cfg.economy.sinks.regionalIntelDurationDays;
+  const intelDurationMult = char.honoraryAccolade
+    ? getAccoladeModifiers(char.honoraryAccolade).intelDurationMultiplier
+    : 1;
+  const duration = Math.round(cfg.economy.sinks.regionalIntelDurationDays * intelDurationMult);
   if (char.wealth < cost) {
     return {
       ok: false,
@@ -2147,4 +2304,182 @@ export function establishRegionalIntelNetwork(
   }
 
   return { ok: true, cost, expiresDay, message: msg };
+}
+
+export interface SellTradeGoodResult {
+  ok: boolean;
+  unitPrice: number;
+  grossRevenue: number;
+  marketTax: number;
+  voucherConsumed: boolean;
+  tariffExempt: boolean;
+  slippageMultiplier: number;
+  message: string;
+}
+
+/**
+ * Direct specialty/trade-good sale applying Da Yin salt/tea vouchers (+22% monopoly bonus & 0 slippage),
+ * honorary accolade slippage pivot bonuses, and Imperial Merchant Charter tariff exemption.
+ */
+export function sellTradeGood(
+  state: WorldState,
+  locationId: string,
+  itemId: string,
+  quantity: number,
+  actorCharId: string = state.playerCharId,
+  options: { previewOnly?: boolean } = {}
+): SellTradeGoodResult {
+  const actor = state.characters[actorCharId];
+  const loc = state.locations[locationId];
+  const qty = Math.max(0, Math.floor(quantity));
+  if (!actor || !actor.alive || !loc || qty <= 0) {
+    return {
+      ok: false,
+      unitPrice: 0,
+      grossRevenue: 0,
+      marketTax: 0,
+      voucherConsumed: false,
+      tariffExempt: false,
+      slippageMultiplier: 1,
+      message: t("sim:time.marketInvalidQty"),
+    };
+  }
+  if (!options.previewOnly && isCharacterImprisoned(state, actor.id)) {
+    return {
+      ok: false,
+      unitPrice: 0,
+      grossRevenue: 0,
+      marketTax: 0,
+      voucherConsumed: false,
+      tariffExempt: false,
+      slippageMultiplier: 1,
+      message: t("sim:time.imprisonActionLocked"),
+    };
+  }
+
+  let ownedCount = 0;
+  for (const tid of actor.treasures) {
+    if (tid === itemId) ownedCount += 1;
+  }
+  if (!options.previewOnly && ownedCount < qty) {
+    return {
+      ok: false,
+      unitPrice: 0,
+      grossRevenue: 0,
+      marketTax: 0,
+      voucherConsumed: false,
+      tariffExempt: false,
+      slippageMultiplier: 1,
+      message: t("sim:time.marketInsufficientInventory"),
+    };
+  }
+
+  const item = state.items[itemId];
+  const useSaltVoucher = Boolean(
+    (actor.saltVoucherCount ?? 0) > 0 && isSaltOrTeaGood(itemId)
+  );
+  const tariffExempt = hasImperialTariffExemption(state, actor, loc);
+  const slippageMultiplier = computeCaravanSlippageMultiplier(
+    state,
+    qty,
+    actor,
+    useSaltVoucher
+  );
+  const unitPreTax = computeCaravanSellUnitPrice(
+    state,
+    undefined,
+    loc,
+    item,
+    itemId,
+    actor,
+    actor.orgId,
+    qty,
+    useSaltVoucher
+  );
+  const grossPreTax = unitPreTax * qty;
+  const payout = computeCaravanTaxAndPayout(
+    state,
+    grossPreTax,
+    0,
+    qty,
+    false,
+    tariffExempt
+  );
+  const unitPrice = Math.max(1, Math.round(payout.grossRevenue / qty));
+
+  if (!options.previewOnly) {
+    let removed = 0;
+    actor.treasures = actor.treasures.filter((tid) => {
+      if (tid === itemId && removed < qty) {
+        removed += 1;
+        return false;
+      }
+      return true;
+    });
+    if (useSaltVoucher) {
+      actor.saltVoucherCount = Math.max(0, (actor.saltVoucherCount ?? 0) - 1);
+    }
+    actor.wealth = clamp(actor.wealth + payout.grossRevenue, 0, MAX_TREASURY_CAP);
+    if (payout.marketTax > 0) {
+      loc.treasury = clamp(loc.treasury + payout.marketTax, 0, MAX_TREASURY_CAP);
+    }
+    loc.marketStock[itemId] = clamp((loc.marketStock[itemId] ?? 0) + qty, 0, 150);
+    applyMarketTradePriceImpact(state, loc, itemId, qty, "sell");
+    if (actor.id === state.playerCharId) {
+      recordCouncilMissionProgress(state, actor.id, "trade", loc.id);
+    }
+  }
+
+  const itemName = item?.name ?? itemId;
+  return {
+    ok: true,
+    unitPrice,
+    grossRevenue: payout.grossRevenue,
+    marketTax: payout.marketTax,
+    voucherConsumed: !options.previewOnly && useSaltVoucher,
+    tariffExempt,
+    slippageMultiplier: Number(slippageMultiplier.toFixed(3)),
+    message: t("sim:time.marketSold", {
+      item: itemName,
+      qty,
+      revenue: payout.grossRevenue,
+    }),
+  };
+}
+
+/**
+ * Settles active Da Yin Black-Iron Bounty contracts matching an outlaw raid / sabotage at targetLocationId.
+ */
+export function settleBlackIronBountiesAtLocation(
+  state: WorldState,
+  actorCharId: string,
+  targetLocationId: string
+): { settledCount: number; totalSilver: number; contractIds: string[] } {
+  const actor = state.characters[actorCharId];
+  const contracts = state.blackIronBounties;
+  if (!actor || !actor.alive || !Array.isArray(contracts) || contracts.length === 0) {
+    return { settledCount: 0, totalSilver: 0, contractIds: [] };
+  }
+
+  let settledCount = 0;
+  let totalSilver = 0;
+  const contractIds: string[] = [];
+
+  for (const b of contracts) {
+    if (
+      !b.completed &&
+      b.expiresDay >= state.totalDays &&
+      b.contractorCharId === actor.id &&
+      b.targetLocationId === targetLocationId
+    ) {
+      b.completed = true;
+      const reward = Math.max(0, Math.round(b.rewardSilver));
+      actor.wealth = clamp(actor.wealth + reward, 0, MAX_TREASURY_CAP);
+      settledCount += 1;
+      totalSilver += reward;
+      contractIds.push(b.id);
+    }
+  }
+
+  return { settledCount, totalSilver, contractIds };
 }

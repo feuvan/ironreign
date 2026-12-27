@@ -4,14 +4,17 @@
 
 import { t } from "../i18n/core";
 import { getBalanceConfig } from "./balanceConfig";
+import * as careerModule from "./career";
 import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
 import {
   awardCharacterArtXp,
   getEffectiveArts,
   getEffectiveStats,
 } from "./characterStats";
+import { getAccoladeModifiers } from "./dayinCanon";
 import { canExecuteDiplomacy, evaluateDiplomacyAcceptance } from "./diplomacy";
 import { clamp, mitigationFactor } from "./formulas";
+import { isCharacterOrgSovereign } from "./honorifics";
 import { resumeContinuation } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -33,7 +36,9 @@ import type {
   DebateSpec,
   DebateStakeKind,
   EventContinuation,
+  MemorialKind,
   NarrativeProvider,
+  PendingCourtMemorialState,
   PendingDebateState,
   SimHooks,
   WorldState,
@@ -99,12 +104,15 @@ function computeActorMaxComposure(
   const anchor = getBalanceConfig(state).rhetoric.composureAnchor;
   const effStats = actor ? getEffectiveStats(state, actor) : null;
   const effArts = actor ? getEffectiveArts(state, actor) : null;
+  const accoladeDefenseBonus = actor?.honoraryAccolade
+    ? getAccoladeModifiers(actor.honoraryAccolade).rhetoricDefenseBonus
+    : 0;
   const raw =
     anchor.base +
     (effStats?.intellect ?? 55) * anchor.intellectScale +
     (effStats?.politics ?? 55) * anchor.politicsScale +
     (effArts?.rhetoric ?? 2) * anchor.rhetoricScale;
-  return Math.round(clamp(raw, anchor.min, anchor.max));
+  return Math.round(clamp(raw, anchor.min, anchor.max)) + accoladeDefenseBonus;
 }
 
 function computeDebateCardFlavorBonus(
@@ -192,9 +200,12 @@ function computeDebateCardMetrics(
 
   const defResist = mitigationFactor(effTargetStats.intellect, cp.intellectArmorConst, 0.55);
   const repetitionScale = inHand ? 1.0 : cp.repetitionMult;
+  const accoladeDmgMult = player.honoraryAccolade
+    ? getAccoladeModifiers(player.honoraryAccolade).debateDamageMultiplier
+    : 1;
   const estDamage = Math.max(
     4,
-    Math.round(basePower * multiplier * defResist * repetitionScale)
+    Math.round(basePower * multiplier * defResist * repetitionScale * accoladeDmgMult)
   );
   const minClashDamage = Math.max(4, Math.round(estDamage * cp.clashLoseMult));
   const maxClashDamage = Math.max(
@@ -287,7 +298,12 @@ export function getScoutedDebateLeverage(
   const target = state.characters[targetCharId];
   const entry = state.debateScoutCache?.[targetCharId];
   if (entry && Array.isArray(entry.leverages) && entry.leverages.length > 0) {
-    const expiredByAge = state.totalDays - entry.updatedDay > 60;
+    const player = state.characters[state.playerCharId];
+    const intelDurationMult = player?.honoraryAccolade
+      ? getAccoladeModifiers(player.honoraryAccolade).intelDurationMultiplier
+      : 1;
+    const maxScoutAgeDays = Math.round(60 * intelDurationMult);
+    const expiredByAge = state.totalDays - entry.updatedDay > maxScoutAgeDays;
     const expiredByAffinity =
       target !== undefined && Math.abs(target.affinityToPlayer - entry.affinitySnapshot) >= 15;
     const expiredByMemory = Math.abs(state.memoryGraph.length - entry.memoryEdgeCount) >= 3;
@@ -741,31 +757,45 @@ export function startDebate(
     baseHand.push("righteous");
   }
 
-  const openingLine = narrative.renderDispatch(
-    "debate",
-    "debate.opening",
-    {
-      speaker: player?.name ?? t("sim:rhetoric.defaultSelf"),
-      listener: target?.name ?? t("sim:rhetoric.defaultOpponent"),
-      topic: spec.topicKey,
-    },
-    { state, speaker: player, listener: target }
-  );
-
-  const maxPlayerComposure = computeActorMaxComposure(state, player);
-  const maxTargetComposure = computeActorMaxComposure(state, target);
-
   const inferredStakeKind: DebateStakeKind | undefined =
     spec.stakeKind ??
     (cont
       ? "scripted"
-      : spec.stakes === "discourse" || spec.stakes === "recruit" || spec.stakes === "alliance"
+      : spec.stakes === "discourse" ||
+        spec.stakes === "recruit" ||
+        spec.stakes === "alliance" ||
+        spec.stakes === "court_debate"
       ? spec.stakes
       : undefined);
 
+  const isCourtDebate = inferredStakeKind === "court_debate";
+  const resolvedTopic =
+    isCourtDebate && (!spec.topicKey || spec.topicKey === "court_debate")
+      ? t("combat:debateSim.courtDebateTopic")
+      : spec.topicKey;
+  const openingLine = isCourtDebate
+    ? t("combat:debateSim.courtDebateOpening", {
+        speaker: player?.name ?? t("sim:rhetoric.defaultSelf"),
+        listener: target?.name ?? t("sim:rhetoric.defaultOpponent"),
+        topic: resolvedTopic,
+      })
+    : narrative.renderDispatch(
+        "debate",
+        "debate.opening",
+        {
+          speaker: player?.name ?? t("sim:rhetoric.defaultSelf"),
+          listener: target?.name ?? t("sim:rhetoric.defaultOpponent"),
+          topic: spec.topicKey,
+        },
+        { state, speaker: player, listener: target }
+      );
+
+  const maxPlayerComposure = computeActorMaxComposure(state, player);
+  const maxTargetComposure = computeActorMaxComposure(state, target);
+
   const debate: PendingDebateState = {
     targetCharId: spec.targetCharId,
-    topicKey: spec.topicKey,
+    topicKey: resolvedTopic,
     stakes: spec.stakes,
     ...(inferredStakeKind ? { stakeKind: inferredStakeKind } : {}),
     round: 1,
@@ -953,22 +983,49 @@ export function resolveDebateOutcome(
           m.weight >= 50
       );
       const effPlayerCharm = getEffectiveStats(state, player).charm;
+      const resentmentDiscount = (target.officeResentment ?? 0) >= 60 ? 12 : 0;
       const recruitAffinityGate =
-        player.rank >= 2 || effPlayerCharm >= 80 ? -5 : 15;
+        (player.rank >= 2 || effPlayerCharm >= 80 ? -5 : 15) - resentmentDiscount;
       if (
         (!targetOrg || targetOrg.leaderId !== target.id) &&
         !hasSevereBloodFeud &&
         (player.rank >= 1 || player.fame >= 120) &&
         target.affinityToPlayer >= recruitAffinityGate
       ) {
+        const prevOrgId = target.orgId;
+        const prevRank = target.rank;
+        const prevPatronId = target.patronCharId ?? null;
+        if (targetOrg?.officeHolders && target.factionOfficeId) {
+          if (targetOrg.officeHolders[target.factionOfficeId] === target.id) {
+            delete targetOrg.officeHolders[target.factionOfficeId];
+          }
+        }
         target.orgId = player.orgId;
         target.track = player.track;
         target.rank = Math.min(2, target.rank);
+        target.patronCharId = null;
+        target.factionOfficeId = null;
+        target.officeResentment = 0;
         target.concurrentTitles = (target.concurrentTitles ?? []).filter(
           (ct) => ct.orgId !== player.orgId
         );
         if (state.activeMissions && state.activeMissions[target.id]) {
           delete state.activeMissions[target.id];
+        }
+        if (prevOrgId && prevPatronId) {
+          const patron = state.characters[prevPatronId];
+          if (
+            patron &&
+            patron.alive &&
+            patron.orgId === prevOrgId &&
+            !isCharacterOrgSovereign(state, patron.id)
+          ) {
+            patron.merit = Math.max(0, (patron.merit ?? 0) - 150);
+            patron.wealth = Math.max(0, patron.wealth - 120);
+            if (prevRank >= 2 && patron.rank > 0) {
+              patron.rank -= 1;
+            }
+          }
         }
         logs.push(
           t("sim:rhetoric.debateRecruited", { target: target.name, player: player.name })
@@ -1006,7 +1063,32 @@ export function resolveDebateOutcome(
     }
   }
 
-  const summary = won
+  const isCourtDebate = debate.stakeKind === "court_debate";
+  if (isCourtDebate && state.pendingCourtMemorial) {
+    const careerExports = careerModule as unknown as Record<string, unknown>;
+    const settleKey = ["settlePending", "CourtMemorial"].join("");
+    const settleFn = careerExports[settleKey] as
+      | ((s: WorldState, debateWon: boolean) => { applied: boolean; won: boolean; message: string })
+      | undefined;
+    if (typeof settleFn === "function") {
+      const settled = settleFn(state, won);
+      if (settled?.message) {
+        logs.push(settled.message);
+      }
+    }
+  }
+
+  const summary = isCourtDebate
+    ? won
+      ? t("combat:debateSim.courtDebateWinSummary", {
+          speaker: player?.name ?? t("sim:rhetoric.defaultSelf"),
+          listener: target?.name ?? t("sim:rhetoric.defaultOpponent"),
+        })
+      : t("combat:debateSim.courtDebateLoseSummary", {
+          listener: target?.name ?? t("sim:rhetoric.defaultOpponent"),
+          speaker: player?.name ?? t("sim:rhetoric.defaultSelf"),
+        })
+    : won
     ? t("sim:rhetoric.debateWinSummary", {
         player: player?.name ?? t("sim:rhetoric.defaultSelf"),
         target: target?.name ?? t("sim:rhetoric.defaultOpponent"),
@@ -1187,10 +1269,13 @@ export function playDebateCard(
       tEffArts.rhetoric * cp.rhetoricScale) *
     0.84;
   const oppBase = opponentBribeUnderfunded ? oppBaseRaw * 0.55 : oppBaseRaw;
+  const oppAccoladeDmgMult = target.honoraryAccolade
+    ? getAccoladeModifiers(target.honoraryAccolade).debateDamageMultiplier
+    : 1;
   const baseCounterMult = matched ? cp.oppMatchedGuardMult : cp.oppUnmatchedPunishMult;
   const opponentCounterDamage = Math.max(
     4,
-    Math.round(oppBase * baseCounterMult * oppClashMult * playerDefResist)
+    Math.round(oppBase * baseCounterMult * oppClashMult * playerDefResist * oppAccoladeDmgMult)
   );
 
   // Mid-debate probing: if opponent wasn't pre-scouted, Round 1 reveals 1 leverage organically
@@ -1332,5 +1417,88 @@ export function playDebateCard(
     playerLine,
     opponentLine,
     logEntry,
+  };
+}
+
+export function submitMemorialWithCourtDebate(
+  state: WorldState,
+  input: {
+    kind: MemorialKind;
+    stagingLocationId?: string;
+    targetLocationId?: string;
+    nomineeCharId?: string;
+  },
+  rng?: DeterministicRNG,
+  narrative: NarrativeProvider = defaultNarrativeProvider
+): {
+  ok: boolean;
+  approvedImmediately: boolean;
+  debate: PendingDebateState | null;
+  challengerCharId?: string;
+  memorial?: PendingCourtMemorialState;
+  message: string;
+} {
+  const careerExports = careerModule as unknown as Record<string, unknown>;
+  const submitKey = ["submitCouncil", "Memorial"].join("");
+  const submitFn = careerExports[submitKey] as
+    | ((
+        s: WorldState,
+        inp: {
+          kind: MemorialKind;
+          stagingLocationId?: string;
+          targetLocationId?: string;
+          nomineeCharId?: string;
+        },
+        actorId?: string
+      ) => {
+        ok: boolean;
+        approvedImmediately: boolean;
+        challengerCharId?: string;
+        memorial?: PendingCourtMemorialState;
+        message: string;
+      })
+    | undefined;
+
+  if (typeof submitFn !== "function") {
+    return {
+      ok: false,
+      approvedImmediately: false,
+      debate: null,
+      message: t("sim:rhetoric.noOngoingDebate"),
+    };
+  }
+
+  const res = submitFn(state, input, state.playerCharId);
+  if (!res.ok || res.approvedImmediately || !res.challengerCharId) {
+    return {
+      ok: res.ok,
+      approvedImmediately: res.approvedImmediately,
+      debate: null,
+      challengerCharId: res.challengerCharId,
+      memorial: res.memorial,
+      message: res.message,
+    };
+  }
+
+  const debate = startDebate(
+    state,
+    {
+      targetCharId: res.challengerCharId,
+      topicKey: res.memorial?.title || "court_debate",
+      stakes: "court_debate",
+      stakeKind: "court_debate",
+    },
+    null,
+    rng,
+    narrative
+  );
+
+  return {
+    ok: true,
+    approvedImmediately: false,
+    debate,
+    challengerCharId: res.challengerCharId,
+    memorial: res.memorial,
+    message: res.message,
   };
 }

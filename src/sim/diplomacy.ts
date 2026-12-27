@@ -14,9 +14,11 @@ import {
   requestAlliedAid,
   sowDiscordBetweenOrgs,
 } from "./coalition";
+import { getAccoladeModifiers, getFactionOfficeModifiers } from "./dayinCanon";
+import { isCharacterOrgSovereign } from "./honorifics";
 import { DeterministicRNG } from "./rng";
 import { getActionDay, isCharacterImprisoned, setActionDay } from "./stateStore";
-import type { Organization, WorldState } from "./types";
+import type { Character, FactionOfficeId, Organization, WorldState } from "./types";
 
 export {
   canRequestAlliedAid,
@@ -138,6 +140,30 @@ function hasSevereOrgBloodFeud(
   );
 }
 
+function getEnvoyDiplomacyBonus(state: WorldState, envoy: Character | undefined): number {
+  if (!envoy) return 0;
+  const accoladeBonus = envoy.honoraryAccolade
+    ? getAccoladeModifiers(envoy.honoraryAccolade).diplomacyPersuasionBonus
+    : 0;
+  let officeWeight = envoy.factionOfficeId
+    ? getFactionOfficeModifiers(envoy.factionOfficeId).diplomacyWeightBonus
+    : 0;
+  const org = envoy.orgId ? state.organizations[envoy.orgId] : undefined;
+  if (org?.officeHolders) {
+    for (const [officeId, holderId] of Object.entries(org.officeHolders)) {
+      if (!holderId) continue;
+      const holder = state.characters[holderId];
+      if (holder && holder.alive && holder.orgId === org.id) {
+        officeWeight = Math.max(
+          officeWeight,
+          getFactionOfficeModifiers(officeId as FactionOfficeId).diplomacyWeightBonus
+        );
+      }
+    }
+  }
+  return accoladeBonus + officeWeight;
+}
+
 export function evaluateDiplomacyAcceptance(
   state: WorldState,
   myOrgId: string,
@@ -171,6 +197,7 @@ export function evaluateDiplomacyAcceptance(
     (myOrg.track === "outlaw" && targetOrg.track === "court");
   const targetLeader = targetOrg.leaderId ? state.characters[targetOrg.leaderId] : undefined;
   const eff = actor ? getEffectiveStats(state, actor) : { charm: 60, politics: 60 };
+  const envoyCanonBonus = getEnvoyDiplomacyBonus(state, actor);
 
   if (action === "propose_alliance") {
     if (hasBloodFeud) {
@@ -206,7 +233,8 @@ export function evaluateDiplomacyAcceptance(
         0.12)
     );
     const overextensionPenalty = targetOrg.allies.length * 4;
-    const score = rel + powerTerm + charmTerm + personalityTerm - overextensionPenalty;
+    const score =
+      rel + powerTerm + charmTerm + personalityTerm + envoyCanonBonus - overextensionPenalty;
     const requiredScore = 15;
     const greedySurcharge = (targetLeader?.personality.greedy ?? 40) >= 65 ? 100 : 0;
     const costSilver =
@@ -284,6 +312,7 @@ export function evaluateDiplomacyAcceptance(
     rel +
       (powerRatio - 1) * 45 +
       (eff.charm - 60) * 0.35 +
+      envoyCanonBonus +
       (costSilver >= 300 ? 25 : 0)
   );
   const requiredPeaceScore = -70;
@@ -767,6 +796,232 @@ export function embargoOrganization(
   });
 
   return { ok: true, action: "embargo_org", targetOrgId, message: msg, relationAfter: relAfter };
+}
+
+export interface PoachEvaluation {
+  ok: boolean;
+  accepted: boolean;
+  persuasionScore: number;
+  resistance: number;
+  resentmentDiscount: number;
+  reason?: string;
+}
+
+export interface PoachCharacterResult {
+  ok: boolean;
+  poached: boolean;
+  targetCharId: string;
+  previousOrgId: string | null;
+  newOrgId: string | null;
+  patronPenalizedId: string | null;
+  persuasionScore: number;
+  resistance: number;
+  message: string;
+}
+
+export function evaluatePoachCharacter(
+  state: WorldState,
+  targetCharId: string,
+  envoyCharId: string = state.playerCharId
+): PoachEvaluation {
+  const envoy = state.characters[envoyCharId];
+  const target = state.characters[targetCharId];
+  if (!envoy || !envoy.alive || !envoy.orgId) {
+    return {
+      ok: false,
+      accepted: false,
+      persuasionScore: 0,
+      resistance: 0,
+      resentmentDiscount: 0,
+      reason: t("sim:diplomacy.noOrg"),
+    };
+  }
+  const myOrg = state.organizations[envoy.orgId];
+  if (!myOrg || !target || !target.alive || target.id === envoy.id || target.orgId === envoy.orgId) {
+    return {
+      ok: false,
+      accepted: false,
+      persuasionScore: 0,
+      resistance: 0,
+      resentmentDiscount: 0,
+      reason: t("sim:diplomacy.invalidTarget"),
+    };
+  }
+  if (isCharacterImprisoned(state, envoy.id) || isCharacterImprisoned(state, target.id)) {
+    return {
+      ok: false,
+      accepted: false,
+      persuasionScore: 0,
+      resistance: 0,
+      resentmentDiscount: 0,
+      reason: t("sim:time.imprisonActionLocked"),
+    };
+  }
+  const targetOrg = target.orgId ? state.organizations[target.orgId] : undefined;
+  if (targetOrg && (targetOrg.leaderId === target.id || isCharacterOrgSovereign(state, target.id))) {
+    return {
+      ok: false,
+      accepted: false,
+      persuasionScore: 0,
+      resistance: 100,
+      resentmentDiscount: 0,
+      reason: t("sim:diplomacy.invalidTarget"),
+    };
+  }
+  const hasSevereBloodFeud = state.memoryGraph.some(
+    (m) =>
+      m.fromCharId === target.id &&
+      m.toCharId === envoy.id &&
+      m.type === "slain_kin_or_master" &&
+      m.weight >= 50
+  );
+  if (hasSevereBloodFeud) {
+    return {
+      ok: false,
+      accepted: false,
+      persuasionScore: -100,
+      resistance: 100,
+      resentmentDiscount: 0,
+      reason: t("sim:diplomacy.rejectBloodFeud", { target: target.name }),
+    };
+  }
+
+  const effEnvoy = getEffectiveStats(state, envoy);
+  const envoyCanonBonus = getEnvoyDiplomacyBonus(state, envoy);
+  const affinityTerm = clamp(Math.round(target.affinityToPlayer * 0.5), -20, 40);
+  const persuasionScore = Math.round(
+    effEnvoy.charm * 0.45 +
+      effEnvoy.intellect * 0.2 +
+      effEnvoy.politics * 0.15 +
+      envoy.rank * 4 +
+      affinityTerm +
+      envoyCanonBonus
+  );
+
+  const baseResistance = Math.round(
+    40 +
+      target.rank * 10 +
+      (target.personality.righteous + target.personality.kingly) * 0.18 +
+      (target.factionOfficeId ? 10 : 0)
+  );
+  const resentmentDiscount = (target.officeResentment ?? 0) >= 60 ? 12 : 0;
+  const resistance = Math.max(0, baseResistance - resentmentDiscount);
+  const accepted = persuasionScore >= resistance;
+
+  return {
+    ok: true,
+    accepted,
+    persuasionScore,
+    resistance,
+    resentmentDiscount,
+    ...(accepted ? {} : { reason: t("sim:rhetoric.debateLoseSummary", { target: target.name, player: envoy.name }) }),
+  };
+}
+
+export function poachCharacter(
+  state: WorldState,
+  targetCharId: string,
+  envoyCharId: string = state.playerCharId
+): PoachCharacterResult {
+  const evalRes = evaluatePoachCharacter(state, targetCharId, envoyCharId);
+  const envoy = state.characters[envoyCharId];
+  const target = state.characters[targetCharId];
+  if (!evalRes.ok || !envoy || !envoy.orgId || !target) {
+    return {
+      ok: false,
+      poached: false,
+      targetCharId,
+      previousOrgId: target?.orgId ?? null,
+      newOrgId: envoy?.orgId ?? null,
+      patronPenalizedId: null,
+      persuasionScore: evalRes.persuasionScore,
+      resistance: evalRes.resistance,
+      message: evalRes.reason ?? t("sim:diplomacy.invalidTarget"),
+    };
+  }
+
+  if (!evalRes.accepted) {
+    return {
+      ok: true,
+      poached: false,
+      targetCharId: target.id,
+      previousOrgId: target.orgId,
+      newOrgId: target.orgId,
+      patronPenalizedId: null,
+      persuasionScore: evalRes.persuasionScore,
+      resistance: evalRes.resistance,
+      message: evalRes.reason ?? t("sim:rhetoric.debateLoseSummary", { target: target.name, player: envoy.name }),
+    };
+  }
+
+  const myOrg = state.organizations[envoy.orgId]!;
+  const prevOrgId = target.orgId;
+  const prevOrg = prevOrgId ? state.organizations[prevOrgId] : undefined;
+  const prevRank = target.rank;
+  const prevPatronId = target.patronCharId ?? null;
+
+  if (prevOrg?.officeHolders && target.factionOfficeId) {
+    if (prevOrg.officeHolders[target.factionOfficeId] === target.id) {
+      delete prevOrg.officeHolders[target.factionOfficeId];
+    }
+  }
+  if (prevOrgId) {
+    for (const loc of Object.values(state.locations)) {
+      if (loc.ownerOrgId === prevOrgId && loc.rulerCharId === target.id) {
+        loc.rulerCharId = prevOrg?.leaderId ?? null;
+      }
+    }
+  }
+
+  target.orgId = myOrg.id;
+  target.track = myOrg.track;
+  target.rank = Math.min(2, target.rank);
+  target.patronCharId = null;
+  target.factionOfficeId = null;
+  target.officeResentment = 0;
+  target.concurrentTitles = (target.concurrentTitles ?? []).filter(
+    (ct) => ct.orgId !== myOrg.id
+  );
+  if (state.activeMissions && state.activeMissions[target.id]) {
+    delete state.activeMissions[target.id];
+  }
+
+  // Co-liability penalty on living non-sovereign patron still serving in previous org
+  let patronPenalizedId: string | null = null;
+  if (prevOrgId && prevPatronId) {
+    const patron = state.characters[prevPatronId];
+    if (
+      patron &&
+      patron.alive &&
+      patron.orgId === prevOrgId &&
+      !isCharacterOrgSovereign(state, patron.id)
+    ) {
+      patron.merit = Math.max(0, (patron.merit ?? 0) - 150);
+      patron.wealth = Math.max(0, patron.wealth - 120);
+      if (prevRank >= 2 && patron.rank > 0) {
+        patron.rank -= 1;
+      }
+      patronPenalizedId = patron.id;
+    }
+  }
+
+  const msg = t("sim:rhetoric.debateRecruited", {
+    target: target.name,
+    player: envoy.name,
+  });
+  appendChronicle(state, msg);
+
+  return {
+    ok: true,
+    poached: true,
+    targetCharId: target.id,
+    previousOrgId: prevOrgId,
+    newOrgId: myOrg.id,
+    patronPenalizedId,
+    persuasionScore: evalRes.persuasionScore,
+    resistance: evalRes.resistance,
+    message: msg,
+  };
 }
 
 export function resolveAiPeaceTreaties(state: WorldState, rng: DeterministicRNG): number {

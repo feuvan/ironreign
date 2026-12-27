@@ -19,13 +19,18 @@ import {
   getTravelSpeedMultiplier,
   hasRankAuthority,
 } from "./characterStats";
+import { getAccoladeModifiers, getFactionOfficeModifiers } from "./dayinCanon";
 import {
   hasVerticalKinOrMentorBond,
   isSwornSiblingPair,
   renderInterpersonalGreeting,
 } from "./honorifics";
 import { evaluateEligibleEvents, pickWeightedEventCandidate, startEvent } from "./interpreter/vm";
-import { applyMarketTradePriceImpact } from "./economy";
+import {
+  applyMarketTradePriceImpact,
+  isSaltOrTeaGood,
+  settleBlackIronBountiesAtLocation,
+} from "./economy";
 import { defaultNarrativeProvider } from "./narrative";
 import {
   evaluateMonthlyConfidantCrisisAid,
@@ -54,7 +59,9 @@ import type {
   Character,
   CharacterArts,
   CharacterStats,
+  FactionOfficeId,
   GazetteEntry,
+  LiteraryGatheringTheme,
   Location,
   MovementMode,
   NarrativeProvider,
@@ -110,6 +117,30 @@ export function isSquadActivelyTraveling(squad: Squad | undefined | null): boole
   return Boolean(squad && squad.path.length >= 2 && squad.edgeIndex < squad.path.length - 1);
 }
 
+function getOrgOfficeTimeModifier(
+  state: WorldState,
+  orgId: string | null | undefined,
+  actor: Character | undefined,
+  field: "caravanSpeedBonusPct" | "recruitCostReductionPct" | "manualStudyXpBonusPct"
+): number {
+  let best = 0;
+  if (actor?.factionOfficeId) {
+    best = Math.max(best, getFactionOfficeModifiers(actor.factionOfficeId)[field]);
+  }
+  const effectiveOrgId = orgId ?? actor?.orgId ?? null;
+  const org = effectiveOrgId ? state.organizations[effectiveOrgId] : undefined;
+  if (org?.officeHolders) {
+    for (const [officeId, holderId] of Object.entries(org.officeHolders)) {
+      if (!holderId) continue;
+      const holder = state.characters[holderId];
+      if (holder && holder.alive && holder.orgId === org.id) {
+        best = Math.max(best, getFactionOfficeModifiers(officeId as FactionOfficeId)[field]);
+      }
+    }
+  }
+  return best;
+}
+
 export function getCharacterDailyTravelSpeed(
   state: WorldState,
   actor: Character | undefined,
@@ -132,7 +163,14 @@ export function getCharacterDailyTravelSpeed(
       : effectiveKind === "caravan"
       ? 34
       : 28;
-  return Math.max(1, baseSpeed * seasonMult * steedMult * speedMultiplier);
+  const caravanOfficeSpeedBonus =
+    effectiveKind === "caravan"
+      ? getOrgOfficeTimeModifier(state, actor?.orgId, actor, "caravanSpeedBonusPct")
+      : 0;
+  return Math.max(
+    1,
+    baseSpeed * seasonMult * steedMult * speedMultiplier * (1 + caravanOfficeSpeedBonus)
+  );
 }
 
 export function getPlayerDailyTravelSpeed(
@@ -686,6 +724,42 @@ export function checkSquadProximity(
       let kind: NonNullable<WorldState["pendingInterception"]>["kind"] = "duel_encounter";
       let stealthSuccess: boolean | undefined;
 
+      // Safe-conduct banner grants full regional bandit interception immunity for caravans
+      if (!isNemesisSquad && !isAllied) {
+        if (target.kind === "caravan") {
+          const targetNodeId = target.path[target.edgeIndex] ?? target.destinationId;
+          const targetRegionId = targetNodeId ? state.locations[targetNodeId]?.regionId : undefined;
+          if (
+            targetRegionId &&
+            (targetOwner.safeConductUntilByRegion?.[targetRegionId] ?? -1) >= state.totalDays
+          ) {
+            continue;
+          }
+          const hazardReduction = targetOwner.honoraryAccolade
+            ? getAccoladeModifiers(targetOwner.honoraryAccolade).caravanHazardReduction
+            : 0;
+          if (hazardReduction > 0 && activeRng.next() < hazardReduction) {
+            continue;
+          }
+        }
+        if (pSquad.kind === "caravan" && targetOwner.track === "outlaw") {
+          const playerNodeId = pSquad.path[pSquad.edgeIndex] ?? pSquad.destinationId;
+          const playerRegionId = playerNodeId ? state.locations[playerNodeId]?.regionId : undefined;
+          if (
+            playerRegionId &&
+            (player.safeConductUntilByRegion?.[playerRegionId] ?? -1) >= state.totalDays
+          ) {
+            continue;
+          }
+          const playerHazardRed = player.honoraryAccolade
+            ? getAccoladeModifiers(player.honoraryAccolade).caravanHazardReduction
+            : 0;
+          if (playerHazardRed > 0 && activeRng.next() < playerHazardRed) {
+            continue;
+          }
+        }
+      }
+
       if (isNemesisSquad) {
         kind = "duel_encounter";
       } else if (isAllied) {
@@ -693,7 +767,10 @@ export function checkSquadProximity(
       } else if (pSquad.mode === "martial" && (isOnTrailEdge(state, pSquad) || player.arts.stealth >= 3)) {
         kind = "ambush_squad";
         const roll = activeRng.next();
-        stealthSuccess = roll < 0.35 + player.arts.stealth * 0.12;
+        const trailAmbushBonus = player.honoraryAccolade
+          ? getAccoladeModifiers(player.honoraryAccolade).trailAmbushBonusPct / 100
+          : 0;
+        stealthSuccess = roll < clamp(0.35 + player.arts.stealth * 0.12 + trailAmbushBonus, 0.05, 0.95);
       } else if (target.kind === "caravan") {
         kind = "raid_caravan";
       } else {
@@ -827,6 +904,13 @@ export function resolveInterception(
     }
     if (targetSquad) {
       delete state.squads[targetSquad.id];
+    }
+    if (player) {
+      const settleLocId = pending.locationId ?? player.locationId;
+      if (settleLocId) {
+        const blackIron = settleBlackIronBountiesAtLocation(state, player.id, settleLocId);
+        silverLoot += blackIron.totalSilver;
+      }
     }
     const winNemesisEntry = state.nemesisRegistry?.[pending.targetCharId];
     if (winNemesisEntry) {
@@ -1511,7 +1595,13 @@ export function trainCharacterArt(
   player.health = clamp(player.health - TRAIN_STAMINA_COST, 1, player.maxHealth);
   setDailyFlag(state, "trained_day");
 
-  const gained = 35;
+  const studyXpBonusPct = getOrgOfficeTimeModifier(
+    state,
+    player.orgId,
+    player,
+    "manualStudyXpBonusPct"
+  );
+  const gained = Math.round(35 * (1 + studyXpBonusPct));
   const xpRes = awardCharacterArtXp(state, player, art, gained);
   if (xpRes.leveledUp) {
     const chronicleMsg =
@@ -1676,8 +1766,12 @@ export function tavernDrink(
     }
     if (bestSpread >= 25 && activeRng.next() < 0.65) {
       if (bestDestRegionId) {
+        const intelDurationMult = player.honoraryAccolade
+          ? getAccoladeModifiers(player.honoraryAccolade).intelDurationMultiplier
+          : 1;
         state.knownMarketRegions = state.knownMarketRegions ?? {};
-        state.knownMarketRegions[bestDestRegionId] = state.totalDays + 60;
+        state.knownMarketRegions[bestDestRegionId] =
+          state.totalDays + Math.round(60 * intelDurationMult);
       }
       rumor = t("sim:time.tavernRumorTrade", {
         item: bestItemName,
@@ -1802,6 +1896,15 @@ export function studyManual(
     unlockedNames.push(state.innerArts[innerArtId]?.name ?? innerArtId);
   }
 
+  const studyXpBonusPct = getOrgOfficeTimeModifier(
+    state,
+    player.orgId,
+    player,
+    "manualStudyXpBonusPct"
+  );
+  const studyXpGained = Math.round(25 * (1 + studyXpBonusPct));
+  awardCharacterArtXp(state, player, "combat", studyXpGained);
+
   const msg = t("sim:time.manualStudied", {
     player: player.name,
     item: item.name,
@@ -1813,6 +1916,56 @@ export function studyManual(
 
 export const MAX_SWORN_SIBLINGS = 4;
 export const MAX_COMPANIONS = 2;
+export const BASE_MAX_DISCIPLES = 4;
+
+export function getMaxDiscipleCap(master: Character | undefined): number {
+  const bonus = master?.honoraryAccolade
+    ? getAccoladeModifiers(master.honoraryAccolade).discipleCapBonus
+    : 0;
+  return BASE_MAX_DISCIPLES + bonus;
+}
+
+export function canRecruitDisciple(
+  state: WorldState,
+  discipleCharId: string,
+  masterCharId: string = state.playerCharId
+): { ok: boolean; maxDisciples: number; reason?: string } {
+  const master = state.characters[masterCharId];
+  const disciple = state.characters[discipleCharId];
+  const maxDisciples = getMaxDiscipleCap(master);
+  if (!master || !disciple || !disciple.alive || master.id === disciple.id) {
+    return { ok: false, maxDisciples, reason: t("sim:time.bondInvalidTarget") };
+  }
+  if (isCharacterImprisoned(state, master.id) || isCharacterImprisoned(state, disciple.id)) {
+    return { ok: false, maxDisciples, reason: t("sim:time.imprisonActionLocked") };
+  }
+  const isLeader = Boolean(
+    master.orgId && state.organizations[master.orgId]?.leaderId === master.id
+  );
+  const canRecruit =
+    isLeader ||
+    master.rank >= 3 ||
+    hasRankAuthority(state, master, "recruit_disciple") ||
+    master.arts.combat >= 4;
+  if (!canRecruit) {
+    return { ok: false, maxDisciples, reason: t("sim:career.commandNeedRank", { rank: 3 }) };
+  }
+  if (hasVerticalKinOrMentorBond(master, disciple) || isSwornSiblingPair(master, disciple)) {
+    return { ok: false, maxDisciples, reason: t("sim:career.discipleEthicsBlocked") };
+  }
+  if (disciple.affinityToPlayer < 50 && master.id === state.playerCharId) {
+    return { ok: false, maxDisciples, reason: t("sim:career.discipleNeedAffinity", { min: 50 }) };
+  }
+  const existingDisciples = master.discipleIds ?? [];
+  if (!existingDisciples.includes(disciple.id) && existingDisciples.length >= maxDisciples) {
+    return {
+      ok: false,
+      maxDisciples,
+      reason: t("sim:career.discipleCapReached", { max: maxDisciples }),
+    };
+  }
+  return { ok: true, maxDisciples };
+}
 
 export function canSwearBrotherhood(
   state: WorldState,
@@ -1942,6 +2095,14 @@ export function canApprenticeToMaster(
     return {
       ok: false,
       reason: t("sim:time.bondNeedAffinity", { target: master.name, required: 60 }),
+    };
+  }
+  const maxDisciples = getMaxDiscipleCap(master);
+  const existingDisciples = master.discipleIds ?? [];
+  if (!existingDisciples.includes(player.id) && existingDisciples.length >= maxDisciples) {
+    return {
+      ok: false,
+      reason: t("sim:career.discipleCapReached", { max: maxDisciples }),
     };
   }
   const pEff = getEffectiveStats(state, player);
@@ -2132,9 +2293,15 @@ export function getConscriptQuote(
   const tacticsMult = 1 - Math.min(0.12, Math.max(0, tacticsArt - 1) * 0.03);
 
   const effectiveCount = recruitableAmount > 0 ? recruitableAmount : amount;
+  const recruitDiscount = getOrgOfficeTimeModifier(
+    state,
+    loc.ownerOrgId ?? player?.orgId,
+    player,
+    "recruitCostReductionPct"
+  );
   const silverCost = Math.max(
     25,
-    Math.round(effectiveCount * baseCostPerMan * specialtyMult * tacticsMult)
+    Math.round(effectiveCount * baseCostPerMan * specialtyMult * tacticsMult * (1 - recruitDiscount))
   );
   const cfg = getBalanceConfig(state);
   const seasonUpkeepMult =
@@ -2369,11 +2536,19 @@ export function resolveImprisonment(
   const effStats = getEffectiveStats(state, player);
   const jbBonus = getCharacterJailbreakBonus(state, player.id);
   const confidantBonusPct = Math.max(0, state.confidantJailbreakBonus ?? 0) / 100;
+  const infilBonusPct = player.honoraryAccolade
+    ? getAccoladeModifiers(player.honoraryAccolade).infiltrationBonusPct / 100
+    : 0;
   if (state.confidantJailbreakBonus) {
     state.confidantJailbreakBonus = 0;
   }
   const chance = clamp(
-    0.45 + effArts.stealth * 0.08 + effStats.martial * 0.003 + jbBonus * 0.1 + confidantBonusPct,
+    0.45 +
+      effArts.stealth * 0.08 +
+      effStats.martial * 0.003 +
+      jbBonus * 0.1 +
+      confidantBonusPct +
+      infilBonusPct,
     0.35,
     0.92
   );
@@ -2672,6 +2847,10 @@ export function sellMarketItem(
       Math.round(marketOrBase * (1 - Math.min(0.06, Math.max(0, effCommerce - 1) * 0.015))) - 1
     );
     unitPrice = Math.max(5, Math.min(sameCityBuyCap, Math.round(marketOrBase * sellFactor)));
+    if (isSaltOrTeaGood(itemId) && (player.saltVoucherCount ?? 0) > 0) {
+      player.saltVoucherCount = Math.max(0, (player.saltVoucherCount ?? 0) - 1);
+      unitPrice = Math.max(5, Math.round(unitPrice * 1.22));
+    }
   }
 
   const revenue = unitPrice * quantity;
@@ -2713,4 +2892,235 @@ export function getResidentsAtLocation(state: WorldState, locationId: string): C
       if (b.rank !== a.rank) return b.rank - a.rank;
       return a.id.localeCompare(b.id);
     });
+}
+
+export function getCovertInfiltrationChance(
+  state: WorldState,
+  actorCharId: string = state.playerCharId,
+  baseChance = 0.5
+): number {
+  const actor = state.characters[actorCharId];
+  if (!actor) return clamp(baseChance, 0.05, 0.95);
+  const effArts = getEffectiveArts(state, actor);
+  const infilBonus = actor.honoraryAccolade
+    ? getAccoladeModifiers(actor.honoraryAccolade).infiltrationBonusPct / 100
+    : 0;
+  return clamp(baseChance + Math.max(0, effArts.stealth - 1) * 0.06 + infilBonus, 0.05, 0.95);
+}
+
+export const LITERARY_GATHERING_COST = 80;
+export const LITERARY_GATHERING_STAMINA_COST = 10;
+export const LITERARY_GATHERING_COOLDOWN_DAYS = 12;
+export const LITERARY_GATHERING_MIN_AFFINITY = 20;
+
+export function hostLiteraryGathering(
+  state: WorldState,
+  guestCharId: string,
+  theme: LiteraryGatheringTheme = "wine_discourse",
+  actorCharId: string = state.playerCharId
+): {
+  ok: boolean;
+  affinityDelta: number;
+  grantedRecommendationOrgId: string | null;
+  boostedStat: keyof CharacterStats | null;
+  message: string;
+} {
+  const actor = state.characters[actorCharId];
+  const guest = state.characters[guestCharId];
+  if (!actor || !actor.alive || !guest || !guest.alive || actor.id === guest.id) {
+    return {
+      ok: false,
+      affinityDelta: 0,
+      grantedRecommendationOrgId: null,
+      boostedStat: null,
+      message: t("sim:gathering.invalidGuest"),
+    };
+  }
+  if (isCharacterImprisoned(state, actor.id) || isCharacterImprisoned(state, guest.id)) {
+    return {
+      ok: false,
+      affinityDelta: 0,
+      grantedRecommendationOrgId: null,
+      boostedStat: null,
+      message: t("sim:time.imprisonActionLocked"),
+    };
+  }
+  if (actor.locationId !== guest.locationId) {
+    return {
+      ok: false,
+      affinityDelta: 0,
+      grantedRecommendationOrgId: null,
+      boostedStat: null,
+      message: t("sim:gathering.notSameCity", { name: guest.name }),
+    };
+  }
+
+  const cdKey = `literary_gathering_day_${actor.id}`;
+  const lastDay = state.vars[cdKey];
+  if (
+    typeof lastDay === "number" &&
+    state.totalDays - lastDay < LITERARY_GATHERING_COOLDOWN_DAYS
+  ) {
+    const days = LITERARY_GATHERING_COOLDOWN_DAYS - (state.totalDays - lastDay);
+    return {
+      ok: false,
+      affinityDelta: 0,
+      grantedRecommendationOrgId: null,
+      boostedStat: null,
+      message: t("sim:gathering.cooldown", { days }),
+    };
+  }
+
+  if (actor.wealth < LITERARY_GATHERING_COST) {
+    return {
+      ok: false,
+      affinityDelta: 0,
+      grantedRecommendationOrgId: null,
+      boostedStat: null,
+      message: t("sim:gathering.insufficientSilver", { cost: LITERARY_GATHERING_COST }),
+    };
+  }
+
+  if (actor.health < LITERARY_GATHERING_STAMINA_COST) {
+    return {
+      ok: false,
+      affinityDelta: 0,
+      grantedRecommendationOrgId: null,
+      boostedStat: null,
+      message: t("sim:time.trainLowStamina", {
+        health: actor.health,
+        maxHealth: actor.maxHealth,
+        minHealth: LITERARY_GATHERING_STAMINA_COST,
+      }),
+    };
+  }
+
+  const sameOrg = Boolean(actor.orgId && actor.orgId === guest.orgId);
+  const isScholarActor =
+    (actor.traits ?? []).some((tid) => tid.toLowerCase().includes("scholar")) ||
+    actor.honoraryAccolade === "zhaowen_scholar" ||
+    actor.honoraryAccolade === "zichen_scholar" ||
+    actor.honoraryAccolade === "zichen_grand_scholar";
+  if (guest.affinityToPlayer < LITERARY_GATHERING_MIN_AFFINITY && !sameOrg && !isScholarActor) {
+    return {
+      ok: false,
+      affinityDelta: 0,
+      grantedRecommendationOrgId: null,
+      boostedStat: null,
+      message: t("sim:gathering.lowAffinity", {
+        name: guest.name,
+        min: LITERARY_GATHERING_MIN_AFFINITY,
+      }),
+    };
+  }
+
+  actor.wealth = Math.max(0, actor.wealth - LITERARY_GATHERING_COST);
+  actor.health = clamp(actor.health - LITERARY_GATHERING_STAMINA_COST, 1, actor.maxHealth);
+  state.vars[cdKey] = state.totalDays;
+
+  const effActor = getEffectiveStats(state, actor);
+  const effGuest = getEffectiveStats(state, guest);
+  let affinityDelta = 12;
+  if (isScholarActor || effActor.intellect >= 75 || effActor.charm >= 75) {
+    affinityDelta += 4;
+  }
+  if (
+    (theme === "winding_stream_poetry" && (effGuest.charm >= 75 || effGuest.intellect >= 75)) ||
+    (theme === "military_commentary" && (effGuest.command >= 75 || effGuest.martial >= 75)) ||
+    (theme === "wine_discourse" && (effGuest.politics >= 75 || guest.rank >= 3))
+  ) {
+    affinityDelta += 2;
+  }
+  affinityDelta = clamp(affinityDelta, 12, 18);
+
+  guest.affinityToPlayer = clamp(guest.affinityToPlayer + affinityDelta, -100, 100);
+  const newAffinity = guest.affinityToPlayer;
+
+  let grantedRecommendationOrgId: string | null = null;
+  if (
+    guest.rank >= 3 &&
+    guest.orgId &&
+    guest.orgId !== actor.orgId &&
+    newAffinity >= 65
+  ) {
+    actor.recommendationOrgIds = actor.recommendationOrgIds ?? [];
+    if (!actor.recommendationOrgIds.includes(guest.orgId)) {
+      actor.recommendationOrgIds.push(guest.orgId);
+      grantedRecommendationOrgId = guest.orgId;
+    }
+  }
+
+  let boostedStat: keyof CharacterStats | null = null;
+  const manuscriptGate = theme === "military_commentary" ? 65 : 75;
+  if (newAffinity >= manuscriptGate) {
+    const statOrder: Array<keyof CharacterStats> =
+      theme === "military_commentary"
+        ? ["command", "martial", "intellect", "politics", "charm"]
+        : theme === "winding_stream_poetry"
+        ? ["charm", "intellect", "politics", "command", "martial"]
+        : ["politics", "intellect", "charm", "command", "martial"];
+    let bestStat: keyof CharacterStats | null = null;
+    let bestGuestVal = -1;
+    for (const sKey of statOrder) {
+      const gVal = guest.stats[sKey];
+      const aVal = actor.stats[sKey];
+      if (gVal >= 82 && gVal > aVal && aVal < 98) {
+        if (gVal > bestGuestVal) {
+          bestGuestVal = gVal;
+          bestStat = sKey;
+        }
+      }
+    }
+    if (bestStat) {
+      actor.stats[bestStat] = clamp(actor.stats[bestStat] + 1, 1, 98);
+      boostedStat = bestStat;
+    }
+  }
+
+  awardCharacterArtXp(state, actor, "rhetoric", 18);
+
+  const themeLabel = t(`sim:gathering.theme.${theme}`);
+  const parts: string[] = [
+    t("sim:gathering.successBase", {
+      guest: guest.name,
+      theme: themeLabel,
+      affinity: affinityDelta,
+    }),
+  ];
+  if (grantedRecommendationOrgId) {
+    const recOrgName =
+      state.organizations[grantedRecommendationOrgId]?.name ?? grantedRecommendationOrgId;
+    parts.push(
+      t("sim:gathering.recommendationGranted", {
+        guest: guest.name,
+        org: recOrgName,
+      })
+    );
+  }
+  if (boostedStat) {
+    parts.push(
+      t("sim:gathering.manuscriptGranted", {
+        guest: guest.name,
+        stat: t(`common:stats.full.${boostedStat}`),
+        value: actor.stats[boostedStat],
+      })
+    );
+  }
+
+  appendChronicle(
+    state,
+    t("sim:gathering.chronicle", {
+      actor: actor.name,
+      guest: guest.name,
+      theme: themeLabel,
+    })
+  );
+
+  return {
+    ok: true,
+    affinityDelta,
+    grantedRecommendationOrgId,
+    boostedStat,
+    message: parts.join(" "),
+  };
 }
