@@ -29,7 +29,9 @@ import {
   isCoalitionMember,
   pruneCoalitionAndAidCooldowns,
 } from "./coalition";
+import { getAccoladeModifiers, getFactionOfficeModifiers } from "./dayinCanon";
 import { resolveAiPeaceTreaties } from "./diplomacy";
+import { isCharacterOrgSovereign } from "./honorifics";
 import {
   compactMemoryGraph,
   prepareLegacyInheritance,
@@ -45,6 +47,7 @@ import {
 import { getAiExpeditionWeight, pathfind } from "./timeEngine";
 import type {
   Character,
+  FactionOfficeId,
   Location,
   MemoryEdgeType,
   NarrativeProvider,
@@ -2015,6 +2018,186 @@ function runFactionMilitaryAndTradeAi(
   }
 }
 
+function runMonthlyDaYinCanonGovernanceTick(state: WorldState): void {
+  const orgList = Object.values(state.organizations).sort((a, b) => a.id.localeCompare(b.id));
+  const locList = Object.values(state.locations).sort((a, b) => a.id.localeCompare(b.id));
+  const charList = Object.values(state.characters).sort((a, b) => a.id.localeCompare(b.id));
+
+  // 1. Prune stale office holders and apply lightweight AI sovereign appointments
+  for (const org of orgList) {
+    if (org.officeHolders) {
+      for (const officeKey of Object.keys(org.officeHolders) as FactionOfficeId[]) {
+        const holderId = org.officeHolders[officeKey];
+        const holder = holderId ? state.characters[holderId] : undefined;
+        if (!holder || !holder.alive || holder.orgId !== org.id) {
+          delete org.officeHolders[officeKey];
+          if (holder && holder.factionOfficeId === officeKey) {
+            holder.factionOfficeId = null;
+          }
+        }
+      }
+    }
+
+    // Lightweight AI sovereign auto-appointment of idle top R3 court officers
+    if (
+      org.track === "court" &&
+      org.leaderId &&
+      org.leaderId !== state.playerCharId &&
+      state.characters[org.leaderId]?.alive
+    ) {
+      org.officeHolders = org.officeHolders ?? {};
+      const idleSeniorOfficers = charList.filter(
+        (c) =>
+          c.alive &&
+          c.orgId === org.id &&
+          c.id !== org.leaderId &&
+          c.id !== state.playerCharId &&
+          c.rank >= 3 &&
+          !c.factionOfficeId
+      );
+
+      if (!org.officeHolders.chancellor && idleSeniorOfficers.length > 0) {
+        const bestCivil = idleSeniorOfficers
+          .slice()
+          .sort(
+            (a, b) =>
+              b.stats.politics + b.stats.intellect - (a.stats.politics + a.stats.intellect) ||
+              a.id.localeCompare(b.id)
+          )[0];
+        if (bestCivil) {
+          org.officeHolders.chancellor = bestCivil.id;
+          bestCivil.factionOfficeId = "chancellor";
+          bestCivil.officeResentment = 0;
+        }
+      }
+
+      if (!org.officeHolders.privy_commissioner) {
+        const remaining = idleSeniorOfficers.filter((c) => !c.factionOfficeId);
+        const bestMartial = remaining
+          .slice()
+          .sort(
+            (a, b) =>
+              b.stats.command + b.stats.martial - (a.stats.command + a.stats.martial) ||
+              a.id.localeCompare(b.id)
+          )[0];
+        if (bestMartial) {
+          org.officeHolders.privy_commissioner = bestMartial.id;
+          bestMartial.factionOfficeId = "privy_commissioner";
+          bestMartial.officeResentment = 0;
+        }
+      }
+    }
+  }
+
+  // 2. Build governed-city set & evaluate monthly under-rewarded resentment + accolade ticks
+  const governorIds = new Set<string>();
+  for (const loc of locList) {
+    if (loc.ownerOrgId && loc.rulerCharId) {
+      governorIds.add(loc.rulerCharId);
+    }
+  }
+
+  for (const ch of charList) {
+    if (!ch.alive) continue;
+
+    // Accolade monthly dividends & fame ticks
+    const accMods = getAccoladeModifiers(ch.honoraryAccolade);
+    if (accMods.monthlyDividendSilver > 0) {
+      ch.wealth = clamp(ch.wealth + accMods.monthlyDividendSilver, 0, MAX_TREASURY_CAP);
+    }
+    if (accMods.monthlyFameBonus > 0) {
+      ch.fame = clamp(ch.fame + accMods.monthlyFameBonus, 0, 100_000);
+    }
+
+    // Monthly resentment drift for unappointed R2+ high-merit non-sovereign officers
+    if (!ch.orgId) continue;
+    const org = state.organizations[ch.orgId];
+    if (!org || isCharacterOrgSovereign(state, ch.id)) continue;
+
+    const maxStat = Math.max(
+      ch.stats.martial,
+      ch.stats.command,
+      ch.stats.intellect,
+      ch.stats.politics,
+      ch.stats.charm
+    );
+    const qualifiesHighMerit =
+      ch.rank >= 2 && ((ch.merit ?? 0) >= 260 || (ch.rank >= 3 && maxStat >= 82));
+    const hasPostOrHonor =
+      Boolean(ch.factionOfficeId) ||
+      governorIds.has(ch.id) ||
+      ch.grantedPurpleGold === true;
+
+    if (qualifiesHighMerit && !hasPostOrHonor) {
+      const nextResentment = clamp(
+        (ch.officeResentment ?? 0) + (ch.rank >= 3 ? 14 : 9),
+        0,
+        100
+      );
+      ch.officeResentment = nextResentment;
+      if (
+        nextResentment >= 60 &&
+        org.leaderId === state.playerCharId &&
+        ch.id !== state.playerCharId
+      ) {
+        ch.affinityToPlayer = clamp(ch.affinityToPlayer - 4, -100, 100);
+      }
+    } else if (hasPostOrHonor && (ch.officeResentment ?? 0) > 0) {
+      ch.officeResentment = Math.max(0, (ch.officeResentment ?? 0) - 10);
+    }
+  }
+
+  // 3. Apply unique faction office monthly HQ-region order & tax yield modifiers
+  for (const org of orgList) {
+    const activeOffices = new Set<FactionOfficeId>();
+    if (org.officeHolders) {
+      for (const officeKey of Object.keys(org.officeHolders) as FactionOfficeId[]) {
+        const holderId = org.officeHolders[officeKey];
+        const holder = holderId ? state.characters[holderId] : undefined;
+        if (holder && holder.alive && holder.orgId === org.id) {
+          activeOffices.add(officeKey);
+        }
+      }
+    }
+    for (const ch of charList) {
+      if (ch.alive && ch.orgId === org.id && ch.factionOfficeId) {
+        activeOffices.add(ch.factionOfficeId);
+      }
+    }
+    if (activeOffices.size === 0) continue;
+
+    let hqRegionOrderBonus = 0;
+    let monthlyTaxBonusPct = 0;
+    for (const officeId of activeOffices) {
+      const mods = getFactionOfficeModifiers(officeId);
+      hqRegionOrderBonus += mods.hqRegionOrderMonthlyBonus;
+      monthlyTaxBonusPct += mods.monthlyTaxBonusPct;
+    }
+
+    const ownedLocs = locList.filter((l) => l.ownerOrgId === org.id);
+    if (hqRegionOrderBonus > 0) {
+      const hq = state.locations[org.hqLocationId];
+      const hqRegionId = hq?.regionId;
+      for (const loc of ownedLocs) {
+        if (hqRegionId ? loc.regionId === hqRegionId : loc.id === org.hqLocationId) {
+          loc.order = clamp(loc.order + hqRegionOrderBonus, 0, 100);
+        }
+      }
+    }
+
+    if (monthlyTaxBonusPct > 0 && ownedLocs.length > 0) {
+      const baseTaxProxy = ownedLocs.reduce(
+        (sum, loc) => sum + Math.min(120, Math.round(loc.prosperity * 1.4)),
+        0
+      );
+      const bonusSilver = Math.min(220, Math.round(baseTaxProxy * monthlyTaxBonusPct));
+      if (bonusSilver > 0) {
+        org.treasury = clamp(org.treasury + bonusSilver, 0, MAX_TREASURY_CAP);
+      }
+    }
+  }
+}
+
 function sanitizeBoundedWorld(state: WorldState): void {
   for (const loc of Object.values(state.locations)) {
     loc.population = safeInt(loc.population, 100, MAX_POPULATION_CAP);
@@ -2131,6 +2314,9 @@ export function runMonthlyAiTick(
 
   // 5b. Promote rising-generation rank-4 / high-fame legends into core hero roster
   promoteRisingGenerationCoreLegends(state);
+
+  // 5c. Da Yin institutional canon monthly ticks (resentment, accolades, unique offices, AI appointments)
+  runMonthlyDaYinCanonGovernanceTick(state);
 
   // 6. Final strict numerical safety clamp
   sanitizeBoundedWorld(state);

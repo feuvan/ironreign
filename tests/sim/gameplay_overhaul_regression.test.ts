@@ -23,6 +23,7 @@ import {
   openOrgBranch,
   promoteCharacter,
   recruitDisciple,
+  requestPeacefulAbdication,
   transferCityGarrison,
 } from "../../src/sim/career";
 import { embargoOrganization, isOrgEmbargoedBy } from "../../src/sim/diplomacy";
@@ -158,13 +159,21 @@ describe("Senior Systems Design Overhaul (Phases 0-3) Invariants", () => {
     evaluateCareerEndgame(state, player.id, { syncVars: false });
     expect(state.vars.player_controlled_cities).toBe(prevVal);
 
-    // 6. Rank 4 promotion transfers org.leaderId when prestige exceeds incumbent
+    // 6. Rank 4 promotion preserves living incumbent org.leaderId & grants Purple-Gold Seal; peaceful abdication transfers leadership cleanly
+    const courtOrgRef = state.organizations[player.orgId!]!;
+    const livingIncumbentId = courtOrgRef.leaderId!;
+    const livingIncumbent = state.characters[livingIncumbentId]!;
     player.rank = 3;
     player.fame = 9999;
     player.merit = 1000;
     const promo = promoteCharacter(state, player.id);
     expect(promo.ok).toBe(true);
-    expect(state.organizations[player.orgId!]!.leaderId).toBe(player.id);
+    expect(courtOrgRef.leaderId).toBe(livingIncumbentId);
+    expect(player.grantedPurpleGold).toBe(true);
+    livingIncumbent.affinityToPlayer = 85;
+    const abd = requestPeacefulAbdication(state, player.id);
+    expect(abd.ok).toBe(true);
+    expect(courtOrgRef.leaderId).toBe(player.id);
   });
 
   it("Phase 1: enforces symmetric 4-policy duel RPS, readable tells, escort anti-turtle, regional battle maps, river/ZoC/post-attack lock & rhetoric fog", () => {

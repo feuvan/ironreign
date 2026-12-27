@@ -8,6 +8,7 @@
 
 import { t } from "../i18n/core";
 import { appendChronicle, getEffectiveArts, getEffectiveStats } from "./characterStats";
+import { isImperialCourtOrg, PEERAGE_REQUIREMENTS } from "./dayinCanon";
 import { MAX_GRANARY_CAP, MAX_TREASURY_CAP } from "./economy";
 import { resolveProceduralNpcName } from "./packLoader";
 import { DeterministicRNG } from "./rng";
@@ -19,6 +20,7 @@ import type {
   CoalitionPact,
   Location,
   Organization,
+  PeerageTier,
   TrackId,
   TroopStack,
   TroopType,
@@ -358,12 +360,25 @@ export function evaluateMonthlyCoalitionCheck(
   const runnerUpTroops =
     militaryOrgs.length >= 2 ? troopsByOrg.get(militaryOrgs[1]!.id) ?? 0 : 0;
 
-  if (topLocs < COALITION_MIN_LOCATIONS) return;
-  if (nonRuinedTotal > 0 && topLocs / nonRuinedTotal < COALITION_MIN_TERRITORY_SHARE) {
+  let minLocations = COALITION_MIN_LOCATIONS;
+  let minShare = COALITION_MIN_TERRITORY_SHARE;
+  let troopRatio = COALITION_TROOP_RATIO;
+  if (!isImperialCourtOrg(state, topOrg.id)) {
+    const peerageTier = clamp(Math.round(topOrg.peerageTier ?? 0), 0, 4) as PeerageTier;
+    const peerageReq = PEERAGE_REQUIREMENTS[peerageTier];
+    if (peerageReq) {
+      minLocations = Math.max(1, COALITION_MIN_LOCATIONS + peerageReq.coalitionLocationDelta);
+      minShare = Math.max(0.05, COALITION_MIN_TERRITORY_SHARE + peerageReq.coalitionShareDelta);
+      troopRatio = Math.max(1.0, COALITION_TROOP_RATIO + peerageReq.coalitionTroopRatioDelta);
+    }
+  }
+
+  if (topLocs < minLocations) return;
+  if (nonRuinedTotal > 0 && topLocs / nonRuinedTotal < minShare) {
     return;
   }
   if (topTroops <= 0) return;
-  if (runnerUpTroops > 0 && topTroops < runnerUpTroops * COALITION_TROOP_RATIO) {
+  if (runnerUpTroops > 0 && topTroops < runnerUpTroops * troopRatio) {
     return;
   }
 
