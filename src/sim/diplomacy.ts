@@ -4,6 +4,7 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { t } from "../i18n/core";
+import { applyPatronCoLiabilityOnBetrayal } from "./career";
 import { appendChronicle, getEffectiveStats, hasRankAuthority } from "./characterStats";
 import {
   areCoalitionPartners,
@@ -14,7 +15,12 @@ import {
   requestAlliedAid,
   sowDiscordBetweenOrgs,
 } from "./coalition";
-import { getAccoladeModifiers, getFactionOfficeModifiers } from "./dayinCanon";
+import {
+  clearCharacterFactionOffice,
+  getAccoladeModifiers,
+  getFactionOfficeModifiers,
+  resolveEffectiveFactionOfficeId,
+} from "./dayinCanon";
 import { isCharacterOrgSovereign } from "./honorifics";
 import { DeterministicRNG } from "./rng";
 import { getActionDay, isCharacterImprisoned, setActionDay } from "./stateStore";
@@ -145,15 +151,16 @@ function getEnvoyDiplomacyBonus(state: WorldState, envoy: Character | undefined)
   const accoladeBonus = envoy.honoraryAccolade
     ? getAccoladeModifiers(envoy.honoraryAccolade).diplomacyPersuasionBonus
     : 0;
-  let officeWeight = envoy.factionOfficeId
-    ? getFactionOfficeModifiers(envoy.factionOfficeId).diplomacyWeightBonus
+  const envoyOfficeId = resolveEffectiveFactionOfficeId(state, envoy);
+  let officeWeight = envoyOfficeId
+    ? getFactionOfficeModifiers(envoyOfficeId).diplomacyWeightBonus
     : 0;
   const org = envoy.orgId ? state.organizations[envoy.orgId] : undefined;
   if (org?.officeHolders) {
     for (const [officeId, holderId] of Object.entries(org.officeHolders)) {
       if (!holderId) continue;
       const holder = state.characters[holderId];
-      if (holder && holder.alive && holder.orgId === org.id) {
+      if (holder && holder.alive && holder.orgId === org.id && holder.id !== org.leaderId) {
         officeWeight = Math.max(
           officeWeight,
           getFactionOfficeModifiers(officeId as FactionOfficeId).diplomacyWeightBonus
@@ -902,7 +909,7 @@ export function evaluatePoachCharacter(
     40 +
       target.rank * 10 +
       (target.personality.righteous + target.personality.kingly) * 0.18 +
-      (target.factionOfficeId ? 10 : 0)
+      (resolveEffectiveFactionOfficeId(state, target) ? 10 : 0)
   );
   const resentmentDiscount = (target.officeResentment ?? 0) >= 60 ? 12 : 0;
   const resistance = Math.max(0, baseResistance - resentmentDiscount);
@@ -958,13 +965,8 @@ export function poachCharacter(
   const prevOrgId = target.orgId;
   const prevOrg = prevOrgId ? state.organizations[prevOrgId] : undefined;
   const prevRank = target.rank;
-  const prevPatronId = target.patronCharId ?? null;
 
-  if (prevOrg?.officeHolders && target.factionOfficeId) {
-    if (prevOrg.officeHolders[target.factionOfficeId] === target.id) {
-      delete prevOrg.officeHolders[target.factionOfficeId];
-    }
-  }
+  clearCharacterFactionOffice(state, target, prevOrgId);
   if (prevOrgId) {
     for (const loc of Object.values(state.locations)) {
       if (loc.ownerOrgId === prevOrgId && loc.rulerCharId === target.id) {
@@ -973,36 +975,22 @@ export function poachCharacter(
     }
   }
 
+  // Co-liability penalty on living non-sovereign patron still serving in previous org
+  const coLiability = prevOrgId
+    ? applyPatronCoLiabilityOnBetrayal(state, target.id, prevOrgId, prevRank)
+    : { penalized: false, rankDemoted: false };
+  const patronPenalizedId = coLiability.penalized ? coLiability.patronCharId ?? null : null;
+
   target.orgId = myOrg.id;
   target.track = myOrg.track;
   target.rank = Math.min(2, target.rank);
   target.patronCharId = null;
-  target.factionOfficeId = null;
   target.officeResentment = 0;
   target.concurrentTitles = (target.concurrentTitles ?? []).filter(
     (ct) => ct.orgId !== myOrg.id
   );
   if (state.activeMissions && state.activeMissions[target.id]) {
     delete state.activeMissions[target.id];
-  }
-
-  // Co-liability penalty on living non-sovereign patron still serving in previous org
-  let patronPenalizedId: string | null = null;
-  if (prevOrgId && prevPatronId) {
-    const patron = state.characters[prevPatronId];
-    if (
-      patron &&
-      patron.alive &&
-      patron.orgId === prevOrgId &&
-      !isCharacterOrgSovereign(state, patron.id)
-    ) {
-      patron.merit = Math.max(0, (patron.merit ?? 0) - 150);
-      patron.wealth = Math.max(0, patron.wealth - 120);
-      if (prevRank >= 2 && patron.rank > 0) {
-        patron.rank -= 1;
-      }
-      patronPenalizedId = patron.id;
-    }
   }
 
   const msg = t("sim:rhetoric.debateRecruited", {

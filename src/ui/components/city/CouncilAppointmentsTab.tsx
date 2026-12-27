@@ -33,8 +33,10 @@ import {
   getCharacterCommandCap,
   getFactionOfficeModifiers,
   isImperialCourtOrg,
+  isSovereignGrantableAccolade,
   PEERAGE_REQUIREMENTS,
   resolveAccoladeTitle,
+  resolveEffectiveFactionOfficeId,
   resolveFactionOfficeTitle,
   resolveLocationSettlementKind,
   resolvePeerageTitle,
@@ -154,7 +156,9 @@ export const CouncilAppointmentsTab: React.FC<CouncilAppointmentsTabProps> = ({
       ? selectedOfficeId
       : trackOffices[0] ?? "";
 
-  const trackAccolades = playerOrg ? ACCOLADES_BY_TRACK[playerOrg.track] : [];
+  const trackAccolades = playerOrg
+    ? ACCOLADES_BY_TRACK[playerOrg.track].filter(isSovereignGrantableAccolade)
+    : [];
   const effectiveAccoladeId =
     selectedAccoladeId === "" ||
     trackAccolades.includes(selectedAccoladeId as HonoraryAccoladeId)
@@ -352,8 +356,9 @@ export const CouncilAppointmentsTab: React.FC<CouncilAppointmentsTabProps> = ({
     player.fame < nextPeerageReq.minFame ||
     (playerOrg.treasury < nextPeerageReq.silverCost && player.wealth < nextPeerageReq.silverCost);
 
+  const effectivePlayerOfficeId = resolveEffectiveFactionOfficeId(state, player);
   const playerAccoladeMods = getAccoladeModifiers(player.honoraryAccolade);
-  const playerOfficeMods = getFactionOfficeModifiers(player.factionOfficeId);
+  const playerOfficeMods = getFactionOfficeModifiers(effectivePlayerOfficeId);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -1132,7 +1137,7 @@ export const CouncilAppointmentsTab: React.FC<CouncilAppointmentsTabProps> = ({
             {t("council.canon.courtAccoladeSummary", {
               accolade: resolveAccoladeTitle(player.honoraryAccolade) || t("shared.none"),
               office:
-                resolveFactionOfficeTitle(player.factionOfficeId, player.track) ||
+                resolveFactionOfficeTitle(effectivePlayerOfficeId, player.track) ||
                 t("shared.none"),
               rhetoricDef: playerAccoladeMods.rhetoricDefenseBonus,
               duelSpirit: playerAccoladeMods.duelOpeningSpiritBonus,

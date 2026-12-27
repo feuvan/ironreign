@@ -29,7 +29,12 @@ import {
   isCoalitionMember,
   pruneCoalitionAndAidCooldowns,
 } from "./coalition";
-import { getAccoladeModifiers, getFactionOfficeModifiers } from "./dayinCanon";
+import {
+  clearCharacterFactionOffice,
+  getAccoladeModifiers,
+  getFactionOfficeModifiers,
+  resolveEffectiveFactionOfficeId,
+} from "./dayinCanon";
 import { resolveAiPeaceTreaties } from "./diplomacy";
 import { isCharacterOrgSovereign } from "./honorifics";
 import {
@@ -46,6 +51,7 @@ import {
 } from "./stateStore";
 import { getAiExpeditionWeight, pathfind } from "./timeEngine";
 import type {
+  BlackIronBountyContract,
   Character,
   FactionOfficeId,
   Location,
@@ -747,6 +753,7 @@ function ensureSuccessorsAndRulers(
     ) {
       for (const ch of allChars) {
         if (ch.alive && ch.orgId === org.id && ch.id !== state.playerCharId) {
+          clearCharacterFactionOffice(state, ch, org.id);
           ch.orgId = null;
           ch.rank = 0;
           ch.title = t("sim:agentAi.npcTitleWanderer");
@@ -1353,6 +1360,7 @@ function evaluateMemoryDrivenDiplomacyAndGrudges(
         const benefactor = state.characters[gratitudeEdge.toCharId]!;
         if (benefactor.orgId && state.organizations[benefactor.orgId]) {
           const newOrg = state.organizations[benefactor.orgId]!;
+          clearCharacterFactionOffice(state, officer, org.id);
           officer.orgId = newOrg.id;
           officer.track = newOrg.track;
           officer.rank = Math.min(2, officer.rank);
@@ -1914,6 +1922,7 @@ function runFactionMilitaryAndTradeAi(
         );
         const recruit = rng.pick(prodigies);
         if (recruit) {
+          clearCharacterFactionOffice(state, recruit);
           recruit.orgId = sOrg.id;
           recruit.track = "sect";
           recruit.rank = 1;
@@ -2029,7 +2038,12 @@ function runMonthlyDaYinCanonGovernanceTick(state: WorldState): void {
       for (const officeKey of Object.keys(org.officeHolders) as FactionOfficeId[]) {
         const holderId = org.officeHolders[officeKey];
         const holder = holderId ? state.characters[holderId] : undefined;
-        if (!holder || !holder.alive || holder.orgId !== org.id) {
+        if (
+          !holder ||
+          !holder.alive ||
+          holder.orgId !== org.id ||
+          holder.id === org.leaderId
+        ) {
           delete org.officeHolders[officeKey];
           if (holder && holder.factionOfficeId === officeKey) {
             holder.factionOfficeId = null;
@@ -2100,10 +2114,14 @@ function runMonthlyDaYinCanonGovernanceTick(state: WorldState): void {
   for (const ch of charList) {
     if (!ch.alive) continue;
 
-    // Accolade monthly dividends & fame ticks
+    // Accolade monthly dividends (strictly drawn from org.treasury — 0 silver minted) & fame ticks
     const accMods = getAccoladeModifiers(ch.honoraryAccolade);
-    if (accMods.monthlyDividendSilver > 0) {
-      ch.wealth = clamp(ch.wealth + accMods.monthlyDividendSilver, 0, MAX_TREASURY_CAP);
+    if (accMods.monthlyDividendSilver > 0 && ch.orgId) {
+      const divOrg = state.organizations[ch.orgId];
+      if (divOrg && divOrg.treasury >= accMods.monthlyDividendSilver) {
+        divOrg.treasury = Math.max(0, divOrg.treasury - accMods.monthlyDividendSilver);
+        ch.wealth = clamp(ch.wealth + accMods.monthlyDividendSilver, 0, MAX_TREASURY_CAP);
+      }
     }
     if (accMods.monthlyFameBonus > 0) {
       ch.fame = clamp(ch.fame + accMods.monthlyFameBonus, 0, 100_000);
@@ -2124,7 +2142,7 @@ function runMonthlyDaYinCanonGovernanceTick(state: WorldState): void {
     const qualifiesHighMerit =
       ch.rank >= 2 && ((ch.merit ?? 0) >= 260 || (ch.rank >= 3 && maxStat >= 82));
     const hasPostOrHonor =
-      Boolean(ch.factionOfficeId) ||
+      Boolean(resolveEffectiveFactionOfficeId(state, ch)) ||
       governorIds.has(ch.id) ||
       ch.grantedPurpleGold === true;
 
@@ -2154,14 +2172,15 @@ function runMonthlyDaYinCanonGovernanceTick(state: WorldState): void {
       for (const officeKey of Object.keys(org.officeHolders) as FactionOfficeId[]) {
         const holderId = org.officeHolders[officeKey];
         const holder = holderId ? state.characters[holderId] : undefined;
-        if (holder && holder.alive && holder.orgId === org.id) {
+        if (holder && holder.alive && holder.orgId === org.id && holder.id !== org.leaderId) {
           activeOffices.add(officeKey);
         }
       }
     }
     for (const ch of charList) {
-      if (ch.alive && ch.orgId === org.id && ch.factionOfficeId) {
-        activeOffices.add(ch.factionOfficeId);
+      const effectiveOffice = resolveEffectiveFactionOfficeId(state, ch);
+      if (ch.alive && ch.orgId === org.id && effectiveOffice) {
+        activeOffices.add(effectiveOffice);
       }
     }
     if (activeOffices.size === 0) continue;
@@ -2195,6 +2214,36 @@ function runMonthlyDaYinCanonGovernanceTick(state: WorldState): void {
         org.treasury = clamp(org.treasury + bonusSilver, 0, MAX_TREASURY_CAP);
       }
     }
+  }
+
+  // 4. Prune completed/expired/stale Black-Iron bounty contracts and refund unspent patron escrow
+  if (Array.isArray(state.blackIronBounties) && state.blackIronBounties.length > 0) {
+    const kept: BlackIronBountyContract[] = [];
+    for (const b of state.blackIronBounties) {
+      const contractorAlive = Boolean(state.characters[b.contractorCharId]?.alive);
+      const targetOrgExists = Boolean(state.organizations[b.targetOrgId]);
+      const shouldPrune =
+        Boolean(b.completed) ||
+        b.expiresDay < state.totalDays ||
+        !contractorAlive ||
+        !targetOrgExists;
+      if (shouldPrune) {
+        if (!b.completed && b.patronOrgId && (b.escrowedSilver ?? 0) > 0) {
+          const patronOrg = state.organizations[b.patronOrgId];
+          if (patronOrg) {
+            patronOrg.treasury = clamp(
+              patronOrg.treasury + (b.escrowedSilver ?? 0),
+              0,
+              MAX_TREASURY_CAP
+            );
+          }
+          b.escrowedSilver = 0;
+        }
+        continue;
+      }
+      kept.push(b);
+    }
+    state.blackIronBounties = kept;
   }
 }
 

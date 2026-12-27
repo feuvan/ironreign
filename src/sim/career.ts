@@ -8,20 +8,24 @@ import { getBalanceConfig } from "./balanceConfig";
 import { awardCharacterArtXp, getEffectiveStats, hasRankAuthority } from "./characterStats";
 import {
   ACCOLADES_BY_TRACK,
+  CHARTER_ONLY_ACCOLADES,
   FACTION_OFFICES_BY_TRACK,
   PEERAGE_REQUIREMENTS,
+  clearCharacterFactionOffice,
   formatCharacterCanonIdentity,
   getAccoladeModifiers,
   getCharacterCommandCap,
   getFactionOfficeModifiers,
   getTigerTallyOpeningMoraleBonus,
   isImperialCourtOrg,
+  isSovereignGrantableAccolade,
   isSpecialPurpleGrant,
   resolveAccoladeTitle,
   resolveAttireTier,
   resolveCharacterRealPostTitle,
   resolveCourtBranch,
   resolveDaYinIdentity,
+  resolveEffectiveFactionOfficeId,
   resolveFactionOfficeTitle,
   resolveGradeTitle,
   resolveLocationSettlementKind,
@@ -474,6 +478,7 @@ export function promoteCharacter(
     const incumbent = org.leaderId ? state.characters[org.leaderId] : undefined;
     const throneVacant = !incumbent || !incumbent.alive || incumbent.orgId !== org.id;
     if (throneVacant) {
+      clearCharacterFactionOffice(state, ch, org.id);
       org.leaderId = ch.id;
       const hq = state.locations[org.hqLocationId];
       if (hq && hq.ownerOrgId === org.id) {
@@ -954,11 +959,7 @@ export function changeTrack(
 
   // Co-liability check and office cleanup before leaving previous organization
   if (prevOrgId && prevOrgId !== finalOrgId) {
-    const prevOrg = state.organizations[prevOrgId];
-    if (prevOrg?.officeHolders && ch.factionOfficeId && prevOrg.officeHolders[ch.factionOfficeId] === ch.id) {
-      delete prevOrg.officeHolders[ch.factionOfficeId];
-    }
-    ch.factionOfficeId = null;
+    clearCharacterFactionOffice(state, ch, prevOrgId);
     ch.officeResentment = 0;
     if (mode === "outlaw" || (prevRank >= 2 && mode !== "retire" && mode !== "zhaoan")) {
       applyPatronCoLiabilityOnBetrayal(state, ch.id, prevOrgId, prevRank);
@@ -2142,11 +2143,15 @@ export function completeCouncilMission(
   ch.fame = clamp(ch.fame + 15, 0, 10_000);
 
   // Annual assessment grading & counsel points (zero change to base merit/silver pacing)
-  const acceptedDay = active.acceptedDay ?? state.totalDays;
-  const elapsedDays = Math.max(0, state.totalDays - acceptedDay);
-  const speedRatio = elapsedDays / Math.max(1, active.deadlineDays);
-  const assessmentGrade: AssessmentGrade =
-    speedRatio <= 0.55 ? "outstanding" : speedRatio <= 0.85 ? "diligent" : "competent";
+  let assessmentGrade: AssessmentGrade;
+  if (!Number.isFinite(active.acceptedDay)) {
+    assessmentGrade = "competent";
+  } else {
+    const elapsedDays = Math.max(0, state.totalDays - active.acceptedDay!);
+    const speedRatio = elapsedDays / Math.max(1, active.deadlineDays);
+    assessmentGrade =
+      speedRatio <= 0.55 ? "outstanding" : speedRatio <= 0.85 ? "diligent" : "competent";
+  }
   const counselPointsGained =
     assessmentGrade === "outstanding" ? 3 : assessmentGrade === "diligent" ? 2 : 1;
   ch.lastAssessmentGrade = assessmentGrade;
@@ -3095,6 +3100,7 @@ export function recruitDisciple(
   }
   disciple.affinityToPlayer = clamp(disciple.affinityToPlayer + 12, -100, 100);
   if (master.orgId && !disciple.orgId) {
+    clearCharacterFactionOffice(state, disciple);
     disciple.orgId = master.orgId;
     disciple.track = master.track;
   }
@@ -3353,6 +3359,7 @@ export function declareIndependenceOrUsurp(
         org: org.name,
       });
     }
+    clearCharacterFactionOffice(state, actor, org.id);
     org.leaderId = actor.id;
     actor.rank = 4;
     actor.title = getRankTitle(state, actor.track, 4);
@@ -3394,13 +3401,10 @@ export function declareIndependenceOrUsurp(
   const prevOrgId = actor.orgId;
   const prevRank = actor.rank;
   if (prevOrgId && state.organizations[prevOrgId]) {
-    const prevOrg = state.organizations[prevOrgId]!;
-    if (prevOrg.officeHolders && actor.factionOfficeId && prevOrg.officeHolders[actor.factionOfficeId] === actor.id) {
-      delete prevOrg.officeHolders[actor.factionOfficeId];
-    }
+    clearCharacterFactionOffice(state, actor, prevOrgId);
     applyPatronCoLiabilityOnBetrayal(state, actor.id, prevOrgId, prevRank);
   }
-  actor.factionOfficeId = null;
+  clearCharacterFactionOffice(state, actor);
   actor.officeResentment = 0;
   actor.orgId = newOrgId;
   actor.rank = 4;
@@ -3731,14 +3735,16 @@ export function settleBountyContractsForDefeatedTarget(
 // ============================================================================
 
 function deductOrgOrActorSilver(
+  state: WorldState,
   org: Organization | undefined,
   actor: Character,
   cost: number,
   preferOrgTreasury = true
 ): boolean {
   if (cost <= 0) return true;
+  const canUseOrgTreasury = Boolean(org && isCharacterOrgSovereign(state, actor.id));
   if (preferOrgTreasury) {
-    if (org && org.treasury >= cost) {
+    if (canUseOrgTreasury && org && org.treasury >= cost) {
       org.treasury = Math.max(0, org.treasury - cost);
       return true;
     }
@@ -3752,20 +3758,19 @@ function deductOrgOrActorSilver(
     actor.wealth = Math.max(0, actor.wealth - cost);
     return true;
   }
-  if (org && org.treasury >= cost) {
+  if (canUseOrgTreasury && org && org.treasury >= cost) {
     org.treasury = Math.max(0, org.treasury - cost);
     return true;
   }
   return false;
 }
 
-function clearOfficerFactionOffice(org: Organization | undefined, officer: Character): void {
-  if (org?.officeHolders && officer.factionOfficeId) {
-    if (org.officeHolders[officer.factionOfficeId] === officer.id) {
-      delete org.officeHolders[officer.factionOfficeId];
-    }
-  }
-  officer.factionOfficeId = null;
+function clearOfficerFactionOffice(
+  state: WorldState,
+  org: Organization | undefined,
+  officer: Character
+): void {
+  clearCharacterFactionOffice(state, officer, org?.id);
 }
 
 function validateSovereignAndSameOrgOfficer(
@@ -3813,7 +3818,7 @@ export function appointFactionOffice(
   org.officeHolders = org.officeHolders ?? {};
 
   if (officeId === null) {
-    clearOfficerFactionOffice(org, officer);
+    clearOfficerFactionOffice(state, org, officer);
     const msg = t("sim:career.canonOfficeRevoked", { officer: officer.name });
     state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
     return { ok: true, officeId: null, message: msg };
@@ -3876,8 +3881,48 @@ export function grantHonoraryAccolade(
   }
 
   const allowedAccolades = ACCOLADES_BY_TRACK[org.track];
-  if (!allowedAccolades || !allowedAccolades.includes(accoladeId)) {
+  if (
+    !allowedAccolades ||
+    !allowedAccolades.includes(accoladeId) ||
+    !isSovereignGrantableAccolade(accoladeId) ||
+    CHARTER_ONLY_ACCOLADES.has(accoladeId)
+  ) {
     return { ok: false, accoladeId: null, message: t("sim:career.canonInvalidAccolade") };
+  }
+
+  if (accoladeId === "prime_equity_seal") {
+    if (officer.rank < 2) {
+      return {
+        ok: false,
+        accoladeId: null,
+        message: t("sim:career.commandNeedRank", { rank: 2 }),
+      };
+    }
+    const existingHolders = Object.values(state.characters).filter(
+      (c) =>
+        c.alive &&
+        c.orgId === org.id &&
+        c.id !== officer.id &&
+        c.honoraryAccolade === "prime_equity_seal"
+    ).length;
+    if (existingHolders >= 2) {
+      return {
+        ok: false,
+        accoladeId: null,
+        message: t("sim:career.canonInvalidAccolade"),
+      };
+    }
+    const primeSealCost = 400;
+    if (
+      officer.honoraryAccolade !== "prime_equity_seal" &&
+      !deductOrgOrActorSilver(state, org, actor, primeSealCost, true)
+    ) {
+      return {
+        ok: false,
+        accoladeId: null,
+        message: t("sim:career.commandInsufficientSilver", { cost: primeSealCost }),
+      };
+    }
   }
 
   officer.honoraryAccolade = accoladeId;
@@ -3918,7 +3963,7 @@ export function grantPurpleGoldAttire(
     };
   }
   const cost = 300;
-  if (!deductOrgOrActorSilver(org, actor, cost, true)) {
+  if (!deductOrgOrActorSilver(state, org, actor, cost, true)) {
     return {
       ok: false,
       costPaid: 0,
@@ -4136,7 +4181,7 @@ export function advanceFactionPeerage(
     }
   }
 
-  if (!deductOrgOrActorSilver(org, actor, req.silverCost, true)) {
+  if (!deductOrgOrActorSilver(state, org, actor, req.silverCost, true)) {
     return {
       ok: false,
       newTier: currentTier,
@@ -4203,15 +4248,16 @@ export function requestPeacefulAbdication(
     return { ok: false, message: t("sim:career.canonAbdicationNoLivingLeader") };
   }
 
+  const actorOfficeId = resolveEffectiveFactionOfficeId(state, actor);
   const isCloseBond = Boolean(
     leader.heirIds?.includes(actor.id) ||
       leader.discipleIds?.includes(actor.id) ||
       actor.masterId === leader.id ||
       isSwornSiblingPair(actor, leader) ||
-      actor.factionOfficeId === "chancellor" ||
-      actor.factionOfficeId === "dharma_elder" ||
-      actor.factionOfficeId === "chief_steward" ||
-      actor.factionOfficeId === "hall_strategist"
+      actorOfficeId === "chancellor" ||
+      actorOfficeId === "dharma_elder" ||
+      actorOfficeId === "chief_steward" ||
+      actorOfficeId === "hall_strategist"
   );
   const requiredAffinity = isCloseBond ? 68 : 80;
   if (actor.id === state.playerCharId && leader.affinityToPlayer < requiredAffinity) {
@@ -4226,6 +4272,7 @@ export function requestPeacefulAbdication(
     return { ok: false, message: t("sim:career.canonAbdicationNeedStanding") };
   }
 
+  clearCharacterFactionOffice(state, actor, org.id);
   org.leaderId = actor.id;
   actor.rank = 4;
   actor.title = getRankTitle(state, actor.track, 4);
@@ -4328,8 +4375,10 @@ export function grantOrRequestAutonomousFief(
   const fiefName =
     customOrgName?.trim() ||
     t("sim:career.canonDefaultFiefName", { loc: targetLoc.name, name: beneficiary.name });
-  const seedTreasury = Math.min(1200, Math.round(org.treasury * 0.12) + 500);
-  const seedGranary = Math.min(1800, Math.round(org.granary * 0.12) + 700);
+  const seedTreasury = Math.min(1200, Math.floor(Math.max(0, org.treasury) * 0.25));
+  const seedGranary = Math.min(1800, Math.floor(Math.max(0, org.granary) * 0.25));
+  org.treasury = Math.max(0, org.treasury - seedTreasury);
+  org.granary = Math.max(0, org.granary - seedGranary);
   const newOrg: Organization = {
     id: newOrgId,
     name: fiefName,
@@ -4359,14 +4408,14 @@ export function grantOrRequestAutonomousFief(
   }
   org.atWarWith = org.atWarWith.filter((id) => id !== newOrgId);
 
-  clearOfficerFactionOffice(org, beneficiary);
+  clearOfficerFactionOffice(state, org, beneficiary);
   beneficiary.orgId = newOrgId;
   beneficiary.rank = 4;
   beneficiary.title = getRankTitle(state, beneficiary.track, 4);
   beneficiary.locationId = targetLoc.id;
   beneficiary.officeResentment = 0;
   beneficiary.concurrentTitles = (beneficiary.concurrentTitles ?? []).filter(
-    (ct) => ct.orgId !== newOrgId
+    (ct) => ct.orgId !== newOrgId && ct.orgId !== org.id
   );
 
   targetLoc.ownerOrgId = newOrgId;
@@ -4465,10 +4514,11 @@ export function relieveOfficerCommandWithPeerage(
         l.id !== org.hqLocationId
     )
     .sort((a, b) => a.id.localeCompare(b.id));
+  const officerOfficeId = resolveEffectiveFactionOfficeId(state, officer);
   const hasMilitaryOffice =
-    officer.factionOfficeId === "privy_commissioner" ||
-    officer.factionOfficeId === "circuit_governor" ||
-    officer.factionOfficeId === "vanguard_marshal";
+    officerOfficeId === "privy_commissioner" ||
+    officerOfficeId === "circuit_governor" ||
+    officerOfficeId === "vanguard_marshal";
 
   if (governedNonHqLocs.length === 0 && !hasMilitaryOffice) {
     return {
@@ -4492,13 +4542,13 @@ export function relieveOfficerCommandWithPeerage(
   const { score } = previewRelieveCommandCompliance(state, officer.id, stipend);
 
   if (score >= 22) {
-    deductOrgOrActorSilver(org, actor, stipend, true);
+    deductOrgOrActorSilver(state, org, actor, stipend, true);
     officer.wealth = clamp(officer.wealth + stipend, 0, 10_000_000);
     for (const loc of governedNonHqLocs) {
       loc.rulerCharId = actor.id;
     }
     if (hasMilitaryOffice) {
-      clearOfficerFactionOffice(org, officer);
+      clearOfficerFactionOffice(state, org, officer);
     }
     officer.locationId = org.hqLocationId;
     officer.rank = 4;
@@ -4510,11 +4560,7 @@ export function relieveOfficerCommandWithPeerage(
           resolveCourtBranch(officer) === "martial"
             ? "palace_marshal"
             : "zichen_grand_scholar";
-      } else if (org.track === "sect") {
-        officer.honoraryAccolade = "guardian_grandmaster";
-      } else if (org.track === "merchant") {
-        officer.honoraryAccolade = "imperial_merchant_charter";
-      } else {
+      } else if (org.track === "outlaw") {
         officer.honoraryAccolade = "black_eagle_banner";
       }
     }
@@ -4540,22 +4586,74 @@ export function relieveOfficerCommandWithPeerage(
     return { ok: true, complied: true, score, message: msg };
   }
 
-  // Defiant rebellion: officer raises hostile independent banner across governed cities
-  const rebelHq =
-    governedNonHqLocs[0] ??
-    state.locations[officer.locationId] ??
-    state.locations[org.hqLocationId];
+  // Defiant branch: landless military officer defects as an estranged free-agent rebel general
+  // without spawning a 0-land organization pointing at parent HQ.
+  if (governedNonHqLocs.length === 0) {
+    const prevRank = officer.rank;
+    clearOfficerFactionOffice(state, org, officer);
+    applyPatronCoLiabilityOnBetrayal(state, officer.id, org.id, prevRank);
+
+    const adjacentNonOrgLocs = state.roads
+      .map((r) => (r.from === officer.locationId ? r.to : r.to === officer.locationId ? r.from : null))
+      .filter((id): id is string => Boolean(id))
+      .map((id) => state.locations[id])
+      .filter((l): l is Location => Boolean(l && l.ownerOrgId !== org.id))
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const exileLoc = adjacentNonOrgLocs[0] ?? state.locations[officer.locationId];
+
+    officer.orgId = null;
+    officer.rank = Math.min(officer.rank, 2);
+    officer.title = getRankTitle(state, officer.track, officer.rank);
+    officer.officeResentment = 0;
+    officer.affinityToPlayer = clamp(officer.affinityToPlayer - 65, -100, 100);
+    if (exileLoc) {
+      officer.locationId = exileLoc.id;
+    }
+
+    recordMemoryEdge(state, actor.id, officer.id, "betrayal", 75, "memory.rebel_command", {
+      org: org.name,
+      loc: exileLoc?.name ?? t("sim:career.fallbackLoc.territory"),
+    });
+
+    const msg = t("sim:career.canonRelieveDefected", {
+      officer: officer.name,
+      loc: exileLoc?.name ?? t("sim:career.fallbackLoc.territory"),
+    });
+    state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
+    state.gazette.push({
+      id: `gaz_relieve_defect_${state.totalDays}_${state.gazette.length + 1}`,
+      year: state.year,
+      month: state.month,
+      day: state.day,
+      locationId: exileLoc?.id,
+      category: "politics",
+      templateKey: "career.canonRelieveDefected",
+      params: {
+        officer: officer.name,
+        loc: exileLoc?.name ?? t("sim:career.fallbackLoc.territory"),
+      },
+      text: msg,
+    });
+    return { ok: true, complied: false, score, message: msg };
+  }
+
+  // Defiant rebellion: officer raises hostile independent banner across governed non-HQ cities
+  const rebelHq = governedNonHqLocs[0]!;
   const rebelOrgId = `org_rebel_${state.totalDays}_${Object.keys(state.organizations).length + 1}`;
   const rebelName = t("sim:career.canonRebelOrgName", {
     name: officer.name,
-    loc: rebelHq?.name ?? t("sim:career.fallbackLoc.territory"),
+    loc: rebelHq.name,
   });
+  const rebelTreasury = Math.min(1200, Math.floor(Math.max(0, org.treasury) * 0.2));
+  const rebelGranary = Math.min(1800, Math.floor(Math.max(0, org.granary) * 0.2));
+  org.treasury = Math.max(0, org.treasury - rebelTreasury);
+  org.granary = Math.max(0, org.granary - rebelGranary);
   const rebelOrg: Organization = {
     id: rebelOrgId,
     name: rebelName,
     track: org.track,
     leaderId: officer.id,
-    hqLocationId: rebelHq?.id ?? org.hqLocationId,
+    hqLocationId: rebelHq.id,
     color: "#B8312A",
     bannerSymbol:
       splitChineseName(officer.name, {
@@ -4563,12 +4661,12 @@ export function relieveOfficerCommandWithPeerage(
         extraCompoundSurnames: state.compoundSurnames,
       }).surname || officer.name.slice(0, 1),
     description: rebelName,
-    treasury: 1200,
-    granary: 1800,
+    treasury: rebelTreasury,
+    granary: rebelGranary,
     relations: { [org.id]: -85 },
     atWarWith: [org.id],
     allies: [],
-    branches: rebelHq ? [rebelHq.id] : [],
+    branches: governedNonHqLocs.map((l) => l.id),
     peerageTier: 1,
   };
   state.organizations[rebelOrgId] = rebelOrg;
@@ -4580,7 +4678,7 @@ export function relieveOfficerCommandWithPeerage(
   }
 
   const prevRank = officer.rank;
-  clearOfficerFactionOffice(org, officer);
+  clearOfficerFactionOffice(state, org, officer);
   applyPatronCoLiabilityOnBetrayal(state, officer.id, org.id, prevRank);
 
   for (const loc of governedNonHqLocs) {
@@ -4592,19 +4690,17 @@ export function relieveOfficerCommandWithPeerage(
   officer.title = getRankTitle(state, officer.track, 4);
   officer.officeResentment = 0;
   officer.affinityToPlayer = clamp(officer.affinityToPlayer - 60, -100, 100);
-  if (rebelHq) {
-    officer.locationId = rebelHq.id;
-  }
+  officer.locationId = rebelHq.id;
 
   recordMemoryEdge(state, actor.id, officer.id, "betrayal", 75, "memory.rebel_command", {
     org: org.name,
-    loc: rebelHq?.name ?? t("sim:career.fallbackLoc.territory"),
+    loc: rebelHq.name,
   });
 
   const msg = t("sim:career.canonRelieveDefied", {
     officer: officer.name,
     org: rebelName,
-    loc: rebelHq?.name ?? t("sim:career.fallbackLoc.territory"),
+    loc: rebelHq.name,
   });
   state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
   state.gazette.push({
@@ -4612,13 +4708,13 @@ export function relieveOfficerCommandWithPeerage(
     year: state.year,
     month: state.month,
     day: state.day,
-    locationId: rebelHq?.id,
+    locationId: rebelHq.id,
     category: "war",
     templateKey: "career.canonRelieveDefied",
     params: {
       officer: officer.name,
       org: rebelName,
-      loc: rebelHq?.name ?? t("sim:career.fallbackLoc.territory"),
+      loc: rebelHq.name,
     },
     text: msg,
   });
@@ -4675,15 +4771,29 @@ function executeApprovedMemorial(
 
   switch (memorial.kind) {
     case "tiger_tally_campaign": {
+      const explicitStaging = memorial.stagingLocationId
+        ? state.locations[memorial.stagingLocationId]
+        : undefined;
       const staging =
-        (memorial.stagingLocationId ? state.locations[memorial.stagingLocationId] : undefined) ??
+        (explicitStaging && explicitStaging.ownerOrgId === org.id ? explicitStaging : undefined) ??
         Object.values(state.locations)
           .filter((l) => l.ownerOrgId === org.id && l.totalGarrison >= 600)
           .sort((a, b) => b.totalGarrison - a.totalGarrison || a.id.localeCompare(b.id))[0];
       const target = memorial.targetLocationId
         ? state.locations[memorial.targetLocationId]
         : undefined;
-      if (staging && target && target.ownerOrgId !== org.id && staging.totalGarrison >= 600) {
+      const targetValid = Boolean(
+        target &&
+          target.ownerOrgId !== org.id &&
+          !(target.ownerOrgId && org.allies.includes(target.ownerOrgId))
+      );
+      if (
+        staging &&
+        staging.ownerOrgId === org.id &&
+        target &&
+        targetValid &&
+        staging.totalGarrison >= 600
+      ) {
         const pathRes = pathfind(state, staging.id, target.id, "regular", state.season, org.id);
         if (pathRes && pathRes.path.length >= 2) {
           const cap = getCharacterCommandCap(state, proposer.id);
@@ -4729,8 +4839,17 @@ function executeApprovedMemorial(
           return;
         }
       }
-      addCharacterMerit(state, proposer.id, 35);
-      proposer.wealth = clamp(proposer.wealth + 200, 0, 10_000_000);
+      // Target or staging became invalid/unreachable: refund counsel/merit cost (0 silver minted)
+      if (memorial.counselCost > 0) {
+        proposer.counselPoints = clamp(
+          (proposer.counselPoints ?? 0) + memorial.counselCost,
+          0,
+          999
+        );
+      }
+      if ((memorial.meritCost ?? 0) > 0) {
+        addCharacterMerit(state, proposer.id, memorial.meritCost ?? 0);
+      }
       return;
     }
 
@@ -4740,6 +4859,7 @@ function executeApprovedMemorial(
         : undefined;
       if (!nominee || !nominee.alive || nominee.id === proposer.id) return;
       if (!nominee.orgId) {
+        clearCharacterFactionOffice(state, nominee);
         nominee.orgId = org.id;
         nominee.track = org.track;
         nominee.rank = 1;
@@ -4766,10 +4886,23 @@ function executeApprovedMemorial(
         (memorial.targetLocationId ? state.locations[memorial.targetLocationId] : undefined) ??
         state.locations[org.hqLocationId];
       if (!target || target.ownerOrgId !== org.id) return;
-      const silverGrant = Math.min(300, Math.max(150, org.treasury));
-      const grainGrant = Math.min(500, Math.max(300, org.granary));
-      org.treasury = Math.max(0, org.treasury - Math.min(org.treasury, silverGrant));
-      org.granary = Math.max(0, org.granary - Math.min(org.granary, grainGrant));
+      const silverGrant = Math.min(300, Math.max(0, org.treasury));
+      const grainGrant = Math.min(500, Math.max(0, org.granary));
+      if (silverGrant < 50 && grainGrant < 100) {
+        if (memorial.counselCost > 0) {
+          proposer.counselPoints = clamp(
+            (proposer.counselPoints ?? 0) + memorial.counselCost,
+            0,
+            999
+          );
+        }
+        if ((memorial.meritCost ?? 0) > 0) {
+          addCharacterMerit(state, proposer.id, memorial.meritCost ?? 0);
+        }
+        return;
+      }
+      org.treasury = Math.max(0, org.treasury - silverGrant);
+      org.granary = Math.max(0, org.granary - grainGrant);
       target.treasury = clamp(target.treasury + silverGrant, 0, 10_000_000);
       target.granary = clamp(target.granary + grainGrant, 0, 5_000_000);
       target.order = clamp(target.order + 8, 0, 100);
@@ -4820,11 +4953,18 @@ export function submitCouncilMemorial(
     };
   }
   if (state.pendingCourtMemorial) {
-    return {
-      ok: false,
-      approvedImmediately: false,
-      message: t("sim:career.memorialAlreadyPending"),
-    };
+    const isOrphaned =
+      state.pendingDebate?.stakeKind !== "court_debate" ||
+      state.totalDays - state.pendingCourtMemorial.submittedDay > 3;
+    if (isOrphaned) {
+      state.pendingCourtMemorial = null;
+    } else {
+      return {
+        ok: false,
+        approvedImmediately: false,
+        message: t("sim:career.memorialAlreadyPending"),
+      };
+    }
   }
 
   const cdKey = `memorial_cd_${actor.id}`;
@@ -4914,6 +5054,13 @@ export function submitCouncilMemorial(
         message: t("sim:career.memorialInvalidTarget"),
       };
     }
+    if (org.treasury < 50 && org.granary < 100) {
+      return {
+        ok: false,
+        approvedImmediately: false,
+        message: t("sim:career.commandInsufficientSilver", { cost: 50 }),
+      };
+    }
     resolvedTargetLocId = targetLoc.id;
   } else if (input.kind === "request_governorship") {
     const targetLoc = resolvedTargetLocId ? state.locations[resolvedTargetLocId] : undefined;
@@ -4973,11 +5120,14 @@ export function submitCouncilMemorial(
           return false;
         }
         return (
-          getFactionOfficeModifiers(c.factionOfficeId).priorityCourtObjector || c.rank >= 2
+          getFactionOfficeModifiers(resolveEffectiveFactionOfficeId(state, c))
+            .priorityCourtObjector || c.rank >= 2
         );
       })
       .map((c) => {
-        const priorityBonus = getFactionOfficeModifiers(c.factionOfficeId).priorityCourtObjector
+        const priorityBonus = getFactionOfficeModifiers(
+          resolveEffectiveFactionOfficeId(state, c)
+        ).priorityCourtObjector
           ? 28
           : 0;
         const rivalryBonus = c.affinityToPlayer < 15 ? (15 - c.affinityToPlayer) * 0.8 : 0;
@@ -5095,6 +5245,7 @@ export function sponsorSubordinatePromotion(
       return { ok: false, newRank: target.rank, message: t("sim:career.sponsorNeedSameCity") };
     }
     actor.counselPoints = Math.max(0, (actor.counselPoints ?? 0) - counselCost);
+    clearCharacterFactionOffice(state, target);
     target.orgId = org.id;
     target.track = org.track;
     target.rank = 1;
@@ -5179,8 +5330,18 @@ export function applyPatronCoLiabilityOnBetrayal(
     return { penalized: false, rankDemoted: false };
   }
 
+  const prevOrg = state.organizations[prevOrgId];
   addCharacterMerit(state, patron.id, -150);
-  patron.wealth = Math.max(0, patron.wealth - 120);
+  const fine = Math.min(Math.max(0, patron.wealth), 120);
+  patron.wealth = Math.max(0, patron.wealth - fine);
+  if (prevOrg && fine > 0) {
+    prevOrg.treasury = clamp(prevOrg.treasury + fine, 0, 10_000_000);
+  }
+  patron.counselPoints = Math.max(0, (patron.counselPoints ?? 0) - 3);
+  patron.fame = Math.max(0, patron.fame - 25);
+  if (patron.honoraryAccolade) {
+    patron.honoraryAccolade = null;
+  }
   const effectiveTraitorRank = traitorPrevRank ?? traitor.rank;
   let rankDemoted = false;
   if (effectiveTraitorRank >= 2 && patron.rank > 0) {
@@ -5235,6 +5396,15 @@ export function supplyBorderGrainForSaltVoucher(
       message: t("sim:time.imprisonActionLocked"),
     };
   }
+  if (actor.rank < 1 && !isCharacterOrgSovereign(state, actor.id)) {
+    return {
+      ok: false,
+      vouchersGained: 0,
+      grainSupplied: 0,
+      costPaid: 0,
+      message: t("sim:career.commandNeedRank", { rank: 1 }),
+    };
+  }
   if (actor.track !== "merchant" && !hasTradePermit(state, actor.id)) {
     return {
       ok: false,
@@ -5278,13 +5448,14 @@ export function supplyBorderGrainForSaltVoucher(
   const vouchersGained = Math.floor(grainAmount / 400);
   const grainSupplied = vouchersGained * 400;
   const actorOrg = actor.orgId ? state.organizations[actor.orgId] : undefined;
+  const isSovereign = isCharacterOrgSovereign(state, actor.id);
 
   let costPaid = 0;
-  if (actorOrg && actorOrg.granary >= grainSupplied) {
+  if (isSovereign && actorOrg && actorOrg.granary - grainSupplied >= 800) {
     actorOrg.granary = Math.max(0, actorOrg.granary - grainSupplied);
   } else {
     const silverCost = Math.round(grainSupplied * 0.55);
-    if (!deductOrgOrActorSilver(actorOrg, actor, silverCost, false)) {
+    if (!deductOrgOrActorSilver(state, actorOrg, actor, silverCost, false)) {
       return {
         ok: false,
         vouchersGained: 0,
@@ -5364,7 +5535,7 @@ export function claimImperialMerchantCharter(
       message: t("sim:career.imperialCharterNeedTribute", { required: 1500 }),
     };
   }
-  if (!deductOrgOrActorSilver(actorOrg, actor, tribute, false)) {
+  if (!deductOrgOrActorSilver(state, actorOrg, actor, tribute, false)) {
     return {
       ok: false,
       costPaid: 0,
@@ -5410,7 +5581,7 @@ export function grantDharmaJadeSlip(
   const actor = state.characters[actorCharId];
   const disciple = state.characters[discipleCharId];
   const org = actor?.orgId ? state.organizations[actor.orgId] : undefined;
-  if (!actor || !actor.alive || !disciple || !disciple.alive || !org) {
+  if (!actor || !actor.alive || !disciple || !disciple.alive || !org || disciple.id === actor.id) {
     return { ok: false, message: t("sim:career.commandInvalidTarget") };
   }
   if (isCharacterImprisoned(state, actor.id)) {
@@ -5418,6 +5589,9 @@ export function grantDharmaJadeSlip(
   }
   if (org.track !== "sect" || (actor.rank < 3 && !isCharacterOrgSovereign(state, actor.id))) {
     return { ok: false, message: t("sim:career.dharmaSlipNeedSect") };
+  }
+  if (disciple.honoraryAccolade === "guardian_grandmaster") {
+    return { ok: false, message: t("sim:career.canonInvalidAccolade") };
   }
   const isEligibleRecipient =
     disciple.orgId === org.id ||
@@ -5554,7 +5728,9 @@ export function holdNineProvincesSwordSummit(
     actor.fame = clamp(actor.fame + fameGained, 0, 100_000);
     actor.wealth = clamp(actor.wealth + silverGained, 0, 10_000_000);
     if (actorOrg) {
-      actorOrg.guardianGrandmasterCharId = actor.id;
+      if (actorOrg.track === "sect") {
+        actorOrg.guardianGrandmasterCharId = actor.id;
+      }
       addCharacterMerit(state, actor.id, 50);
     }
     state.statsCounters.sectEvents += 1;
@@ -5619,6 +5795,9 @@ export function acceptBlackIronBountyContract(
   if (isCharacterImprisoned(state, actor.id)) {
     return { ok: false, message: t("sim:time.imprisonActionLocked") };
   }
+  if (actor.rank < 1 && !isCharacterOrgSovereign(state, actor.id)) {
+    return { ok: false, message: t("sim:career.commandNeedRank", { rank: 1 }) };
+  }
   if (
     actor.track !== "outlaw" &&
     actor.arts.stealth < 3 &&
@@ -5628,6 +5807,20 @@ export function acceptBlackIronBountyContract(
   }
   if (targetLoc.ownerOrgId !== targetOrg.id || targetOrg.id === actor.orgId) {
     return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  }
+  if (patronOrgId && (patronOrgId === actor.orgId || patronOrgId === targetOrg.id)) {
+    return { ok: false, message: t("sim:career.commandInvalidTarget") };
+  }
+
+  const cdKey = `black_iron_cd_${targetLoc.id}`;
+  const cdUntil = Number(state.vars[cdKey] ?? 0);
+  if (Number.isFinite(cdUntil) && state.totalDays < cdUntil) {
+    return {
+      ok: false,
+      message: t("sim:career.blackIronCooldown", {
+        days: Math.max(1, cdUntil - state.totalDays),
+      }),
+    };
   }
 
   state.blackIronBounties = state.blackIronBounties ?? [];
@@ -5642,22 +5835,63 @@ export function acceptBlackIronBountyContract(
     return { ok: false, message: t("sim:career.blackIronDuplicate") };
   }
 
-  const resolvedPatronOrgId =
-    patronOrgId && state.organizations[patronOrgId] && patronOrgId !== targetOrg.id
-      ? patronOrgId
-      : null;
-  const rewardSilver = clamp(
+  let patronOrg: Organization | undefined;
+  if (patronOrgId) {
+    patronOrg = state.organizations[patronOrgId];
+    if (!patronOrg) {
+      return { ok: false, message: t("sim:career.commandInvalidTarget") };
+    }
+  } else {
+    patronOrg = Object.values(state.organizations)
+      .filter(
+        (o) => o.id !== actor.orgId && o.id !== targetOrg.id && o.treasury >= 400
+      )
+      .sort((a, b) => {
+        const aWar =
+          a.atWarWith.includes(targetOrg.id) || targetOrg.atWarWith.includes(a.id) ? 1 : 0;
+        const bWar =
+          b.atWarWith.includes(targetOrg.id) || targetOrg.atWarWith.includes(b.id) ? 1 : 0;
+        if (bWar !== aWar) return bWar - aWar;
+        const aRel = a.relations[targetOrg.id] ?? 0;
+        const bRel = b.relations[targetOrg.id] ?? 0;
+        if (aRel !== bRel) return aRel - bRel;
+        if (b.treasury !== a.treasury) return b.treasury - a.treasury;
+        return a.id.localeCompare(b.id);
+      })[0];
+  }
+
+  const rawReward = clamp(
     Math.round(650 + targetLoc.prosperity * 3.5 + (targetLoc.type === "city" ? 150 : 50)),
     650,
     1200
   );
+
+  let rewardSilver = 0;
+  let escrowedSilver = 0;
+  if (patronOrg) {
+    if (patronOrg.treasury < 250) {
+      return { ok: false, message: t("sim:career.commandInsufficientSilver", { cost: 250 }) };
+    }
+    const maxFromPatron = Math.floor(patronOrg.treasury * 0.35);
+    rewardSilver = Math.min(patronOrg.treasury, Math.max(250, Math.min(rawReward, maxFromPatron)));
+    patronOrg.treasury = Math.max(0, patronOrg.treasury - rewardSilver);
+    escrowedSilver = rewardSilver;
+  } else {
+    rewardSilver = Math.min(350, Math.floor(Math.max(0, targetOrg.treasury) * 0.15));
+    if (rewardSilver <= 0) {
+      return { ok: false, message: t("sim:career.commandInsufficientSilver", { cost: 1 }) };
+    }
+  }
+
+  state.vars[cdKey] = state.totalDays + 30;
   const contract: BlackIronBountyContract = {
     id: `bi_bounty_${state.totalDays}_${state.blackIronBounties.length + 1}`,
-    patronOrgId: resolvedPatronOrgId,
+    patronOrgId: patronOrg?.id ?? null,
     contractorCharId: actor.id,
     targetOrgId: targetOrg.id,
     targetLocationId: targetLoc.id,
     rewardSilver,
+    escrowedSilver,
     issuedDay: state.totalDays,
     expiresDay: state.totalDays + 60,
     completed: false,
@@ -5675,7 +5909,12 @@ export function acceptBlackIronBountyContract(
 export function settleBlackIronBountiesAtLocation(
   state: WorldState,
   actorCharId: string,
-  locationId: string
+  locationId: string,
+  options?: {
+    defeatedOrgId?: string | null;
+    defeatedOrgIds?: readonly (string | null | undefined)[];
+    allowPostConquest?: boolean;
+  }
 ): { settledCount: number; totalSilver: number; contractIds: string[]; messages: string[] } {
   const actor = state.characters[actorCharId];
   const loc = state.locations[locationId];
@@ -5697,24 +5936,54 @@ export function settleBlackIronBountiesAtLocation(
     ) {
       continue;
     }
-    contract.completed = true;
-    settledCount += 1;
-    totalSilver += contract.rewardSilver;
-    contractIds.push(contract.id);
-    actor.wealth = clamp(actor.wealth + contract.rewardSilver, 0, 10_000_000);
-    if (contract.patronOrgId) {
-      const patronOrg = state.organizations[contract.patronOrgId];
-      if (patronOrg) {
-        const orgShare = Math.min(patronOrg.treasury, Math.round(contract.rewardSilver * 0.5));
-        patronOrg.treasury = Math.max(0, patronOrg.treasury - orgShare);
+
+    const locMatchesTarget =
+      loc.ownerOrgId === contract.targetOrgId ||
+      Boolean(options?.allowPostConquest && options.defeatedOrgId === contract.targetOrgId);
+    if (!locMatchesTarget) {
+      continue;
+    }
+
+    if (options?.defeatedOrgIds !== undefined) {
+      if (!options.defeatedOrgIds.includes(contract.targetOrgId)) {
+        continue;
+      }
+    } else if (options !== undefined && "defeatedOrgId" in options) {
+      if (options.defeatedOrgId !== contract.targetOrgId) {
+        continue;
       }
     }
+
+    // Strict silver conservation: release patron escrow, or draw from patron/target treasury (0 minted)
+    let paidSilver = 0;
+    if ((contract.escrowedSilver ?? 0) > 0) {
+      paidSilver = contract.escrowedSilver ?? 0;
+      contract.escrowedSilver = 0;
+    } else if (contract.patronOrgId) {
+      const patronOrg = state.organizations[contract.patronOrgId];
+      if (patronOrg && patronOrg.treasury > 0) {
+        paidSilver = Math.min(patronOrg.treasury, contract.rewardSilver);
+        patronOrg.treasury = Math.max(0, patronOrg.treasury - paidSilver);
+      }
+    } else {
+      const targetOrg = state.organizations[contract.targetOrgId];
+      if (targetOrg && targetOrg.treasury > 0) {
+        paidSilver = Math.min(targetOrg.treasury, Math.min(350, contract.rewardSilver));
+        targetOrg.treasury = Math.max(0, targetOrg.treasury - paidSilver);
+      }
+    }
+
+    contract.completed = true;
+    settledCount += 1;
+    totalSilver += paidSilver;
+    contractIds.push(contract.id);
+    actor.wealth = clamp(actor.wealth + paidSilver, 0, 10_000_000);
     if (actor.orgId) {
       addSideCharacterMerit(state, actor.id, "bounty", 35);
     }
     const msg = t("sim:career.blackIronSettled", {
       loc: loc.name,
-      silver: contract.rewardSilver,
+      silver: paidSilver,
     });
     messages.push(msg);
     state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
@@ -5747,10 +6016,18 @@ export function issueSafeConductBanner(
       message: t("sim:time.imprisonActionLocked"),
     };
   }
+  if (actor.rank < 1 && !isCharacterOrgSovereign(state, actor.id)) {
+    return {
+      ok: false,
+      expiresDay: 0,
+      feePaid: 0,
+      message: t("sim:career.commandNeedRank", { rank: 1 }),
+    };
+  }
 
   const fee = Math.max(0, Math.round(feeSilver));
   const actorOrg = actor.orgId ? state.organizations[actor.orgId] : undefined;
-  if (fee > 0 && !deductOrgOrActorSilver(actorOrg, actor, fee, false)) {
+  if (fee > 0 && !deductOrgOrActorSilver(state, actorOrg, actor, fee, false)) {
     return {
       ok: false,
       expiresDay: 0,

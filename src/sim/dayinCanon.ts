@@ -103,6 +103,16 @@ export const ACCOLADES_BY_TRACK: Readonly<Record<TrackId, readonly HonoraryAccol
   outlaw: ["black_eagle_banner", "shadow_warrant"],
 };
 
+export const CHARTER_ONLY_ACCOLADES: ReadonlySet<HonoraryAccoladeId> = new Set<HonoraryAccoladeId>([
+  "imperial_merchant_charter",
+  "guardian_grandmaster",
+  "dharma_jade_slip",
+]);
+
+export function isSovereignGrantableAccolade(accoladeId: HonoraryAccoladeId): boolean {
+  return !CHARTER_ONLY_ACCOLADES.has(accoladeId);
+}
+
 export const FACTION_OFFICES_BY_TRACK: Readonly<Record<TrackId, readonly FactionOfficeId[]>> = {
   court: [
     "chancellor",
@@ -540,6 +550,46 @@ export function resolveFactionOfficeTitle(
 }
 
 /**
+ * Resolves a character's active, verified unique faction office ID by cross-checking
+ * `org.officeHolders` and ensuring the incumbent sovereign does not double-dip as an office holder.
+ */
+export function resolveEffectiveFactionOfficeId(
+  state: WorldState,
+  char: Character | undefined
+): FactionOfficeId | null {
+  if (!char || !char.alive || !char.orgId || !char.factionOfficeId) return null;
+  const org = state.organizations[char.orgId];
+  if (!org || org.leaderId === char.id) return null;
+  if (org.officeHolders?.[char.factionOfficeId] !== char.id) return null;
+  return char.factionOfficeId;
+}
+
+/**
+ * Clears a character's unique faction office pointer and removes any matching slot in
+ * `org.officeHolders` on org departure, defection, dissolution, or accession to sovereign.
+ */
+export function clearCharacterFactionOffice(
+  state: WorldState,
+  char: Character | undefined,
+  orgIdOverride?: string | null
+): void {
+  if (!char) return;
+  const orgIds = new Set<string>();
+  if (orgIdOverride) orgIds.add(orgIdOverride);
+  if (char.orgId) orgIds.add(char.orgId);
+  for (const oid of orgIds) {
+    const org = state.organizations[oid];
+    if (!org?.officeHolders) continue;
+    for (const key of Object.keys(org.officeHolders) as FactionOfficeId[]) {
+      if (org.officeHolders[key] === char.id) {
+        delete org.officeHolders[key];
+      }
+    }
+  }
+  char.factionOfficeId = null;
+}
+
+/**
  * Resolves the character's official attire & seal tier (青绿印绶 / 朱绯银印 / 紫袍金印).
  */
 export function resolveAttireTier(state: WorldState, char: Character): AttireTier {
@@ -728,9 +778,10 @@ export function resolveCharacterRealPostTitle(state: WorldState, char: Character
   const rank = clamp(Math.round(char.rank ?? 0), 0, 4);
 
   let baseTitle = "";
+  const effectiveOfficeId = resolveEffectiveFactionOfficeId(state, char);
 
-  if (char.factionOfficeId) {
-    baseTitle = resolveFactionOfficeTitle(char.factionOfficeId, track);
+  if (effectiveOfficeId) {
+    baseTitle = resolveFactionOfficeTitle(effectiveOfficeId, track);
   } else {
     const governedLoc = findPrimaryGovernedLocation(state, char, org);
     if (governedLoc) {
@@ -787,7 +838,7 @@ export function getCharacterCommandCap(state: WorldState, charId: string): numbe
   const effStats = getEffectiveStats(state, char);
 
   let cap = BASE_COMMAND_CAP_BY_RANK[rank] ?? 800;
-  cap += getFactionOfficeModifiers(char.factionOfficeId).commandCapBonus;
+  cap += getFactionOfficeModifiers(resolveEffectiveFactionOfficeId(state, char)).commandCapBonus;
   cap += getAccoladeModifiers(char.honoraryAccolade).commandCapBonus;
 
   if (isCharacterOrgSovereign(state, char.id)) {
@@ -852,7 +903,7 @@ export function formatCharacterCanonIdentity(
   const gradeTitle = resolveGradeTitle(state, char);
   const accoladeId = char.honoraryAccolade ?? null;
   const accoladeTitle = resolveAccoladeTitle(accoladeId);
-  const factionOfficeId = char.factionOfficeId ?? null;
+  const factionOfficeId = resolveEffectiveFactionOfficeId(state, char);
   const realPostTitle = resolveCharacterRealPostTitle(state, char);
   const peerageTier = clamp(Math.round(org?.peerageTier ?? 0), 0, 4) as PeerageTier;
   const peerageTitle = resolvePeerageTitle(state, org);

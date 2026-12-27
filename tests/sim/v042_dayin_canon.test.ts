@@ -41,6 +41,7 @@ import {
   isSpecialPurpleGrant,
   resolveAttireTier,
   resolveDaYinIdentity,
+  resolveEffectiveFactionOfficeId,
   resolveLocationSettlementKind,
   resolveSettlementPostTitle,
 } from "../../src/sim/dayinCanon";
@@ -65,7 +66,12 @@ import {
 import { DeterministicRNG } from "../../src/sim/rng";
 import { deserializeSave, restoreWorldFromSave } from "../../src/sim/saveLoad";
 import { attachPackCatalog } from "../../src/sim/stateStore";
-import { getMaxDiscipleCap, hostLiteraryGathering } from "../../src/sim/timeEngine";
+import {
+  buyMarketItem,
+  getMaxDiscipleCap,
+  hostLiteraryGathering,
+  sellMarketItem,
+} from "../../src/sim/timeEngine";
 import type {
   BattleUnit,
   CouncilMission,
@@ -485,6 +491,9 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
       expect(yue.orgId).toBe(courtOrg.id);
       expect(yue.rank).toBeGreaterThanOrEqual(3);
 
+      const parentTreasuryBefore = courtOrg.treasury;
+      const parentGranaryBefore = courtOrg.granary;
+
       const fiefRes = grantOrRequestAutonomousFief(
         state,
         xiangyang.id,
@@ -496,6 +505,11 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
       expect(fiefRes.newOrgId).toBeTruthy();
 
       const newOrg = state.organizations[fiefRes.newOrgId!]!;
+      // Strict conservation: fief seed treasury & granary are deducted from parent org (0 minted)
+      expect(courtOrg.treasury + newOrg.treasury).toBe(parentTreasuryBefore);
+      expect(courtOrg.granary + newOrg.granary).toBe(parentGranaryBefore);
+      expect(newOrg.treasury).toBeGreaterThan(0);
+      expect(newOrg.granary).toBeGreaterThan(0);
       expect(newOrg.peerageTier).toBe(1);
       expect(newOrg.leaderId).toBe(yue.id);
       expect(newOrg.hqLocationId).toBe(xiangyang.id);
@@ -1132,12 +1146,14 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
       junior.affinityToPlayer = 90;
       junior.officeResentment = 80;
 
+      const poachOrgTreasuryBefore = courtOrg.treasury;
       const poachRes = poachCharacter(state, junior.id, rivalEnvoy.id);
       expect(poachRes.ok).toBe(true);
       expect(poachRes.poached).toBe(true);
       expect(poachRes.patronPenalizedId).toBe(patron.id);
       expect(patron.merit).toBe(250); // 400 - 150
       expect(patron.wealth).toBe(380); // 500 - 120
+      expect(courtOrg.treasury).toBe(poachOrgTreasuryBefore + 120); // conserved fine -> org treasury
       expect(patron.rank).toBe(2); // 3 - 1 because traitor was R2+
 
       // Case B: Co-liability also triggers on defiant rebellion in relieveOfficerCommandWithPeerage
@@ -1264,11 +1280,14 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
       disciple.masterId = master.id;
       master.discipleIds = [disciple.id];
 
-      expect(getMaxDiscipleCap(master)).toBe(4);
-      const slipRes = grantDharmaJadeSlip(state, master.id, master.id);
+      expect(getMaxDiscipleCap(disciple)).toBe(4);
+      // Self-grant of Dharma Jade Slip is rejected
+      expect(grantDharmaJadeSlip(state, master.id, master.id).ok).toBe(false);
+
+      const slipRes = grantDharmaJadeSlip(state, disciple.id, master.id);
       expect(slipRes.ok).toBe(true);
-      expect(master.honoraryAccolade).toBe("dharma_jade_slip");
-      expect(getMaxDiscipleCap(master)).toBe(6);
+      expect(disciple.honoraryAccolade).toBe("dharma_jade_slip");
+      expect(getMaxDiscipleCap(disciple)).toBe(6);
 
       // 2-tile battle bond support check via evaluateUnitBondSupport
       const makeUnit = (
@@ -1299,10 +1318,10 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
         alive: true,
       });
 
-      const atkUnit = makeUnit("u_atk", disciple.id, "attacker", 0, 0);
+      const atkUnit = makeUnit("u_atk", master.id, "attacker", 0, 0);
       const defUnit = makeUnit("u_def", "char_han_tieyi", "defender", 1, 0);
-      // Bonded master placed at Manhattan distance 2 from defender (3, 0)
-      const bondedPartner = makeUnit("u_master", master.id, "attacker", 3, 0);
+      // Bonded disciple (holding dharma_jade_slip) placed at Manhattan distance 2 from defender (3, 0)
+      const bondedPartner = makeUnit("u_disciple", disciple.id, "attacker", 3, 0);
       const mockBattle = {
         units: [atkUnit, defUnit, bondedPartner],
       } as unknown as PendingBattleState;
@@ -1313,7 +1332,7 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
       expect(withSlipSupport.bondKind).toBe("mentor");
 
       // Without dharma_jade_slip -> out of 1-tile range
-      master.honoraryAccolade = null;
+      disciple.honoraryAccolade = null;
       const withoutSlipSupport = evaluateUnitBondSupport(state, mockBattle, atkUnit, defUnit);
       expect(withoutSlipSupport.pincerPartnerUnitId).toBeNull();
 
@@ -1347,6 +1366,12 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
 
       const warsBefore = [...patronOrg.atWarWith];
       const wealthBefore = outlaw.wealth;
+      const patronTreasuryBefore = patronOrg.treasury;
+
+      // Self-patron (patronOrgId === actor.orgId) rejected
+      expect(
+        acceptBlackIronBountyContract(state, targetOrg.id, targetLoc.id, outlaw.orgId, outlaw.id).ok
+      ).toBe(false);
 
       const contractRes = acceptBlackIronBountyContract(
         state,
@@ -1359,19 +1384,37 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
       expect(contractRes.contract).toBeDefined();
       expect(contractRes.contract!.rewardSilver).toBeGreaterThanOrEqual(650);
       expect(contractRes.contract!.rewardSilver).toBeLessThanOrEqual(1200);
+      // Patron treasury escrowed up front (0 silver minted)
+      expect(patronOrg.treasury).toBe(patronTreasuryBefore - contractRes.contract!.rewardSilver);
 
       // Duplicate contract on same city rejected
       expect(
         acceptBlackIronBountyContract(state, targetOrg.id, targetLoc.id, patronOrg.id, outlaw.id).ok
       ).toBe(false);
 
-      const settleRes = settleBlackIronBountiesAtLocation(state, outlaw.id, targetLoc.id);
+      // Defeating an unaffiliated bandit (defeatedOrgId: null) must NOT settle an anti-faction contract
+      const wrongOrgSettle = settleBlackIronBountiesAtLocation(state, outlaw.id, targetLoc.id, {
+        defeatedOrgId: null,
+      });
+      expect(wrongOrgSettle.settledCount).toBe(0);
+      expect(wrongOrgSettle.totalSilver).toBe(0);
+
+      const settleRes = settleBlackIronBountiesAtLocation(state, outlaw.id, targetLoc.id, {
+        defeatedOrgId: targetOrg.id,
+      });
       expect(settleRes.settledCount).toBe(1);
       expect(settleRes.totalSilver).toBe(contractRes.contract!.rewardSilver);
       expect(settleRes.contractIds).toContain(contractRes.contract!.id);
       expect(outlaw.wealth).toBe(wealthBefore + settleRes.totalSilver);
+      // Strict conservation: patronTreasury + outlawWealth delta === 0
+      expect(patronOrg.treasury + outlaw.wealth).toBe(patronTreasuryBefore + wealthBefore);
       // Covert settlement does not trigger open war
       expect(patronOrg.atWarWith).toEqual(warsBefore);
+
+      // 30-day per-target-location cooldown blocks immediate re-accept
+      expect(
+        acceptBlackIronBountyContract(state, targetOrg.id, targetLoc.id, patronOrg.id, outlaw.id).ok
+      ).toBe(false);
 
       // Safe-conduct banner eliminates regional caravan bandit hazard for 60 days
       const trader = state.characters["char_gu_yunxi"]!;
@@ -1464,6 +1507,279 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
       // Also verify localized pack bundle resolves cleanly on golden save
       const enBundle = localizePackBundle(BASE_BUNDLE, "en");
       expect(enBundle.geography.locations.length).toBe(34);
+    });
+  });
+
+  // =========================================================================
+  // Suite 7: v0.42 Economy Conservation & State-Integrity Regression Guards
+  // =========================================================================
+  describe("7. Economy Conservation, Anti-Arbitrage & State-Integrity Regressions", () => {
+    it("enforces 20-unit salt voucher cap, zero same-city buy->sell-back arbitrage, and sellTradeGood gear rejection", () => {
+      const state = freshState();
+      const player = state.characters[state.playerCharId]!;
+      player.locationId = "loc_port_yangzhou";
+      player.wealth = 50_000;
+      player.saltVoucherCount = 3;
+      const loc = state.locations["loc_port_yangzhou"]!;
+      loc.marketStock["item_salt_huai"] = 100;
+      loc.marketPrices["item_salt_huai"] = 50;
+
+      // Same-city buy -> sell-back with salt vouchers yields strictly <= 0 profit and does not waste vouchers
+      const wealthBefore = player.wealth;
+      const buyRes = buyMarketItem(state, "item_salt_huai", 20);
+      expect(buyRes.ok).toBe(true);
+      const sellRes = sellMarketItem(state, "item_salt_huai", 20);
+      expect(sellRes.ok).toBe(true);
+      expect(player.wealth).toBeLessThanOrEqual(wealthBefore);
+      expect(sellRes.revenue).toBeLessThanOrEqual(buyRes.totalCost);
+      expect(player.saltVoucherCount).toBe(3);
+
+      // 20-unit cap per voucher in sellTradeGood: 45 units with 1 voucher leaves 25 units with standard slippage
+      player.saltVoucherCount = 1;
+      for (let i = 0; i < 45; i++) {
+        player.treasures.push("item_salt_huai");
+      }
+      const oneSlipSale = sellTradeGood(state, "loc_luodu", "item_salt_huai", 45, player.id);
+      expect(oneSlipSale.ok).toBe(true);
+      expect(oneSlipSale.voucherConsumed).toBe(true);
+      expect(oneSlipSale.slippageMultiplier).toBeLessThan(1);
+      expect(player.saltVoucherCount).toBe(0);
+
+      // 45 units with 4 vouchers consumes ceil(45 / 20) = 3 vouchers
+      player.saltVoucherCount = 4;
+      for (let i = 0; i < 45; i++) {
+        player.treasures.push("item_salt_huai");
+      }
+      const multiSlipSale = sellTradeGood(state, "loc_luodu", "item_salt_huai", 45, player.id);
+      expect(multiSlipSale.ok).toBe(true);
+      expect(multiSlipSale.slippageMultiplier).toBe(1);
+      expect(player.saltVoucherCount).toBe(1);
+
+      // sellTradeGood rejects weapons / armor / relics so gear resale caps cannot be bypassed
+      const weaponId = Object.values(state.items).find((it) => it.kind === "weapon")!.id;
+      player.treasures.push(weaponId);
+      const gearReject = sellTradeGood(state, "loc_luodu", weaponId, 1, player.id);
+      expect(gearReject.ok).toBe(false);
+    });
+
+    it("prevents non-sovereigns from draining org treasury/granary and guards free accolade grants & prime_equity_seal dividends", () => {
+      const state = freshState();
+      const merchantOrg = state.organizations["org_merchant_huaiyang"]!;
+      const sov = state.characters[merchantOrg.leaderId!]!;
+      const junior = Object.values(state.characters).find(
+        (c) => c.alive && c.orgId === merchantOrg.id && c.id !== sov.id
+      )!;
+      merchantOrg.treasury = 10_000;
+      merchantOrg.granary = 10_000;
+      junior.rank = 1;
+      junior.wealth = 0;
+      junior.saltVoucherCount = 0;
+
+      // Non-sovereign merchant with 0 wealth cannot drain org granary or treasury
+      const grainAttempt = supplyBorderGrainForSaltVoucher(state, "loc_yanmen", 400, junior.id);
+      expect(grainAttempt.ok).toBe(false);
+      expect(merchantOrg.granary).toBe(10_000);
+      expect(merchantOrg.treasury).toBe(10_000);
+
+      const bannerAttempt = issueSafeConductBanner(state, "zhongzhou", 240, junior.id);
+      expect(bannerAttempt.ok).toBe(false);
+      expect(merchantOrg.treasury).toBe(10_000);
+
+      // Charter/quest-only accolades cannot be freely granted by sovereign
+      expect(grantHonoraryAccolade(state, junior.id, "imperial_merchant_charter", sov.id).ok).toBe(
+        false
+      );
+      const sectOrg = state.organizations["org_sect_qingcheng"]!;
+      const sectSov = state.characters[sectOrg.leaderId!]!;
+      const sectOfficer = Object.values(state.characters).find(
+        (c) => c.alive && c.orgId === sectOrg.id && c.id !== sectSov.id
+      )!;
+      expect(
+        grantHonoraryAccolade(state, sectOfficer.id, "guardian_grandmaster", sectSov.id).ok
+      ).toBe(false);
+      expect(
+        grantHonoraryAccolade(state, sectOfficer.id, "dharma_jade_slip", sectSov.id).ok
+      ).toBe(false);
+
+      // prime_equity_seal requires R2, costs 400 silver, and pays monthly +45 dividend from org.treasury (0 minted)
+      expect(grantHonoraryAccolade(state, junior.id, "prime_equity_seal", sov.id).ok).toBe(false);
+      junior.rank = 2;
+      const orgTreasBefore = merchantOrg.treasury;
+      const sealRes = grantHonoraryAccolade(state, junior.id, "prime_equity_seal", sov.id);
+      expect(sealRes.ok).toBe(true);
+      expect(merchantOrg.treasury).toBe(orgTreasBefore - 400);
+
+      // Max 2 holders per org for prime_equity_seal
+      const extraMerchants = Object.values(state.characters).filter(
+        (c) => c.alive && c.orgId === merchantOrg.id && c.id !== junior.id
+      );
+      if (extraMerchants.length >= 2) {
+        const m2 = extraMerchants[0]!;
+        const m3 = extraMerchants[1]!;
+        m2.rank = Math.max(m2.rank, 2);
+        m3.rank = Math.max(m3.rank, 2);
+        merchantOrg.treasury = 5000;
+        expect(grantHonoraryAccolade(state, m2.id, "prime_equity_seal", sov.id).ok).toBe(true);
+        expect(grantHonoraryAccolade(state, m3.id, "prime_equity_seal", sov.id).ok).toBe(false);
+      }
+
+      // Exact monthly dividend conservation: total silver (org.treasury + holder.wealth) delta === 0
+      const divControl = cloneWorldState(state);
+      for (const ch of Object.values(divControl.characters)) {
+        if (ch.orgId === merchantOrg.id && ch.honoraryAccolade === "prime_equity_seal") {
+          ch.honoraryAccolade = null;
+        }
+      }
+      const divWithSeal = cloneWorldState(state);
+      for (const ch of Object.values(divWithSeal.characters)) {
+        if (ch.orgId === merchantOrg.id && ch.id !== junior.id) {
+          ch.honoraryAccolade = null;
+        }
+      }
+      runMonthlyAiTick(divControl, new DeterministicRNG(4299));
+      runMonthlyAiTick(divWithSeal, new DeterministicRNG(4299));
+      expect(
+        divWithSeal.characters[junior.id]!.wealth - divControl.characters[junior.id]!.wealth
+      ).toBe(45);
+      expect(
+        divControl.organizations[merchantOrg.id]!.treasury -
+          divWithSeal.organizations[merchantOrg.id]!.treasury
+      ).toBe(45);
+      expect(
+        divWithSeal.organizations[merchantOrg.id]!.treasury +
+          divWithSeal.characters[junior.id]!.wealth
+      ).toBe(
+        divControl.organizations[merchantOrg.id]!.treasury +
+          divControl.characters[junior.id]!.wealth
+      );
+      expect(orgTreasBefore).toBeGreaterThanOrEqual(400);
+    });
+
+    it("prevents landless defiant officers from spawning 0-land orgs at HQ, enforces single vacant-throne sovereign, and validates active officeHolders", () => {
+      const state = freshState();
+      const courtOrg = state.organizations["org_dayin_court"]!;
+      const sov = state.characters[courtOrg.leaderId!]!;
+      const officer = state.characters["char_zhao_mingzhe"]!;
+
+      officer.orgId = courtOrg.id;
+      officer.rank = 3;
+      officer.locationId = courtOrg.hqLocationId;
+      // Ensure officer governs 0 cities and holds only a military office
+      for (const loc of Object.values(state.locations)) {
+        if (loc.rulerCharId === officer.id) {
+          loc.rulerCharId = sov.id;
+        }
+      }
+      expect(appointFactionOffice(state, officer.id, "privy_commissioner", sov.id).ok).toBe(true);
+      officer.personality = {
+        ...officer.personality,
+        kingly: 5,
+        righteous: 5,
+        cautious: 5,
+        hegemon: 98,
+        martial: 95,
+      };
+      officer.affinityToPlayer = -70;
+      officer.officeResentment = 90;
+
+      const orgCountBefore = Object.keys(state.organizations).length;
+      const relRes = relieveOfficerCommandWithPeerage(state, officer.id, 0, sov.id);
+      expect(relRes.ok).toBe(true);
+      expect(relRes.complied).toBe(false);
+      expect(relRes.rebelOrgId).toBeUndefined();
+      expect(Object.keys(state.organizations).length).toBe(orgCountBefore);
+      expect(state.locations[courtOrg.hqLocationId]!.ownerOrgId).toBe(courtOrg.id);
+      expect(officer.orgId).toBeNull();
+      expect(officer.factionOfficeId).toBeNull();
+
+      // Vacant throne: only the single top deterministic R4 (fame, then id) is acting sovereign
+      const vacantState = freshState();
+      const vOrg = vacantState.organizations["org_dayin_court"]!;
+      const oldLeader = vacantState.characters[vOrg.leaderId!]!;
+      oldLeader.alive = false;
+      const r4High = vacantState.characters["char_lin_shuwen"]!;
+      const r4Low = vacantState.characters["char_yue_yunfei"]!;
+      r4High.orgId = vOrg.id;
+      r4High.rank = 4;
+      r4High.fame = 9000;
+      r4Low.orgId = vOrg.id;
+      r4Low.rank = 4;
+      r4Low.fame = 1000;
+      expect(isCharacterOrgSovereign(vacantState, r4High.id)).toBe(true);
+      expect(isCharacterOrgSovereign(vacantState, r4Low.id)).toBe(false);
+
+      // Stale factionOfficeId without matching org.officeHolders yields null & 0 command cap bonus
+      r4Low.factionOfficeId = "privy_commissioner";
+      const capWithStale = getCharacterCommandCap(vacantState, r4Low.id);
+      expect(resolveEffectiveFactionOfficeId(vacantState, r4Low)).toBeNull();
+      r4Low.factionOfficeId = null;
+      expect(getCharacterCommandCap(vacantState, r4Low.id)).toBe(capWithStale);
+    });
+
+    it("prunes expired black-iron bounties with escrow refund, grades legacy missions without acceptedDay as competent, and keeps 幕府 out of i18n locales", () => {
+      const state = freshState();
+      const outlaw = state.characters["char_ye_wuying"]!;
+      const patronOrg = state.organizations["org_shuofang_zhen"]!;
+      const targetOrg = state.organizations["org_dayin_court"]!;
+      const targetLoc = state.locations["loc_bianjing"]!;
+
+      const treasBefore = patronOrg.treasury;
+      const acceptRes = acceptBlackIronBountyContract(
+        state,
+        targetOrg.id,
+        targetLoc.id,
+        patronOrg.id,
+        outlaw.id
+      );
+      expect(acceptRes.ok).toBe(true);
+      expect(patronOrg.treasury).toBe(treasBefore - acceptRes.contract!.rewardSilver);
+
+      // Expire the contract and run monthly tick -> pruned and exact escrow refunded
+      const refundExpected = acceptRes.contract!.rewardSilver;
+      state.totalDays = acceptRes.contract!.expiresDay + 5;
+      const contractId = acceptRes.contract!.id;
+      const controlNoBounty = cloneWorldState(state);
+      controlNoBounty.blackIronBounties = [];
+      runMonthlyAiTick(state, new DeterministicRNG(4300));
+      runMonthlyAiTick(controlNoBounty, new DeterministicRNG(4300));
+      expect((state.blackIronBounties ?? []).some((b) => b.id === contractId)).toBe(false);
+      expect(
+        state.organizations[patronOrg.id]!.treasury -
+          controlNoBounty.organizations[patronOrg.id]!.treasury
+      ).toBe(refundExpected);
+
+      // Legacy mission without acceptedDay grades as competent (not outstanding)
+      const player = state.characters[state.playerCharId]!;
+      player.orgId = "org_dayin_court";
+      player.track = "court";
+      player.rank = 2;
+      const legacyMission: CouncilMission = {
+        id: "mis_legacy_no_day",
+        orgId: "org_dayin_court",
+        category: "domestic",
+        title: "Legacy Mission",
+        description: "Legacy",
+        targetLocationId: "loc_luodu",
+        rewardMerit: 30,
+        rewardSilver: 80,
+        deadlineDays: 30,
+        status: "accepted",
+        issuedYear: state.year,
+        issuedMonth: state.month,
+      };
+      state.activeMissions = state.activeMissions ?? {};
+      state.activeMissions[player.id] = legacyMission;
+      const legRes = completeCouncilMission(state, player.id, legacyMission.id, { force: true });
+      expect(legRes.ok).toBe(true);
+      expect(legRes.assessmentGrade).toBe("competent");
+
+      // Zero 幕府 in src/i18n/locales across all 4 locales
+      for (const locale of SUPPORTED_LOCALES) {
+        const localeFiles = readJsonFilesRecursively(path.join(LOCALES_DIR, locale));
+        for (const [rel, raw] of Object.entries(localeFiles)) {
+          expect(raw, `src/i18n/locales/${locale}/${rel} contains 幕府`).not.toContain("幕府");
+        }
+      }
     });
   });
 });

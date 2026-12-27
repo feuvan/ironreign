@@ -19,7 +19,11 @@ import {
   getTravelSpeedMultiplier,
   hasRankAuthority,
 } from "./characterStats";
-import { getAccoladeModifiers, getFactionOfficeModifiers } from "./dayinCanon";
+import {
+  getAccoladeModifiers,
+  getFactionOfficeModifiers,
+  resolveEffectiveFactionOfficeId,
+} from "./dayinCanon";
 import {
   hasVerticalKinOrMentorBond,
   isSwornSiblingPair,
@@ -27,6 +31,7 @@ import {
 } from "./honorifics";
 import { evaluateEligibleEvents, pickWeightedEventCandidate, startEvent } from "./interpreter/vm";
 import {
+  VOUCHER_UNITS_PER_SLIP,
   applyMarketTradePriceImpact,
   isSaltOrTeaGood,
   settleBlackIronBountiesAtLocation,
@@ -124,8 +129,9 @@ function getOrgOfficeTimeModifier(
   field: "caravanSpeedBonusPct" | "recruitCostReductionPct" | "manualStudyXpBonusPct"
 ): number {
   let best = 0;
-  if (actor?.factionOfficeId) {
-    best = Math.max(best, getFactionOfficeModifiers(actor.factionOfficeId)[field]);
+  const actorOfficeId = resolveEffectiveFactionOfficeId(state, actor);
+  if (actorOfficeId) {
+    best = Math.max(best, getFactionOfficeModifiers(actorOfficeId)[field]);
   }
   const effectiveOrgId = orgId ?? actor?.orgId ?? null;
   const org = effectiveOrgId ? state.organizations[effectiveOrgId] : undefined;
@@ -133,7 +139,7 @@ function getOrgOfficeTimeModifier(
     for (const [officeId, holderId] of Object.entries(org.officeHolders)) {
       if (!holderId) continue;
       const holder = state.characters[holderId];
-      if (holder && holder.alive && holder.orgId === org.id) {
+      if (holder && holder.alive && holder.orgId === org.id && holder.id !== org.leaderId) {
         best = Math.max(best, getFactionOfficeModifiers(officeId as FactionOfficeId)[field]);
       }
     }
@@ -908,7 +914,9 @@ export function resolveInterception(
     if (player) {
       const settleLocId = pending.locationId ?? player.locationId;
       if (settleLocId) {
-        const blackIron = settleBlackIronBountiesAtLocation(state, player.id, settleLocId);
+        const blackIron = settleBlackIronBountiesAtLocation(state, player.id, settleLocId, {
+          defeatedOrgId: targetSquad?.orgId ?? targetChar?.orgId ?? null,
+        });
         silverLoot += blackIron.totalSilver;
       }
     }
@@ -2768,6 +2776,8 @@ export function buyMarketItem(
 
   player.wealth -= totalCost;
   loc.marketStock[itemId] = stock - quantity;
+  state.vars[`mkt_buy_price_${loc.id}_${itemId}`] = unitPrice;
+  state.vars[`mkt_buy_day_${loc.id}_${itemId}`] = state.totalDays;
   applyMarketTradePriceImpact(state, loc, itemId, quantity, "buy");
   for (let i = 0; i < quantity; i++) {
     player.treasures.push(itemId);
@@ -2832,28 +2842,55 @@ export function sellMarketItem(
       itemDef.kind === "manual" ||
       itemDef.kind === "treasure");
   const marketOrBase = loc.marketPrices[itemId] ?? itemDef?.basePrice ?? 50;
-  let unitPrice: number;
+  let revenue = 0;
   if (isGearOrRelic && itemDef) {
     // Secondhand gear/relic resale is capped strictly below forge/base price to prevent Blacksmith -> Market arbitrage
-    unitPrice = Math.max(
+    const unitPrice = Math.max(
       5,
       Math.min(Math.round(itemDef.basePrice * 0.72), Math.round(marketOrBase * 0.82))
     );
+    revenue = unitPrice * quantity;
   } else {
     const effCommerce = getEffectiveArts(state, player).commerce;
     const sellFactor = Math.min(0.93, 0.87 + Math.max(0, effCommerce - 1) * 0.015);
-    const sameCityBuyCap = Math.max(
+    const baseSameCityCap = Math.max(
       5,
       Math.round(marketOrBase * (1 - Math.min(0.06, Math.max(0, effCommerce - 1) * 0.015))) - 1
     );
-    unitPrice = Math.max(5, Math.min(sameCityBuyCap, Math.round(marketOrBase * sellFactor)));
-    if (isSaltOrTeaGood(itemId) && (player.saltVoucherCount ?? 0) > 0) {
-      player.saltVoucherCount = Math.max(0, (player.saltVoucherCount ?? 0) - 1);
-      unitPrice = Math.max(5, Math.round(unitPrice * 1.22));
+    const boughtHereDay = Number(state.vars[`mkt_buy_day_${loc.id}_${itemId}`] ?? -999);
+    const boughtHerePrice = Number(state.vars[`mkt_buy_price_${loc.id}_${itemId}`] ?? 0);
+    const boughtHereRecently =
+      Number.isFinite(boughtHereDay) &&
+      state.totalDays - boughtHereDay <= 30 &&
+      boughtHerePrice > 0;
+    const sameCityBuyCap = boughtHereRecently
+      ? Math.min(baseSameCityCap, Math.max(5, boughtHerePrice - 1))
+      : baseSameCityCap;
+
+    const baseUnitPrice = Math.max(
+      5,
+      Math.min(sameCityBuyCap, Math.round(marketOrBase * sellFactor))
+    );
+    const availSlips = player.saltVoucherCount ?? 0;
+    if (isSaltOrTeaGood(itemId) && availSlips > 0 && !boughtHereRecently) {
+      const coveredUnitPrice = Math.max(
+        5,
+        Math.min(sameCityBuyCap, Math.round(baseUnitPrice * 1.22))
+      );
+      if (coveredUnitPrice > baseUnitPrice) {
+        const usedSlips = Math.min(availSlips, Math.ceil(quantity / VOUCHER_UNITS_PER_SLIP));
+        const coveredQty = Math.min(quantity, usedSlips * VOUCHER_UNITS_PER_SLIP);
+        const uncoveredQty = quantity - coveredQty;
+        player.saltVoucherCount = Math.max(0, availSlips - usedSlips);
+        revenue = coveredUnitPrice * coveredQty + baseUnitPrice * uncoveredQty;
+      } else {
+        revenue = baseUnitPrice * quantity;
+      }
+    } else {
+      revenue = baseUnitPrice * quantity;
     }
   }
 
-  const revenue = unitPrice * quantity;
   player.wealth += revenue;
   if (!isGearOrRelic) {
     loc.marketStock[itemId] = (loc.marketStock[itemId] ?? 0) + quantity;

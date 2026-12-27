@@ -85,6 +85,7 @@ export interface BlackIronBountyContract {
   targetOrgId: string;
   targetLocationId: string;
   rewardSilver: number;
+  escrowedSilver?: number;
   issuedDay: number;
   expiresDay: number;
   completed?: boolean;

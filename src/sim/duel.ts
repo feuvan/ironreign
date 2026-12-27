@@ -1276,6 +1276,9 @@ export function applyDuelFateChoice(
 
   // Settle world-map caravan raid spoils & Outlaw bounty contracts on real martial victory
   if (player && !isSparring) {
+    const interceptedSquadOrgId = duel.interceptionSquadId
+      ? state.squads[duel.interceptionSquadId]?.orgId ?? null
+      : null;
     if (duel.interceptionSquadId) {
       const raidedSq = state.squads[duel.interceptionSquadId];
       if (raidedSq && raidedSq.kind === "caravan") {
@@ -1338,7 +1341,16 @@ export function applyDuelFateChoice(
         duel.interceptionKind === "ambush_squad" ||
         player.track === "outlaw")
     ) {
-      const blackIron = settleBlackIronBountiesAtLocation(state, player.id, raidLocId);
+      const defeatedOrgIds: Array<string | null> = [];
+      if (interceptedSquadOrgId) {
+        defeatedOrgIds.push(interceptedSquadOrgId);
+      }
+      for (const eid of enemyCharIds) {
+        defeatedOrgIds.push(state.characters[eid]?.orgId ?? null);
+      }
+      const blackIron = settleBlackIronBountiesAtLocation(state, player.id, raidLocId, {
+        defeatedOrgIds,
+      });
       if (blackIron.totalSilver > 0) {
         silverLooted += blackIron.totalSilver;
       }

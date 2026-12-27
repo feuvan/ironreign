@@ -806,14 +806,19 @@ export function isCharacterOrgSovereign(state: WorldState, charId: string): bool
   const ch = state.characters[charId];
   if (!ch) return false;
   const org = ch.orgId ? state.organizations[ch.orgId] : undefined;
-  if (org && org.leaderId === ch.id) return true;
-  if (org && org.leaderId) {
+  if (!org) return false;
+  if (org.leaderId === ch.id) return true;
+  if (org.leaderId) {
     const incumbent = state.characters[org.leaderId];
     if (incumbent && incumbent.alive && incumbent.orgId === org.id) {
       return false;
     }
   }
-  return ch.rank >= 4;
+  if (!ch.alive || ch.rank < 4) return false;
+  const actingSovereign = Object.values(state.characters)
+    .filter((c) => c.alive && c.orgId === org.id && c.rank >= 4)
+    .sort((a, b) => b.fame - a.fame || a.id.localeCompare(b.id))[0];
+  return actingSovereign?.id === ch.id;
 }
 
 /**

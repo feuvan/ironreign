@@ -297,6 +297,7 @@
     "canonRelieveNoCommand": "This officer currently holds no outlying governorship or military command to relieve.",
     "canonRelieveComplied": "Complied with recall! {{officer}} surrendered command, received {{stipend}} taels, and entered capital honors with the Purple-Gold Seal!",
     "canonRelieveDefied": "Defied recall! {{officer}} refused to yield command and raised rebel banner [{{org}}] at {{loc}}!",
+    "canonRelieveDefected": "Defied recall and defected! {{officer}} refused to yield command and fled to {{loc}} as an estranged rebel general!",
     "canonRebelOrgName": "{{name}}'s {{loc}} Host",
     "memorialAlreadyPending": "Another court memorial is already awaiting debate resolution.",
     "memorialCooldown": "Court memorials cannot be submitted too frequently ({{days}} day(s) remaining).",
@@ -337,6 +338,7 @@
     "swordSummitWon": "Champion of the Nine-Provinces Sword Summit! {{actor}} claimed the title Realm-Guardian Grandmaster (+{{fame}} Fame, +{{silver}} taels)!",
     "swordSummitLost": "{{actor}} fell just short against {{challenger}} at the Sword Summit, still gaining martial insight and acclaim.",
     "blackIronDuplicate": "You already hold an active Black-Iron Bounty contract on this settlement.",
+    "blackIronCooldown": "A Black-Iron Bounty was recently posted on this settlement ({{days}} day(s) remaining).",
     "blackIronAccepted": "Accepted Black-Iron Bounty writ: covertly destabilize {{loc}} for {{silver}} taels!",
     "blackIronSettled": "Black-Iron Bounty fulfilled! Covert strike at {{loc}} paid {{silver}} taels!",
     "safeConductIssued": "Issued Black-Eagle Safe-Conduct Banner! Paid {{fee}} taels to protect {{region}} caravans for {{days}} days!"

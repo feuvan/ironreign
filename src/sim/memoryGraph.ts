@@ -4,6 +4,7 @@
 // Zero hardcoded pack/character/city/sect IDs or names.
 
 import { extractSurname, t } from "../i18n/core";
+import { clearCharacterFactionOffice } from "./dayinCanon";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
 import {
@@ -462,6 +463,7 @@ export function applyBattleRecognition(
 
   if (action === "defect" && opponent.orgId && state.organizations[opponent.orgId]) {
     const newOrg = state.organizations[opponent.orgId]!;
+    clearCharacterFactionOffice(state, officer, officer.orgId);
     officer.orgId = newOrg.id;
     officer.track = newOrg.track;
     officer.rank = Math.min(2, officer.rank);

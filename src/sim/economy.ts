@@ -418,6 +418,70 @@ export function computeCaravanEscortFee(
   );
 }
 
+export const VOUCHER_UNITS_PER_SLIP = 20;
+
+function computeSaltVoucherBatchPricing(
+  state: WorldState,
+  fromLoc: Location | undefined,
+  toLoc: Location,
+  item: ItemDef | undefined,
+  itemId: string,
+  trader: Character | undefined,
+  orgIdOverride: string | null | undefined,
+  qty: number,
+  availableSlips: number
+): {
+  grossPreTax: number;
+  usedSlips: number;
+  coveredQty: number;
+  effectiveSlippageMultiplier: number;
+} {
+  if (qty <= 0) {
+    return { grossPreTax: 0, usedSlips: 0, coveredQty: 0, effectiveSlippageMultiplier: 1 };
+  }
+  const eligible = isSaltOrTeaGood(itemId) && availableSlips > 0;
+  const usedSlips = eligible
+    ? Math.min(availableSlips, Math.ceil(qty / VOUCHER_UNITS_PER_SLIP))
+    : 0;
+  const coveredQty = Math.min(qty, usedSlips * VOUCHER_UNITS_PER_SLIP);
+  const uncoveredQty = qty - coveredQty;
+
+  let grossPreTax = 0;
+  if (coveredQty > 0) {
+    const coveredUnit = computeCaravanSellUnitPrice(
+      state,
+      fromLoc,
+      toLoc,
+      item,
+      itemId,
+      trader,
+      orgIdOverride,
+      coveredQty,
+      true
+    );
+    grossPreTax += coveredUnit * coveredQty;
+  }
+  let uncoveredSlip = 1.0;
+  if (uncoveredQty > 0) {
+    uncoveredSlip = computeCaravanSlippageMultiplier(state, uncoveredQty, trader, false);
+    const uncoveredUnit = computeCaravanSellUnitPrice(
+      state,
+      fromLoc,
+      toLoc,
+      item,
+      itemId,
+      trader,
+      orgIdOverride,
+      uncoveredQty,
+      false
+    );
+    grossPreTax += uncoveredUnit * uncoveredQty;
+  }
+  const effectiveSlippageMultiplier =
+    qty > 0 ? (coveredQty * 1.0 + uncoveredQty * uncoveredSlip) / qty : 1.0;
+  return { grossPreTax, usedSlips, coveredQty, effectiveSlippageMultiplier };
+}
+
 function getOrgOfficeEconomyModifier(
   state: WorldState,
   orgId: string | null | undefined,
@@ -430,7 +494,7 @@ function getOrgOfficeEconomyModifier(
   for (const [officeId, holderId] of Object.entries(org.officeHolders)) {
     if (!holderId) continue;
     const holder = state.characters[holderId];
-    if (holder && holder.alive && holder.orgId === org.id) {
+    if (holder && holder.alive && holder.orgId === org.id && holder.id !== org.leaderId) {
       best = Math.max(best, getFactionOfficeModifiers(officeId as FactionOfficeId)[field]);
     }
   }
@@ -598,11 +662,8 @@ export function calculateTradeProfit(
   );
   const totalCost = goodsCost + escortFee;
 
-  const useSaltVoucher = Boolean(
-    trader && (trader.saltVoucherCount ?? 0) > 0 && isSaltOrTeaGood(itemId)
-  );
   const tariffExempt = hasImperialTariffExemption(state, trader, toLoc);
-  const preTaxUnitPrice = computeCaravanSellUnitPrice(
+  const voucherBatch = computeSaltVoucherBatchPricing(
     state,
     fromLoc,
     toLoc,
@@ -611,9 +672,9 @@ export function calculateTradeProfit(
     trader,
     trader?.orgId,
     qty,
-    useSaltVoucher
+    trader?.saltVoucherCount ?? 0
   );
-  const grossPreTax = preTaxUnitPrice * qty;
+  const grossPreTax = voucherBatch.grossPreTax;
   const payout = computeCaravanTaxAndPayout(
     state,
     grossPreTax,
@@ -623,9 +684,7 @@ export function calculateTradeProfit(
     tariffExempt
   );
   const sellUnitPrice = Math.max(1, Math.round(payout.grossRevenue / qty));
-  const slippageMultiplier = Number(
-    computeCaravanSlippageMultiplier(state, qty, trader, useSaltVoucher).toFixed(3)
-  );
+  const slippageMultiplier = Number(voucherBatch.effectiveSlippageMultiplier.toFixed(3));
 
   return {
     itemId,
@@ -741,11 +800,7 @@ export function dispatchCaravanSquad(
       5,
       Math.round((fromLoc.marketPrices[itemId] ?? item.basePrice) * buyDiscount)
     );
-    const useVoucherForGood = simulatedVouchers > 0 && isSaltOrTeaGood(itemId);
-    if (useVoucherForGood) {
-      simulatedVouchers -= 1;
-    }
-    const preTaxUnitPrice = computeCaravanSellUnitPrice(
+    const voucherBatch = computeSaltVoucherBatchPricing(
       state,
       fromLoc,
       toLoc,
@@ -754,10 +809,11 @@ export function dispatchCaravanSquad(
       owner,
       owner.orgId,
       actualQty,
-      useVoucherForGood
+      simulatedVouchers
     );
+    simulatedVouchers = Math.max(0, simulatedVouchers - voucherBatch.usedSlips);
     totalGoodsCost += buyUnitPrice * actualQty;
-    totalGrossPreTax += preTaxUnitPrice * actualQty;
+    totalGrossPreTax += voucherBatch.grossPreTax;
     totalQty += actualQty;
     cleanGoods[itemId] = actualQty;
   }
@@ -925,13 +981,8 @@ export function settleCaravan(
   for (const [itemId, qty] of Object.entries(goods)) {
     if (qty <= 0) continue;
     const item = state.items[itemId];
-    const useSaltVoucher = Boolean(
-      owner && (owner.saltVoucherCount ?? 0) > 0 && isSaltOrTeaGood(itemId)
-    );
-    if (useSaltVoucher && owner) {
-      owner.saltVoucherCount = Math.max(0, (owner.saltVoucherCount ?? 0) - 1);
-    }
-    const unitSell = computeCaravanSellUnitPrice(
+    const availSlips = owner?.saltVoucherCount ?? 0;
+    const voucherBatch = computeSaltVoucherBatchPricing(
       state,
       originLoc,
       destLoc,
@@ -940,9 +991,12 @@ export function settleCaravan(
       owner,
       squad.orgId,
       qty,
-      useSaltVoucher
+      availSlips
     );
-    goodsGrossPreTax += unitSell * qty;
+    if (voucherBatch.usedSlips > 0 && owner) {
+      owner.saltVoucherCount = Math.max(0, (owner.saltVoucherCount ?? 0) - voucherBatch.usedSlips);
+    }
+    goodsGrossPreTax += voucherBatch.grossPreTax;
     baseCost += (item?.basePrice ?? 50) * qty;
     totalQty += qty;
     destLoc.marketStock[itemId] = clamp(
@@ -974,14 +1028,28 @@ export function settleCaravan(
   const netProfit = payout.netProfit;
 
   // Pay Black Eagle Banner escort dividend to any escorting officer holding the banner
+  // Strict conservation: draw from destination settlement / destination org treasury (0 minted).
+  const destOwnerOrg = destLoc.ownerOrgId ? state.organizations[destLoc.ownerOrgId] : undefined;
   for (const escId of squad.escortCharIds ?? []) {
     const escort = state.characters[escId];
     if (!escort || !escort.alive || !escort.honoraryAccolade) continue;
     const escMult = getAccoladeModifiers(escort.honoraryAccolade).escortFeeMultiplier;
     if (escMult > 1) {
       const bonusEscortFee = Math.round(purchaseCost * 0.04 * (escMult - 1));
-      if (bonusEscortFee > 0) {
-        escort.wealth = clamp(escort.wealth + bonusEscortFee, 0, MAX_TREASURY_CAP);
+      if (bonusEscortFee <= 0) continue;
+      let paid = 0;
+      if (destLoc.treasury > 0) {
+        const fromLoc = Math.min(destLoc.treasury, bonusEscortFee);
+        destLoc.treasury = Math.max(0, destLoc.treasury - fromLoc);
+        paid += fromLoc;
+      }
+      if (paid < bonusEscortFee && destOwnerOrg && destOwnerOrg.treasury > 0) {
+        const fromOrg = Math.min(destOwnerOrg.treasury, bonusEscortFee - paid);
+        destOwnerOrg.treasury = Math.max(0, destOwnerOrg.treasury - fromOrg);
+        paid += fromOrg;
+      }
+      if (paid > 0) {
+        escort.wealth = clamp(escort.wealth + paid, 0, MAX_TREASURY_CAP);
       }
     }
   }
@@ -2375,17 +2443,20 @@ export function sellTradeGood(
   }
 
   const item = state.items[itemId];
-  const useSaltVoucher = Boolean(
-    (actor.saltVoucherCount ?? 0) > 0 && isSaltOrTeaGood(itemId)
-  );
+  if (!item || (item.kind !== "specialty" && item.kind !== "gift")) {
+    return {
+      ok: false,
+      unitPrice: 0,
+      grossRevenue: 0,
+      marketTax: 0,
+      voucherConsumed: false,
+      tariffExempt: false,
+      slippageMultiplier: 1,
+      message: t("sim:time.marketInvalidQty"),
+    };
+  }
   const tariffExempt = hasImperialTariffExemption(state, actor, loc);
-  const slippageMultiplier = computeCaravanSlippageMultiplier(
-    state,
-    qty,
-    actor,
-    useSaltVoucher
-  );
-  const unitPreTax = computeCaravanSellUnitPrice(
+  const voucherBatch = computeSaltVoucherBatchPricing(
     state,
     undefined,
     loc,
@@ -2394,9 +2465,10 @@ export function sellTradeGood(
     actor,
     actor.orgId,
     qty,
-    useSaltVoucher
+    actor.saltVoucherCount ?? 0
   );
-  const grossPreTax = unitPreTax * qty;
+  const slippageMultiplier = Number(voucherBatch.effectiveSlippageMultiplier.toFixed(3));
+  const grossPreTax = voucherBatch.grossPreTax;
   const payout = computeCaravanTaxAndPayout(
     state,
     grossPreTax,
@@ -2416,8 +2488,8 @@ export function sellTradeGood(
       }
       return true;
     });
-    if (useSaltVoucher) {
-      actor.saltVoucherCount = Math.max(0, (actor.saltVoucherCount ?? 0) - 1);
+    if (voucherBatch.usedSlips > 0) {
+      actor.saltVoucherCount = Math.max(0, (actor.saltVoucherCount ?? 0) - voucherBatch.usedSlips);
     }
     actor.wealth = clamp(actor.wealth + payout.grossRevenue, 0, MAX_TREASURY_CAP);
     if (payout.marketTax > 0) {
@@ -2430,13 +2502,13 @@ export function sellTradeGood(
     }
   }
 
-  const itemName = item?.name ?? itemId;
+  const itemName = item.name ?? itemId;
   return {
     ok: true,
     unitPrice,
     grossRevenue: payout.grossRevenue,
     marketTax: payout.marketTax,
-    voucherConsumed: !options.previewOnly && useSaltVoucher,
+    voucherConsumed: !options.previewOnly && voucherBatch.usedSlips > 0,
     tariffExempt,
     slippageMultiplier: Number(slippageMultiplier.toFixed(3)),
     message: t("sim:time.marketSold", {

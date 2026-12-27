@@ -6,6 +6,7 @@ import { t } from "../i18n/core";
 import { getBalanceConfig } from "./balanceConfig";
 import {
   addCharacterMerit,
+  applyPatronCoLiabilityOnBetrayal,
   recordCouncilMissionProgress,
   settlePendingCourtMemorial,
   submitCouncilMemorial,
@@ -15,10 +16,9 @@ import {
   getEffectiveArts,
   getEffectiveStats,
 } from "./characterStats";
-import { getAccoladeModifiers } from "./dayinCanon";
+import { clearCharacterFactionOffice, getAccoladeModifiers } from "./dayinCanon";
 import { canExecuteDiplomacy, evaluateDiplomacyAcceptance } from "./diplomacy";
 import { clamp, mitigationFactor } from "./formulas";
-import { isCharacterOrgSovereign } from "./honorifics";
 import { resumeContinuation } from "./interpreter/vm";
 import { defaultNarrativeProvider } from "./narrative";
 import { DeterministicRNG } from "./rng";
@@ -998,38 +998,20 @@ export function resolveDebateOutcome(
       ) {
         const prevOrgId = target.orgId;
         const prevRank = target.rank;
-        const prevPatronId = target.patronCharId ?? null;
-        if (targetOrg?.officeHolders && target.factionOfficeId) {
-          if (targetOrg.officeHolders[target.factionOfficeId] === target.id) {
-            delete targetOrg.officeHolders[target.factionOfficeId];
-          }
+        clearCharacterFactionOffice(state, target, prevOrgId);
+        if (prevOrgId) {
+          applyPatronCoLiabilityOnBetrayal(state, target.id, prevOrgId, prevRank);
         }
         target.orgId = player.orgId;
         target.track = player.track;
         target.rank = Math.min(2, target.rank);
         target.patronCharId = null;
-        target.factionOfficeId = null;
         target.officeResentment = 0;
         target.concurrentTitles = (target.concurrentTitles ?? []).filter(
           (ct) => ct.orgId !== player.orgId
         );
         if (state.activeMissions && state.activeMissions[target.id]) {
           delete state.activeMissions[target.id];
-        }
-        if (prevOrgId && prevPatronId) {
-          const patron = state.characters[prevPatronId];
-          if (
-            patron &&
-            patron.alive &&
-            patron.orgId === prevOrgId &&
-            !isCharacterOrgSovereign(state, patron.id)
-          ) {
-            patron.merit = Math.max(0, (patron.merit ?? 0) - 150);
-            patron.wealth = Math.max(0, patron.wealth - 120);
-            if (prevRank >= 2 && patron.rank > 0) {
-              patron.rank -= 1;
-            }
-          }
         }
         logs.push(
           t("sim:rhetoric.debateRecruited", { target: target.name, player: player.name })

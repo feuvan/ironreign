@@ -265,7 +265,7 @@
     "canonNeedSovereign": "本勢力の首領でなければこの叙任・中枢権限は行使できない。",
     "canonInvalidOffice": "選択した役職は本脈の典制に合致せず、任命できない。",
     "canonOfficeAppointed": "勅命を下し、{{officer}}を「{{office}}」に任じて中枢の実務を委ねた！",
-    "canonOfficeRevoked": "{{officer}}の中枢職を解き、幕府待機とした。",
+    "canonOfficeRevoked": "{{officer}}の中枢職を解き、帥府にて後命を待つこととした。",
     "canonInvalidAccolade": "選択した栄銜・顕職は本脈の典制に合致しない。",
     "canonAccoladeGranted": "恩命により{{officer}}へ「{{accolade}}」の栄銜を授与した！",
     "canonAccoladeRevoked": "{{officer}}の栄銜を回収した。",
@@ -297,6 +297,7 @@
     "canonRelieveNoCommand": "この武将は現在、外城の守備や兵権を預かっておらず、召還釈符の対象とならない。",
     "canonRelieveComplied": "奉詔交符！{{officer}}は潔く虎符を返上して京華へ帰還し、賞銀 {{stipend}} 両と紫袍金印の顕銜を受けた！",
     "canonRelieveDefied": "抗命自立！{{officer}}は兵符返上を拒み、{{loc}}にて【{{org}}】の反旗を掲げて開戦した！",
+    "canonRelieveDefected": "抗命逃亡！{{officer}}は兵符返上を拒んで出奔し、{{loc}}へ逃れて叛将となった！",
     "canonRebelOrgName": "{{name}}{{loc}}軍",
     "memorialAlreadyPending": "現在すでに廷議中の上奏があるため、決着を待ってから改めて奏上せよ。",
     "memorialCooldown": "上奏は頻繁に行えない（あと {{days}} 日待機が必要）。",
@@ -337,6 +338,7 @@
     "swordSummitWon": "九州論剣に優勝！{{actor}}は群雄を制し「護国供奉大宗師」の栄銜（名声 +{{fame}}、供奉銀 {{silver}} 両）を得た！",
     "swordSummitLost": "{{actor}}は九州論剣で{{challenger}}に惜敗したものの、武芸の糧と名声を得た。",
     "blackIronDuplicate": "その拠点に対する玄鉄懸紅令はすでに請け負っている。",
+    "blackIronCooldown": "この拠点への玄鉄懸紅令は直近に発令されたばかりで、再受託まであと {{days}} 日必要だ。",
     "blackIronAccepted": "諸侯の玄鉄懸紅令を密約：{{loc}}を攪乱すれば賞銀 {{silver}} 両！",
     "blackIronSettled": "玄鉄懸紅令を完遂！{{loc}}の潜入工作に成功し、密賞銀 {{silver}} 両を受領した！",
     "safeConductIssued": "玄鷹平安鏢旗を発行！銀 {{fee}} 両で{{region}}の商隊・水路を {{days}} 日間護持する！"
@@ -881,7 +883,7 @@
         "outlaw": "緑林浪客"
       },
       "unassigned_court_civil_0": "随軍幕僚",
-      "unassigned_court_civil_1": "幕府参軍",
+      "unassigned_court_civil_1": "行台参軍",
       "unassigned_court_civil_2": "承宣判官",
       "unassigned_court_civil_3": "参知政事",
       "unassigned_court_civil_4": "同平章事",

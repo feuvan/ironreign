@@ -35,6 +35,7 @@ import {
   getFactionOfficeModifiers,
   getTigerTallyOpeningMoraleBonus,
   isImperialCourtOrg,
+  resolveEffectiveFactionOfficeId,
 } from "./dayinCanon";
 import {
   completeDuel,
@@ -349,15 +350,16 @@ function getTeamOfficeModifierPct(
 ): number {
   let best = 0;
   const cmd = commanderId ? state.characters[commanderId] : undefined;
-  if (cmd?.factionOfficeId) {
-    best = Math.max(best, getFactionOfficeModifiers(cmd.factionOfficeId)[field]);
+  const cmdOfficeId = resolveEffectiveFactionOfficeId(state, cmd);
+  if (cmdOfficeId) {
+    best = Math.max(best, getFactionOfficeModifiers(cmdOfficeId)[field]);
   }
   const org = orgId ? state.organizations[orgId] : undefined;
   if (org?.officeHolders) {
     for (const [officeId, holderId] of Object.entries(org.officeHolders)) {
       if (!holderId) continue;
       const holder = state.characters[holderId];
-      if (holder && holder.alive && holder.orgId === org.id) {
+      if (holder && holder.alive && holder.orgId === org.id && holder.id !== org.leaderId) {
         best = Math.max(best, getFactionOfficeModifiers(officeId as FactionOfficeId)[field]);
       }
     }
@@ -4640,7 +4642,11 @@ export function completeBattle(
         const blackIron = settleBlackIronBountiesAtLocation(
           state,
           playerChar.id,
-          battle.locationId
+          battle.locationId,
+          {
+            defeatedOrgId: battle.defenderOrgId,
+            allowPostConquest: true,
+          }
         );
         if (blackIron.totalSilver > 0) {
           silverSpoils += blackIron.totalSilver;

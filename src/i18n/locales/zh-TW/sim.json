@@ -265,7 +265,7 @@
     "canonNeedSovereign": "須為本勢力尊主，方可行使此項封授與中樞大權。",
     "canonInvalidOffice": "所選職差不合本脈典制，無法除授。",
     "canonOfficeAppointed": "頒下敕令：除授{{officer}}為「{{office}}」，執掌中樞實差！",
-    "canonOfficeRevoked": "已收回{{officer}}原領中樞職差，暫歸幕府聽候調遣。",
+    "canonOfficeRevoked": "已收回{{officer}}原領中樞職差，暫歸帥府聽候差遣。",
     "canonInvalidAccolade": "所選館閣清銜或榮寵不合本脈典制。",
     "canonAccoladeGranted": "頒旨加恩：賜授{{officer}}「{{accolade}}」榮銜！",
     "canonAccoladeRevoked": "已追收{{officer}}原領清望榮銜。",
@@ -297,6 +297,7 @@
     "canonRelieveNoCommand": "該將領當前並未鎮守外城或執掌兵權，無需召還釋符。",
     "canonRelieveComplied": "奉詔交符！{{officer}}慨然上繳虎符還朝入京，領賞銀 {{stipend}} 兩，加封紫袍金印顯銜！",
     "canonRelieveDefied": "抗命自立！{{officer}}拒交兵符，於{{loc}}樹起【{{org}}】反旗，雙方立成死敵！",
+    "canonRelieveDefected": "抗命叛逃！{{officer}}拒繳兵符，憤然掛冠離去，遁往{{loc}}自成流亡叛將！",
     "canonRebelOrgName": "{{name}}{{loc}}軍",
     "memorialAlreadyPending": "尚有一道奏疏正在廷議之中，請先決出勝負後再上新疏。",
     "memorialCooldown": "上疏不可頻仍，尚需靜候 {{days}} 日方可再呈新疏。",
@@ -337,6 +338,7 @@
     "swordSummitWon": "九州論劍獨占鰲頭！{{actor}}技壓群雄，獲封「護國供奉大宗師」（聲望 +{{fame}}、供奉銀 {{silver}} 兩）！",
     "swordSummitLost": "{{actor}}赴九州論劍與{{challenger}}切磋惜敗，雖未奪魁卻印證武學、名望略增。",
     "blackIronDuplicate": "你已接下針對該城之玄鐵懸紅令，無需重複承接。",
+    "blackIronCooldown": "該城玄鐵懸紅令新近方才掛單，尚需 {{days}} 日方可再度承接。",
     "blackIronAccepted": "密接諸侯玄鐵懸紅令：暗襲攪亂{{loc}}，事成賞銀 {{silver}} 兩！",
     "blackIronSettled": "玄鐵懸紅令圓滿交差！暗襲{{loc}}得手，密領賞銀 {{silver}} 兩！",
     "safeConductIssued": "頒行玄鷹平安鏢旗！耗銀 {{fee}} 兩護持{{region}}商路水運 {{days}} 日無虞！"
@@ -881,7 +883,7 @@
         "outlaw": "綠林浪客"
       },
       "unassigned_court_civil_0": "隨軍幕僚",
-      "unassigned_court_civil_1": "幕府參軍",
+      "unassigned_court_civil_1": "行台參軍",
       "unassigned_court_civil_2": "承宣判官",
       "unassigned_court_civil_3": "參知政事",
       "unassigned_court_civil_4": "同平章事",
