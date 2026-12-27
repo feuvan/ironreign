@@ -762,5 +762,11 @@
       "legendGold": "金框：城门 / 城墙 / 火攻区域",
       "counters": "兵种克制：刀盾克弩兵 · 弩兵克长枪 · 长枪克重骑 · 重骑克刀盾 ｜ 快捷键：1 行军 · 2 攻击 · 3 火攻 · Space 结束回合"
     }
+  },
+  "debateSim": {
+    "courtDebateTopic": "执笏廷辩 · 议政奏折",
+    "courtDebateOpening": "堂上执笏廷辩！{{speaker}}持奏折出班陈词，就「{{topic}}」与{{listener}}展开三合论战。",
+    "courtDebateWinSummary": "{{speaker}}堂上陈词铿锵，三合折服{{listener}}，所呈奏折获准施行！",
+    "courtDebateLoseSummary": "{{listener}}援引典章步步紧逼，{{speaker}}所呈奏折遭堂议驳回。"
   }
 }

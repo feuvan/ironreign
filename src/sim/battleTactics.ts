@@ -7,6 +7,7 @@
 import { t } from "../i18n/core";
 import { DEFAULT_BALANCE_CONFIG, getBalanceConfig } from "./balanceConfig";
 import { getEffectiveArts, getEffectiveStats } from "./characterStats";
+import { getAccoladeModifiers } from "./dayinCanon";
 import { getActiveDuel, startDuel, type DuelState } from "./duel";
 import { clamp } from "./formulas";
 import { defaultNarrativeProvider } from "./narrative";
@@ -474,6 +475,10 @@ function findBestBondedPartnerAdjacentTo(
   anchorY: number
 ): { partner: BattleUnit; kind: BattleBondSupportKind } | null {
   if (!actor.charId) return null;
+  const actorChar = state.characters[actor.charId];
+  const actorRangeBonus = actorChar?.honoraryAccolade
+    ? getAccoladeModifiers(actorChar.honoraryAccolade).bondSupportRangeBonus
+    : 0;
   let best: { partner: BattleUnit; kind: BattleBondSupportKind } | null = null;
   for (const ally of battle.units) {
     if (
@@ -486,7 +491,13 @@ function findBestBondedPartnerAdjacentTo(
     ) {
       continue;
     }
-    if (manhattan(ally.x, ally.y, anchorX, anchorY) !== 1) continue;
+    const allyChar = state.characters[ally.charId];
+    const allyRangeBonus = allyChar?.honoraryAccolade
+      ? getAccoladeModifiers(allyChar.honoraryAccolade).bondSupportRangeBonus
+      : 0;
+    const maxDist = 1 + Math.max(actorRangeBonus, allyRangeBonus);
+    const dist = manhattan(ally.x, ally.y, anchorX, anchorY);
+    if (dist < 1 || dist > maxDist) continue;
     const kind = resolveCharacterBondKind(state, actor.charId, ally.charId);
     if (!kind) continue;
     const bondMults = getBalanceConfig(state).battle.bondMultipliers;

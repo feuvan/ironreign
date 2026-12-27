@@ -762,5 +762,11 @@
       "legendGold": "Gold tiles: City gate, walls & fire target zone",
       "counters": "Counters: Sword-Shield > Crossbow > Halberd > Heavy Cavalry > Sword-Shield | Hotkeys: 1 March · 2 Attack · 3 Fire · Space End Turn"
     }
+  },
+  "debateSim": {
+    "courtDebateTopic": "Court Memorial Debate",
+    "courtDebateOpening": "Tablets raised in council debate! {{speaker}} steps forward to defend \"{{topic}}\" against {{listener}} in a 3-round court dispute.",
+    "courtDebateWinSummary": "{{speaker}} prevails across three rounds over {{listener}}—the memorial is approved for execution!",
+    "courtDebateLoseSummary": "{{listener}} cites precedent to press the attack; {{speaker}}'s memorial is rejected by the council."
   }
 }

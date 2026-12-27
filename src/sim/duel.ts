@@ -21,6 +21,8 @@ import {
   getEffectiveArts,
   getEffectiveStats,
 } from "./characterStats";
+import { getAccoladeModifiers } from "./dayinCanon";
+import { settleBlackIronBountiesAtLocation } from "./economy";
 import { clamp, softCap } from "./formulas";
 import { resumeContinuation } from "./interpreter/vm";
 import {
@@ -1173,11 +1175,14 @@ export function applyDuelFateChoice(
       primaryEnemy.alive = false;
       primaryEnemy.health = 0;
       cleanupCharacterWorldPresence(state, primaryEnemy.id);
+      const infilBonus = player.honoraryAccolade
+        ? getAccoladeModifiers(player.honoraryAccolade).infiltrationBonusPct / 100
+        : 0;
       const silentNightRaid =
         duel.mode === "night_raid" &&
         duel.alertLevel < duel.alertThreshold &&
         (getEffectiveArts(state, player).stealth >= 3 ||
-          activeRng.next() < 0.35 + getEffectiveArts(state, player).stealth * 0.12);
+          activeRng.next() < 0.35 + getEffectiveArts(state, player).stealth * 0.12 + infilBonus);
       anonymousExecution = silentNightRaid;
       player.infamy = clamp(player.infamy + (silentNightRaid ? 12 : 28), 0, 10_000);
       player.fame = clamp(player.fame + (silentNightRaid ? 8 : 20), 0, 10_000);
@@ -1253,7 +1258,11 @@ export function applyDuelFateChoice(
     if (duel.mode === "night_raid") {
       awardCharacterArtXp(state, player, "stealth", 28);
     }
-    const opSpoils = 35 + Math.max(0, player.rank) * 15;
+    const escortMult =
+      duel.mode === "escort_vip" && player.honoraryAccolade
+        ? getAccoladeModifiers(player.honoraryAccolade).escortFeeMultiplier
+        : 1;
+    const opSpoils = Math.round((35 + Math.max(0, player.rank) * 15) * escortMult);
     player.wealth = clamp(player.wealth + opSpoils, 0, 10_000_000);
     silverLooted += opSpoils;
     summary = t("combat:duelSim.fateFieldOpWin", {
@@ -1318,6 +1327,20 @@ export function applyDuelFateChoice(
       );
       if (bountyRes.messages.length > 0) {
         summary = `${summary} ${bountyRes.messages.join(" ")}`;
+      }
+    }
+
+    const raidLocId = duel.locationId ?? player.locationId;
+    if (
+      raidLocId &&
+      (duel.mode === "night_raid" ||
+        duel.interceptionKind === "raid_caravan" ||
+        duel.interceptionKind === "ambush_squad" ||
+        player.track === "outlaw")
+    ) {
+      const blackIron = settleBlackIronBountiesAtLocation(state, player.id, raidLocId);
+      if (blackIron.totalSilver > 0) {
+        silverLooted += blackIron.totalSilver;
       }
     }
   }
@@ -1543,8 +1566,16 @@ function createInitialSan9State(duel: DuelState, state?: WorldState): DuelSan9St
   const maxPlayerSpirit = computeUnitMaxSpirit(playerUnit);
   const maxEnemySpirit = computeUnitMaxSpirit(firstAlive);
   const stealthArt = playerUnit?.stealthArt ?? 2;
+  const pChar = state && playerUnit?.charId ? state.characters[playerUnit.charId] : undefined;
+  const eChar = state && firstAlive?.charId ? state.characters[firstAlive.charId] : undefined;
+  const pAccoladeSpirit = pChar?.honoraryAccolade
+    ? getAccoladeModifiers(pChar.honoraryAccolade).duelOpeningSpiritBonus
+    : 0;
+  const eAccoladeSpirit = eChar?.honoraryAccolade
+    ? getAccoladeModifiers(eChar.honoraryAccolade).duelOpeningSpiritBonus
+    : 0;
 
-  const initialPlayerSpirit =
+  const basePlayerSpirit =
     duel.mode === "night_raid"
       ? clamp(
           dCfg.nightRaidBaseSpirit + stealthArt * dCfg.nightRaidStealthSpiritScale,
@@ -1552,6 +1583,12 @@ function createInitialSan9State(duel: DuelState, state?: WorldState): DuelSan9St
           maxPlayerSpirit
         )
       : dCfg.initialSpiritSymmetric;
+  const initialPlayerSpirit = clamp(basePlayerSpirit + pAccoladeSpirit, 0, maxPlayerSpirit);
+  const initialEnemySpirit = clamp(
+    dCfg.initialSpiritSymmetric + eAccoladeSpirit,
+    0,
+    maxEnemySpirit
+  );
   const initialMomentum =
     duel.mode === "night_raid" ? clamp(12 + stealthArt * 3, 12, 30) : 0;
   const maxBouts =
@@ -1565,7 +1602,7 @@ function createInitialSan9State(duel: DuelState, state?: WorldState): DuelSan9St
     playerPolicy: "aggressive",
     enemyPolicy: "aggressive",
     playerSpirit: initialPlayerSpirit,
-    enemySpirit: dCfg.initialSpiritSymmetric,
+    enemySpirit: initialEnemySpirit,
     maxPlayerSpirit,
     maxEnemySpirit,
     momentum: initialMomentum,

@@ -31,13 +31,21 @@ import {
   hasRankAuthority,
 } from "./characterStats";
 import {
+  getCharacterCommandCap,
+  getFactionOfficeModifiers,
+  getTigerTallyOpeningMoraleBonus,
+  isImperialCourtOrg,
+} from "./dayinCanon";
+import {
   completeDuel,
   getActiveDuel,
   startDuel,
   type DuelOutcome,
   type DuelState,
 } from "./duel";
+import { settleBlackIronBountiesAtLocation } from "./economy";
 import { clamp, lanchesterPower, logisticWinProb, powerScale } from "./formulas";
+import { isCharacterOrgSovereign } from "./honorifics";
 import { resumeContinuation } from "./interpreter/vm";
 import {
   applyBattleRecognition,
@@ -65,9 +73,10 @@ import type {
   BattleTile,
   BattleUnit,
   Character,
-  LocationType,
   CommanderStatus,
   EventContinuation,
+  FactionOfficeId,
+  LocationType,
   NarrativeProvider,
   PendingBattleState,
   SimHooks,
@@ -184,6 +193,7 @@ export interface StartBattleOptions {
   playerTeam?: "attacker" | "defender";
   customGrid?: BattleTile[][];
   stagingLocationId?: string;
+  applyCanonCommandAura?: boolean;
 }
 
 export interface BattleAiActionEvent {
@@ -331,27 +341,50 @@ function computeTurnStratagemRegen(
   return 4 + Math.floor(effStats.intellect / 30) + (effArts.tactics >= 4 ? 1 : 0);
 }
 
+function getTeamOfficeModifierPct(
+  state: WorldState,
+  orgId: string | null | undefined,
+  commanderId: string | null | undefined,
+  field: "recruitCostReductionPct" | "campaignSupplyBurnReductionPct"
+): number {
+  let best = 0;
+  const cmd = commanderId ? state.characters[commanderId] : undefined;
+  if (cmd?.factionOfficeId) {
+    best = Math.max(best, getFactionOfficeModifiers(cmd.factionOfficeId)[field]);
+  }
+  const org = orgId ? state.organizations[orgId] : undefined;
+  if (org?.officeHolders) {
+    for (const [officeId, holderId] of Object.entries(org.officeHolders)) {
+      if (!holderId) continue;
+      const holder = state.characters[holderId];
+      if (holder && holder.alive && holder.orgId === org.id) {
+        best = Math.max(best, getFactionOfficeModifiers(officeId as FactionOfficeId)[field]);
+      }
+    }
+  }
+  return best;
+}
+
 export function getCommanderCampaignTroopCap(
   state: WorldState,
   commander: Character | undefined
 ): number {
-  if (!commander) return 1800;
-  const effStats = getEffectiveStats(state, commander);
-  const relicIds = commander.treasures ?? [];
-  const hasCommandTally = relicIds.some((id) => {
-    const it = state.items[id];
-    return (
-      it?.kind === "treasure" &&
-      (it.tier ?? 1) >= 3 &&
-      (it.statBonus?.command ?? 0) >= 6
-    );
-  });
-  return Math.round(
-    1800 +
-      commander.rank * 1100 +
-      Math.max(0, effStats.command - 50) * 55 +
-      (hasCommandTally ? 1200 : 0)
-  );
+  if (!commander) return 800;
+  let cap = state.characters[commander.id]
+    ? getCharacterCommandCap(state, commander.id)
+    : Math.round(
+        800 +
+          clamp(Math.round(commander.rank ?? 0), 0, 4) * 1050 +
+          Math.max(0, getEffectiveStats(state, commander).command - 60) * 20
+      );
+  // Imperial Court Sovereign commands the central grand levy above tier-4 vassal kings
+  if (
+    isCharacterOrgSovereign(state, commander.id) &&
+    isImperialCourtOrg(state, commander.orgId)
+  ) {
+    cap += 1500;
+  }
+  return Math.round(cap);
 }
 
 function getInitialGateHpForLocation(
@@ -1603,6 +1636,37 @@ export function startBattle(
 
   const atkCmdChar = attackerCommanderId ? state.characters[attackerCommanderId] : undefined;
   const defCmdChar = defenderCommanderId ? state.characters[defenderCommanderId] : undefined;
+
+  // Da Yin Tiger-Tally & Guard Accolade opening morale aura applies on real campaign battles
+  // (skipped for synthetic explicit-stack Monte Carlo benchmarks unless applyCanonCommandAura is passed)
+  const shouldApplyCanonCommandAura =
+    options.applyCanonCommandAura === true ||
+    (options.applyCanonCommandAura !== false &&
+      !options.attackerStacks &&
+      !options.defenderStacks);
+  if (shouldApplyCanonCommandAura) {
+    const atkOpeningMoraleBonus = attackerCommanderId
+      ? getTigerTallyOpeningMoraleBonus(state, attackerCommanderId)
+      : 0;
+    const defOpeningMoraleBonus = defenderCommanderId
+      ? getTigerTallyOpeningMoraleBonus(state, defenderCommanderId)
+      : 0;
+    if (atkOpeningMoraleBonus > 0) {
+      for (const u of units) {
+        if (u.team === "attacker") {
+          u.morale = clamp(u.morale + atkOpeningMoraleBonus, 10, 100);
+        }
+      }
+    }
+    if (defOpeningMoraleBonus > 0) {
+      for (const u of units) {
+        if (u.team === "defender") {
+          u.morale = clamp(u.morale + defOpeningMoraleBonus, 10, 100);
+        }
+      }
+    }
+  }
+
   const atkUnits = units.filter((u) => u.team === "attacker");
   const defUnits = units.filter((u) => u.team === "defender");
   const attackerFormation = chooseInitialFormation(state, atkUnits, atkCmdChar, spec.isSiege, false);
@@ -2649,6 +2713,7 @@ export function castNightSupplyRaid(
 }
 
 function tickBattleFireAndSupply(
+  state: WorldState,
   battle: BattleState,
   rng: DeterministicRNG
 ): void {
@@ -2707,28 +2772,48 @@ function tickBattleFireAndSupply(
     }
   }
 
-  // 2. Supply line cut morale drain (-12 per turn)
+  // 2. Supply line cut morale drain (-12 per turn, reduced by Transport Commissioner / Caravan Warden)
   if (battle.attackerSupplyCut) {
+    const atkSupplyReduction = getTeamOfficeModifierPct(
+      state,
+      battle.attackerOrgId,
+      battle.attackerCommanderId,
+      "campaignSupplyBurnReductionPct"
+    );
+    const atkSupplyLoss = Math.max(
+      1,
+      Math.round(BATTLE_SUPPLY_CUT_MORALE_LOSS * (1 - atkSupplyReduction))
+    );
     battle.attackerMorale = clamp(
-      battle.attackerMorale - BATTLE_SUPPLY_CUT_MORALE_LOSS,
+      battle.attackerMorale - atkSupplyLoss,
       0,
       100
     );
     battle.logs.push(
       t("combat:battleSim.attackerSupplyCutLog", {
-        moraleLoss: BATTLE_SUPPLY_CUT_MORALE_LOSS,
+        moraleLoss: atkSupplyLoss,
       })
     );
   }
   if (battle.defenderSupplyCut) {
+    const defSupplyReduction = getTeamOfficeModifierPct(
+      state,
+      battle.defenderOrgId,
+      battle.defenderCommanderId,
+      "campaignSupplyBurnReductionPct"
+    );
+    const defSupplyLoss = Math.max(
+      1,
+      Math.round(BATTLE_SUPPLY_CUT_MORALE_LOSS * (1 - defSupplyReduction))
+    );
     battle.defenderMorale = clamp(
-      battle.defenderMorale - BATTLE_SUPPLY_CUT_MORALE_LOSS,
+      battle.defenderMorale - defSupplyLoss,
       0,
       100
     );
     battle.logs.push(
       t("combat:battleSim.defenderSupplyCutLog", {
-        moraleLoss: BATTLE_SUPPLY_CUT_MORALE_LOSS,
+        moraleLoss: defSupplyLoss,
       })
     );
   }
@@ -3260,7 +3345,7 @@ export function stepBattleAiTurn(
   }
 
   // Tick fire burnout, supply drain, confusion, and turn/wind rotation
-  tickBattleFireAndSupply(battle, activeRng);
+  tickBattleFireAndSupply(state, battle, activeRng);
   const outcome = updateBattleOutcome(battle);
 
   if (outcome === "ongoing") {
@@ -4551,6 +4636,16 @@ export function completeBattle(
       if (enemyCmdId && enemyCmdStatus !== "active") {
         settleBountyContractsForDefeatedTarget(state, playerChar.id, [enemyCmdId]);
       }
+      if (outcome === "attacker_win" && battle.playerTeam === "attacker") {
+        const blackIron = settleBlackIronBountiesAtLocation(
+          state,
+          playerChar.id,
+          battle.locationId
+        );
+        if (blackIron.totalSilver > 0) {
+          silverSpoils += blackIron.totalSilver;
+        }
+      }
       battle.logs.push(
         t("combat:battleSim.battleRewardLog", {
           merit: meritReward,
@@ -4970,10 +5065,17 @@ export function launchPlayerCampaign(
       playerArmySquad.troops = [];
     } else {
       const pOrg = player.orgId ? state.organizations[player.orgId] : undefined;
-      if (pOrg && pOrg.treasury >= 120) {
-        pOrg.treasury -= 120;
+      const recruitDisc = getTeamOfficeModifierPct(
+        state,
+        player.orgId,
+        player.id,
+        "recruitCostReductionPct"
+      );
+      const musterCost = Math.max(40, Math.round(120 * (1 - recruitDisc)));
+      if (pOrg && pOrg.treasury >= musterCost) {
+        pOrg.treasury -= musterCost;
       } else {
-        player.wealth = Math.max(0, player.wealth - 120);
+        player.wealth = Math.max(0, player.wealth - musterCost);
       }
       attackerStacks.push({
         type: player.track === "outlaw" ? "dead_squad" : "sword_shield",
@@ -5002,6 +5104,7 @@ export function launchPlayerCampaign(
         stagingLoc && stagingLoc.id !== target.id && stagingLoc.ownerOrgId === attackerOrgId
           ? stagingLoc.id
           : undefined,
+      applyCanonCommandAura: true,
     }
   );
 
