@@ -4981,3 +4981,136 @@ html[data-reduced-motion="true"] .ir-outcome-chop {
   outline: 2px solid #f2cf84;
   outline-offset: 2px;
 }
+
+/* ================= v0.42.0 DA YIN CANON ATTIRE & TITLE BADGES ================= */
+.ir-attire-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  flex-shrink: 0;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ir-attire-chip--green {
+  background: linear-gradient(135deg, rgba(75, 122, 98, 0.16), rgba(45, 76, 62, 0.26));
+  border: 1px solid #4b7a62;
+  color: #244736;
+}
+
+.ir-attire-chip--crimson {
+  background: linear-gradient(135deg, rgba(194, 53, 44, 0.14), rgba(140, 30, 24, 0.24));
+  border: 1px solid #b8312a;
+  color: #8c1e18;
+}
+
+.ir-attire-chip--purple {
+  background: linear-gradient(135deg, #3b1f47 0%, #23112c 100%);
+  border: 1px solid #e6c16c;
+  color: #fae2a8;
+  box-shadow: inset 0 0 0 1px rgba(242, 207, 132, 0.28);
+}
+
+.ir-attire-chip--glass.ir-attire-chip--green,
+.ir-glass-panel .ir-attire-chip--green,
+.ir-hud-bar .ir-attire-chip--green {
+  background: linear-gradient(135deg, rgba(45, 88, 66, 0.45), rgba(26, 54, 40, 0.62));
+  border-color: rgba(110, 178, 140, 0.65);
+  color: #a4dfb8;
+}
+
+.ir-attire-chip--glass.ir-attire-chip--crimson,
+.ir-glass-panel .ir-attire-chip--crimson,
+.ir-hud-bar .ir-attire-chip--crimson {
+  background: linear-gradient(135deg, rgba(140, 32, 26, 0.46), rgba(88, 18, 14, 0.62));
+  border-color: rgba(230, 115, 99, 0.72);
+  color: #ffb4a6;
+}
+
+.ir-attire-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ir-attire-dot--green {
+  background: #4b7a62;
+  border: 1px solid #244736;
+}
+
+.ir-attire-dot--crimson {
+  background: #b8312a;
+  border: 1px solid #751813;
+}
+
+.ir-attire-dot--purple {
+  background: #4b235d;
+  border: 1px solid #e6c16c;
+  box-shadow: 0 0 3px rgba(230, 193, 108, 0.65);
+}
+
+.ir-dayin-badge-compact {
+  max-width: min(220px, 42vw);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ir-dayin-badge-compact-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ir-dayin-badge-full {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ir-dayin-patent-seg {
+  color: #5b5146;
+  font-weight: 600;
+}
+
+.ir-dayin-badge-full--glass .ir-dayin-patent-seg {
+  color: rgba(235, 222, 198, 0.86);
+}
+
+.ir-dayin-patent-post {
+  color: #8f221d;
+  font-weight: 700;
+}
+
+.ir-dayin-badge-full--glass .ir-dayin-patent-post {
+  color: #f2cf84;
+}
+
+.ir-dayin-patent-sep {
+  color: rgba(91, 81, 70, 0.55);
+  user-select: none;
+}
+
+.ir-dayin-badge-full--glass .ir-dayin-patent-sep {
+  color: rgba(235, 222, 198, 0.45);
+}
+
+@media (max-width: 480px) {
+  .ir-dayin-badge-compact {
+    max-width: 146px;
+  }
+}

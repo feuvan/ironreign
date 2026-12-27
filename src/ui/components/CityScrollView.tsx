@@ -32,6 +32,7 @@ import {
   canExecuteCouncilFieldOperation,
   executeCouncilFieldOperation,
 } from "../../sim/duel";
+import { resolveDaYinIdentity } from "../../sim/dayinCanon";
 import {
   getPlayerRelationBadgeKind,
   isCharacterOrgSovereign,
@@ -62,6 +63,7 @@ import { CityMarketPanel } from "./city/CityMarketPanel";
 import { CityNpcDrawerPanel } from "./city/CityNpcDrawerPanel";
 import { CityTavernPanel } from "./city/CityTavernPanel";
 import type { NpcSpeechState } from "./city/cityTypes";
+import { getAttireDotClass } from "./DaYinTitleBadge";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
 
@@ -632,10 +634,8 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
             {residents.map((npc) => {
               const isSelf = npc.id === state.playerCharId;
               const isSel = selectedNpc?.id === npc.id;
-              const rankText =
-                npc.title ??
-                state.tracks[npc.track]?.ranks.find((r) => r.rank === npc.rank)?.title ??
-                "";
+              const npcIdentity = resolveDaYinIdentity(state, npc.id);
+              const rankText = npcIdentity.realPostTitle;
               const relScore =
                 !isSelf && player ? getRelationshipScore(state, npc.id, player.id) : 0;
               const relBadgeKind = !isSelf ? getPlayerRelationBadgeKind(player, npc) : null;
@@ -708,12 +708,35 @@ export const CityScrollView: React.FC<CityScrollViewProps> = ({
                         </span>
                       )}
                     </div>
-                    <span style={{ fontSize: 11.5, opacity: 0.82 }}>
-                      {t("cityScroll.residents.statsShort", {
-                        rank: rankText,
-                        martial: npc.stats.martial,
-                        intellect: npc.stats.intellect,
-                      })}
+                    <span
+                      style={{
+                        fontSize: 11.5,
+                        opacity: 0.86,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        minWidth: 0,
+                        maxWidth: "100%",
+                      }}
+                      title={npcIdentity.fullPatent}
+                    >
+                      <span
+                        className={getAttireDotClass(npcIdentity.attireTier)}
+                        aria-hidden="true"
+                      />
+                      <span
+                        style={{
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {t("cityScroll.residents.statsShort", {
+                          rank: rankText,
+                          martial: npc.stats.martial,
+                          intellect: npc.stats.intellect,
+                        })}
+                      </span>
                     </span>
                   </div>
                 </button>

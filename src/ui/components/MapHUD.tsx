@@ -39,6 +39,7 @@ import {
 } from "../../sim/timeEngine";
 import type { GameSpeed, Location, MovementMode, Season, WorldState } from "../../sim/types";
 import { APP_VERSION } from "../../version";
+import { DaYinTitleBadge } from "./DaYinTitleBadge";
 import { InkSelect } from "./InkSelect";
 import { PortraitCanvas } from "./PortraitCanvas";
 import { SealStampButton } from "./SealStampButton";
@@ -256,11 +257,6 @@ export const MapHUD: React.FC<MapHUDProps> = ({
   const player = state.characters[state.playerCharId];
   const currentLoc = player ? state.locations[player.locationId] : undefined;
   const playerTrack = player ? state.tracks[player.track] : undefined;
-  const rankTitle =
-    player && playerTrack
-      ? playerTrack.ranks.find((r) => r.rank === player.rank)?.title ??
-        t("common:character.rankFallback", { rank: player.rank })
-      : "";
   const playerSquad = state.squads[state.playerSquadId];
   const isTraveling =
     Boolean(playerSquad && playerSquad.path.length >= 2 && playerSquad.edgeIndex < playerSquad.path.length - 1);
@@ -477,11 +473,17 @@ export const MapHUD: React.FC<MapHUDProps> = ({
         <div className="ir-hud-group ir-hud-group--identity">
           {player && <PortraitCanvas character={player} width={44} height={52} />}
           <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: "#fbf3e3", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <span>{player?.name ?? t("common:character.unnamed")}</span>
-              <span className="ir-badge">
-                {playerTrack?.name ?? ""} · {rankTitle}
-              </span>
+            <div style={{ fontWeight: 700, fontSize: 15, color: "#fbf3e3", display: "flex", alignItems: "center", gap: 6, flexWrap: "nowrap", minWidth: 0 }}>
+              <span style={{ whiteSpace: "nowrap" }}>{player?.name ?? t("common:character.unnamed")}</span>
+              {player && (
+                <DaYinTitleBadge
+                  state={state}
+                  charId={player.id}
+                  mode="compact"
+                  variant="glass"
+                  testId="hud-dayin-title-badge"
+                />
+              )}
             </div>
             <div style={{ fontSize: 12, color: "rgba(235, 222, 198, 0.8)" }}>
               {t("map:hud.locationLabel")}

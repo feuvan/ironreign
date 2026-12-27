@@ -2,8 +2,11 @@ import React from "react";
 import { playCue } from "../../../audio/pentatonicSynth";
 import { useTranslation } from "../../../i18n";
 import type { BattleOutcome, BattleState } from "../../../sim/battle";
+import { resolveDaYinIdentity } from "../../../sim/dayinCanon";
+import type { WorldState } from "../../../sim/types";
 
 export interface BattleHeaderBarProps {
+  state?: WorldState;
   battle: BattleState | null;
   outcomeSummary: BattleOutcome | null | undefined;
   locName: string;
@@ -16,6 +19,7 @@ export interface BattleHeaderBarProps {
 }
 
 export const BattleHeaderBar: React.FC<BattleHeaderBarProps> = ({
+  state,
   battle,
   outcomeSummary,
   locName,
@@ -27,6 +31,14 @@ export const BattleHeaderBar: React.FC<BattleHeaderBarProps> = ({
   onToggleGuide,
 }) => {
   const { t } = useTranslation(["combat", "common", "city"]);
+  const playerCommanderId =
+    battle && state
+      ? (battle.playerTeam === "attacker"
+          ? battle.attackerCommanderId
+          : battle.defenderCommanderId) ?? state.playerCharId
+      : null;
+  const commanderIdentity =
+    state && playerCommanderId ? resolveDaYinIdentity(state, playerCommanderId) : null;
 
   return (
     <div className="ir-modal-header" style={{ flexWrap: "wrap", gap: 8 }}>
@@ -77,6 +89,18 @@ export const BattleHeaderBar: React.FC<BattleHeaderBarProps> = ({
                 data-testid="battle-summer-rain-badge"
               >
                 {t("battleView.header.summerRainBadge")}
+              </span>
+            )}
+            {commanderIdentity && commanderIdentity.tigerTallyMoraleBonus > 0 && (
+              <span
+                className="ir-attire-chip ir-attire-chip--purple"
+                style={{ maxWidth: "100%", whiteSpace: "normal" }}
+                title={commanderIdentity.fullPatent}
+                data-testid="battle-tiger-tally-badge"
+              >
+                {t("common:canonBadge.tigerTallyAura", {
+                  morale: commanderIdentity.tigerTallyMoraleBonus,
+                })}
               </span>
             )}
           </>

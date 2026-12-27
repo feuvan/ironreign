@@ -1578,6 +1578,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         }
       >
         <BattleHeaderBar
+          state={state}
           battle={battle}
           outcomeSummary={outcomeSummary}
           locName={locName}

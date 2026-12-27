@@ -31,11 +31,15 @@ import {
   giftResident,
   hasGiftedToday,
   hasTalkedWithToday,
+  hostLiteraryGathering,
+  LITERARY_GATHERING_COST,
+  LITERARY_GATHERING_STAMINA_COST,
   recruitCompanion,
   swearBrotherhood,
   talkToResident,
 } from "../../../sim/timeEngine";
 import type { Character, Location, WorldState } from "../../../sim/types";
+import { DaYinTitleBadge } from "../DaYinTitleBadge";
 import { PortraitCanvas } from "../PortraitCanvas";
 import { SealStampButton } from "../SealStampButton";
 import {
@@ -164,7 +168,38 @@ export const CityNpcDrawerPanel: React.FC<CityNpcDrawerPanelProps> = ({
               })}
             </button>
           </div>
-          <div style={{ color: "#8F221D", fontWeight: 600 }}>
+          <div
+            style={{
+              marginTop: 4,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <DaYinTitleBadge
+              state={state}
+              charId={selectedNpc.id}
+              mode="full"
+              variant="paper"
+              testId="npc-dayin-title-badge"
+            />
+            {(selectedNpc.officeResentment ?? 0) >= 60 && (
+              <span
+                className="ir-badge"
+                style={{
+                  color: "#8F221D",
+                  borderColor: "#B8312A",
+                  backgroundColor: "#f9e3d8",
+                  fontWeight: 700,
+                }}
+                data-testid="npc-resentment-badge"
+              >
+                {t("cityScroll.npc.resentmentBadge")}
+              </span>
+            )}
+          </div>
+          <div style={{ color: "#8F221D", fontWeight: 600, marginTop: 3 }}>
             {t("cityScroll.npc.meta", {
               track: state.tracks[selectedNpc.track]?.name ?? selectedNpc.track,
               org: selectedNpc.orgId
@@ -317,6 +352,37 @@ export const CityNpcDrawerPanel: React.FC<CityNpcDrawerPanelProps> = ({
               {t("cityScroll.npc.giftSilverBtn")}
             </button>
           </div>
+
+          <button
+            type="button"
+            className="ir-plaque-btn"
+            style={{ borderColor: "#c89d42" }}
+            title={t("cityScroll.npc.literaryGatheringHint", {
+              cost: LITERARY_GATHERING_COST,
+              stamina: LITERARY_GATHERING_STAMINA_COST,
+            })}
+            onClick={() => {
+              onMutateState((draft) => {
+                const res = hostLiteraryGathering(
+                  draft,
+                  selectedNpc.id,
+                  "wine_discourse",
+                  draft.playerCharId
+                );
+                playCue(res.ok ? "guqin_pluck" : "alert");
+                onSetNpcSpeech({
+                  charId: selectedNpc.id,
+                  text: res.message,
+                  tone: res.ok ? "good" : "warn",
+                });
+                onSetFeedbackMsg(null);
+                return null;
+              });
+            }}
+            data-testid="npc-literary-gathering-btn"
+          >
+            {t("cityScroll.npc.literaryGatheringBtn")}
+          </button>
 
           {/* Phase 1 Social Milestones: Swear Brotherhood / Become Disciple / Invite Companion */}
           {(() => {

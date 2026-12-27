@@ -61,7 +61,11 @@ import {
   localizePackBundle,
   registerPackBundle,
 } from "../sim/packLoader";
-import { startDebate, type DebateOutcomeResult } from "../sim/rhetoric";
+import {
+  startDebate,
+  syncCourtMemorialDebateOutcome,
+  type DebateOutcomeResult,
+} from "../sim/rhetoric";
 import {
   drainSimNotices,
   ensurePackCatalogAttached,
@@ -1280,7 +1284,12 @@ export const App: React.FC = () => {
           setMarketModalTab(null);
           return;
         }
-        if (manualCouncilOpen && !curWorld.pendingCouncil) {
+        if (
+          manualCouncilOpen &&
+          !curWorld.pendingCouncil &&
+          !curWorld.pendingDebate &&
+          !debateSummary
+        ) {
           setManualCouncilOpen(false);
           return;
         }
@@ -2748,6 +2757,15 @@ export const App: React.FC = () => {
                     : { won: false, targetCharId: prevDebate.targetCharId }
                 );
                 lastDebateStakeRef.current = null;
+              } else if (prevDebate.stakeKind === "court_debate") {
+                const syncRes = syncCourtMemorialDebateOutcome(
+                  next,
+                  outcome ? { won: outcome.won } : { won: false }
+                );
+                if (syncRes.message) {
+                  finalNotice = syncRes.message;
+                }
+                lastDebateStakeRef.current = null;
               }
             }
             const simNotice = consumeWorldNotices(next);
@@ -2761,7 +2779,9 @@ export const App: React.FC = () => {
             lastDebateStakeRef.current = null;
             if (
               cur &&
-              (cur.pendingBattle?.pendingParley || pendingStake?.stakeKind === "reconcile")
+              (cur.pendingBattle?.pendingParley ||
+                pendingStake?.stakeKind === "reconcile" ||
+                pendingStake?.stakeKind === "court_debate")
             ) {
               const next = cloneWorld(cur);
               let syncMsg: string | null = null;
@@ -2778,6 +2798,12 @@ export const App: React.FC = () => {
                     ? { won: debateSummary.won, targetCharId: debateSummary.targetCharId }
                     : { won: false, targetCharId: pendingStake.targetCharId }
                 );
+              } else if (pendingStake?.stakeKind === "court_debate") {
+                const syncRes = syncCourtMemorialDebateOutcome(
+                  next,
+                  debateSummary ? { won: debateSummary.won } : { won: false }
+                );
+                if (syncRes.message) syncMsg = syncRes.message;
               }
               const simNotice = consumeWorldNotices(next);
               commitWorldState(next);

@@ -50,8 +50,9 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
     (state.pendingBattle?.pendingParley ? "battle_parley" : lastStakeKindRef.current);
   const isBattleParley = effectiveStakeKind === "battle_parley";
   const isReconcile = effectiveStakeKind === "reconcile";
+  const isCourtDebate = effectiveStakeKind === "court_debate";
   const overlayZIndex =
-    isBattleParley || Boolean(state.pendingBattle)
+    isBattleParley || isCourtDebate || Boolean(state.pendingBattle)
       ? 1120
       : isReconcile
       ? 1100
@@ -203,6 +204,10 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
     ? t("sim:parley.btn_label")
     : isReconcile
     ? t("sim:nemesis.btn_reconcile")
+    : isCourtDebate
+    ? debate?.topicKey && debate.topicKey !== "court_debate"
+      ? debate.topicKey
+      : t("rhetoric.courtDebateStakes")
     : debate?.stakes
     ? KNOWN_STAKES_KEYS.has(debate.stakes)
       ? t(`shared.debateStakes.${debate.stakes}`)
@@ -213,6 +218,8 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
     ? t("sim:parley.modal_banner")
     : isReconcile
     ? t("sim:nemesis.btn_reconcile")
+    : isCourtDebate
+    ? t("rhetoric.courtDebateTitle")
     : t("rhetoric.title");
 
   return (
@@ -686,6 +693,23 @@ export const RhetoricModal: React.FC<RhetoricModalProps> = ({
                           data-testid="rhetoric-reconcile-outcome-badge"
                         >
                           {t("sim:nemesis.btn_reconcile")}
+                        </span>
+                      )}
+                      {isCourtDebate && (
+                        <span
+                          className="ir-badge"
+                          style={{
+                            color: outcomeSummary.won ? "#2D4C3E" : "#8F221D",
+                            borderColor: outcomeSummary.won
+                              ? "rgba(75, 109, 91, 0.55)"
+                              : "rgba(184, 49, 42, 0.55)",
+                            fontWeight: 700,
+                          }}
+                          data-testid="rhetoric-court-outcome-badge"
+                        >
+                          {outcomeSummary.won
+                            ? t("rhetoric.courtDebateApprovedBadge")
+                            : t("rhetoric.courtDebateRejectedBadge")}
                         </span>
                       )}
                     </div>

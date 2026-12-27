@@ -7,7 +7,9 @@ import {
   type BattleState,
   type BattleUnit,
 } from "../../../sim/battle";
+import { resolveDaYinIdentity } from "../../../sim/dayinCanon";
 import type { WorldState } from "../../../sim/types";
+import { getAttireDotClass } from "../DaYinTitleBadge";
 import type { BattleMutateStateFn } from "./battleTypes";
 
 export interface BattleUnitsSidebarProps {
@@ -58,6 +60,7 @@ export const BattleUnitsSidebar: React.FC<BattleUnitsSidebarProps> = ({
           {playerUnits.map((u) => {
             const isSel = activeUnit?.id === u.id;
             const troopDef = state.troopTypes[u.troopType];
+            const unitIdentity = u.charId ? resolveDaYinIdentity(state, u.charId) : null;
             return (
               <button
                 key={u.id}
@@ -76,9 +79,52 @@ export const BattleUnitsSidebar: React.FC<BattleUnitsSidebarProps> = ({
                 }}
                 data-testid={`battle-unit-${u.id}`}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-                  <strong>{u.name}</strong>
-                  <span>{t("battleView.sidebar.troopCount", { count: u.troops })}</span>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 6,
+                    width: "100%",
+                    minWidth: 0,
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      minWidth: 0,
+                      flex: 1,
+                    }}
+                    title={unitIdentity?.fullPatent}
+                  >
+                    {unitIdentity && (
+                      <span
+                        className={getAttireDotClass(unitIdentity.attireTier)}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <strong style={{ whiteSpace: "nowrap" }}>{u.name}</strong>
+                    {unitIdentity && (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          opacity: 0.78,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        · {unitIdentity.compactPost}
+                      </span>
+                    )}
+                  </span>
+                  <span style={{ flexShrink: 0 }}>
+                    {unitIdentity
+                      ? `${u.troops}/${unitIdentity.commandCap}`
+                      : t("battleView.sidebar.troopCount", { count: u.troops })}
+                  </span>
                 </div>
                 <div style={{ fontSize: 11, opacity: 0.85 }}>
                   {t("battleView.sidebar.unitMeta", {
