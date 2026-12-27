@@ -2447,39 +2447,4 @@ export function sellTradeGood(
   };
 }
 
-/**
- * Settles active Da Yin Black-Iron Bounty contracts matching an outlaw raid / sabotage at targetLocationId.
- */
-export function settleBlackIronBountiesAtLocation(
-  state: WorldState,
-  actorCharId: string,
-  targetLocationId: string
-): { settledCount: number; totalSilver: number; contractIds: string[] } {
-  const actor = state.characters[actorCharId];
-  const contracts = state.blackIronBounties;
-  if (!actor || !actor.alive || !Array.isArray(contracts) || contracts.length === 0) {
-    return { settledCount: 0, totalSilver: 0, contractIds: [] };
-  }
-
-  let settledCount = 0;
-  let totalSilver = 0;
-  const contractIds: string[] = [];
-
-  for (const b of contracts) {
-    if (
-      !b.completed &&
-      b.expiresDay >= state.totalDays &&
-      b.contractorCharId === actor.id &&
-      b.targetLocationId === targetLocationId
-    ) {
-      b.completed = true;
-      const reward = Math.max(0, Math.round(b.rewardSilver));
-      actor.wealth = clamp(actor.wealth + reward, 0, MAX_TREASURY_CAP);
-      settledCount += 1;
-      totalSilver += reward;
-      contractIds.push(b.id);
-    }
-  }
-
-  return { settledCount, totalSilver, contractIds };
-}
+export { settleBlackIronBountiesAtLocation } from "./career";

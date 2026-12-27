@@ -5676,15 +5676,16 @@ export function settleBlackIronBountiesAtLocation(
   state: WorldState,
   actorCharId: string,
   locationId: string
-): { settledCount: number; totalSilver: number; messages: string[] } {
+): { settledCount: number; totalSilver: number; contractIds: string[]; messages: string[] } {
   const actor = state.characters[actorCharId];
   const loc = state.locations[locationId];
   if (!actor || !actor.alive || !loc || !state.blackIronBounties?.length) {
-    return { settledCount: 0, totalSilver: 0, messages: [] };
+    return { settledCount: 0, totalSilver: 0, contractIds: [], messages: [] };
   }
 
   let settledCount = 0;
   let totalSilver = 0;
+  const contractIds: string[] = [];
   const messages: string[] = [];
 
   for (const contract of state.blackIronBounties) {
@@ -5699,6 +5700,7 @@ export function settleBlackIronBountiesAtLocation(
     contract.completed = true;
     settledCount += 1;
     totalSilver += contract.rewardSilver;
+    contractIds.push(contract.id);
     actor.wealth = clamp(actor.wealth + contract.rewardSilver, 0, 10_000_000);
     if (contract.patronOrgId) {
       const patronOrg = state.organizations[contract.patronOrgId];
@@ -5718,7 +5720,7 @@ export function settleBlackIronBountiesAtLocation(
     state.chronicleLog.push({ year: state.year, month: state.month, day: state.day, text: msg });
   }
 
-  return { settledCount, totalSilver, messages };
+  return { settledCount, totalSilver, contractIds, messages };
 }
 
 export function issueSafeConductBanner(

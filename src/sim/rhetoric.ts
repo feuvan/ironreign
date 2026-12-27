@@ -4,8 +4,12 @@
 
 import { t } from "../i18n/core";
 import { getBalanceConfig } from "./balanceConfig";
-import * as careerModule from "./career";
-import { addCharacterMerit, recordCouncilMissionProgress } from "./career";
+import {
+  addCharacterMerit,
+  recordCouncilMissionProgress,
+  settlePendingCourtMemorial,
+  submitCouncilMemorial,
+} from "./career";
 import {
   awardCharacterArtXp,
   getEffectiveArts,
@@ -1065,16 +1069,9 @@ export function resolveDebateOutcome(
 
   const isCourtDebate = debate.stakeKind === "court_debate";
   if (isCourtDebate && state.pendingCourtMemorial) {
-    const careerExports = careerModule as unknown as Record<string, unknown>;
-    const settleKey = ["settlePending", "CourtMemorial"].join("");
-    const settleFn = careerExports[settleKey] as
-      | ((s: WorldState, debateWon: boolean) => { applied: boolean; won: boolean; message: string })
-      | undefined;
-    if (typeof settleFn === "function") {
-      const settled = settleFn(state, won);
-      if (settled?.message) {
-        logs.push(settled.message);
-      }
+    const settled = settlePendingCourtMemorial(state, won);
+    if (settled.message) {
+      logs.push(settled.message);
     }
   }
 
@@ -1420,6 +1417,32 @@ export function playDebateCard(
   };
 }
 
+export function syncCourtMemorialDebateOutcome(
+  state: WorldState,
+  explicitOutcome?: { won: boolean } | null
+): { applied: boolean; won: boolean; message: string } {
+  const won =
+    explicitOutcome != null
+      ? Boolean(explicitOutcome.won)
+      : state.pendingDebate?.stakeKind === "court_debate"
+      ? state.pendingDebate.outcome === "win"
+      : false;
+
+  if (state.pendingDebate?.stakeKind === "court_debate") {
+    state.pendingDebate = null;
+    if (state.autoPauseReason === "debate") {
+      state.autoPauseReason = null;
+    }
+  }
+
+  // Idempotent guard: resolveDebateOutcome clears state.pendingCourtMemorial upon settling.
+  if (!state.pendingCourtMemorial) {
+    return { applied: false, won, message: "" };
+  }
+
+  return settlePendingCourtMemorial(state, won);
+}
+
 export function submitMemorialWithCourtDebate(
   state: WorldState,
   input: {
@@ -1438,37 +1461,7 @@ export function submitMemorialWithCourtDebate(
   memorial?: PendingCourtMemorialState;
   message: string;
 } {
-  const careerExports = careerModule as unknown as Record<string, unknown>;
-  const submitKey = ["submitCouncil", "Memorial"].join("");
-  const submitFn = careerExports[submitKey] as
-    | ((
-        s: WorldState,
-        inp: {
-          kind: MemorialKind;
-          stagingLocationId?: string;
-          targetLocationId?: string;
-          nomineeCharId?: string;
-        },
-        actorId?: string
-      ) => {
-        ok: boolean;
-        approvedImmediately: boolean;
-        challengerCharId?: string;
-        memorial?: PendingCourtMemorialState;
-        message: string;
-      })
-    | undefined;
-
-  if (typeof submitFn !== "function") {
-    return {
-      ok: false,
-      approvedImmediately: false,
-      debate: null,
-      message: t("sim:rhetoric.noOngoingDebate"),
-    };
-  }
-
-  const res = submitFn(state, input, state.playerCharId);
+  const res = submitCouncilMemorial(state, input, state.playerCharId);
   if (!res.ok || res.approvedImmediately || !res.challengerCharId) {
     return {
       ok: res.ok,
