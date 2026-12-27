@@ -1781,5 +1781,82 @@ describe("v0.42.0《大胤典章》Historical Canon & 3-Phase Simulation Verific
         }
       }
     });
+
+    it("caps active black-iron bounties per contractor at 3 and requires hostile non-allied auto-patron", () => {
+      const state = freshState();
+      const outlaw = state.characters["char_ye_wuying"]!;
+      const targetOrg = state.organizations["org_dayin_court"]!;
+      const courtLocs = Object.values(state.locations).filter(
+        (l) => l.ownerOrgId === targetOrg.id
+      );
+      expect(courtLocs.length).toBeGreaterThanOrEqual(4);
+
+      // Neutralize/ally every third-party org relative to targetOrg so none is hostile
+      const thirdPartyTreasuriesBefore: Record<string, number> = {};
+      for (const org of Object.values(state.organizations)) {
+        if (org.id === targetOrg.id || org.id === outlaw.orgId) continue;
+        org.atWarWith = org.atWarWith.filter((id) => id !== targetOrg.id);
+        targetOrg.atWarWith = targetOrg.atWarWith.filter((id) => id !== org.id);
+        org.relations[targetOrg.id] = 25;
+        targetOrg.relations[org.id] = 25;
+        thirdPartyTreasuriesBefore[org.id] = org.treasury;
+      }
+
+      // Auto-select patron with no hostile third party -> falls back to target-treasury raid bounty
+      const fallbackRes = acceptBlackIronBountyContract(
+        state,
+        targetOrg.id,
+        courtLocs[0]!.id,
+        null,
+        outlaw.id
+      );
+      expect(fallbackRes.ok).toBe(true);
+      expect(fallbackRes.contract!.patronOrgId).toBeNull();
+      expect(fallbackRes.contract!.escrowedSilver).toBe(0);
+      for (const [orgId, before] of Object.entries(thirdPartyTreasuriesBefore)) {
+        expect(state.organizations[orgId]!.treasury).toBe(before);
+      }
+
+      // Allied org even with negative relation must never be auto-picked as patron
+      const shuofang = state.organizations["org_shuofang_zhen"]!;
+      shuofang.allies = Array.from(new Set([...shuofang.allies, targetOrg.id]));
+      shuofang.relations[targetOrg.id] = -40;
+      const alliedTreasBefore = shuofang.treasury;
+      const alliedSkipRes = acceptBlackIronBountyContract(
+        state,
+        targetOrg.id,
+        courtLocs[1]!.id,
+        null,
+        outlaw.id
+      );
+      expect(alliedSkipRes.ok).toBe(true);
+      expect(alliedSkipRes.contract!.patronOrgId).toBeNull();
+      expect(shuofang.treasury).toBe(alliedTreasBefore);
+
+      // Hostile non-allied org IS auto-picked as patron
+      shuofang.allies = shuofang.allies.filter((id) => id !== targetOrg.id);
+      targetOrg.allies = targetOrg.allies.filter((id) => id !== shuofang.id);
+      shuofang.treasury = 5000;
+      const hostileRes = acceptBlackIronBountyContract(
+        state,
+        targetOrg.id,
+        courtLocs[2]!.id,
+        null,
+        outlaw.id
+      );
+      expect(hostileRes.ok).toBe(true);
+      expect(hostileRes.contract!.patronOrgId).toBe(shuofang.id);
+      expect(hostileRes.contract!.escrowedSilver).toBeGreaterThan(0);
+
+      // 4th simultaneous active contract for same contractor must be rejected (cap <= 3)
+      const fourthRes = acceptBlackIronBountyContract(
+        state,
+        targetOrg.id,
+        courtLocs[3]!.id,
+        null,
+        outlaw.id
+      );
+      expect(fourthRes.ok).toBe(false);
+    });
   });
 });

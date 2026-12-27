@@ -5824,15 +5824,22 @@ export function acceptBlackIronBountyContract(
   }
 
   state.blackIronBounties = state.blackIronBounties ?? [];
-  const duplicate = state.blackIronBounties.find(
+  const activeContracts = state.blackIronBounties.filter(
     (b) =>
       !b.completed &&
       b.expiresDay >= state.totalDays &&
-      b.contractorCharId === actor.id &&
-      b.targetLocationId === targetLoc.id
+      b.contractorCharId === actor.id
   );
+  const duplicate = activeContracts.find((b) => b.targetLocationId === targetLoc.id);
   if (duplicate) {
     return { ok: false, message: t("sim:career.blackIronDuplicate") };
+  }
+  const MAX_ACTIVE_BLACK_IRON_BOUNTIES = 3;
+  if (activeContracts.length >= MAX_ACTIVE_BLACK_IRON_BOUNTIES) {
+    return {
+      ok: false,
+      message: t("sim:career.blackIronCapReached", { max: MAX_ACTIVE_BLACK_IRON_BOUNTIES }),
+    };
   }
 
   let patronOrg: Organization | undefined;
@@ -5844,7 +5851,15 @@ export function acceptBlackIronBountyContract(
   } else {
     patronOrg = Object.values(state.organizations)
       .filter(
-        (o) => o.id !== actor.orgId && o.id !== targetOrg.id && o.treasury >= 400
+        (o) =>
+          o.id !== actor.orgId &&
+          o.id !== targetOrg.id &&
+          o.treasury >= 400 &&
+          !o.allies.includes(targetOrg.id) &&
+          !targetOrg.allies.includes(o.id) &&
+          (o.atWarWith.includes(targetOrg.id) ||
+            targetOrg.atWarWith.includes(o.id) ||
+            (o.relations[targetOrg.id] ?? 0) < 0)
       )
       .sort((a, b) => {
         const aWar =

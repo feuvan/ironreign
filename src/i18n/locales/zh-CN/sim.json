@@ -338,6 +338,7 @@
     "swordSummitWon": "九州论剑独占鳌头！{{actor}}技压群雄，获封「护国供奉大宗师」（声望 +{{fame}}、供奉银 {{silver}} 两）！",
     "swordSummitLost": "{{actor}}赴九州论剑与{{challenger}}切磋惜败，虽未夺魁却印证武学、名望略增。",
     "blackIronDuplicate": "你已接下针对该城之玄铁悬红令，无需重复承接。",
+    "blackIronCapReached": "同时承接之玄铁悬红令已达上限（{{max}} 份），请先交差或待期满后再接新单。",
     "blackIronCooldown": "该城玄铁悬红令新近方才挂单，尚需 {{days}} 日方可再度承接。",
     "blackIronAccepted": "密接诸侯玄铁悬红令：暗袭搅乱{{loc}}，事成赏银 {{silver}} 两！",
     "blackIronSettled": "玄铁悬红令圆满交差！暗袭{{loc}}得手，密领赏银 {{silver}} 两！",

@@ -338,6 +338,7 @@
     "swordSummitWon": "九州論剣に優勝！{{actor}}は群雄を制し「護国供奉大宗師」の栄銜（名声 +{{fame}}、供奉銀 {{silver}} 両）を得た！",
     "swordSummitLost": "{{actor}}は九州論剣で{{challenger}}に惜敗したものの、武芸の糧と名声を得た。",
     "blackIronDuplicate": "その拠点に対する玄鉄懸紅令はすでに請け負っている。",
+    "blackIronCapReached": "同時に請け負える玄鉄懸紅令は最大 {{max}} 件までである。",
     "blackIronCooldown": "この拠点への玄鉄懸紅令は直近に発令されたばかりで、再受託まであと {{days}} 日必要だ。",
     "blackIronAccepted": "諸侯の玄鉄懸紅令を密約：{{loc}}を攪乱すれば賞銀 {{silver}} 両！",
     "blackIronSettled": "玄鉄懸紅令を完遂！{{loc}}の潜入工作に成功し、密賞銀 {{silver}} 両を受領した！",

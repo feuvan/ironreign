@@ -338,6 +338,7 @@
     "swordSummitWon": "Champion of the Nine-Provinces Sword Summit! {{actor}} claimed the title Realm-Guardian Grandmaster (+{{fame}} Fame, +{{silver}} taels)!",
     "swordSummitLost": "{{actor}} fell just short against {{challenger}} at the Sword Summit, still gaining martial insight and acclaim.",
     "blackIronDuplicate": "You already hold an active Black-Iron Bounty contract on this settlement.",
+    "blackIronCapReached": "Active Black-Iron Bounty contracts are capped at {{max}} at a time.",
     "blackIronCooldown": "A Black-Iron Bounty was recently posted on this settlement ({{days}} day(s) remaining).",
     "blackIronAccepted": "Accepted Black-Iron Bounty writ: covertly destabilize {{loc}} for {{silver}} taels!",
     "blackIronSettled": "Black-Iron Bounty fulfilled! Covert strike at {{loc}} paid {{silver}} taels!",
