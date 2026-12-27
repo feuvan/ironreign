@@ -28,6 +28,7 @@ export const PACK_CATALOG_KEYS: ReadonlyArray<keyof PackRuntimeCatalog> = [
   "events",
   "narrativeTemplates",
   "compoundSurnames",
+  "locationSettlementKinds",
 ];
 
 const catalogRegistry = new Map<string, PackRuntimeCatalog>();
@@ -103,6 +104,9 @@ export function extractPackCatalogFromState(
     events: state.events,
     narrativeTemplates: state.narrativeTemplates,
     ...(state.compoundSurnames ? { compoundSurnames: state.compoundSurnames } : {}),
+    ...(state.locationSettlementKinds
+      ? { locationSettlementKinds: state.locationSettlementKinds }
+      : {}),
   };
 }
 
@@ -144,6 +148,21 @@ export function ensureV035StateDefaults(state: Partial<WorldState>): void {
 }
 
 /**
+ * Lazily backfills v0.42.0 optional Da Yin canon WorldState defaults after save checksum verification.
+ */
+export function ensureV042StateDefaults(state: Partial<WorldState>): void {
+  if (!state || typeof state !== "object") return;
+  if ("packId" in state && "locations" in state) {
+    if (state.pendingCourtMemorial === undefined) {
+      state.pendingCourtMemorial = null;
+    }
+    if (!Array.isArray(state.blackIronBounties)) {
+      state.blackIronBounties = [];
+    }
+  }
+}
+
+/**
  * Attaches static PackRuntimeCatalog tables as non-enumerable properties on WorldState.
  * All runtime code reads `state.items`, `state.events`, `state.roads`, etc. normally,
  * while `JSON.stringify(state)` skips ~620 KB of static pack assets automatically.
@@ -166,6 +185,17 @@ export function attachPackCatalog<T extends Partial<WorldState>>(
     });
   }
   ensureV035StateDefaults(state);
+  ensureV042StateDefaults(state);
+  if (catalog.locationSettlementKinds && state.locations && typeof state.locations === "object") {
+    for (const [locId, loc] of Object.entries(state.locations)) {
+      if (loc && typeof loc === "object" && !loc.settlementKind) {
+        const kind = catalog.locationSettlementKinds[locId];
+        if (kind) {
+          loc.settlementKind = kind;
+        }
+      }
+    }
+  }
   return state;
 }
 
@@ -616,8 +646,9 @@ export function migrateLegacyVarsIntoTypedFields(state: WorldState): void {
     state.nextMemoryId = state.memoryGraph.length;
   }
 
-  // v0.35.0 optional WorldState / Location / PendingBattle defaults (lazy backfill after checksum)
+  // v0.35.0 & v0.42.0 optional WorldState / Location / PendingBattle defaults (lazy backfill after checksum)
   ensureV035StateDefaults(state);
+  ensureV042StateDefaults(state);
 
   for (const [key, val] of Object.entries(state.vars)) {
     if (!isSafeRecordKey(key)) {

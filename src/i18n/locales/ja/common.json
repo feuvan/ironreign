@@ -153,5 +153,20 @@
   },
   "saveLoad": {
     "versionTooNewError": "このセーブデータはより新しいバージョンの『鉄血の治』で作成されました（形式 v{{foundVersion}}、現在の対応上限 v{{maxSupportedVersion}}）。ゲームを更新してから読み込んでください。"
+  },
+  "attire": {
+    "green_bronze": "青緑印綬",
+    "crimson_silver": "朱緋銀印",
+    "purple_gold": "紫袍金印",
+    "specialPurple": "特旨賜紫"
+  },
+  "canonBadge": {
+    "patentLabel": "官誥全銜",
+    "gradeLabel": "散階",
+    "accoladeLabel": "栄銜",
+    "realPostLabel": "実差",
+    "peerageLabel": "藩爵",
+    "commandCap": "虎符統兵 {{cap}}",
+    "tigerTallyAura": "描金虎符大纛 (+{{morale}}士気)"
   }
 }

@@ -4,6 +4,91 @@
 export type Season = "spring" | "summer" | "autumn" | "winter";
 export type TrackId = "court" | "sect" | "merchant" | "outlaw";
 export type LocationType = "city" | "pass" | "ferry" | "sect" | "port" | "stronghold";
+export type SettlementKind =
+  | "imperial_capital"
+  | "eastern_metropolis"
+  | "prefecture"
+  | "state"
+  | "pass"
+  | "river_fort"
+  | "sea_port"
+  | "salt_hub"
+  | "academy"
+  | "sect_peak"
+  | "guild_hub"
+  | "water_stronghold"
+  | "mountain_stronghold";
+export type CourtBranch = "civil" | "martial";
+export type AttireTier = "green_bronze" | "crimson_silver" | "purple_gold";
+export type PeerageTier = 0 | 1 | 2 | 3 | 4;
+export type AssessmentGrade = "competent" | "diligent" | "outstanding";
+export type HonoraryAccoladeId =
+  | "zhaowen_scholar"
+  | "zichen_scholar"
+  | "zichen_grand_scholar"
+  | "zichen_guard"
+  | "huben_commander"
+  | "palace_marshal"
+  | "dharma_jade_slip"
+  | "guardian_grandmaster"
+  | "prime_equity_seal"
+  | "imperial_merchant_charter"
+  | "black_eagle_banner"
+  | "shadow_warrant";
+export type FactionOfficeId =
+  | "chancellor"
+  | "privy_commissioner"
+  | "finance_commissioner"
+  | "censor_chief"
+  | "circuit_governor"
+  | "transport_commissioner"
+  | "judicial_commissioner"
+  | "dharma_elder"
+  | "scripture_dean"
+  | "discipline_elder"
+  | "chief_steward"
+  | "voucher_auditor"
+  | "caravan_warden"
+  | "hall_strategist"
+  | "vanguard_marshal"
+  | "shadow_scout_master";
+export type MemorialKind =
+  | "tiger_tally_campaign"
+  | "sponsor_entry"
+  | "relief_transfer"
+  | "request_governorship";
+export type LiteraryGatheringTheme =
+  | "wine_discourse"
+  | "winding_stream_poetry"
+  | "military_commentary";
+
+export interface PendingCourtMemorialState {
+  id: string;
+  orgId: string;
+  proposerCharId: string;
+  challengerCharId: string;
+  kind: MemorialKind;
+  title: string;
+  stagingLocationId?: string;
+  targetLocationId?: string;
+  nomineeCharId?: string;
+  targetOrgId?: string;
+  counselCost: number;
+  meritCost?: number;
+  submittedDay: number;
+}
+
+export interface BlackIronBountyContract {
+  id: string;
+  patronOrgId: string | null;
+  contractorCharId: string;
+  targetOrgId: string;
+  targetLocationId: string;
+  rewardSilver: number;
+  issuedDay: number;
+  expiresDay: number;
+  completed?: boolean;
+}
 export type TroopType =
   | "sword_shield"
   | "halberd"
@@ -113,6 +198,19 @@ export interface Character {
   discipleIds?: string[];
   masterId?: string | null;
   generatedNameIndices?: { surnameIdx: number; givenIdx: number };
+  /** v0.42.0 Da Yin four-axis canon fields (all optional for v0.34 save compatibility) */
+  courtBranch?: CourtBranch;
+  honoraryAccolade?: HonoraryAccoladeId | null;
+  factionOfficeId?: FactionOfficeId | null;
+  grantedPurpleGold?: boolean;
+  customHonorificPrefix?: string | null;
+  counselPoints?: number;
+  lastAssessmentGrade?: AssessmentGrade | null;
+  officeResentment?: number;
+  patronCharId?: string | null;
+  saltVoucherCount?: number;
+  safeConductUntilByRegion?: Record<string, number>;
+  recommendationOrgIds?: string[];
 }
 
 export interface CustomCharacterInput {
@@ -166,6 +264,7 @@ export interface Location {
   name: string;
   regionId: string;
   type: LocationType;
+  settlementKind?: SettlementKind;
   x: number;
   y: number;
   description: string;
@@ -257,6 +356,12 @@ export interface Organization {
   monopolies?: Record<string, number>;
   /** Location IDs where a merchant guild has branches or a martial sect has dojos */
   branches?: string[];
+  /** v0.42.0 Da Yin peerage & unique faction office holders (all optional for v0.34 compatibility) */
+  peerageTier?: PeerageTier;
+  customPeeragePrefix?: string | null;
+  officeHolders?: Partial<Record<FactionOfficeId, string>>;
+  imperialMerchantCharId?: string | null;
+  guardianGrandmasterCharId?: string | null;
 }
 
 export interface OrganizationsData {
@@ -425,7 +530,8 @@ export type MemoryEdgeType =
   | "betrayal"
   | "conquered_home"
   | "crippled"
-  | "slain_kin_or_master";
+  | "slain_kin_or_master"
+  | "patron_protege";
 
 export interface MemoryEdge {
   id: string;
@@ -705,7 +811,8 @@ export type DebateStakeKind =
   | "alliance"
   | "scripted"
   | "battle_parley"
-  | "reconcile";
+  | "reconcile"
+  | "court_debate";
 
 export interface DebateSpec {
   targetCharId: string;
@@ -1234,6 +1341,7 @@ export interface PackRuntimeCatalog {
   events: EventScript[];
   narrativeTemplates: Record<string, string>;
   compoundSurnames?: string[];
+  locationSettlementKinds?: Record<string, SettlementKind>;
 }
 
 export interface PendingInheritanceState {
@@ -1460,6 +1568,10 @@ export interface WorldState {
   lastConfidantAidDay?: number;
   nemesisChallengeCooldownDay?: number;
   confidantJailbreakBonus?: number;
+  /** v0.42.0 Da Yin optional runtime tables & canon state */
+  locationSettlementKinds?: Record<string, SettlementKind>;
+  pendingCourtMemorial?: PendingCourtMemorialState | null;
+  blackIronBounties?: BlackIronBountyContract[];
   statsCounters: {
     warsDeclared: number;
     caravansCompleted: number;

@@ -153,5 +153,20 @@
   },
   "saveLoad": {
     "versionTooNewError": "此存档由更新版本的《铁血之治》创建（格式 v{{foundVersion}}，当前最高支持 v{{maxSupportedVersion}}）。请升级游戏后再读取此存档。"
+  },
+  "attire": {
+    "green_bronze": "青绿印绶",
+    "crimson_silver": "朱绯银印",
+    "purple_gold": "紫袍金印",
+    "specialPurple": "特旨赐紫"
+  },
+  "canonBadge": {
+    "patentLabel": "官诰全衔",
+    "gradeLabel": "散阶",
+    "accoladeLabel": "荣衔",
+    "realPostLabel": "实差",
+    "peerageLabel": "藩爵",
+    "commandCap": "虎符统兵 {{cap}}",
+    "tigerTallyAura": "描金虎符大纛 (+{{morale}}士气)"
   }
 }

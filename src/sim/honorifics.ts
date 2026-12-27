@@ -799,13 +799,20 @@ export type CouncilDecreeContext =
 
 /**
  * Returns true when the character is the sovereign head of their organization
- * (official `leaderId`) or holds top-tier apex standing (`rank >= 4`).
+ * (official `leaderId`), or holds top-tier apex standing (`rank >= 4`) when
+ * no distinct living same-org `leaderId` exists.
  */
 export function isCharacterOrgSovereign(state: WorldState, charId: string): boolean {
   const ch = state.characters[charId];
   if (!ch) return false;
   const org = ch.orgId ? state.organizations[ch.orgId] : undefined;
   if (org && org.leaderId === ch.id) return true;
+  if (org && org.leaderId) {
+    const incumbent = state.characters[org.leaderId];
+    if (incumbent && incumbent.alive && incumbent.orgId === org.id) {
+      return false;
+    }
+  }
   return ch.rank >= 4;
 }
 

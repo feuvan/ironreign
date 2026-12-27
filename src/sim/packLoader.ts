@@ -27,6 +27,7 @@ import type {
   PackLocaleOverlay,
   PackRuntimeCatalog,
   Season,
+  SettlementKind,
   Squad,
   TrackDefinition,
   TrackId,
@@ -506,6 +507,13 @@ export function buildPackCatalogFromBundle(localized: PackBundle): PackRuntimeCa
     }
   }
 
+  const locationSettlementKinds: Record<string, SettlementKind> = {};
+  for (const loc of localized.geography.locations) {
+    if (loc.settlementKind) {
+      locationSettlementKinds[loc.id] = loc.settlementKind;
+    }
+  }
+
   return {
     regions,
     roads: deepClone(localized.geography.roads),
@@ -522,6 +530,9 @@ export function buildPackCatalogFromBundle(localized: PackBundle): PackRuntimeCa
     narrativeTemplates: { ...localized.narrative.templates },
     ...(localized.roster.compoundSurnames && localized.roster.compoundSurnames.length > 0
       ? { compoundSurnames: localized.roster.compoundSurnames.slice() }
+      : {}),
+    ...(Object.keys(locationSettlementKinds).length > 0
+      ? { locationSettlementKinds }
       : {}),
   };
 }
@@ -557,6 +568,9 @@ export function applyPackLocaleToWorldState(
     if (target) {
       target.name = l.name;
       target.description = l.description;
+      if (l.settlementKind && !target.settlementKind) {
+        target.settlementKind = l.settlementKind;
+      }
     }
   }
 

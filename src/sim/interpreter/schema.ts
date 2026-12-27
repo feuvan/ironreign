@@ -20,6 +20,7 @@ import type {
   PersonalityVector,
   RosterData,
   Season,
+  SettlementKind,
   TrackId,
   TroopType,
 } from "../types";
@@ -60,6 +61,21 @@ const LOCATION_TYPES: readonly LocationType[] = [
   "port",
   "stronghold",
 ];
+const SETTLEMENT_KINDS: readonly SettlementKind[] = [
+  "imperial_capital",
+  "eastern_metropolis",
+  "prefecture",
+  "state",
+  "pass",
+  "river_fort",
+  "sea_port",
+  "salt_hub",
+  "academy",
+  "sect_peak",
+  "guild_hub",
+  "water_stronghold",
+  "mountain_stronghold",
+];
 const TROOP_TYPES: readonly TroopType[] = [
   "sword_shield",
   "halberd",
@@ -75,6 +91,7 @@ const MEMORY_TYPES: readonly MemoryEdgeType[] = [
   "conquered_home",
   "crippled",
   "slain_kin_or_master",
+  "patron_protege",
 ];
 const STATS_KEYS: readonly (keyof CharacterStats)[] = [
   "martial",
@@ -793,7 +810,10 @@ export function validateEffectStmt(
       if (!isNonEmptyString(input.topicKey)) pushErr(errors, `${path}.topicKey`, "expected topicKey");
       if (
         input.stakeKind !== undefined &&
-        !isOneOf(input.stakeKind, ["discourse", "recruit", "alliance", "scripted"] as const)
+        !isOneOf(
+          input.stakeKind,
+          ["discourse", "recruit", "alliance", "scripted", "battle_parley", "reconcile", "court_debate"] as const
+        )
       ) {
         pushErr(errors, `${path}.stakeKind`, "invalid debate stakeKind");
       }
@@ -1009,6 +1029,9 @@ export function validateGeographyData(input: unknown): ValidationResult<Geograph
         pushErr(errors, `${p}.regionId`, "unknown or empty regionId");
       }
       if (!isOneOf(loc.type, LOCATION_TYPES)) pushErr(errors, `${p}.type`, "invalid LocationType");
+      if (loc.settlementKind !== undefined && !isOneOf(loc.settlementKind, SETTLEMENT_KINDS)) {
+        pushErr(errors, `${p}.settlementKind`, "invalid SettlementKind");
+      }
       if (!isFiniteNumber(loc.x)) pushErr(errors, `${p}.x`, "expected finite x");
       if (!isFiniteNumber(loc.y)) pushErr(errors, `${p}.y`, "expected finite y");
       if (!isFiniteNumber(loc.population) || loc.population < 0) {
